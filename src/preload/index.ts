@@ -5,9 +5,7 @@ import { IPC, type TaskerApi } from '../shared/ipc'
 const api: TaskerApi = {
   load: () => ipcRenderer.invoke(IPC.load),
   save: (data: Data) => ipcRenderer.invoke(IPC.save, data),
-  saveSync: (data: Data) => {
-    ipcRenderer.sendSync(IPC.saveSync, data)
-  },
+  saveSync: (data: Data) => ipcRenderer.sendSync(IPC.saveSync, data) === true,
 }
 
 contextBridge.exposeInMainWorld('tasker', api)

@@ -9,6 +9,7 @@ import {
   calendar,
   detail,
   emptyData,
+  resolveScope,
   scopeView,
   search,
   sidebar,
@@ -479,5 +480,60 @@ describe('상세', () => {
 
   it('없는 항목이면 null을 준다', () => {
     expect(detail(data, { kind: 'task', id: 'nope' }, TODAY)).toBeNull()
+  })
+})
+
+describe('리뷰 반영: 완료된 업무와 날짜 검증', () => {
+  const base = run([
+    { type: 'project.create', name: '끝난 업무', areaId: null, start: null, due: '2026-12-08' },
+    { type: 'project.create', name: '진행 중 업무', areaId: null, start: null, due: '2026-12-20' },
+    { type: 'task.create', title: '기본함 일', projectId: null, scheduled: null, time: null },
+  ])
+  const data = apply(base, { type: 'project.complete', id: 'id1' }, ctx())
+  const codeOf = (cmd: Command) => {
+    try {
+      apply(data, cmd, ctx())
+    } catch (e) {
+      return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+    }
+    return 'no-error'
+  }
+
+  it('완료된 업무에는 할 일을 새로 만들거나 옮길 수 없다', () => {
+    expect(codeOf({ type: 'task.create', title: '새 일', projectId: 'id1', scheduled: null, time: null })).toBe('project-completed')
+    expect(codeOf({ type: 'task.update', id: 'id3', patch: { projectId: 'id1' } })).toBe('project-completed')
+    expect(codeOf({ type: 'quickAdd', scope: { kind: 'project', projectId: 'id1' }, title: '새 일' })).toBe('project-completed')
+  })
+
+  it('완료된 업무 범위에는 빠른 추가 입력창이 없다', () => {
+    expect(scopeView(data, { kind: 'project', projectId: 'id1' }, TODAY).quickAdd).toBeNull()
+    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY).quickAdd).toEqual({ creates: 'task', needsDue: false })
+  })
+
+  it('달력에 없는 날짜는 마감·시작일·예정일로 쓸 수 없다', () => {
+    expect(codeOf({ type: 'project.create', name: '업무', areaId: null, start: null, due: '2026-02-31' })).toBe('invalid-date')
+    expect(codeOf({ type: 'project.create', name: '업무', areaId: null, start: '2026-13-01', due: '2026-12-20' })).toBe('invalid-date')
+    expect(codeOf({ type: 'task.create', title: '일', projectId: null, scheduled: '2026-02-30', time: null })).toBe('invalid-date')
+    expect(codeOf({ type: 'task.update', id: 'id3', patch: { scheduled: 'not-a-date' } })).toBe('invalid-date')
+  })
+})
+
+describe('리뷰 반영: 사라진 범위', () => {
+  const data = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '업무', areaId: 'id1', start: null, due: '2026-12-20' },
+  ])
+
+  it('있는 리스트·업무를 가리키는 범위는 그대로 둔다', () => {
+    expect(resolveScope(data, { kind: 'area', areaId: 'id1' })).toEqual({ kind: 'area', areaId: 'id1' })
+    expect(resolveScope(data, { kind: 'project', projectId: 'id2' })).toEqual({ kind: 'project', projectId: 'id2' })
+    expect(resolveScope(data, { kind: 'inbox' })).toEqual({ kind: 'inbox' })
+  })
+
+  it('지워진 업무나 리스트를 가리키는 범위는 오늘로 돌린다', () => {
+    const projectGone = apply(data, { type: 'project.delete', id: 'id2' }, ctx())
+    expect(resolveScope(projectGone, { kind: 'project', projectId: 'id2' })).toEqual({ kind: 'today' })
+    const areaGone = apply(data, { type: 'area.delete', id: 'id1' }, ctx())
+    expect(resolveScope(areaGone, { kind: 'area', areaId: 'id1' })).toEqual({ kind: 'today' })
   })
 })

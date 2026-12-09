@@ -86,3 +86,14 @@ describe('깨진 파일 복구', () => {
     expect(createPersistence({ dir, now: at('2026-12-09T12:00:00') }).load()).toEqual(emptyData())
   })
 })
+
+describe('리뷰 반영: 잘못된 데이터 저장 거부', () => {
+  it('형식이 맞지 않는 데이터는 저장하지 않고 기존 파일을 그대로 둔다', () => {
+    const store = createPersistence({ dir, now: at('2026-12-09T10:00:00') })
+    store.save(sample('원래 데이터'))
+
+    expect(() => store.save({} as Data)).toThrow()
+    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] } as unknown as Data)).toThrow()
+    expect(createPersistence({ dir, now: at('2026-12-09T11:00:00') }).load()).toEqual(sample('원래 데이터'))
+  })
+})

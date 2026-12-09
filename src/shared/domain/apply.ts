@@ -1,7 +1,16 @@
+import { isValid, parseISO } from 'date-fns'
+import { toISODate } from './dates'
 import { type Scope, quickAddSpec } from './scopes'
 import type { Ctx, Data, ISODate, Project, Task } from './types'
 
-export type DomainErrorCode = 'name-required' | 'due-required' | 'start-after-due' | 'not-found' | 'not-allowed'
+export type DomainErrorCode =
+  | 'name-required'
+  | 'due-required'
+  | 'invalid-date'
+  | 'start-after-due'
+  | 'not-found'
+  | 'not-allowed'
+  | 'project-completed'
 
 export class DomainError extends Error {
   constructor(readonly code: DomainErrorCode) {
@@ -34,8 +43,16 @@ function requireName(name: string): string {
   return trimmed
 }
 
+/** 'yyyy-MM-dd' 형식이고 달력에 있는 날짜인지 본다. 2026-02-31 같은 날짜는 거부한다. */
+function requireDate(iso: string): void {
+  const date = parseISO(iso)
+  if (!ISO_DATE.test(iso) || !isValid(date) || toISODate(date) !== iso) throw new DomainError('invalid-date')
+}
+
 function requirePeriod(start: ISODate | null, due: ISODate): void {
-  if (!ISO_DATE.test(due)) throw new DomainError('due-required')
+  if (!due) throw new DomainError('due-required')
+  requireDate(due)
+  if (start !== null) requireDate(start)
   if (start !== null && start > due) throw new DomainError('start-after-due')
 }
 
@@ -73,7 +90,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case 'task.create': {
       const title = requireName(command.title)
-      requireProject(data, command.projectId)
+      requireOpenProject(data, command.projectId)
+      if (command.scheduled !== null) requireDate(command.scheduled)
       return {
         ...data,
         tasks: [
@@ -131,9 +149,13 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       }
     }
     case 'task.update': {
-      const next = { ...find(data.tasks, command.id), ...command.patch }
+      const current = find(data.tasks, command.id)
+      const next = { ...current, ...command.patch }
       next.title = requireName(next.title)
-      requireProject(data, next.projectId)
+      // 이미 완료된 업무 안의 할 일은 고칠 수 있지만, 완료된 업무로 새로 옮길 수는 없다
+      if (next.projectId !== current.projectId) requireOpenProject(data, next.projectId)
+      else requireProject(data, next.projectId)
+      if (next.scheduled !== null) requireDate(next.scheduled)
       if (next.scheduled === null) next.time = null
       return replaceTask(data, next)
     }
@@ -168,6 +190,12 @@ function find<T extends { id: string }>(items: T[], id: string): T {
 
 function requireProject(data: Data, projectId: string | null): void {
   if (projectId !== null) find(data.projects, projectId)
+}
+
+/** 할 일을 새로 넣을 업무: 있어야 하고, 완료되지 않았어야 한다 */
+function requireOpenProject(data: Data, projectId: string | null): void {
+  if (projectId === null) return
+  if (find(data.projects, projectId).completedAt) throw new DomainError('project-completed')
 }
 
 const replaceProject = (data: Data, project: Project): Data => ({

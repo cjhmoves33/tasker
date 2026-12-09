@@ -80,6 +80,10 @@ export function errorMessage(code: DomainErrorCode): string {
       return '대상을 찾을 수 없습니다.'
     case 'not-allowed':
       return '여기서는 추가할 수 없습니다.'
+    case 'invalid-date':
+      return '달력에 없는 날짜입니다.'
+    case 'project-completed':
+      return '완료된 업무에는 할 일을 넣을 수 없습니다. 업무를 먼저 되돌려 주세요.'
   }
 }
 

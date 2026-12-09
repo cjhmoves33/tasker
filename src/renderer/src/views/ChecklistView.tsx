@@ -47,7 +47,8 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
       height="fill"
       header={
         <LayoutHeader hasDivider padding={4}>
-          <ScopeHeader data={data} today={today} scope={scope} dispatch={dispatch} onScope={onScope} />
+          {/* 범위가 바뀌면 이름 바꾸기·삭제 상태를 새로 시작한다(다른 리스트로 번지지 않게) */}
+          <ScopeHeader key={JSON.stringify(scope)} data={data} today={today} scope={scope} dispatch={dispatch} onScope={onScope} />
         </LayoutHeader>
       }
       content={
@@ -143,6 +144,7 @@ function ScopeHeader({ data, today, scope, dispatch, onScope }: { data: Data; to
           cancelLabel="취소"
           onAction={() => {
             dispatch({ type: 'area.delete', id: scope.areaId })
+            setConfirmDelete(false)
             onScope({ kind: 'unclassified' })
           }}
         />

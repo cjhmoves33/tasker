@@ -63,7 +63,13 @@
 
 `window.tasker = { load(): Promise<Data>, save(data): Promise<void>, saveSync(data): void }`
 
-`saveSync`는 창이 닫힐 때 아직 보내지 않은 저장을 끝내는 용도다.
+`saveSync`는 창이 닫힐 때 아직 보내지 않은 저장을 끝내는 용도다. 실패해도 반드시 `false`를 돌려줘서 화면이 멈추지 않는다.
+
+**보안 경계** (`src/main/security.ts`)
+- preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
+- 새 창은 만들지 않는다. http·https 링크만 기본 브라우저로 연다(`setWindowOpenHandler` → `shell.openExternal`). 메모의 링크도 이 길로 간다.
+- IPC 핸들러는 보낸 쪽(`senderFrame.url`)이 앱 화면인지 확인하고, 저장 모듈은 형식이 틀린 데이터를 쓰지 않는다(`isData`).
+- 화면은 불러오기·저장 실패를 알림으로 보여 준다. 저장 실패는 다음 저장이 성공하면 사라진다.
 
 Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작은 없다. 저장은 **전체 스냅샷**을 보내는 방식이다. 혼자 쓰는 앱이라 데이터가 수천 건 수준이어서 충분하다.
 
@@ -85,6 +91,9 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 시험용) |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
+| `ELECTRON_RENDERER_URL` | electron-vite 개발 서버 주소. 이것도 패키지 앱에서는 읽지 않는다 |
+
+캡처 중(`TASKER_SHOT`)에는 외부 브라우저를 열지 않고 막은 주소를 로그로만 남기고, `TASKER_SCRIPT`의 반환값을 `[script-result]` 로그로 남긴다.
 
 ## 일부러 두지 않은 seam
 

@@ -8,13 +8,16 @@ export type Persistence = { load(): Data; save(data: Data): void }
 const KEEP_BACKUPS = 7
 const BACKUP_NAME = /^data-\d{4}-\d{2}-\d{2}\.json$/
 
-/** 읽은 값이 v1 Data 모양인지 본다. 아니면 null. */
+/** 값이 v1 Data 모양인지 본다. 읽을 때와 쓸 때 같은 검사를 쓴다. */
+export function isData(value: unknown): value is Data {
+  const v = value as Partial<Data> | null
+  return v?.version === 1 && Array.isArray(v.areas) && Array.isArray(v.projects) && Array.isArray(v.tasks)
+}
+
 function parseData(text: string): Data | null {
   try {
-    const value = JSON.parse(text) as Partial<Data>
-    const ok =
-      value?.version === 1 && Array.isArray(value.areas) && Array.isArray(value.projects) && Array.isArray(value.tasks)
-    return ok ? (value as Data) : null
+    const value: unknown = JSON.parse(text)
+    return isData(value) ? value : null
   } catch {
     return null
   }
@@ -65,6 +68,8 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       return latestBackup() ?? emptyData()
     },
     save(data) {
+      // 형식이 틀린 데이터를 쓰면 다음 실행 때 깨진 파일로 처리되어 작업이 백업 시점으로 돌아간다
+      if (!isData(data)) throw new Error('저장할 데이터의 형식이 올바르지 않습니다')
       mkdirSync(dir, { recursive: true })
       backupBeforeOverwrite()
       const tmp = `${file}.tmp`

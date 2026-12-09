@@ -1,27 +1,72 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, app, ipcMain, nativeTheme } from 'electron'
+import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, nativeTheme, shell } from 'electron'
 import type { Data } from '../shared/domain'
 import { IPC } from '../shared/ipc'
 import { createPersistence } from './persistence'
+import { type AppLocation, externalUrl, isAppUrl } from './security'
 
-// 개발·캡처용 환경 변수(TASKER_*)는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
+// 개발·캡처용 환경 변수는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
 
 // 데이터 위치: ~/Library/Application Support/Tasker. 개발 중에는 TASKER_DATA_DIR로 바꿀 수 있다.
 const dataDir = devEnv('TASKER_DATA_DIR') ?? app.getPath('userData')
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() })
 
-ipcMain.handle(IPC.load, () => persistence.load())
-ipcMain.handle(IPC.save, (_e, data: Data) => persistence.save(data))
-ipcMain.on(IPC.saveSync, (e, data: Data) => {
-  persistence.save(data)
-  e.returnValue = true
-})
-
 // 캡처용: TASKER_SHOT=/abs.png 이면 화면을 한 번 찍고 종료한다. TASKER_STATE는 첫 화면 상태(JSON).
 const shotPath = devEnv('TASKER_SHOT')
 const initialState = devEnv('TASKER_STATE')
+
+const appLocation: AppLocation = {
+  indexFile: join(__dirname, '../renderer/index.html'),
+  devUrl: devEnv('ELECTRON_RENDERER_URL'),
+}
+
+// ─── IPC: 앱 화면에서 온 요청만 처리한다 ─────────────────────────────
+function assertFromApp(e: IpcMainEvent | IpcMainInvokeEvent): void {
+  const url = e.senderFrame?.url ?? ''
+  if (!isAppUrl(url, appLocation)) throw new Error(`앱 화면이 아닌 곳의 요청을 거부했습니다: ${url}`)
+}
+
+ipcMain.handle(IPC.load, (e) => {
+  assertFromApp(e)
+  return persistence.load()
+})
+ipcMain.handle(IPC.save, (e, data: Data) => {
+  assertFromApp(e)
+  persistence.save(data)
+})
+// 창이 닫힐 때의 동기 저장. 실패해도 반드시 응답해야 화면이 멈추지 않는다.
+ipcMain.on(IPC.saveSync, (e, data: Data) => {
+  try {
+    assertFromApp(e)
+    persistence.save(data)
+    e.returnValue = true
+  } catch (err) {
+    console.error('[saveSync]', err)
+    e.returnValue = false
+  }
+})
+
+// ─── 창 이동·새 창: 앱 화면 밖으로는 나가지 않는다 ───────────────────
+// 다른 출처로 이동하면 그 페이지에도 preload 브리지(window.tasker)가 붙는다. http(s) 링크는 기본 브라우저로 연다.
+function openOutside(url: string, reason: string): void {
+  const target = externalUrl(url)
+  if (shotPath) console.log(`[${reason}]`, url) // 캡처 중에는 사용자 브라우저를 열지 않는다
+  else if (target) void shell.openExternal(target)
+}
+
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-navigate', (event, url) => {
+    if (isAppUrl(url, appLocation)) return
+    event.preventDefault()
+    openOutside(url, 'blocked-navigation')
+  })
+  contents.setWindowOpenHandler(({ url }) => {
+    openOutside(url, 'blocked-window-open')
+    return { action: 'deny' }
+  })
+})
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -35,16 +80,19 @@ function createWindow(): void {
   })
 
   const query = initialState ? { state: initialState } : undefined
-  const devUrl = process.env.ELECTRON_RENDERER_URL
-  if (devUrl) void win.loadURL(query ? `${devUrl}?state=${encodeURIComponent(initialState!)}` : devUrl)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'), { query })
+  if (appLocation.devUrl) {
+    void win.loadURL(query ? `${appLocation.devUrl}?state=${encodeURIComponent(initialState!)}` : appLocation.devUrl)
+  } else {
+    void win.loadFile(appLocation.indexFile, { query })
+  }
 
   if (shotPath) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
         const script = devEnv('TASKER_SCRIPT')
         if (script) {
-          await win.webContents.executeJavaScript(script)
+          const result: unknown = await win.webContents.executeJavaScript(script)
+          if (result !== undefined) console.log('[script-result]', JSON.stringify(result))
           await new Promise((r) => setTimeout(r, 800))
         }
         writeFileSync(shotPath, (await win.webContents.capturePage()).toPNG())

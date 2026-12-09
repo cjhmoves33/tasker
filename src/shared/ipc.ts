@@ -4,8 +4,8 @@ import type { Data } from './domain'
 export type TaskerApi = {
   load(): Promise<Data>
   save(data: Data): Promise<void>
-  /** 창이 닫힐 때 마지막 저장용. 저장이 끝날 때까지 기다린다. */
-  saveSync(data: Data): void
+  /** 창이 닫힐 때 마지막 저장용. 저장이 끝날 때까지 기다리고, 성공하면 true. */
+  saveSync(data: Data): boolean
 }
 
 export const IPC = {

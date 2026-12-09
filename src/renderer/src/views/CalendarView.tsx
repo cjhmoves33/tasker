@@ -96,7 +96,11 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
         events={events}
         dayCellTopContent={(arg) => arg.dayNumberText.replace(/일$/, '')}
         dayCellClass={(arg) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')}
-        eventClick={(info) => onSelect({ kind: info.event.extendedProps.kind === 'project' ? 'project' : 'task', id: info.event.id })}
+        eventClick={(info) => {
+          // 칸 안 체크박스를 누른 것은 상세 열기가 아니다
+          if ((info.jsEvent.target as HTMLElement | null)?.closest('.tk-check')) return
+          onSelect({ kind: info.event.extendedProps.kind === 'project' ? 'project' : 'task', id: info.event.id })
+        }}
         eventContent={(info) => {
           if (info.event.extendedProps.kind === 'project') {
             const p = cal.projects.find((x) => x.id === info.event.id)!

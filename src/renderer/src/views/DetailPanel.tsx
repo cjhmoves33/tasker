@@ -86,7 +86,15 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
       {mode === 'edit' ? (
         <TextArea label="메모" isLabelHidden rows={10} placeholder="마크다운으로 적을 수 있습니다." value={draft} onChange={setDraft} onBlur={save} />
       ) : draft.trim() ? (
-        <Markdown density="compact" contentWidth="100%">
+        <Markdown
+          density="compact"
+          contentWidth="100%"
+          // 메모 속 링크는 앱 창에서 열지 않고 외부 브라우저로 넘긴다(main의 window open 처리 → shell.openExternal)
+          onLinkClick={(href) => {
+            window.open(href, '_blank', 'noopener')
+            return false
+          }}
+        >
           {draft}
         </Markdown>
       ) : (

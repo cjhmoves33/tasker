@@ -4,6 +4,7 @@ export { apply, DomainError, type Command, type DomainErrorCode } from './apply'
 export { toISODate } from './dates'
 export { SOON_DAYS } from './remaining'
 export {
+  resolveScope,
   scopeView,
   type Group,
   type GroupKind,

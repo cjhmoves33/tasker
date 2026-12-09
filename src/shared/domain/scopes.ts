@@ -116,7 +116,17 @@ function group(kind: GroupKind, rows: Row[], date?: ISODate): Group[] {
 }
 
 export function scopeView(data: Data, scope: Scope, today: ISODate): ScopeView {
-  return { groups: groupsOf(data, scope, today), quickAdd: quickAddSpec(scope) }
+  // 완료된 업무에는 할 일을 새로 넣을 수 없으므로 입력창을 두지 않는다
+  const closedProject =
+    scope.kind === 'project' && data.projects.some((p) => p.id === scope.projectId && p.completedAt !== null)
+  return { groups: groupsOf(data, scope, today), quickAdd: closedProject ? null : quickAddSpec(scope) }
+}
+
+/** 지워진 리스트·업무를 가리키는 범위는 오늘로 돌린다. 나머지는 그대로 둔다. */
+export function resolveScope(data: Data, scope: Scope): Scope {
+  if (scope.kind === 'area' && !data.areas.some((a) => a.id === scope.areaId)) return { kind: 'today' }
+  if (scope.kind === 'project' && !data.projects.some((p) => p.id === scope.projectId)) return { kind: 'today' }
+  return scope
 }
 
 function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {

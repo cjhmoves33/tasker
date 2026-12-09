@@ -1,3 +1,6 @@
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
@@ -5,7 +8,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { CalendarFilterKey, DetailRef, Scope } from '../../../shared/domain'
+import { type CalendarFilterKey, type DetailRef, type Scope, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
@@ -30,7 +33,7 @@ function initialUi(): UiState {
 }
 
 export function App() {
-  const { data, today, dispatch } = useTasker()
+  const { data, today, dispatch, problem, retrySave } = useTasker()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [searchOpen, setSearchOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
@@ -67,10 +70,21 @@ export function App() {
   if (!data) {
     return (
       <VStack height="100vh" hAlign="center" vAlign="center">
-        <Spinner label="불러오는 중" />
+        {problem?.kind === 'load' ? (
+          <EmptyState
+            title="데이터를 불러오지 못했습니다"
+            description={problem.message}
+            actions={<Button label="다시 시도" variant="primary" onClick={() => location.reload()} />}
+          />
+        ) : (
+          <Spinner label="불러오는 중" />
+        )}
       </VStack>
     )
   }
+
+  // 지워진 리스트·업무를 보고 있었다면 오늘 범위로 돌아간다.
+  const scope = resolveScope(data, ui.scope)
 
   // 검색에서 고른 항목: 업무면 그 업무 범위로, 할 일이면 소속 업무(없으면 기본함) 범위로 간다.
   const pick = (ref: DetailRef) => {
@@ -96,6 +110,15 @@ export function App() {
 
   return (
     <VStack height="100vh">
+      {problem?.kind === 'save' && (
+        <Banner
+          status="error"
+          container="section"
+          title="저장하지 못했습니다. 지금 바꾼 내용은 앱을 닫으면 사라질 수 있습니다."
+          description={problem.message}
+          endContent={<Button label="다시 저장" size="sm" onClick={retrySave} />}
+        />
+      )}
       {/* 명세 3장: 왼쪽 세로 막대에서 체크리스트 뷰 · 캘린더 뷰 · 검색을 오간다 */}
       <Layout
         height="fill"
@@ -114,7 +137,7 @@ export function App() {
             start={
               <LayoutPanel width={272} hasDivider padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
                 {ui.view === 'checklist' ? (
-                  <Sidebar data={data} today={today} scope={ui.scope} onScope={setScope} dispatch={dispatch} />
+                  <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
                 ) : (
                   <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
                 )}
@@ -125,7 +148,7 @@ export function App() {
                 <ChecklistView
                   data={data}
                   today={today}
-                  scope={ui.scope}
+                  scope={scope}
                   selected={ui.selected}
                   onSelect={select}
                   onScope={setScope}
