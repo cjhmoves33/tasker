@@ -1,0 +1,93 @@
+/* FullCalendar classic 팔레트 → Astryx 토큰 (docs/spec-v1.md 7.1).
+   FullCalendar 자체 팔레트 대신 쓰고, 다크 모드는 Astryx 토큰을 따라간다. */
+:root {
+  --fc-classic-button: var(--color-background-card);
+  --fc-classic-button-border: var(--color-border-control);
+  --fc-classic-button-strong: var(--color-background-muted);
+  --fc-classic-button-strong-border: var(--color-border-emphasized);
+  --fc-classic-button-outline: var(--color-border-emphasized);
+  --fc-classic-button-foreground: var(--color-text-primary);
+  --fc-classic-primary: var(--color-accent);
+  --fc-classic-primary-foreground: var(--color-on-accent);
+  --fc-classic-event: transparent; /* 항목 배경은 아래 .tk-*가 칠한다 */
+  --fc-classic-event-contrast: var(--color-text-primary);
+  --fc-classic-background-event: var(--color-success);
+  --fc-classic-background-event-opacity: 15%;
+  --fc-classic-background-event-foreground-opacity: 50%;
+  --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
+  --fc-classic-today: var(--color-accent-muted);
+  --fc-classic-now: var(--color-error);
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+  --fc-classic-background: var(--color-background-surface);
+  --fc-classic-faint: var(--color-overlay-hover);
+  --fc-classic-muted: var(--color-background-muted);
+  --fc-classic-strong: var(--color-border-emphasized);
+  --fc-classic-foreground: var(--color-text-primary);
+  --fc-classic-faint-foreground: var(--color-text-disabled);
+  --fc-classic-muted-foreground: var(--color-text-secondary);
+  --fc-classic-border: var(--color-border);
+  --fc-classic-strong-border: var(--color-border-emphasized);
+}
+
+.tk-weekend { background: var(--color-overlay-hover); }
+
+/* 업무 막대 */
+.tk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  width: 100%;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 var(--spacing-1-5, 6px);
+  border-radius: var(--radius-inner);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tk-bar__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk-bar__due { flex: none; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+.tk-bar[data-tone='soon'] .tk-bar__due { color: var(--color-text-warning); font-weight: var(--font-weight-semibold); }
+.tk-bar[data-tone='overdue'] .tk-bar__due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
+
+/* 할 일 줄 */
+.tk-task { display: flex; align-items: center; gap: var(--spacing-1); min-width: 0; font-size: var(--font-size-xs); cursor: pointer; }
+.tk-task__dot { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); }
+.tk-task__check { flex: none; display: inline-flex; }
+.tk-task__time { flex: none; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.tk-task[data-slipped] .tk-task__time,
+.tk-task[data-slipped] > span:last-of-type { color: var(--color-text-error); }
+.tk-task__warn {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--radius-inner);
+  background: var(--color-warning-muted);
+  color: var(--color-on-warning-muted);
+  font-size: var(--font-size-2xs);
+}
+
+/* 리스트 색 */
+.tk-bar[data-hue='blue'] { background: var(--color-background-blue); box-shadow: inset 3px 0 0 var(--color-border-blue); }
+.tk-bar[data-hue='green'] { background: var(--color-background-green); box-shadow: inset 3px 0 0 var(--color-border-green); }
+.tk-bar[data-hue='purple'] { background: var(--color-background-purple); box-shadow: inset 3px 0 0 var(--color-border-purple); }
+.tk-bar[data-hue='orange'] { background: var(--color-background-orange); box-shadow: inset 3px 0 0 var(--color-border-orange); }
+.tk-bar[data-hue='teal'] { background: var(--color-background-teal); box-shadow: inset 3px 0 0 var(--color-border-teal); }
+.tk-bar[data-hue='pink'] { background: var(--color-background-pink); box-shadow: inset 3px 0 0 var(--color-border-pink); }
+.tk-bar[data-hue='cyan'] { background: var(--color-background-cyan); box-shadow: inset 3px 0 0 var(--color-border-cyan); }
+.tk-bar[data-hue='yellow'] { background: var(--color-background-yellow); box-shadow: inset 3px 0 0 var(--color-border-yellow); }
+.tk-bar[data-hue='red'] { background: var(--color-background-red); box-shadow: inset 3px 0 0 var(--color-border-red); }
+.tk-bar[data-hue='gray'] { background: var(--color-background-gray); box-shadow: inset 3px 0 0 var(--color-border-gray); }
+.tk-task__dot[data-hue='blue'] { background: var(--color-icon-blue); }
+.tk-task__dot[data-hue='green'] { background: var(--color-icon-green); }
+.tk-task__dot[data-hue='purple'] { background: var(--color-icon-purple); }
+.tk-task__dot[data-hue='orange'] { background: var(--color-icon-orange); }
+.tk-task__dot[data-hue='teal'] { background: var(--color-icon-teal); }
+.tk-task__dot[data-hue='pink'] { background: var(--color-icon-pink); }
+.tk-task__dot[data-hue='cyan'] { background: var(--color-icon-cyan); }
+.tk-task__dot[data-hue='yellow'] { background: var(--color-icon-yellow); }
+.tk-task__dot[data-hue='red'] { background: var(--color-icon-red); }
+.tk-task__dot[data-hue='gray'] { background: var(--color-icon-gray); }

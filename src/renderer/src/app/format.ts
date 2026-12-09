@@ -1,0 +1,92 @@
+import type { ISODateString } from '@astryxdesign/core/Calendar'
+import type { ISOTimeString } from '@astryxdesign/core/TimeInput'
+import { addDays, format, parseISO } from 'date-fns'
+import { ko } from 'date-fns/locale'
+import type { Data, DomainErrorCode, Group, ISODate, Remaining, Scope } from '../../../shared/domain'
+
+/** 도메인의 날짜·시각 문자열을 Astryx 입력 컴포넌트의 타입으로 넘긴다. 형식은 도메인이 보장한다. */
+export const asDate = (iso: string | null | undefined) => (iso ?? undefined) as ISODateString | undefined
+export const asTime = (hhmm: string | null | undefined) => (hhmm ?? undefined) as ISOTimeString | undefined
+
+/** 12월 10일 (목) */
+export const dayLabel = (iso: ISODate) => format(parseISO(iso), 'M월 d일 (EEE)', { locale: ko })
+/** 12/10 */
+export const shortDate = (iso: ISODate) => format(parseISO(iso), 'M/d')
+
+export function relativeDay(iso: ISODate, today: ISODate): string {
+  if (iso === today) return '오늘'
+  if (iso === format(addDays(parseISO(today), 1), 'yyyy-MM-dd')) return '내일'
+  return dayLabel(iso)
+}
+
+/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만) */
+export function remainingText(r: Remaining): string {
+  return r.days > 0 ? `${r.label} · 영업일 ${r.businessDays}` : r.label
+}
+
+export function groupTitle(group: Group, today: ISODate): string {
+  switch (group.kind) {
+    case 'slipped':
+      return '밀린 할 일'
+    case 'scheduled':
+      return '오늘'
+    case 'date':
+      return group.date === today ? `${dayLabel(group.date!)} · 오늘` : dayLabel(group.date!)
+    case 'done':
+      return '완료'
+    case 'overdue':
+      return '마감 초과'
+    case 'soon':
+      return 'D-3 이내'
+    case 'later':
+      return '그 뒤'
+    case 'open':
+      return '진행 중'
+    case 'completedOn':
+      return `${dayLabel(group.date!)} 완료`
+  }
+}
+
+export function scopeTitle(scope: Scope, data: Data): string {
+  switch (scope.kind) {
+    case 'today':
+      return '오늘'
+    case 'next7':
+      return '다음 7일'
+    case 'deadlines':
+      return '마감 임박'
+    case 'inbox':
+      return '기본함'
+    case 'unclassified':
+      return '미분류'
+    case 'completed':
+      return '완료 목록'
+    case 'area':
+      return data.areas.find((a) => a.id === scope.areaId)?.name ?? '리스트'
+    case 'project':
+      return data.projects.find((p) => p.id === scope.projectId)?.name ?? '업무'
+  }
+}
+
+export function errorMessage(code: DomainErrorCode): string {
+  switch (code) {
+    case 'name-required':
+      return '이름을 입력해 주세요.'
+    case 'due-required':
+      return '업무에는 마감이 필요합니다.'
+    case 'start-after-due':
+      return '시작일이 마감보다 늦을 수 없습니다.'
+    case 'not-found':
+      return '대상을 찾을 수 없습니다.'
+    case 'not-allowed':
+      return '여기서는 추가할 수 없습니다.'
+  }
+}
+
+/** 리스트별 색. 리스트 순서대로 돌려 쓴다. 미분류·기본함은 회색. */
+const HUES = ['blue', 'green', 'purple', 'orange', 'teal', 'pink', 'cyan', 'yellow', 'red'] as const
+export type Hue = (typeof HUES)[number] | 'gray'
+export function hueOf(data: Data, areaId: string | null): Hue {
+  const i = data.areas.findIndex((a) => a.id === areaId)
+  return i < 0 ? 'gray' : HUES[i % HUES.length]
+}
