@@ -1,6 +1,7 @@
 /* FullCalendar classic 팔레트 → Astryx 토큰 (docs/spec-v1.md 7.1).
-   FullCalendar 자체 팔레트 대신 쓰고, 다크 모드는 Astryx 토큰을 따라간다. */
-:root {
+   FullCalendar 자체 팔레트 대신 쓰고, 다크 모드는 Astryx 토큰을 따라간다.
+   :root가 아니라 캘린더 화면 안에서만 정의한다. */
+.tk-calendar {
   --fc-classic-button: var(--color-background-card);
   --fc-classic-button-border: var(--color-border-control);
   --fc-classic-button-strong: var(--color-background-muted);
@@ -17,8 +18,8 @@
   --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
   --fc-classic-today: var(--color-accent-muted);
   --fc-classic-now: var(--color-error);
-  --fc-classic-small-dot-width: 8px;
-  --fc-classic-large-dot-width: 10px;
+  --fc-classic-small-dot-width: var(--spacing-2);
+  --fc-classic-large-dot-width: var(--spacing-2);
   --fc-classic-background: var(--color-background-surface);
   --fc-classic-faint: var(--color-overlay-hover);
   --fc-classic-muted: var(--color-background-muted);
@@ -32,15 +33,15 @@
 
 .tk-weekend { background: var(--color-overlay-hover); }
 
-/* 업무 막대 */
+/* 업무 막대: FullCalendar가 잡은 여러 날 칸을 가득 채운다 */
 .tk-bar {
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
   width: 100%;
   box-sizing: border-box;
-  height: 20px;
-  padding: 0 var(--spacing-1-5, 6px);
+  height: var(--spacing-5);
+  padding: 0 var(--spacing-1-5);
   border-radius: var(--radius-inner);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -55,22 +56,10 @@
 .tk-bar[data-tone='overdue'] .tk-bar__due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
 
 /* 할 일 줄 */
-.tk-task { display: flex; align-items: center; gap: var(--spacing-1); min-width: 0; font-size: var(--font-size-xs); cursor: pointer; }
-.tk-task__dot { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); }
-.tk-task__check { flex: none; display: inline-flex; }
-.tk-task__time { flex: none; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.tk-task[data-slipped] .tk-task__time,
-.tk-task[data-slipped] > span:last-of-type { color: var(--color-text-error); }
-.tk-task__warn {
-  flex: none;
-  padding: 0 4px;
-  border-radius: var(--radius-inner);
-  background: var(--color-warning-muted);
-  color: var(--color-on-warning-muted);
-  font-size: var(--font-size-2xs);
-}
+.tk-dot { flex: none; width: var(--spacing-1-5); height: var(--spacing-1-5); border-radius: var(--radius-full); }
+.tk-check { flex: none; display: inline-flex; }
 
-/* 리스트 색 */
+/* 리스트 색 (막대의 왼쪽 띠 3px는 대응 토큰이 없다) */
 .tk-bar[data-hue='blue'] { background: var(--color-background-blue); box-shadow: inset 3px 0 0 var(--color-border-blue); }
 .tk-bar[data-hue='green'] { background: var(--color-background-green); box-shadow: inset 3px 0 0 var(--color-border-green); }
 .tk-bar[data-hue='purple'] { background: var(--color-background-purple); box-shadow: inset 3px 0 0 var(--color-border-purple); }
@@ -81,13 +70,13 @@
 .tk-bar[data-hue='yellow'] { background: var(--color-background-yellow); box-shadow: inset 3px 0 0 var(--color-border-yellow); }
 .tk-bar[data-hue='red'] { background: var(--color-background-red); box-shadow: inset 3px 0 0 var(--color-border-red); }
 .tk-bar[data-hue='gray'] { background: var(--color-background-gray); box-shadow: inset 3px 0 0 var(--color-border-gray); }
-.tk-task__dot[data-hue='blue'] { background: var(--color-icon-blue); }
-.tk-task__dot[data-hue='green'] { background: var(--color-icon-green); }
-.tk-task__dot[data-hue='purple'] { background: var(--color-icon-purple); }
-.tk-task__dot[data-hue='orange'] { background: var(--color-icon-orange); }
-.tk-task__dot[data-hue='teal'] { background: var(--color-icon-teal); }
-.tk-task__dot[data-hue='pink'] { background: var(--color-icon-pink); }
-.tk-task__dot[data-hue='cyan'] { background: var(--color-icon-cyan); }
-.tk-task__dot[data-hue='yellow'] { background: var(--color-icon-yellow); }
-.tk-task__dot[data-hue='red'] { background: var(--color-icon-red); }
-.tk-task__dot[data-hue='gray'] { background: var(--color-icon-gray); }
+.tk-dot[data-hue='blue'] { background: var(--color-icon-blue); }
+.tk-dot[data-hue='green'] { background: var(--color-icon-green); }
+.tk-dot[data-hue='purple'] { background: var(--color-icon-purple); }
+.tk-dot[data-hue='orange'] { background: var(--color-icon-orange); }
+.tk-dot[data-hue='teal'] { background: var(--color-icon-teal); }
+.tk-dot[data-hue='pink'] { background: var(--color-icon-pink); }
+.tk-dot[data-hue='cyan'] { background: var(--color-icon-cyan); }
+.tk-dot[data-hue='yellow'] { background: var(--color-icon-yellow); }
+.tk-dot[data-hue='red'] { background: var(--color-icon-red); }
+.tk-dot[data-hue='gray'] { background: var(--color-icon-gray); }

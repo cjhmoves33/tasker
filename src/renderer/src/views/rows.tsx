@@ -1,42 +1,28 @@
-import { Badge } from '@astryxdesign/core/Badge'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { HStack } from '@astryxdesign/core/HStack'
 import { ListItem } from '@astryxdesign/core/List'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
-import type { ISODate, ProjectRow, Remaining, TaskRow } from '../../../shared/domain'
-import { relativeDay, remainingText, shortDate } from '../app/format'
-
-/** 남은 기간 표시. 마감 초과는 빨강 점, D-3 이내는 노랑 점. */
-export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'sm' | 'xsm' }) {
-  return (
-    <HStack gap={1} align="center">
-      {remaining.state === 'overdue' && <StatusDot variant="error" label="마감 초과" />}
-      {remaining.state === 'soon' && <StatusDot variant="warning" label="마감 임박" />}
-      <Text size={size} weight={remaining.state === 'normal' ? 'normal' : 'semibold'} hasTabularNumbers textWrap="nowrap">
-        {remainingText(remaining)}
-      </Text>
-    </HStack>
-  )
-}
+import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
+import { relativeDay, shortDate } from '../app/format'
+import { RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
   row: TaskRow
   today: ISODate
   /** 날짜별로 묶인 범위에서는 날짜를 다시 쓰지 않는다 */
   showDate: boolean
-  /** 업무 범위 안에서는 업무 이름과 D-n을 다시 쓰지 않는다 */
-  showProject: boolean
+  /** 업무 범위 안에서는 업무 이름을 다시 쓰지 않는다 */
+  showProjectName: boolean
   isSelected: boolean
   onSelect: () => void
   onToggle: () => void
 }
 
-export function TaskRowItem({ row, today, showDate, showProject, isSelected, onSelect, onToggle }: TaskRowProps) {
+export function TaskRowItem({ row, today, showDate, showProjectName, isSelected, onSelect, onToggle }: TaskRowProps) {
   const meta = [
     showDate && row.scheduled ? relativeDay(row.scheduled, today) : null,
     row.time,
-    showProject ? row.project?.name : null,
+    showProjectName ? row.project?.name : null,
   ].filter(Boolean)
   return (
     <ListItem
@@ -51,27 +37,29 @@ export function TaskRowItem({ row, today, showDate, showProject, isSelected, onS
       }
       description={meta.length ? meta.join(' · ') : undefined}
       endContent={
-        <HStack gap={1} align="center">
-          {row.slipped && row.scheduled && <Badge variant="error" label={`밀림 · ${shortDate(row.scheduled)}`} />}
-          {row.afterDue && <Badge variant="warning" label="마감 뒤" />}
-          {showProject && row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="xsm" />}
+        <HStack gap={3} align="center">
+          {row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
+          {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
+          {/* 명세 2장: D-n은 업무에 속한 할 일 줄에도 붙는다 */}
+          {row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="xsm" />}
         </HStack>
       }
     />
   )
 }
 
-type ProjectRowProps = { row: ProjectRow; isSelected: boolean; onSelect: () => void }
+type ProjectRowProps = { row: ProjectRow; isSelected: boolean; onSelect: () => void; onToggle: () => void }
 
-export function ProjectRowItem({ row, isSelected, onSelect }: ProjectRowProps) {
+export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectRowProps) {
   const period = `${row.start ? `${shortDate(row.start)} ~ ` : ''}${shortDate(row.due)} 마감`
   return (
     <ListItem
       itemKey={row.id}
       isSelected={isSelected}
       onClick={onSelect}
+      startContent={<CheckboxInput size="sm" isLabelHidden label={`${row.title} 업무 완료`} value={row.done} onChange={onToggle} />}
       label={
-        <Text weight="medium" hasStrikethrough={row.done} maxLines={1}>
+        <Text weight="medium" hasStrikethrough={row.done} color={row.done ? 'disabled' : 'primary'} maxLines={1}>
           {row.title}
         </Text>
       }

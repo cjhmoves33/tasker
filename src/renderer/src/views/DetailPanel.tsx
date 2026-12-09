@@ -1,5 +1,4 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
-import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { DateInput } from '@astryxdesign/core/DateInput'
@@ -16,10 +15,13 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useState } from 'react'
-import { type Data, type Detail, type DetailRef, type ISODate, detail } from '../../../shared/domain'
+import { type Command, type Data, type Detail, type DetailRef, type ISODate, detail } from '../../../shared/domain'
 import { asDate, asTime, errorMessage, shortDate } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { RemainingLabel } from './rows'
+import { ErrorText, RemainingLabel, StatusText, useProjectCompletion } from './common'
+
+type ProjectPatch = Extract<Command, { type: 'project.update' }>['patch']
+type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
 
 type Props = {
   data: Data
@@ -38,7 +40,7 @@ export function DetailPanel({ data, today, selected, dispatch, onClose }: Props)
   return d.kind === 'project' ? (
     <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onClose={onClose} />
   ) : (
-    <TaskDetail key={d.task.id} d={d} data={data} dispatch={dispatch} onClose={onClose} />
+    <TaskDetail key={d.task.id} d={d} dispatch={dispatch} onClose={onClose} />
   )
 }
 
@@ -68,7 +70,15 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
         <Text type="label" color="secondary">
           메모
         </Text>
-        <SegmentedControl label="메모 보기 방식" size="sm" value={mode} onChange={(m) => (save(), setMode(m))}>
+        <SegmentedControl
+          label="메모 보기 방식"
+          size="sm"
+          value={mode}
+          onChange={(m) => {
+            save()
+            setMode(m)
+          }}
+        >
           <SegmentedControlItem value="edit" label="편집" />
           <SegmentedControlItem value="view" label="보기" />
         </SegmentedControl>
@@ -86,26 +96,17 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
   )
 }
 
-function ErrorText({ text }: { text: string | null }) {
-  return text ? (
-    <Text size="sm" color="accent">
-      {text}
-    </Text>
-  ) : null
-}
-
 function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch; onClose: () => void }) {
   const { project, row } = d
-  const update = (patch: Parameters<typeof patchProject>[2]) => patchProject(dispatch, project.id, patch)
+  const update = (patch: ProjectPatch) => {
+    const code = dispatch({ type: 'project.update', id: project.id, patch })
+    return code ? errorMessage(code) : null
+  }
   const name = useDraft(project.name, (v) => update({ name: v }))
   const [dateError, setDateError] = useState<string | null>(null)
-  const [confirm, setConfirm] = useState<'complete' | 'delete' | null>(null)
-  const openTasks = row.progress.total - row.progress.done
-
-  const complete = () => {
-    if (openTasks > 0) setConfirm('complete')
-    else dispatch({ type: 'project.complete', id: project.id })
-  }
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const completion = useProjectCompletion(dispatch)
+  const toggleDone = () => completion.toggle({ id: project.id, done: row.done, openTasks: row.progress.total - row.progress.done })
 
   return (
     <VStack gap={5}>
@@ -118,7 +119,7 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
       </VStack>
 
       {project.completedAt ? (
-        <Badge variant="success" label={`${shortDate(project.completedAt.slice(0, 10))} 완료`} />
+        <StatusText tone="success">{`${shortDate(project.completedAt.slice(0, 10))} 완료`}</StatusText>
       ) : (
         <VStack gap={2}>
           <RemainingLabel remaining={row.remaining} />
@@ -140,19 +141,12 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
           options={[{ value: NO_AREA, label: '미분류' }, ...data.areas.map((a) => ({ value: a.id, label: a.name }))]}
           onChange={(v) => update({ areaId: v === NO_AREA || v === null ? null : v })}
         />
-        <VStack gap={3}>
-          <DateInput
-            label="시작일"
-            value={asDate(project.start)}
-            onChange={(v) => setDateError(update({ start: v ?? null }))}
-            placeholder="없음"
-          />
-          <DateInput
-            label="마감"
-            value={asDate(project.due)}
-            onChange={(v) => setDateError(v ? update({ due: v }) : errorMessage('due-required'))}
-          />
-        </VStack>
+        <DateInput label="시작일" value={asDate(project.start)} placeholder="없음" onChange={(v) => setDateError(update({ start: v ?? null }))} />
+        <DateInput
+          label="마감"
+          value={asDate(project.due)}
+          onChange={(v) => setDateError(v ? update({ due: v }) : errorMessage('due-required'))}
+        />
         <ErrorText text={dateError} />
       </VStack>
 
@@ -161,37 +155,21 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
       <Divider />
 
       <HStack gap={2} justify="between">
-        {project.completedAt ? (
-          <Button label="완료 되돌리기" onClick={() => dispatch({ type: 'project.reopen', id: project.id })} />
-        ) : (
-          <Button label="업무 완료" variant="primary" onClick={complete} />
-        )}
-        <Button label="삭제" variant="destructive" onClick={() => setConfirm('delete')} />
+        <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={toggleDone} />
+        <Button label="삭제" variant="destructive" onClick={() => setConfirmDelete(true)} />
       </HStack>
 
+      {completion.dialog}
       <AlertDialog
-        isOpen={confirm === 'complete'}
-        onOpenChange={(o) => !o && setConfirm(null)}
-        title="남은 할 일도 완료할까요?"
-        description={`이 업무에 끝나지 않은 할 일이 ${openTasks}개 있습니다. 업무를 완료하면 남은 할 일도 함께 완료됩니다.`}
-        actionLabel={`할 일 ${openTasks}개와 함께 완료`}
-        actionVariant="primary"
-        cancelLabel="취소"
-        onAction={() => {
-          dispatch({ type: 'project.complete', id: project.id })
-          setConfirm(null)
-        }}
-      />
-      <AlertDialog
-        isOpen={confirm === 'delete'}
-        onOpenChange={(o) => !o && setConfirm(null)}
+        isOpen={confirmDelete}
+        onOpenChange={setConfirmDelete}
         title={`'${project.name}' 업무를 삭제할까요?`}
         description={`이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. 되돌릴 수 없습니다.`}
         actionLabel="삭제"
         cancelLabel="취소"
         onAction={() => {
           dispatch({ type: 'project.delete', id: project.id })
-          setConfirm(null)
+          setConfirmDelete(false)
           onClose()
         }}
       />
@@ -199,20 +177,14 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
   )
 }
 
-function patchProject(dispatch: Dispatch, id: string, patch: { name?: string; areaId?: string | null; start?: string | null; due?: string; memo?: string }) {
-  const code = dispatch({ type: 'project.update', id, patch })
-  return code ? errorMessage(code) : null
-}
-
-function TaskDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { kind: 'task' }>; data: Data; dispatch: Dispatch; onClose: () => void }) {
-  const { task, row } = d
-  const update = (patch: { title?: string; projectId?: string | null; scheduled?: string | null; time?: string | null; memo?: string }) => {
+function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch; onClose: () => void }) {
+  const { task, row, projectOptions } = d
+  const update = (patch: TaskPatch) => {
     const code = dispatch({ type: 'task.update', id: task.id, patch })
     return code ? errorMessage(code) : null
   }
   const title = useDraft(task.title, (v) => update({ title: v }))
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const openProjects = data.projects.filter((p) => !p.completedAt || p.id === task.projectId)
 
   return (
     <VStack gap={5}>
@@ -230,10 +202,10 @@ function TaskDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { kind:
       </VStack>
 
       {(row.slipped || row.afterDue || row.project) && (
-        <HStack gap={2} align="center">
+        <HStack gap={3} align="center">
           {row.project && <RemainingLabel remaining={row.project.remaining} />}
-          {row.slipped && <Badge variant="error" label="밀린 할 일" />}
-          {row.afterDue && <Badge variant="warning" label="업무 마감 뒤에 예정됨" />}
+          {row.slipped && <StatusText tone="error">밀린 할 일</StatusText>}
+          {row.afterDue && <StatusText tone="warning">업무 마감 뒤에 예정됨</StatusText>}
         </HStack>
       )}
 
@@ -244,21 +216,19 @@ function TaskDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { kind:
           hasSearch
           options={[
             { value: INBOX, label: '기본함 (업무 없음)' },
-            ...openProjects.map((p) => ({ value: p.id, label: p.name, description: `${shortDate(p.due)} 마감` })),
+            ...projectOptions.map((p) => ({ value: p.id, label: p.name, description: `${shortDate(p.due)} 마감` })),
           ]}
           onChange={(v) => update({ projectId: v === INBOX || v === null ? null : v })}
         />
-        <VStack gap={3}>
-          <DateInput label="예정일" value={asDate(task.scheduled)} placeholder="없음" onChange={(v) => update({ scheduled: v ?? null })} />
-          <TimeInput
-            label="시각"
-            value={asTime(task.time)}
-            hasClear
-            isDisabled={!task.scheduled}
-            hourFormat="24h"
-            onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
-          />
-        </VStack>
+        <DateInput label="예정일" value={asDate(task.scheduled)} placeholder="없음" onChange={(v) => update({ scheduled: v ?? null })} />
+        <TimeInput
+          label="시각"
+          value={asTime(task.time)}
+          hasClear
+          isDisabled={!task.scheduled}
+          hourFormat="24h"
+          onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
+        />
       </VStack>
 
       <Divider />

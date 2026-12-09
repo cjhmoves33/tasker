@@ -1,5 +1,32 @@
+// 도메인 모듈의 공개 인터페이스 (docs/design/modules.md 1장)
 export * from './types'
 export { apply, DomainError, type Command, type DomainErrorCode } from './apply'
-export * from './queries'
-export * from './scopes'
-export { remaining } from './remaining'
+export { toISODate } from './dates'
+export { SOON_DAYS } from './remaining'
+export {
+  scopeView,
+  type Group,
+  type GroupKind,
+  type ProjectRow,
+  type QuickAddSpec,
+  type Row,
+  type Scope,
+  type ScopeView,
+  type TaskRow,
+} from './scopes'
+export {
+  calendar,
+  detail,
+  search,
+  sidebar,
+  FILTER_INBOX,
+  FILTER_UNCLASSIFIED,
+  type CalendarFilterKey,
+  type CalendarProject,
+  type CalendarTask,
+  type CalendarView,
+  type Detail,
+  type DetailRef,
+  type ProjectNav,
+  type Sidebar,
+} from './queries'

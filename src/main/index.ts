@@ -5,8 +5,11 @@ import type { Data } from '../shared/domain'
 import { IPC } from '../shared/ipc'
 import { createPersistence } from './persistence'
 
-// 데이터 위치: 기본은 ~/Library/Application Support/Tasker. TASKER_DATA_DIR로 바꿀 수 있다(개발·캡처용).
-const dataDir = process.env.TASKER_DATA_DIR ?? app.getPath('userData')
+// 개발·캡처용 환경 변수(TASKER_*)는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
+const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
+
+// 데이터 위치: ~/Library/Application Support/Tasker. 개발 중에는 TASKER_DATA_DIR로 바꿀 수 있다.
+const dataDir = devEnv('TASKER_DATA_DIR') ?? app.getPath('userData')
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() })
 
 ipcMain.handle(IPC.load, () => persistence.load())
@@ -17,8 +20,8 @@ ipcMain.on(IPC.saveSync, (e, data: Data) => {
 })
 
 // 캡처용: TASKER_SHOT=/abs.png 이면 화면을 한 번 찍고 종료한다. TASKER_STATE는 첫 화면 상태(JSON).
-const shotPath = process.env.TASKER_SHOT
-const initialState = process.env.TASKER_STATE
+const shotPath = devEnv('TASKER_SHOT')
+const initialState = devEnv('TASKER_STATE')
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -39,7 +42,7 @@ function createWindow(): void {
   if (shotPath) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
-        const script = process.env.TASKER_SCRIPT
+        const script = devEnv('TASKER_SCRIPT')
         if (script) {
           await win.webContents.executeJavaScript(script)
           await new Promise((r) => setTimeout(r, 800))

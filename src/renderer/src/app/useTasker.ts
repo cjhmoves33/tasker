@@ -1,10 +1,10 @@
 import { format } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type Command, type Ctx, type Data, DomainError, type DomainErrorCode, type ISODate, apply } from '../../../shared/domain'
+import { type Command, type Ctx, type Data, DomainError, type DomainErrorCode, type ISODate, apply, toISODate } from '../../../shared/domain'
 
 const SAVE_DELAY_MS = 300
 
-export const todayISO = (): ISODate => format(new Date(), 'yyyy-MM-dd')
+export const todayISO = (): ISODate => toISODate(new Date())
 
 function makeCtx(): Ctx {
   return {

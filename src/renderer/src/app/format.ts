@@ -2,7 +2,7 @@ import type { ISODateString } from '@astryxdesign/core/Calendar'
 import type { ISOTimeString } from '@astryxdesign/core/TimeInput'
 import { addDays, format, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import type { Data, DomainErrorCode, Group, ISODate, Remaining, Scope } from '../../../shared/domain'
+import { type Data, type DomainErrorCode, type Group, type ISODate, type Remaining, SOON_DAYS, type Scope, toISODate } from '../../../shared/domain'
 
 /** 도메인의 날짜·시각 문자열을 Astryx 입력 컴포넌트의 타입으로 넘긴다. 형식은 도메인이 보장한다. */
 export const asDate = (iso: string | null | undefined) => (iso ?? undefined) as ISODateString | undefined
@@ -15,7 +15,7 @@ export const shortDate = (iso: ISODate) => format(parseISO(iso), 'M/d')
 
 export function relativeDay(iso: ISODate, today: ISODate): string {
   if (iso === today) return '오늘'
-  if (iso === format(addDays(parseISO(today), 1), 'yyyy-MM-dd')) return '내일'
+  if (iso === toISODate(addDays(parseISO(today), 1))) return '내일'
   return dayLabel(iso)
 }
 
@@ -37,7 +37,7 @@ export function groupTitle(group: Group, today: ISODate): string {
     case 'overdue':
       return '마감 초과'
     case 'soon':
-      return 'D-3 이내'
+      return `D-${SOON_DAYS} 이내`
     case 'later':
       return '그 뒤'
     case 'open':

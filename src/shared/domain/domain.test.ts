@@ -461,6 +461,22 @@ describe('상세', () => {
     })
   })
 
+  it('할 일 상세는 옮길 수 있는 업무로 진행 중 업무와 현재 소속 업무를 준다', () => {
+    const d = run([
+      { type: 'project.create', name: '진행 중 업무', areaId: null, start: null, due: '2026-12-20' },
+      { type: 'project.create', name: '끝난 업무', areaId: null, start: null, due: '2026-12-05' },
+      { type: 'project.create', name: '또 끝난 업무', areaId: null, start: null, due: '2026-12-06' },
+      { type: 'task.create', title: '끝난 업무의 일', projectId: 'id2', scheduled: null, time: null },
+    ])
+    const data = [
+      { type: 'project.complete', id: 'id2' },
+      { type: 'project.complete', id: 'id3' },
+    ].reduce((acc, cmd) => apply(acc, cmd as Command, ctx()), d)
+
+    const result = detail(data, { kind: 'task', id: 'id4' }, TODAY)
+    expect(result?.kind === 'task' && result.projectOptions.map((p) => p.name)).toEqual(['진행 중 업무', '끝난 업무'])
+  })
+
   it('없는 항목이면 null을 준다', () => {
     expect(detail(data, { kind: 'task', id: 'nope' }, TODAY)).toBeNull()
   })

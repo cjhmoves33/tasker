@@ -1,5 +1,16 @@
 import { remaining } from './remaining'
-import { type GroupKind, type ProjectRow, type Scope, type TaskRow, progressOf, projectRow, scopeView, taskRow } from './scopes'
+import {
+  type GroupKind,
+  type ProjectRow,
+  type Scope,
+  type TaskRow,
+  byDue,
+  isOpenProject,
+  progressOf,
+  projectRow,
+  scopeView,
+  taskRow,
+} from './scopes'
 import type { Data, ISODate, Progress, Project, Remaining, Task } from './types'
 
 // ─── 사이드바 ────────────────────────────────────────────────
@@ -12,8 +23,6 @@ export type Sidebar = {
   unclassified: ProjectNav[]
 }
 
-const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)
-
 /** 범위 보기에서 지정한 그룹들의 줄 수. 사이드바 숫자와 목록이 늘 같게 하려고 범위 보기를 그대로 쓴다. */
 function countOf(data: Data, scope: Scope, today: ISODate, kinds: GroupKind[]): number {
   return scopeView(data, scope, today)
@@ -24,7 +33,7 @@ function countOf(data: Data, scope: Scope, today: ISODate, kinds: GroupKind[]): 
 export function sidebar(data: Data, today: ISODate): Sidebar {
   const navOf = (areaId: string | null): ProjectNav[] =>
     data.projects
-      .filter((p) => p.areaId === areaId && p.completedAt === null)
+      .filter((p) => p.areaId === areaId && isOpenProject(p))
       .sort(byDue)
       .map((p) => ({ id: p.id, name: p.name, remaining: remaining(p.due, today), progress: progressOf(data, p.id) }))
   return {
@@ -41,8 +50,10 @@ export function sidebar(data: Data, today: ISODate): Sidebar {
 
 // ─── 캘린더 ──────────────────────────────────────────────────
 
-/** 걸러 보기 단위: 리스트 id, 'unclassified'(미분류 업무), 'inbox'(기본함 할 일) */
+/** 걸러 보기 단위: 리스트 id, 미분류 업무, 기본함 할 일 */
 export type CalendarFilterKey = string
+export const FILTER_UNCLASSIFIED: CalendarFilterKey = 'unclassified'
+export const FILTER_INBOX: CalendarFilterKey = 'inbox'
 
 export type CalendarProject = {
   id: string
@@ -68,23 +79,24 @@ export type CalendarTask = {
 export type CalendarView = { projects: CalendarProject[]; tasks: CalendarTask[] }
 
 export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, today: ISODate): CalendarView {
-  const keyOfProject = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? 'unclassified') : 'inbox')
+  /** 업무는 소속 리스트(없으면 미분류), 업무 없는 할 일은 기본함 */
+  const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? FILTER_UNCLASSIFIED) : FILTER_INBOX)
   const visible = (key: CalendarFilterKey) => !filter.hidden.includes(key)
 
   const projects = data.projects
-    .filter((p) => p.completedAt === null && visible(keyOfProject(p)))
+    .filter((p) => isOpenProject(p) && visible(filterKeyOf(p)))
     .map((p) => ({
       id: p.id,
       name: p.name,
       start: p.start ?? p.due,
       due: p.due,
       remaining: remaining(p.due, today),
-      filterKey: keyOfProject(p),
+      filterKey: filterKeyOf(p),
     }))
 
   const tasks = data.tasks
     .filter((t): t is Task & { scheduled: ISODate } => t.scheduled !== null)
-    .map((t) => ({ t, key: keyOfProject(data.projects.find((p) => p.id === t.projectId)) }))
+    .map((t) => ({ t, key: filterKeyOf(data.projects.find((p) => p.id === t.projectId)) }))
     .filter(({ key }) => visible(key))
     .map(({ t, key }) => {
       const row = taskRow(data, t, today)
@@ -123,7 +135,13 @@ export function search(data: Data, query: string, today: ISODate): (ProjectRow |
 export type DetailRef = { kind: 'project' | 'task'; id: string }
 export type Detail =
   | { kind: 'project'; project: Project; row: ProjectRow }
-  | { kind: 'task'; task: Task; row: TaskRow }
+  | {
+      kind: 'task'
+      task: Task
+      row: TaskRow
+      /** 이 할 일을 옮길 수 있는 업무: 진행 중 업무와 지금 소속된 업무 */
+      projectOptions: { id: string; name: string; due: ISODate }[]
+    }
 
 export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | null {
   if (ref.kind === 'project') {
@@ -131,5 +149,9 @@ export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | nul
     return project ? { kind: 'project', project, row: projectRow(data, project, today) } : null
   }
   const task = data.tasks.find((t) => t.id === ref.id)
-  return task ? { kind: 'task', task, row: taskRow(data, task, today) } : null
+  if (!task) return null
+  const projectOptions = data.projects
+    .filter((p) => isOpenProject(p) || p.id === task.projectId)
+    .map((p) => ({ id: p.id, name: p.name, due: p.due }))
+  return { kind: 'task', task, row: taskRow(data, task, today), projectOptions }
 }

@@ -17,12 +17,12 @@ import {
   type ISODate,
   type QuickAddSpec,
   type Scope,
-  progressOf,
-  remaining as remainingOf,
+  detail,
   scopeView,
 } from '../../../shared/domain'
 import { asDate, errorMessage, groupTitle, remainingText, scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
+import { ErrorText, useProjectCompletion } from './common'
 import { ProjectRowItem, TaskRowItem } from './rows'
 
 type Props = {
@@ -40,6 +40,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
   const view = scopeView(data, scope, today)
   const isSel = (ref: DetailRef) => selected?.kind === ref.kind && selected.id === ref.id
   const dateGrouped = scope.kind === 'next7'
+  const completion = useProjectCompletion(dispatch)
 
   return (
     <Layout
@@ -69,7 +70,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                         row={row}
                         today={today}
                         showDate={!dateGrouped && g.kind !== 'scheduled'}
-                        showProject={scope.kind !== 'project'}
+                        showProjectName={scope.kind !== 'project'}
                         isSelected={isSel({ kind: 'task', id: row.id })}
                         onSelect={() => onSelect({ kind: 'task', id: row.id })}
                         onToggle={() => dispatch({ type: 'task.toggle', id: row.id })}
@@ -80,6 +81,9 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                         row={row}
                         isSelected={isSel({ kind: 'project', id: row.id })}
                         onSelect={() => onScope({ kind: 'project', projectId: row.id })}
+                        onToggle={() =>
+                          completion.toggle({ id: row.id, done: row.done, openTasks: row.progress.total - row.progress.done })
+                        }
                       />
                     ),
                   )}
@@ -87,6 +91,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
               </VStack>
             ))}
           </VStack>
+          {completion.dialog}
         </LayoutContent>
       }
     />
@@ -146,15 +151,15 @@ function ScopeHeader({ data, today, scope, dispatch, onScope }: { data: Data; to
   }
 
   if (scope.kind === 'project') {
-    const project = data.projects.find((p) => p.id === scope.projectId)
-    if (!project) return <Heading level={3}>{title}</Heading>
-    const p = progressOf(data, project.id)
-    const area = data.areas.find((a) => a.id === project.areaId)
+    const d = detail(data, { kind: 'project', id: scope.projectId }, today)
+    if (d?.kind !== 'project') return <Heading level={3}>{title}</Heading>
+    const { row } = d
     return (
       <VStack gap={1}>
         <Heading level={3}>{title}</Heading>
         <Text size="sm" color="secondary">
-          {area?.name ?? '미분류'} · {project.completedAt ? '완료됨' : remainingText(remainingOf(project.due, today))} · 진행 {p.done}/{p.total}
+          {row.area?.name ?? '미분류'} · {row.done ? '완료됨' : remainingText(row.remaining)} · 진행 {row.progress.done}/
+          {row.progress.total}
         </Text>
       </VStack>
     )
@@ -196,11 +201,7 @@ function QuickAdd({ scope, spec, dispatch, inputRef }: { scope: Scope; spec: Qui
         {spec.needsDue && <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />}
         <Button label="추가" variant="secondary" onClick={submit} />
       </HStack>
-      {error && (
-        <Text size="sm" color="accent">
-          {error}
-        </Text>
-      )}
+      <ErrorText text={error} />
     </VStack>
   )
 }

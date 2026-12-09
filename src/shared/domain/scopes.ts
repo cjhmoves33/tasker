@@ -1,4 +1,5 @@
-import { addDays, format, parseISO } from 'date-fns'
+import { addDays, parseISO } from 'date-fns'
+import { toISODate } from './dates'
 import { remaining } from './remaining'
 import type { Data, ISODate, Progress, Project, Remaining, Task } from './types'
 
@@ -87,8 +88,8 @@ export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
   }
 }
 
-const isOpenProject = (p: Project) => p.completedAt === null
-const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)
+export const isOpenProject = (p: Project) => p.completedAt === null
+export const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)
 
 export function progressOf(data: Data, projectId: string): Progress {
   const tasks = data.tasks.filter((t) => t.projectId === projectId)
@@ -128,7 +129,7 @@ function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {
         ...group('done', rowsOf(data.tasks.filter((t) => completedOn(t) === today).sort(byCompletedDesc))),
       ]
     case 'next7': {
-      const dates = Array.from({ length: 7 }, (_, i) => format(addDays(parseISO(today), i), 'yyyy-MM-dd'))
+      const dates = Array.from({ length: 7 }, (_, i) => toISODate(addDays(parseISO(today), i)))
       return [
         ...group('slipped', rowsOf(data.tasks.filter((t) => isSlipped(t, today)).sort(bySchedule))),
         ...dates.flatMap((d) => group('date', rowsOf(data.tasks.filter((t) => !isDone(t) && t.scheduled === d).sort(byTime)), d)),

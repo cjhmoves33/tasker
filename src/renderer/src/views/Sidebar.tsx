@@ -8,9 +8,9 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, sidebar } from '../../../shared/domain'
-import { errorMessage } from '../app/format'
+import { errorMessage, scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { RemainingLabel } from './rows'
+import { ErrorText, RemainingLabel } from './common'
 
 type Props = {
   data: Data
@@ -36,10 +36,10 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const item = (target: Scope, label: string, icon: React.ComponentType, count?: number) => (
+  const item = (target: Scope, icon: React.ComponentType, count?: number) => (
     <ListItem
       key={JSON.stringify(target)}
-      label={label}
+      label={scopeTitle(target, data)}
       startContent={<Icon icon={icon} size="sm" color="secondary" />}
       endContent={count !== undefined ? <Count n={count} /> : undefined}
       isSelected={same(scope, target)}
@@ -70,10 +70,10 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
   return (
     <VStack gap={4}>
       <List density="compact">
-        {item({ kind: 'today' }, '오늘', Sun, nav.counts.today)}
-        {item({ kind: 'next7' }, '다음 7일', CalendarRange, nav.counts.next7)}
-        {item({ kind: 'deadlines' }, '마감 임박', Flame, nav.counts.deadlines)}
-        {item({ kind: 'inbox' }, '기본함', Inbox, nav.counts.inbox)}
+        {item({ kind: 'today' }, Sun, nav.counts.today)}
+        {item({ kind: 'next7' }, CalendarRange, nav.counts.next7)}
+        {item({ kind: 'deadlines' }, Flame, nav.counts.deadlines)}
+        {item({ kind: 'inbox' }, Inbox, nav.counts.inbox)}
       </List>
 
       <VStack gap={1}>
@@ -95,11 +95,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
               onEnter={submitArea}
               hasAutoFocus
             />
-            {error && (
-              <Text size="xsm" color="secondary">
-                {error}
-              </Text>
-            )}
+            <ErrorText text={error} />
           </VStack>
         )}
         <List density="compact">
@@ -115,7 +111,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
           ])}
           <ListItem
             key="unclassified"
-            label={<Text weight="semibold">미분류</Text>}
+            label={<Text weight="semibold">{scopeTitle({ kind: 'unclassified' }, data)}</Text>}
             endContent={<Count n={nav.unclassified.length} />}
             isSelected={same(scope, { kind: 'unclassified' })}
             onClick={() => onScope({ kind: 'unclassified' })}
@@ -124,7 +120,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         </List>
       </VStack>
 
-      <List density="compact">{item({ kind: 'completed' }, '완료 목록', CheckCircle2)}</List>
+      <List density="compact">{item({ kind: 'completed' }, CheckCircle2)}</List>
     </VStack>
   )
 }

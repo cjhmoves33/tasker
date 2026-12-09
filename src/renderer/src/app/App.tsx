@@ -1,14 +1,12 @@
-import { IconButton } from '@astryxdesign/core/IconButton'
 import { Icon } from '@astryxdesign/core/Icon'
-import { HStack } from '@astryxdesign/core/HStack'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { DetailRef, Scope } from '../../../shared/domain'
-import { CalendarView } from '../views/CalendarView'
+import type { CalendarFilterKey, DetailRef, Scope } from '../../../shared/domain'
+import { CalendarFilters, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
@@ -16,11 +14,11 @@ import { Sidebar } from '../views/Sidebar'
 import { useTasker } from './useTasker'
 
 type View = 'checklist' | 'calendar'
-type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: string[] }
+type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: CalendarFilterKey[] }
 
 const DEFAULT_UI: UiState = { view: 'checklist', scope: { kind: 'today' }, selected: null, hidden: [] }
 
-/** 개발·캡처용: ?state={...}로 첫 화면 상태를 줄 수 있다. */
+/** 개발·캡처용: main이 TASKER_STATE를 ?state=로 넘기면 첫 화면 상태로 쓴다(패키지 앱에서는 넘기지 않는다). */
 function initialUi(): UiState {
   const raw = new URLSearchParams(location.search).get('state')
   if (!raw) return DEFAULT_UI
@@ -37,6 +35,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
 
+  const setView = (view: View) => setUi((u) => ({ ...u, view }))
   const setScope = (scope: Scope) =>
     setUi((u) => ({
       ...u,
@@ -57,7 +56,7 @@ export function App() {
       }
       if (e.key === 'n') {
         e.preventDefault()
-        setUi((u) => ({ ...u, view: 'checklist' }))
+        setView('checklist')
         setTimeout(() => quickAddRef.current?.focus(), 0)
       }
     }
@@ -85,53 +84,66 @@ export function App() {
     }))
   }
 
+  const railButton = (view: View, label: string, icon: React.ComponentType) => (
+    <IconButton
+      label={label}
+      tooltip={label}
+      icon={<Icon icon={icon} />}
+      variant={ui.view === view ? 'secondary' : 'ghost'}
+      onClick={() => setView(view)}
+    />
+  )
+
   return (
     <VStack height="100vh">
+      {/* 명세 3장: 왼쪽 세로 막대에서 체크리스트 뷰 · 캘린더 뷰 · 검색을 오간다 */}
       <Layout
         height="fill"
         start={
-          <LayoutPanel width={272} hasDivider padding={3} label="사이드바">
-            <VStack gap={4}>
-              <HStack gap={2} align="center">
-                <SegmentedControl label="보기 방식" size="sm" layout="fill" value={ui.view} onChange={(v) => setUi((u) => ({ ...u, view: v as View }))}>
-                  <SegmentedControlItem value="checklist" label="체크리스트" icon={<Icon icon={ListChecks} size="sm" />} />
-                  <SegmentedControlItem value="calendar" label="캘린더" icon={<Icon icon={CalendarDays} size="sm" />} />
-                </SegmentedControl>
-                <IconButton label="검색" tooltip="검색 (⌘K)" icon={<Icon icon="search" size="sm" />} variant="ghost" size="sm" onClick={() => setSearchOpen(true)} />
-              </HStack>
-              <Sidebar data={data} today={today} scope={ui.scope} onScope={setScope} dispatch={dispatch} />
+          <LayoutPanel width={56} hasDivider padding={2} label="화면 전환">
+            <VStack gap={2} hAlign="center">
+              {railButton('checklist', '체크리스트', ListChecks)}
+              {railButton('calendar', '캘린더', CalendarDays)}
+              <IconButton label="검색 (⌘K)" tooltip="검색 (⌘K)" icon={<Icon icon="search" />} variant="ghost" onClick={() => setSearchOpen(true)} />
             </VStack>
           </LayoutPanel>
         }
         content={
-          ui.view === 'checklist' ? (
-            <ChecklistView
-              data={data}
-              today={today}
-              scope={ui.scope}
-              selected={ui.selected}
-              onSelect={select}
-              onScope={setScope}
-              dispatch={dispatch}
-              quickAddRef={quickAddRef}
-            />
-          ) : (
-            <CalendarView
-              data={data}
-              today={today}
-              hidden={ui.hidden}
-              onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))}
-              onSelect={select}
-              dispatch={dispatch}
-            />
-          )
-        }
-        end={
-          ui.selected ? (
-            <LayoutPanel width={360} hasDivider padding={4} label="상세">
-              <DetailPanel data={data} today={today} selected={ui.selected} dispatch={dispatch} onClose={() => select(null)} />
-            </LayoutPanel>
-          ) : undefined
+          <Layout
+            height="fill"
+            start={
+              <LayoutPanel width={272} hasDivider padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
+                {ui.view === 'checklist' ? (
+                  <Sidebar data={data} today={today} scope={ui.scope} onScope={setScope} dispatch={dispatch} />
+                ) : (
+                  <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
+                )}
+              </LayoutPanel>
+            }
+            content={
+              ui.view === 'checklist' ? (
+                <ChecklistView
+                  data={data}
+                  today={today}
+                  scope={ui.scope}
+                  selected={ui.selected}
+                  onSelect={select}
+                  onScope={setScope}
+                  dispatch={dispatch}
+                  quickAddRef={quickAddRef}
+                />
+              ) : (
+                <CalendarView data={data} today={today} hidden={ui.hidden} onSelect={select} dispatch={dispatch} />
+              )
+            }
+            end={
+              ui.selected ? (
+                <LayoutPanel width={360} hasDivider padding={4} label="상세">
+                  <DetailPanel data={data} today={today} selected={ui.selected} dispatch={dispatch} onClose={() => select(null)} />
+                </LayoutPanel>
+              ) : undefined
+            }
+          />
         }
       />
       <SearchPalette data={data} today={today} isOpen={searchOpen} onOpenChange={setSearchOpen} onPick={pick} />
