@@ -35,3 +35,17 @@ RULES:
   upgrade --from <old version> --apply   run after a dependency bump
 To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
 <!-- ASTRYX:END -->
+
+## Agent skills
+
+### Issue tracker
+
+로컬 markdown. 명세는 `docs/spec-<버전>.md`, 티켓은 `.scratch/<버전>/issues/`에 두고 커밋한다. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+기본 다섯 상태 이름을 티켓의 `Status:` 줄에 그대로 쓴다. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+single-context: 루트 `GLOSSARY.md`와 `docs/adr/`. See `docs/agents/domain.md`.

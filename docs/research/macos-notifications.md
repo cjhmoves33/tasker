@@ -173,14 +173,14 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 ## 6. 개발 실행과 빌드본의 차이
 
 - `electron-vite dev`는 `node_modules/electron/dist/Electron.app`을 실행한다. 이 앱의 번들 ID는 `com.github.Electron`이고, 서명은 `adhoc,linker-signed`, `Info.plist=not bound`, `Sealed Resources=none`이다(실측). 빌드본보다도 서명이 약하다.
-- 문서: "In unsigned development builds, notifications are not delivered to Notification Center" [1-b]. → **dev에서는 `failed`가 나는 것이 정상일 가능성이 크다.** 알림 표시는 dev에서 시험할 수 없다고 보고 계획하는 편이 안전하다.
+- 문서: "In unsigned development builds, notifications are not delivered to Notification Center" [1-b]. → **dev에서는 `failed`가 나는 것이 정상일 가능성이 크다.** 알림 표시는 dev에서 테스트할 수 없다고 보고 계획하는 편이 안전하다.
 - 권한 기록은 번들 ID 단위라 dev 실행분은 "Electron" 항목으로 남는다. 이 Mac의 알림 설정에는 이미 `com.github.Electron` 항목이 있다(다른 Electron 프로젝트와 공유, 실측).
-- 현실적인 시험 절차(설계 제안):
+- 현실적인 테스트 절차(설계 제안):
   1. `npm run dist`로 만든 `release/mac-arm64/Tasker.app`을 지금처럼 `/Applications`에 설치한다.
   2. 같은 증상이 나면 `lsregister -f /Applications/Tasker.app`로 LaunchServices에 등록한다 [10].
   3. 터미널에서 `ELECTRON_DEBUG_NOTIFICATIONS=1 /Applications/Tasker.app/Contents/MacOS/Tasker`로 실행한다. 이 변수는 앱의 `devEnv`(패키지 앱에서 `TASKER_*` 차단)와 상관없이 Electron이 직접 읽는다 [2-g]. 로그에서 "Notification authorization granted: …", "Notification scheduled (…)", "Error scheduling notification (…) …"을 본다 [2-a] [2-b].
   4. ad-hoc으로 안 되면 자체 서명 인증서로 서명해 다시 잰다(아래 "설계에 주는 영향" 1번).
-  5. 언제 울릴지 계산하는 부분은 순수 함수로 떼어 vitest에서 가짜 시계로 시험한다.
+  5. 언제 울릴지 계산하는 부분은 순수 함수로 떼어 vitest에서 가짜 시계로 테스트한다.
 
 ---
 
@@ -202,11 +202,11 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 10. **알림 id 규칙.** 할 일 id·회차·종류(정시/미리)를 `id`에 넣는다. 그러면 같은 알림이 두 번 뜨는 것을 막고, 할 일을 완료·삭제할 때 `Notification.remove(id)`로 알림센터에서 지우고, 재시작이나 콜드 스타트 때 다시 연결할 수 있다.
 11. **실패 기록.** `failed` 이벤트를 로그와 화면 안내로 처리한다.
 12. **문구 길이.** 256바이트 제한(한글 약 85자)을 가정하고 제목과 본문을 짧게 쓴다.
-13. **확인 방법.** 알림 표시는 dev에서 시험할 수 없으므로, 빌드본 수동 확인 항목(6장 절차)을 spec의 확인 목록에 넣는다.
+13. **확인 방법.** 알림 표시는 dev에서 테스트할 수 없으므로, 빌드본 수동 확인 항목(6장 절차)을 spec의 확인 목록에 넣는다.
 
 ## 확인하지 못한 것
 
-- ad-hoc 서명(봉인 리소스 포함)인 Tasker.app에서 권한 요청과 표시가 되는지. 메인테이너는 "안 된다"고 답했지만 근거 시험은 공개되지 않았다. GUI 실행 금지 조건이라 재지 못했다.
+- ad-hoc 서명(봉인 리소스 포함)인 Tasker.app에서 권한 요청과 표시가 되는지. 메인테이너는 "안 된다"고 답했지만 근거 테스트는 공개되지 않았다. GUI 실행 금지 조건이라 재지 못했다.
 - 자체 서명 인증서가 Tasker에서도 통하는지(근거는 Electron CI뿐), electron-builder가 신뢰 설정 없는 자체 서명 인증서를 고르는지.
 - ad-hoc 재빌드로 cdhash가 바뀐 뒤 알림 권한이 유지되는지, 다시 묻는지, 거부되는지.
 - 권한 창에 응답하기 전에 첫 `show()`가 불리면 어떻게 되는지.
@@ -319,7 +319,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 
 ## 실측 결과 (2026-12-09, 사용자 화면 확인 포함)
 
-v2 그릴링 중 `prototype/notification` 브랜치에서 짧게 시험했다. 시험 코드는 `Tasker --notify-test`로 실행하면 창 없이 알림 하나를 띄우는 것이었고, 시험 뒤 지웠다.
+v2 그릴링 중 `prototype/notification` 브랜치에서 짧게 테스트했다. 테스트 코드는 `Tasker --notify-test`로 실행하면 창 없이 알림 하나를 띄우는 것이었고, 테스트 뒤 지웠다.
 
 | 서명 | 결과 |
 |---|---|
