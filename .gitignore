@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+
+# local-only (never commit)
+.claude/settings.local.json
+superpowers/
+.env
+.env.*
