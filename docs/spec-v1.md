@@ -146,10 +146,41 @@ D-3 이내                    ← 강조
 
 코드 이름은 코드 안에서만 쓴다. 화면과 문서에서는 계속 한국어 용어를 쓰고, "프로젝트"라는 말은 쓰지 않는다.
 
-## 7. 위험과 첫 작업
+## 7. 위험과 시험 결과
 
-- **첫 작업은 FullCalendar 시험이다.** Electron 안에서 Astryx 테마를 입힌 월 뷰를 띄워, 두 가지를 확인한다. 하나는 겉모습이 Astryx와 맞는지, 다른 하나는 여러 날 막대와 칸 안 한 줄 항목이 생각대로 나오는지다. 둘 중 하나라도 안 맞으면 월 뷰를 직접 구현한다.
-- FullCalendar v7은 `temporal-polyfill`을 함께 설치해야 하고, ESM 전용이며, 테마 CSS를 직접 import해야 한다.
+### 7.1 캘린더 시험 (2026-12-09 완료)
+
+- **판정: FullCalendar v7을 쓴다.** 시험 코드는 브랜치 `prototype/calendar`에 있다(`npm run prototype`, ←/→ 키로 변형 전환). 직접 구현한 그리드(변형 B)와 비교한 끝에 정했다.
+- **확인한 것**
+  - 업무를 여러 날 막대로 그리고, 주가 바뀌면 다음 줄로 이어 그린다.
+  - `eventContent`에 Astryx 컴포넌트(`CheckboxInput`, `Text`)를 넣어 렌더링할 수 있다.
+  - 한국어 로케일과 월요일 시작이 옵션으로 된다.
+  - "+n개 더보기" 팝오버, 이전/오늘/다음 이동이 기본으로 들어 있다.
+- **설정 요령**
+  - FullCalendar 기본 팔레트(`classic/palette.css`) 대신, `--fc-classic-*` 변수를 Astryx 토큰에 연결한 CSS를 쓴다.
+  - 항목 배경은 우리 컴포넌트가 칠하므로 `--fc-classic-event`는 `transparent`로 둔다.
+  - `eventOrderStrict`를 켜야 할 일이 업무 막대 아래로 정렬된다. 끄면 빈 줄에 할 일이 끼어든다.
+  - 막대 컴포넌트에 `width: 100%`를 줘야 여러 날에 걸친 칸을 다 채운다.
+- **확인하지 않은 것**: 칸 안 체크박스를 실제로 클릭하는 동작, 다크 모드.
+- **다듬을 것**
+  - 날짜 표기를 "9일"에서 "9"로 (`dayCellContent`)
+  - 주말 칸 배경 (`dayCellClassNames`)
+  - 오늘 칸 색 줄이기
+  - `dayMaxEvents` 조정
+
+### 7.2 환경 설정에서 알게 된 것
+
+- **Astryx 설정**: CSS 네 개(fonts → reset → astryx → theme 순서)를 import하고 `<Theme theme={neutralTheme} mode="system">`으로 감싸면 된다. StyleX 빌드 플러그인은 필요 없다. 다만 `npx @astryxdesign/cli init`은 `AGENTS.md`/`CLAUDE.md`에 가이드를 써 넣는다. 본 구현에서 이 명령을 실행할지는 그때 정한다.
+- **Astryx 토큰 주의**: `--color-tint-hover`는 불투명한 검정·흰색(`light-dark(#000, #fff)`)이다. 배경에는 반투명한 `--color-overlay-hover`를 쓴다.
+- **FullCalendar v7**:
+  - `@fullcalendar/react` 하나에 daygrid·timegrid·interaction이 하위 경로로 들어 있다. v6의 개별 패키지는 설치하지 않는다.
+  - `temporal-polyfill`은 peer 의존성이라 설치는 해야 한다. 내부에서 함수를 직접 import하므로 전역 polyfill을 불러올 필요는 없다.
+- **Electron 45**: 설치할 때 실행 파일을 자동으로 받지 않는다. `npx install-electron`을 한 번 실행해야 한다.
+- **npm 11**: 패키지 설치 스크립트를 기본으로 실행하지 않는다. Astryx의 설치 스크립트는 안내 문구만 출력하므로 승인하지 않아도 된다.
+- **시험 당시 버전**: electron 45.6, electron-vite 6.0, vite 8.4, react 19.3, typescript 7.0, @fullcalendar/react 7.1.5, @astryxdesign/core 0.7.21.
+
+### 7.3 남은 위험
+
 - 업무 타임라인(v3)은 FullCalendar에서 유료(AGPL 또는 상용) 범위다. v3 때 다시 판단한다.
 - Astryx는 베타라 버전을 올릴 때 API가 바뀔 수 있다.
 
