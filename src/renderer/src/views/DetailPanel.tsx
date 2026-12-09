@@ -223,6 +223,7 @@ function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task
         <DateInput label="예정일" value={asDate(task.scheduled)} placeholder="없음" onChange={(v) => update({ scheduled: v ?? null })} />
         <TimeInput
           label="시각"
+          placeholder="없음"
           value={asTime(task.time)}
           hasClear
           isDisabled={!task.scheduled}

@@ -84,6 +84,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다 |
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 시험용) |
+| `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
 
 ## 일부러 두지 않은 seam
 

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasker v1 동작 둘러보기</title>
+<meta name="claude:search" content="macOS용 업무 일정 체크리스트 앱 Tasker v1의 동작을 스크린샷으로 정리한 화면 둘러보기 문서. 오늘·다음 7일·마감 임박 범위, 업무 완료 확인, 캘린더 월 뷰와 걸러 보기, 검색, 다크 모드를 실제 앱 캡처와 함께 설명한다. 릴리스 노트나 제품 투어처럼 읽힌다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE work: a product tour of a working local app, read by its only user
+   IDEA the app's own window — each behaviour shown inside a macOS window frame, like release notes
+   PICTURE the 오늘 screen large in a window frame under the title; every section has its own window
+   COLOUR Astryx neutral: white / near-black ink, list blue #2f6fde, overdue red #c0362c, soon amber #9a6400
+   TYPE Figtree (the app's own font) 800 for titles, 400/500 for text
+   LAYOUT title and summary across the top, window full width beneath; sections text 36% / window 64%; below 760px stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#141518,#eceef1);--mute:light-dark(#5d6168,#a4a8b0);--line:light-dark(#e3e5e8,#2b2e33);--panel:light-dark(#f4f5f7,#1b1d21);--blue:light-dark(#2f6fde,#7fa8ff);--red:light-dark(#c0362c,#ff8f86);--amber:light-dark(#9a6400,#f2c14e);--win:light-dark(#e9ebee,#24272c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(22px,2.4vw,28px);line-height:1.2;letter-spacing:-.01em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+.lede{font-size:18px;color:var(--ink);max-width:62ch;margin:0}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.top{display:grid;gap:clamp(20px,3vw,32px)}
+.links{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;margin-top:18px}
+.links a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:var(--bg)}
+.links a:hover,.links a:focus-visible{border-color:var(--blue);color:var(--blue);outline:none}
+@media(min-width:900px){.links{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0}}
+.win{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--win);box-shadow:0 1px 0 var(--line)}
+.win .bar{display:flex;align-items:center;gap:7px;padding:9px 12px;font-size:13px;color:var(--mute)}
+.win .bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57;flex:none}
+.win .bar i:nth-child(2){background:#febc2e}.win .bar i:nth-child(3){background:#28c840;margin-right:8px}
+.win img{display:block;width:100%;height:auto;max-width:100%}
+section{border-top:1px solid var(--line)}
+.row{display:grid;gap:clamp(20px,3vw,40px);align-items:start}
+@media(min-width:760px){.row{grid-template-columns:minmax(0,36fr) minmax(0,64fr)}}
+.txt p{margin:0 0 12px}
+.txt ul{margin:0;padding-left:1.1em}
+.txt li{margin:0 0 8px}
+.k{white-space:nowrap;font-weight:600}
+.red{color:var(--red);font-weight:600;white-space:nowrap}
+.amb{color:var(--amber);font-weight:600;white-space:nowrap}
+.blu{color:var(--blue);font-weight:600}
+.pair{display:grid;gap:16px}
+@media(min-width:760px){.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border-radius:12px;padding:clamp(16px,2.4vw,24px)}
+kbd{font:600 13px/1 Figtree,system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 6px;background:var(--bg)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Tasker v1은 업무마다 남은 기간을 한눈에 보여 준다</h1>
+      <p class="lede">혼자 쓰는 macOS 업무 일정 체크리스트의 v1 동작을, 실제 앱을 띄워 찍은 화면으로 정리했다. 모든 업무 옆에 <span class="k">D-n · 영업일</span>이 붙고, 마감이 지나면 <span class="red">빨강</span>, 사흘 안이면 <span class="amb">노랑</span>으로 바뀐다.</p>
+      <p class="note">화면의 리스트·업무·할 일은 표본 데이터이고, 오늘은 2026년 12월 9일(수)이다.</p>
+      <nav class="links" aria-label="동작 목록">
+        <a href="#today">오늘</a><a href="#check">체크·빠른 추가</a><a href="#next7">다음 7일</a><a href="#deadlines">마감 임박</a><a href="#project">업무 화면</a><a href="#task">할 일 상세</a><a href="#complete">업무 완료</a><a href="#calendar">캘린더</a><a href="#filter">걸러 보기</a><a href="#search">검색</a><a href="#dark">다크 모드</a><a href="#verify">확인 범위</a>
+      </nav>
+    </div>
+    <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>Tasker — 오늘</div><img src="screenshots/01-today.png" alt="오늘 범위 화면: 왼쪽 세로 막대, 범위 사이드바, 밀린 할 일·오늘·완료 그룹" width="2640" height="1656"></figure>
+  </div>
+</header>
+
+<section class="band" id="today"><div class="wrap">
+  <div class="txt" style="max-width:70ch">
+    <h2>오늘 범위는 밀린 일부터 보여 준다</h2>
+    <p>위 첫 화면이 오늘 범위다. 왼쪽 끝 세로 막대로 체크리스트 · 캘린더 · 검색을 오간다.</p>
+    <ul>
+      <li>맨 위 <span class="k">밀린 할 일</span>: 예정일이 지났는데 못 끝낸 일. <span class="red">밀림 · 12/7</span>처럼 원래 날짜를 그대로 둔다.</li>
+      <li>그 아래 오늘 할 일: 시각 없는 일이 먼저, 그다음 09:30 → 16:00 순.</li>
+      <li>오늘 끝낸 일은 맨 아래 완료 그룹으로 내려간다.</li>
+      <li>할 일 줄마다 소속 업무 이름과 그 업무의 D-n이 붙는다.</li>
+      <li>사이드바: 범위별 개수, 리스트 ▸ 업무마다 D-n·영업일. 마감 초과는 <span class="red">빨간 점</span>, D-3 이내는 <span class="amb">노란 점</span>.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band" id="check"><div class="wrap row">
+  <div class="txt">
+    <h2>체크하면 완료 그룹으로, 입력하면 바로 오늘 할 일이 된다</h2>
+    <ul>
+      <li>밀린 할 일 "주문 목록 필터 QA"를 체크 → 완료 그룹으로 이동.</li>
+      <li>입력창에 "회의록 정리"를 쓰고 Enter → 기본함 할 일, 예정일 오늘로 생긴다.</li>
+      <li>사이드바 기본함 개수가 2 → 3으로 바뀐다.</li>
+      <li>두 변경 모두 디스크(<code>data.json</code>)에 저장된 것까지 확인했다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>체크 + 빠른 추가 뒤</div><img src="screenshots/02-check-and-add.png" alt="할 일을 체크하고 빠른 추가로 새 할 일을 만든 뒤의 오늘 범위" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="next7"><div class="wrap row">
+  <div class="txt">
+    <h2>다음 7일은 날짜별로 묶는다</h2>
+    <ul>
+      <li>밀린 할 일 → 오늘부터 7일째(12/15)까지 날짜별 그룹 → 오늘 끝낸 일.</li>
+      <li>8일째부터는 빠진다. 할 일이 없는 날은 그룹을 만들지 않는다.</li>
+      <li>업무 자체는 넣지 않고, 할 일 줄에 업무 이름과 D-n을 붙인다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>다음 7일</div><img src="screenshots/03-next7.png" alt="다음 7일 범위: 밀린 할 일, 12월 9일·10일·11일·15일 그룹, 완료" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="deadlines"><div class="wrap row">
+  <div class="txt">
+    <h2>마감 임박은 급한 업무를 위로 올린다</h2>
+    <ul>
+      <li>세 그룹: <span class="red">마감 초과</span>(D+n) → <span class="amb">D-3 이내</span> → 그 뒤. 각각 마감 순.</li>
+      <li>업무 줄: 리스트 · 기간, 오른쪽에 D-n · 영업일과 진행률 <span class="k">완료/전체</span>.</li>
+      <li>이 범위와 리스트 범위의 입력창은 <span class="k">업무</span>를 만든다. 마감 날짜를 함께 골라야 한다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>마감 임박</div><img src="screenshots/04-deadlines.png" alt="마감 임박 범위: 마감 초과 1, D-3 이내 1, 그 뒤 4개 업무" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="project"><div class="wrap row">
+  <div class="txt">
+    <h2>업무를 열면 할 일과 업무 상세가 나란히 뜬다</h2>
+    <ul>
+      <li>머리말: 리스트 · D-9 · 영업일 7 · 진행 1/6.</li>
+      <li>할 일의 예정일이 업무 마감(12/18)보다 늦으면 <span class="amb">마감 뒤</span> 경고. 막지는 않는다.</li>
+      <li>오른쪽 상세: 진행률 막대, 리스트 · 시작일 · 마감, 마크다운 메모(편집/보기), 업무 완료 · 삭제.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>결제 페이지 리뉴얼</div><img src="screenshots/05-project.png" alt="업무 범위와 오른쪽 업무 상세 패널, 마크다운 메모" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="task"><div class="wrap row">
+  <div class="txt">
+    <h2>할 일 상세에서 업무·예정일·시각을 바꾼다</h2>
+    <ul>
+      <li>업무 선택: 기본함 또는 진행 중인 업무(지금 소속 업무 포함).</li>
+      <li>예정일을 지우면 시각도 함께 지워진다. 예정일이 없으면 시각은 비활성.</li>
+      <li>남은 기간과 <span class="amb">업무 마감 뒤에 예정됨</span> 같은 경고를 위에 보여 준다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>할 일 상세</div><img src="screenshots/06-task-detail.png" alt="할 일 상세: 업무 선택, 예정일, 시각, 메모" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="complete"><div class="wrap row">
+  <div class="txt">
+    <h2>남은 할 일이 있는 업무는 완료 전에 한 번 묻는다</h2>
+    <ul>
+      <li>업무 줄의 체크박스나 상세의 [업무 완료] 버튼 → "남은 할 일 5개도 완료 처리할까요?"</li>
+      <li><span class="k">완료 처리</span>: 업무와 남은 할 일을 함께 완료한다. <span class="k">취소</span>: 아무것도 바뀌지 않는다.</li>
+      <li>완료된 업무는 사이드바와 마감 임박에서 빠지고 완료 목록으로 간다. 다시 누르면 되돌린다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>업무 완료 확인</div><img src="screenshots/07-complete-confirm.png" alt="남은 할 일 5개도 완료 처리할까요? 확인창" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="calendar"><div class="wrap row">
+  <div class="txt">
+    <h2>캘린더는 업무를 기간 막대로, 할 일을 칸 안 줄로 그린다</h2>
+    <ul>
+      <li>업무: 시작일부터 마감까지 이어진 막대, 리스트마다 다른 색. 마감이 있는 주에만 D-n · 영업일.</li>
+      <li>할 일: 예정일 칸 안에 체크박스와 함께. 칸 안에서 바로 체크하면 저장된다.</li>
+      <li>월요일 시작, 주말 음영, 넘치면 <span class="k">+n개 더보기</span>.</li>
+      <li>밀린 할 일 · 마감 뒤 예정은 칸이 좁아 색 점으로만 표시한다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>캘린더 · 2026년 12월</div><img src="screenshots/08-calendar.png" alt="캘린더 월 뷰: 업무 막대와 할 일 줄" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="filter"><div class="wrap row">
+  <div class="txt">
+    <h2>캘린더 화면에서는 리스트로 걸러 본다</h2>
+    <ul>
+      <li>캘린더로 오면 사이드바가 <span class="k">보이는 리스트</span>로 바뀐다. 오늘 · 다음 7일 같은 범위는 쓰지 않는다.</li>
+      <li>리스트, 미분류, 기본함을 각각 켜고 끈다. 오른쪽은 샵바이와 기본함을 끈 상태다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>샵바이 · 기본함 끔</div><img src="screenshots/09-calendar-filter.png" alt="샵바이와 기본함을 끈 캘린더" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="search"><div class="wrap row">
+  <div class="txt">
+    <h2><kbd>⌘</kbd> <kbd>K</kbd>로 제목과 메모를 찾는다</h2>
+    <ul>
+      <li>대소문자를 가리지 않는다. 결과마다 종류 · 소속 · 예정일(업무면 D-n)을 붙인다.</li>
+      <li>완료된 항목도 찾되 뒤로 보낸다. 고르면 그 업무(또는 기본함) 화면으로 이동한다.</li>
+      <li>아래 안내 문구(Navigate · Select · Close)는 Astryx에 한국어 번역이 없어 영어로 나온다.</li>
+    </ul>
+  </div>
+  <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>검색 "qa"</div><img src="screenshots/10-search.png" alt="검색 팔레트에서 qa로 찾은 할 일 2건" width="2640" height="1656" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="dark"><div class="wrap">
+  <div class="txt" style="max-width:70ch">
+    <h2>다크 모드는 macOS 설정을 따른다</h2>
+    <p>같은 화면이 어두운 배경에 맞는 색으로 바뀐다. 리스트 색, 빨강·노랑 상태, 캘린더 막대 모두 따라간다.</p>
+  </div>
+  <div class="pair">
+    <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>오늘 · 다크</div><img src="screenshots/11-dark-today.png" alt="다크 모드의 오늘 범위" width="2640" height="1656" loading="lazy"></figure>
+    <figure class="win" style="margin:0"><div class="bar"><i></i><i></i><i></i>캘린더 · 다크</div><img src="screenshots/12-dark-calendar.png" alt="다크 모드의 캘린더" width="2640" height="1656" loading="lazy"></figure>
+  </div>
+</div></section>
+
+<section class="band" id="verify"><div class="wrap">
+  <h2>어디까지 확인했나</h2>
+  <div class="panel scroll">
+    <table>
+      <thead><tr><th>구분</th><th>내용</th></tr></thead>
+      <tbody>
+        <tr><td class="k">찍은 방법</td><td>빌드한 앱을 표본 데이터로 띄워 화면을 찍었다. 클릭·입력은 앱 안 스크립트로 일으키고, 결과가 <code>data.json</code>에 저장되는지 확인했다.</td></tr>
+        <tr><td class="k">저장까지 확인</td><td>할 일 체크, 빠른 추가, 캘린더 칸 안 체크, 업무 완료(남은 할 일 함께), 리스트 추가</td></tr>
+        <tr><td class="k">자동 테스트</td><td>도메인 41개 + 저장 7개, 모두 통과</td></tr>
+        <tr><td class="k">확인하지 않음</td><td>실제 키보드 입력(⌘N · ⌘K · Space 체크), 메모 편집, 리스트 이름 바꾸기·삭제, 업무·할 일 삭제</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, app, ipcMain } from 'electron'
+import { BrowserWindow, app, ipcMain, nativeTheme } from 'electron'
 import type { Data } from '../shared/domain'
 import { IPC } from '../shared/ipc'
 import { createPersistence } from './persistence'
@@ -54,7 +54,12 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(createWindow)
+app.whenReady().then(() => {
+  // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
+  const theme = devEnv('TASKER_THEME')
+  if (theme === 'dark' || theme === 'light') nativeTheme.themeSource = theme
+  createWindow()
+})
 app.on('window-all-closed', () => app.quit())
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow()
