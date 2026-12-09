@@ -1,0 +1,467 @@
+import { describe, expect, it } from 'vitest'
+import {
+  type Command,
+  type Ctx,
+  type Data,
+  DomainError,
+  type Scope,
+  apply,
+  calendar,
+  detail,
+  emptyData,
+  scopeView,
+  search,
+  sidebar,
+} from './index'
+
+// 2026-12-09는 수요일이다. 테스트는 모두 이 날을 오늘로 둔다.
+const TODAY = '2026-12-09'
+
+function ctx(today = TODAY): Ctx {
+  let n = 0
+  return { today, now: `${today}T10:00:00`, newId: () => `id${++n}` }
+}
+
+/** 공개 인터페이스(apply)만으로 데이터를 만든다. */
+function run(commands: Command[], c: Ctx = ctx()): Data {
+  return commands.reduce((data, cmd) => apply(data, cmd, c), emptyData())
+}
+
+const taskId = (data: Data, title: string) => data.tasks.find((t) => t.title === title)!.id
+const projectId = (data: Data, name: string) => data.projects.find((p) => p.name === name)!.id
+
+/** 범위를 [그룹 종류, 줄 제목들]로 줄여서 본다. */
+function outline(data: Data, scope: Scope, today = TODAY) {
+  return scopeView(data, scope, today).groups.map((g) => [g.kind, g.rows.map((r) => r.title)])
+}
+
+describe('사이드바', () => {
+  it('업무는 소속 리스트 아래에 남은 기간과 함께 보인다', () => {
+    const data = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '결제 페이지 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18' },
+    ])
+
+    const nav = sidebar(data, TODAY)
+
+    expect(nav.areas).toHaveLength(1)
+    expect(nav.areas[0].name).toBe('샵바이')
+    expect(nav.areas[0].projects[0]).toMatchObject({
+      name: '결제 페이지 리뉴얼',
+      remaining: { days: 9, label: 'D-9', businessDays: 7, state: 'normal' },
+    })
+  })
+
+  it('리스트 없는 업무는 미분류에 마감 순으로 보이고, 남은 기간의 경계를 지킨다', () => {
+    const data = run([
+      { type: 'project.create', name: '일요일 마감', areaId: null, start: null, due: '2026-12-13' },
+      { type: 'project.create', name: '토요일 마감', areaId: null, start: null, due: '2026-12-12' },
+      { type: 'project.create', name: '오늘 마감', areaId: null, start: null, due: '2026-12-09' },
+      { type: 'project.create', name: '지난 마감', areaId: null, start: null, due: '2026-12-07' },
+    ])
+
+    const rows = sidebar(data, TODAY).unclassified.map((p) => [p.name, p.remaining])
+
+    expect(rows).toEqual([
+      ['지난 마감', { days: -2, label: 'D+2', businessDays: 0, state: 'overdue' }],
+      ['오늘 마감', { days: 0, label: 'D-Day', businessDays: 0, state: 'soon' }],
+      ['토요일 마감', { days: 3, label: 'D-3', businessDays: 2, state: 'soon' }],
+      ['일요일 마감', { days: 4, label: 'D-4', businessDays: 2, state: 'normal' }],
+    ])
+  })
+})
+
+describe('잘못된 명령', () => {
+  const codeOf = (commands: Command[]) => {
+    try {
+      run(commands)
+    } catch (e) {
+      return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+    }
+    return 'no-error'
+  }
+
+  it('마감 없는 업무는 만들 수 없다', () => {
+    expect(codeOf([{ type: 'project.create', name: '업무', areaId: null, start: null, due: '' }])).toBe('due-required')
+  })
+
+  it('시작일이 마감보다 늦은 업무는 만들 수 없다', () => {
+    expect(codeOf([{ type: 'project.create', name: '업무', areaId: null, start: '2026-12-20', due: '2026-12-10' }])).toBe(
+      'start-after-due',
+    )
+  })
+
+  it('이름이 비어 있으면 리스트도 업무도 만들 수 없다', () => {
+    expect(codeOf([{ type: 'area.create', name: '  ' }])).toBe('name-required')
+    expect(codeOf([{ type: 'project.create', name: '', areaId: null, start: null, due: '2026-12-10' }])).toBe('name-required')
+  })
+
+  it('없는 리스트에 업무를 만들 수 없다', () => {
+    expect(codeOf([{ type: 'project.create', name: '업무', areaId: 'nope', start: null, due: '2026-12-10' }])).toBe('not-found')
+  })
+})
+
+describe('오늘 범위', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 페이지 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+    { type: 'task.create', title: 'API 연동', projectId: 'id2', scheduled: '2026-12-09', time: null },
+    { type: 'task.create', title: '리뷰 회의', projectId: null, scheduled: '2026-12-09', time: '16:00' },
+    { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+    { type: 'task.create', title: '스키마 확인', projectId: 'id2', scheduled: '2026-12-07', time: null },
+    { type: 'task.create', title: '내일 할 일', projectId: null, scheduled: '2026-12-10', time: null },
+    { type: 'task.create', title: '날짜 없는 일', projectId: null, scheduled: null, time: null },
+    { type: 'task.create', title: '끝낸 일', projectId: null, scheduled: '2026-12-09', time: null },
+  ])
+  const data = apply(base, { type: 'task.toggle', id: taskId(base, '끝낸 일') }, ctx())
+
+  it('밀린 할 일, 오늘 할 일(시각 없는 것 먼저), 오늘 끝낸 일 순으로 묶인다', () => {
+    expect(outline(data, { kind: 'today' })).toEqual([
+      ['slipped', ['스키마 확인']],
+      ['scheduled', ['API 연동', '스탠드업', '리뷰 회의']],
+      ['done', ['끝낸 일']],
+    ])
+  })
+
+  it('할 일 줄에 소속 업무 이름과 남은 기간이 붙는다', () => {
+    const row = scopeView(data, { kind: 'today' }, TODAY).groups[1].rows[0]
+    expect(row).toMatchObject({ kind: 'task', title: 'API 연동', project: { name: '결제 페이지 리뉴얼', remaining: { label: 'D-9' } } })
+    const inboxRow = scopeView(data, { kind: 'today' }, TODAY).groups[1].rows[1]
+    expect(inboxRow).toMatchObject({ title: '스탠드업', time: '09:30', project: null })
+  })
+
+  it('밀린 할 일은 끝내면 밀린 할 일 그룹에서 빠진다', () => {
+    const done = apply(data, { type: 'task.toggle', id: taskId(data, '스키마 확인') }, ctx())
+    expect(outline(done, { kind: 'today' })[0]).toEqual(['scheduled', ['API 연동', '스탠드업', '리뷰 회의']])
+  })
+})
+
+describe('다음 7일 범위', () => {
+  it('밀린 할 일 다음에 오늘부터 7일째까지의 할 일을 날짜별로 묶는다', () => {
+    const data = run([
+      { type: 'task.create', title: '8일째', projectId: null, scheduled: '2026-12-16', time: null },
+      { type: 'task.create', title: '7일째', projectId: null, scheduled: '2026-12-15', time: null },
+      { type: 'task.create', title: '모레', projectId: null, scheduled: '2026-12-11', time: null },
+      { type: 'task.create', title: '오늘', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '어제 못 한 일', projectId: null, scheduled: '2026-12-08', time: null },
+    ])
+
+    const view = scopeView(data, { kind: 'next7' }, TODAY)
+
+    expect(view.groups.map((g) => [g.kind, g.date ?? null, g.rows.map((r) => r.title)])).toEqual([
+      ['slipped', null, ['어제 못 한 일']],
+      ['date', '2026-12-09', ['오늘']],
+      ['date', '2026-12-11', ['모레']],
+      ['date', '2026-12-15', ['7일째']],
+    ])
+  })
+})
+
+describe('마감 임박 범위', () => {
+  it('업무를 마감 초과, D-3 이내, 그 뒤로 나누고 각각 마감 순으로 둔다', () => {
+    const data = run([
+      { type: 'area.create', name: '고도몰' },
+      { type: 'project.create', name: '다음 달', areaId: 'id1', start: null, due: '2027-01-05' },
+      { type: 'project.create', name: '이틀 남음', areaId: null, start: null, due: '2026-12-11' },
+      { type: 'project.create', name: '지난주 마감', areaId: 'id1', start: null, due: '2026-12-04' },
+      { type: 'project.create', name: '오늘 마감', areaId: null, start: null, due: '2026-12-09' },
+      { type: 'project.create', name: '다음 주', areaId: null, start: null, due: '2026-12-16' },
+    ])
+
+    expect(outline(data, { kind: 'deadlines' })).toEqual([
+      ['overdue', ['지난주 마감']],
+      ['soon', ['오늘 마감', '이틀 남음']],
+      ['later', ['다음 주', '다음 달']],
+    ])
+  })
+
+  it('업무 줄에는 리스트, 남은 기간, 진행률이 붙는다', () => {
+    const data = run([
+      { type: 'area.create', name: '고도몰' },
+      { type: 'project.create', name: '쿠폰 API 연동', areaId: 'id1', start: null, due: '2026-12-11' },
+      { type: 'task.create', title: '스키마 확인', projectId: 'id2', scheduled: null, time: null },
+      { type: 'task.create', title: '연동 테스트', projectId: 'id2', scheduled: null, time: null },
+      { type: 'task.toggle', id: 'id3' },
+    ])
+
+    expect(scopeView(data, { kind: 'deadlines' }, TODAY).groups[0].rows[0]).toMatchObject({
+      kind: 'project',
+      title: '쿠폰 API 연동',
+      area: { name: '고도몰' },
+      remaining: { label: 'D-2', businessDays: 2 },
+      progress: { done: 1, total: 2 },
+    })
+  })
+})
+
+describe('업무 완료', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '주문 목록 개선', areaId: 'id1', start: null, due: '2026-12-08' },
+    { type: 'task.create', title: '필터 QA', projectId: 'id2', scheduled: '2026-12-07', time: null },
+    { type: 'task.create', title: '정렬 수정', projectId: 'id2', scheduled: null, time: null },
+    { type: 'task.create', title: '어제 끝낸 일', projectId: null, scheduled: null, time: null },
+  ])
+  const yesterday = apply(base, { type: 'task.toggle', id: taskId(base, '어제 끝낸 일') }, ctx('2026-12-08'))
+  const completed = apply(yesterday, { type: 'project.complete', id: projectId(base, '주문 목록 개선') }, ctx())
+
+  it('업무를 완료하면 남은 할 일도 함께 완료된다', () => {
+    expect(scopeView(completed, { kind: 'project', projectId: 'id2' }, TODAY).groups).toMatchObject([
+      { kind: 'done', rows: [{ title: '필터 QA', done: true }, { title: '정렬 수정', done: true }] },
+    ])
+  })
+
+  it('완료된 업무는 사이드바와 마감 임박에서 빠진다', () => {
+    expect(sidebar(completed, TODAY).areas[0].projects).toEqual([])
+    expect(outline(completed, { kind: 'deadlines' })).toEqual([])
+  })
+
+  it('완료 목록은 완료한 날짜별로 최근 것부터 묶는다', () => {
+    expect(outline(completed, { kind: 'completed' }).map(([kind, titles]) => [kind, [...titles].sort()])).toEqual([
+      ['completedOn', ['정렬 수정', '주문 목록 개선', '필터 QA'].sort()],
+      ['completedOn', ['어제 끝낸 일']],
+    ])
+    expect(scopeView(completed, { kind: 'completed' }, TODAY).groups.map((g) => g.date)).toEqual(['2026-12-09', '2026-12-08'])
+  })
+
+  it('업무를 되돌려도 할 일은 완료 상태로 남는다', () => {
+    const reopened = apply(completed, { type: 'project.reopen', id: 'id2' }, ctx())
+    expect(sidebar(reopened, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['주문 목록 개선'])
+    expect(outline(reopened, { kind: 'project', projectId: 'id2' })).toEqual([['done', ['필터 QA', '정렬 수정']]])
+  })
+})
+
+describe('기본함 · 업무 · 리스트 · 미분류 범위', () => {
+  const data = (() => {
+    const d = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '나중 업무', areaId: 'id1', start: null, due: '2026-12-30' },
+      { type: 'project.create', name: '급한 업무', areaId: 'id1', start: null, due: '2026-12-10' },
+      { type: 'project.create', name: '미분류 업무', areaId: null, start: null, due: '2026-12-20' },
+      { type: 'task.create', title: '날짜 없는 잡일', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '내일 잡일', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '끝낸 잡일', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '업무 안 할 일 B', projectId: 'id3', scheduled: '2026-12-12', time: null },
+      { type: 'task.create', title: '업무 안 할 일 A', projectId: 'id3', scheduled: '2026-12-10', time: null },
+    ])
+    return apply(d, { type: 'task.toggle', id: taskId(d, '끝낸 잡일') }, ctx())
+  })()
+
+  it('기본함은 업무에 속하지 않은 할 일을 예정일 순(날짜 없는 것은 뒤)으로 보여준다', () => {
+    expect(outline(data, { kind: 'inbox' })).toEqual([
+      ['open', ['내일 잡일', '날짜 없는 잡일']],
+      ['done', ['끝낸 잡일']],
+    ])
+  })
+
+  it('업무 범위는 그 업무의 할 일을 예정일 순으로 보여준다', () => {
+    expect(outline(data, { kind: 'project', projectId: 'id3' })).toEqual([['open', ['업무 안 할 일 A', '업무 안 할 일 B']]])
+  })
+
+  it('리스트 범위와 미분류 범위는 업무를 마감 순으로 보여준다', () => {
+    expect(outline(data, { kind: 'area', areaId: 'id1' })).toEqual([['open', ['급한 업무', '나중 업무']]])
+    expect(outline(data, { kind: 'unclassified' })).toEqual([['open', ['미분류 업무']]])
+  })
+})
+
+describe('고치기와 지우기', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+    { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: '14:00' },
+    { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+  ])
+
+  it('리스트를 지우면 그 리스트의 업무는 미분류로 옮겨 간다', () => {
+    const data = apply(base, { type: 'area.delete', id: 'id1' }, ctx())
+    expect(sidebar(data, TODAY).areas).toEqual([])
+    expect(sidebar(data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+  })
+
+  it('리스트 이름을 바꿀 수 있다', () => {
+    const data = apply(base, { type: 'area.rename', id: 'id1', name: '샵바이 FE' }, ctx())
+    expect(sidebar(data, TODAY).areas[0].name).toBe('샵바이 FE')
+  })
+
+  it('업무를 지우면 그 업무의 할 일도 함께 지워진다', () => {
+    const data = apply(base, { type: 'project.delete', id: 'id2' }, ctx())
+    expect(data.projects).toEqual([])
+    expect(data.tasks.map((t) => t.title)).toEqual(['잡일'])
+  })
+
+  it('할 일을 지울 수 있다', () => {
+    const data = apply(base, { type: 'task.delete', id: taskId(base, '잡일') }, ctx())
+    expect(data.tasks.map((t) => t.title)).toEqual(['PG 연동'])
+  })
+
+  it('업무의 마감을 고치면 남은 기간이 바뀌고, 규칙에 어긋난 수정은 거부된다', () => {
+    const data = apply(base, { type: 'project.update', id: 'id2', patch: { due: '2026-12-11', name: ' 결제 리뉴얼 1차 ' } }, ctx())
+    expect(sidebar(data, TODAY).areas[0].projects[0]).toMatchObject({ name: '결제 리뉴얼 1차', remaining: { label: 'D-2' } })
+    expect(() => apply(base, { type: 'project.update', id: 'id2', patch: { start: '2026-12-20' } }, ctx())).toThrow(DomainError)
+    expect(() => apply(base, { type: 'project.update', id: 'id2', patch: { areaId: 'nope' } }, ctx())).toThrow(DomainError)
+  })
+
+  it('할 일의 예정일을 지우면 시각도 지워진다', () => {
+    const id = taskId(base, 'PG 연동')
+    const data = apply(base, { type: 'task.update', id, patch: { scheduled: null } }, ctx())
+    expect(data.tasks.find((t) => t.id === id)).toMatchObject({ scheduled: null, time: null })
+  })
+
+  it('예정일이 소속 업무 마감보다 늦으면 경고 표시가 붙는다', () => {
+    const id = taskId(base, 'PG 연동')
+    const data = apply(base, { type: 'task.update', id, patch: { scheduled: '2026-12-19' } }, ctx())
+    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY).groups[0].rows[0]).toMatchObject({ afterDue: true })
+    expect(scopeView(base, { kind: 'project', projectId: 'id2' }, TODAY).groups[0].rows[0]).toMatchObject({ afterDue: false })
+  })
+
+  it('할 일을 다른 업무나 기본함으로 옮길 수 있다', () => {
+    const id = taskId(base, '잡일')
+    const moved = apply(base, { type: 'task.update', id, patch: { projectId: 'id2' } }, ctx())
+    expect(outline(moved, { kind: 'project', projectId: 'id2' })).toEqual([['open', ['PG 연동', '잡일']]])
+    expect(outline(moved, { kind: 'inbox' })).toEqual([])
+  })
+})
+
+describe('빠른 추가', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+  ])
+  const add = (scope: Scope, due?: string) => apply(base, { type: 'quickAdd', scope, title: '새 일', due }, ctx())
+  const added = (data: Data) => {
+    const task = data.tasks.find((t) => t.title === '새 일')
+    const project = data.projects.find((p) => p.name === '새 일')
+    return task
+      ? { made: 'task', projectId: task.projectId, scheduled: task.scheduled }
+      : { made: 'project', areaId: project?.areaId, due: project?.due }
+  }
+
+  it('오늘·다음 7일에서는 예정일이 오늘인 기본함 할 일을 만든다', () => {
+    expect(added(add({ kind: 'today' }))).toEqual({ made: 'task', projectId: null, scheduled: TODAY })
+    expect(added(add({ kind: 'next7' }))).toEqual({ made: 'task', projectId: null, scheduled: TODAY })
+  })
+
+  it('기본함에서는 예정일 없는 할 일, 업무에서는 그 업무의 할 일을 만든다', () => {
+    expect(added(add({ kind: 'inbox' }))).toEqual({ made: 'task', projectId: null, scheduled: null })
+    expect(added(add({ kind: 'project', projectId: 'id2' }))).toEqual({ made: 'task', projectId: 'id2', scheduled: null })
+  })
+
+  it('리스트에서는 그 리스트의 업무를, 마감 임박·미분류에서는 미분류 업무를 만든다', () => {
+    expect(added(add({ kind: 'area', areaId: 'id1' }, '2026-12-20'))).toEqual({ made: 'project', areaId: 'id1', due: '2026-12-20' })
+    expect(added(add({ kind: 'deadlines' }, '2026-12-20'))).toEqual({ made: 'project', areaId: null, due: '2026-12-20' })
+    expect(added(add({ kind: 'unclassified' }, '2026-12-20'))).toEqual({ made: 'project', areaId: null, due: '2026-12-20' })
+  })
+
+  it('업무를 만드는 범위에서 마감이 없으면 거부하고, 완료 목록에서는 만들 수 없다', () => {
+    expect(() => add({ kind: 'area', areaId: 'id1' })).toThrow(DomainError)
+    expect(() => add({ kind: 'completed' })).toThrow(DomainError)
+  })
+
+  it('범위 보기는 입력창이 무엇을 만드는지 알려준다', () => {
+    const spec = (scope: Scope) => scopeView(base, scope, TODAY).quickAdd
+    expect(spec({ kind: 'today' })).toEqual({ creates: 'task', needsDue: false })
+    expect(spec({ kind: 'area', areaId: 'id1' })).toEqual({ creates: 'project', needsDue: true })
+    expect(spec({ kind: 'completed' })).toBeNull()
+  })
+})
+
+describe('사이드바 개수와 진행률', () => {
+  it('범위별 개수와 업무별 진행률을 보여준다', () => {
+    const d = run([
+      { type: 'project.create', name: '급한 업무', areaId: null, start: null, due: '2026-12-10' },
+      { type: 'project.create', name: '여유 업무', areaId: null, start: null, due: '2026-12-30' },
+      { type: 'task.create', title: '밀린 일', projectId: 'id1', scheduled: '2026-12-08', time: null },
+      { type: 'task.create', title: '오늘 일', projectId: 'id1', scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '사흘 뒤 일', projectId: null, scheduled: '2026-12-12', time: null },
+      { type: 'task.create', title: '기본함 일', projectId: null, scheduled: null, time: null },
+    ])
+    const data = apply(d, { type: 'task.toggle', id: taskId(d, '오늘 일') }, ctx())
+
+    const nav = sidebar(data, TODAY)
+
+    expect(nav.counts).toEqual({ today: 1, next7: 2, deadlines: 1, inbox: 2 })
+    expect(nav.unclassified[0]).toMatchObject({ name: '급한 업무', progress: { done: 1, total: 2 } })
+  })
+})
+
+describe('캘린더', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18' },
+    { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
+    { type: 'project.create', name: '끝난 업무', areaId: null, start: null, due: '2026-12-05' },
+    { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: '14:00' },
+    { type: 'task.create', title: '회의', projectId: null, scheduled: '2026-12-09', time: null },
+    { type: 'task.create', title: '날짜 없는 일', projectId: null, scheduled: null, time: null },
+  ])
+  const data = apply(base, { type: 'project.complete', id: 'id4' }, ctx())
+
+  it('완료되지 않은 업무는 시작일(없으면 마감)부터 마감까지, 할 일은 예정일에 놓인다', () => {
+    const cal = calendar(data, { hidden: [] }, TODAY)
+    expect(cal.projects.map((p) => [p.name, p.start, p.due, p.filterKey])).toEqual([
+      ['결제 리뉴얼', '2026-12-01', '2026-12-18', 'id1'],
+      ['쿠폰 연동', '2026-12-11', '2026-12-11', 'unclassified'],
+    ])
+    expect(cal.tasks.map((t) => [t.title, t.date, t.time, t.filterKey])).toEqual([
+      ['PG 연동', '2026-12-10', '14:00', 'id1'],
+      ['회의', '2026-12-09', null, 'inbox'],
+    ])
+  })
+
+  it('리스트·미분류·기본함 단위로 숨길 수 있다', () => {
+    const cal = calendar(data, { hidden: ['id1', 'inbox'] }, TODAY)
+    expect(cal.projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
+    expect(cal.tasks).toEqual([])
+  })
+})
+
+describe('검색', () => {
+  const base = run([
+    { type: 'project.create', name: '결제 페이지', areaId: null, start: null, due: '2026-12-18', memo: 'PG사 문서 링크' },
+    { type: 'task.create', title: 'pg 연동 테스트', projectId: 'id1', scheduled: null, time: null },
+    { type: 'task.create', title: '회의', projectId: null, scheduled: null, time: null, memo: 'PG 일정 공유' },
+    { type: 'task.create', title: '끝난 PG 작업', projectId: null, scheduled: null, time: null },
+  ])
+  const data = apply(base, { type: 'task.toggle', id: taskId(base, '끝난 PG 작업') }, ctx())
+
+  it('제목과 메모를 대소문자 없이 찾고, 완료된 것은 뒤에 둔다', () => {
+    expect(search(data, ' Pg ', TODAY).map((r) => [r.kind, r.title, r.done])).toEqual([
+      ['project', '결제 페이지', false],
+      ['task', 'pg 연동 테스트', false],
+      ['task', '회의', false],
+      ['task', '끝난 PG 작업', true],
+    ])
+  })
+
+  it('빈 검색어는 아무것도 찾지 않는다', () => {
+    expect(search(data, '  ', TODAY)).toEqual([])
+  })
+})
+
+describe('상세', () => {
+  const data = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18', memo: '# 배경' },
+    { type: 'task.create', title: 'QA 대응', projectId: 'id2', scheduled: '2026-12-19', time: null },
+  ])
+
+  it('업무 상세는 고칠 수 있는 값과 남은 기간·진행률을 함께 준다', () => {
+    expect(detail(data, { kind: 'project', id: 'id2' }, TODAY)).toMatchObject({
+      kind: 'project',
+      project: { name: '결제 리뉴얼', areaId: 'id1', due: '2026-12-18', memo: '# 배경' },
+      row: { remaining: { label: 'D-9' }, progress: { done: 0, total: 1 } },
+    })
+  })
+
+  it('할 일 상세는 업무 마감 뒤 경고를 함께 준다', () => {
+    expect(detail(data, { kind: 'task', id: 'id3' }, TODAY)).toMatchObject({
+      kind: 'task',
+      task: { title: 'QA 대응', scheduled: '2026-12-19' },
+      row: { afterDue: true, project: { name: '결제 리뉴얼' } },
+    })
+  })
+
+  it('없는 항목이면 null을 준다', () => {
+    expect(detail(data, { kind: 'task', id: 'nope' }, TODAY)).toBeNull()
+  })
+})

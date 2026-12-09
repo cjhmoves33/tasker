@@ -1,0 +1,177 @@
+import { type Scope, quickAddSpec } from './scopes'
+import type { Ctx, Data, ISODate, Project, Task } from './types'
+
+export type DomainErrorCode = 'name-required' | 'due-required' | 'start-after-due' | 'not-found' | 'not-allowed'
+
+export class DomainError extends Error {
+  constructor(readonly code: DomainErrorCode) {
+    super(code)
+    this.name = 'DomainError'
+  }
+}
+
+export type Command =
+  | { type: 'area.create'; name: string }
+  | { type: 'project.create'; name: string; areaId: string | null; start: ISODate | null; due: ISODate; memo?: string }
+  | { type: 'task.create'; title: string; projectId: string | null; scheduled: ISODate | null; time: string | null; memo?: string }
+  | { type: 'task.toggle'; id: string }
+  | { type: 'project.complete'; id: string }
+  | { type: 'project.reopen'; id: string }
+  | { type: 'area.rename'; id: string; name: string }
+  | { type: 'area.delete'; id: string }
+  | { type: 'project.update'; id: string; patch: Partial<Pick<Project, 'name' | 'areaId' | 'start' | 'due' | 'memo'>> }
+  | { type: 'project.delete'; id: string }
+  | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo'>> }
+  | { type: 'task.delete'; id: string }
+  /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
+  | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+function requireName(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) throw new DomainError('name-required')
+  return trimmed
+}
+
+function requirePeriod(start: ISODate | null, due: ISODate): void {
+  if (!ISO_DATE.test(due)) throw new DomainError('due-required')
+  if (start !== null && start > due) throw new DomainError('start-after-due')
+}
+
+function requireArea(data: Data, areaId: string | null): void {
+  if (areaId !== null && !data.areas.some((a) => a.id === areaId)) throw new DomainError('not-found')
+}
+
+/** 명령 하나를 적용한 새 Data를 돌려준다. 모든 변경은 여기로만 들어온다. */
+export function apply(data: Data, command: Command, ctx: Ctx): Data {
+  switch (command.type) {
+    case 'area.create': {
+      const name = requireName(command.name)
+      return { ...data, areas: [...data.areas, { id: ctx.newId(), name, createdAt: ctx.now }] }
+    }
+    case 'project.create': {
+      const name = requireName(command.name)
+      requirePeriod(command.start, command.due)
+      requireArea(data, command.areaId)
+      return {
+        ...data,
+        projects: [
+          ...data.projects,
+          {
+            id: ctx.newId(),
+            name,
+            areaId: command.areaId,
+            start: command.start,
+            due: command.due,
+            memo: command.memo ?? '',
+            completedAt: null,
+            createdAt: ctx.now,
+          },
+        ],
+      }
+    }
+    case 'task.create': {
+      const title = requireName(command.title)
+      requireProject(data, command.projectId)
+      return {
+        ...data,
+        tasks: [
+          ...data.tasks,
+          {
+            id: ctx.newId(),
+            title,
+            projectId: command.projectId,
+            scheduled: command.scheduled,
+            time: command.scheduled ? command.time : null,
+            memo: command.memo ?? '',
+            completedAt: null,
+            createdAt: ctx.now,
+          },
+        ],
+      }
+    }
+    case 'project.complete': {
+      const project = find(data.projects, command.id)
+      return {
+        ...replaceProject(data, { ...project, completedAt: ctx.now }),
+        tasks: data.tasks.map((t) => (t.projectId === project.id && !t.completedAt ? { ...t, completedAt: ctx.now } : t)),
+      }
+    }
+    case 'project.reopen': {
+      const project = find(data.projects, command.id)
+      return replaceProject(data, { ...project, completedAt: null })
+    }
+    case 'area.rename': {
+      const area = find(data.areas, command.id)
+      const name = requireName(command.name)
+      return { ...data, areas: data.areas.map((a) => (a.id === area.id ? { ...a, name } : a)) }
+    }
+    case 'area.delete': {
+      const area = find(data.areas, command.id)
+      return {
+        ...data,
+        areas: data.areas.filter((a) => a.id !== area.id),
+        projects: data.projects.map((p) => (p.areaId === area.id ? { ...p, areaId: null } : p)),
+      }
+    }
+    case 'project.update': {
+      const next = { ...find(data.projects, command.id), ...command.patch }
+      next.name = requireName(next.name)
+      requirePeriod(next.start, next.due)
+      requireArea(data, next.areaId)
+      return replaceProject(data, next)
+    }
+    case 'project.delete': {
+      const project = find(data.projects, command.id)
+      return {
+        ...data,
+        projects: data.projects.filter((p) => p.id !== project.id),
+        tasks: data.tasks.filter((t) => t.projectId !== project.id),
+      }
+    }
+    case 'task.update': {
+      const next = { ...find(data.tasks, command.id), ...command.patch }
+      next.title = requireName(next.title)
+      requireProject(data, next.projectId)
+      if (next.scheduled === null) next.time = null
+      return replaceTask(data, next)
+    }
+    case 'task.delete': {
+      const task = find(data.tasks, command.id)
+      return { ...data, tasks: data.tasks.filter((t) => t.id !== task.id) }
+    }
+    case 'quickAdd': {
+      const { scope, title } = command
+      const spec = quickAddSpec(scope)
+      if (!spec) throw new DomainError('not-allowed')
+      if (spec.creates === 'task') {
+        const scheduled = scope.kind === 'today' || scope.kind === 'next7' ? ctx.today : null
+        const projectId = scope.kind === 'project' ? scope.projectId : null
+        return apply(data, { type: 'task.create', title, projectId, scheduled, time: null }, ctx)
+      }
+      const areaId = scope.kind === 'area' ? scope.areaId : null
+      return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? '' }, ctx)
+    }
+    case 'task.toggle': {
+      const task = find(data.tasks, command.id)
+      return replaceTask(data, { ...task, completedAt: task.completedAt ? null : ctx.now })
+    }
+  }
+}
+
+function find<T extends { id: string }>(items: T[], id: string): T {
+  const item = items.find((x) => x.id === id)
+  if (!item) throw new DomainError('not-found')
+  return item
+}
+
+function requireProject(data: Data, projectId: string | null): void {
+  if (projectId !== null) find(data.projects, projectId)
+}
+
+const replaceProject = (data: Data, project: Project): Data => ({
+  ...data,
+  projects: data.projects.map((p) => (p.id === project.id ? project : p)),
+})
+const replaceTask = (data: Data, task: Task): Data => ({ ...data, tasks: data.tasks.map((t) => (t.id === task.id ? task : t)) })
