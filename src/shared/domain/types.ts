@@ -16,7 +16,27 @@ export type Project = {
   memo: string
   completedAt: LocalDateTime | null
   createdAt: LocalDateTime
+  /** 휴지통에 넣은 시각. 휴지통 밖이면 null */
+  deletedAt: LocalDateTime | null
 }
+
+/** 우선순위. 'none'은 고르지 않은 것이다 */
+export type Priority = 'high' | 'medium' | 'low' | 'none'
+
+/** 반복 규칙(docs/spec-v2.md "반복 규칙의 동작"). 늘 열린 반복 할 일 하나만 가진다 */
+export type Recurrence = {
+  /** n일·n주·n개월·n년마다 */
+  interval: number
+  /** 이 날보다 늦으면 다음 할 일을 만들지 않는다 */
+  until: ISODate | null
+} & (
+  | { kind: 'daily' }
+  /** weekdays: 1=월 … 7=일 */
+  | { kind: 'weekly'; weekdays: number[] }
+  /** monthDay: 처음 예정일의 날짜. 그 날짜가 없는 달은 말일 */
+  | { kind: 'monthly'; monthDay: number }
+  | { kind: 'yearly' }
+)
 
 /** 할 일 */
 export type Task = {
@@ -28,11 +48,31 @@ export type Task = {
   memo: string
   completedAt: LocalDateTime | null
   createdAt: LocalDateTime
+  priority: Priority
+  tagIds: string[]
+  recurrence: Recurrence | null
+  /** 휴지통에 넣은 시각. 휴지통 밖이면 null */
+  deletedAt: LocalDateTime | null
+  /** 업무를 지울 때 함께 휴지통에 들어갔는지. 업무를 복원하면 이 할 일만 함께 돌아온다 */
+  deletedWithProject: boolean
 }
 
-export type Data = { version: 1; areas: Area[]; projects: Project[]; tasks: Task[] }
+/** 태그 */
+export type Tag = { id: string; name: string }
 
-export const emptyData = (): Data => ({ version: 1, areas: [], projects: [], tasks: [] })
+/** 공휴일 목록에 더하거나 뺀 날. 쉬는 날 = 공휴일 + added − removed */
+export type DaysOff = { added: ISODate[]; removed: ISODate[] }
+
+export type Data = { version: 2; areas: Area[]; projects: Project[]; tasks: Task[]; tags: Tag[]; daysOff: DaysOff }
+
+export const emptyData = (): Data => ({
+  version: 2,
+  areas: [],
+  projects: [],
+  tasks: [],
+  tags: [],
+  daysOff: { added: [], removed: [] },
+})
 
 /** 시계와 ID 생성기. 바깥에서 넣는다. */
 export type Ctx = { today: ISODate; now: LocalDateTime; newId: () => string }

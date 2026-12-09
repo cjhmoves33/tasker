@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "areas": [
   {
    "id": "a1",
@@ -26,7 +26,8 @@
    "due": "2026-12-18",
    "memo": "## 배경\n- PG사 교체에 맞춰 결제 UI 개편\n- [기획 문서](https://example.com)\n\n## 결정\n1. 간편결제 버튼을 위로",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   },
   {
    "id": "p2",
@@ -36,7 +37,8 @@
    "due": "2026-12-24",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   },
   {
    "id": "p3",
@@ -46,7 +48,8 @@
    "due": "2026-12-11",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   },
   {
    "id": "p4",
@@ -56,7 +59,8 @@
    "due": "2026-12-08",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   },
   {
    "id": "p5",
@@ -66,7 +70,8 @@
    "due": "2026-12-31",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   },
   {
    "id": "p6",
@@ -76,7 +81,8 @@
    "due": "2026-12-16",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   }
  ],
  "tasks": [
@@ -88,7 +94,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t2",
@@ -98,7 +109,12 @@
    "time": "14:00",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t3",
@@ -108,7 +124,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t4",
@@ -118,7 +139,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t5",
@@ -128,7 +154,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t6",
@@ -138,7 +169,12 @@
    "time": "16:00",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t7",
@@ -148,7 +184,12 @@
    "time": null,
    "memo": "",
    "completedAt": "2026-12-09T09:30:00",
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t8",
@@ -158,7 +199,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t9",
@@ -168,7 +214,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t10",
@@ -178,7 +229,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t11",
@@ -188,7 +244,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t12",
@@ -198,7 +259,12 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t13",
@@ -208,7 +274,12 @@
    "time": null,
    "memo": "",
    "completedAt": "2026-12-08T17:00:00",
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t14",
@@ -218,7 +289,12 @@
    "time": "09:30",
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   },
   {
    "id": "t15",
@@ -228,7 +304,17 @@
    "time": null,
    "memo": "",
    "completedAt": null,
-   "createdAt": "2026-12-01T09:00:00"
+   "createdAt": "2026-12-01T09:00:00",
+   "priority": "none",
+   "tagIds": [],
+   "recurrence": null,
+   "deletedAt": null,
+   "deletedWithProject": false
   }
- ]
+ ],
+ "tags": [],
+ "daysOff": {
+  "added": [],
+  "removed": []
+ }
 }

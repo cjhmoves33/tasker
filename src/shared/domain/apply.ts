@@ -84,6 +84,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
             memo: command.memo ?? '',
             completedAt: null,
             createdAt: ctx.now,
+            deletedAt: null,
           },
         ],
       }
@@ -105,6 +106,11 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
             memo: command.memo ?? '',
             completedAt: null,
             createdAt: ctx.now,
+            priority: 'none',
+            tagIds: [],
+            recurrence: null,
+            deletedAt: null,
+            deletedWithProject: false,
           },
         ],
       }
