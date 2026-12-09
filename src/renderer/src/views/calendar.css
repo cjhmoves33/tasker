@@ -33,7 +33,8 @@
 
 .tk-weekend { background: var(--color-overlay-hover); }
 
-/* 업무 막대: FullCalendar가 잡은 여러 날 칸을 가득 채운다 */
+/* 업무 막대: FullCalendar가 잡은 여러 날 칸을 가득 채운다.
+   리스트 색은 화면이 --tk-hue-bg / --tk-hue-edge / --tk-hue-dot 변수로 넘긴다. */
 .tk-bar {
   display: flex;
   align-items: center;
@@ -46,6 +47,8 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
+  background: var(--tk-hue-bg);
+  box-shadow: inset 3px 0 0 var(--tk-hue-edge); /* 왼쪽 띠 3px는 대응 토큰이 없다 */
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
@@ -56,27 +59,5 @@
 .tk-bar[data-tone='overdue'] .tk-bar__due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
 
 /* 할 일 줄 */
-.tk-dot { flex: none; width: var(--spacing-1-5); height: var(--spacing-1-5); border-radius: var(--radius-full); }
+.tk-dot { flex: none; width: var(--spacing-1-5); height: var(--spacing-1-5); border-radius: var(--radius-full); background: var(--tk-hue-dot); }
 .tk-check { flex: none; display: inline-flex; }
-
-/* 리스트 색 (막대의 왼쪽 띠 3px는 대응 토큰이 없다) */
-.tk-bar[data-hue='blue'] { background: var(--color-background-blue); box-shadow: inset 3px 0 0 var(--color-border-blue); }
-.tk-bar[data-hue='green'] { background: var(--color-background-green); box-shadow: inset 3px 0 0 var(--color-border-green); }
-.tk-bar[data-hue='purple'] { background: var(--color-background-purple); box-shadow: inset 3px 0 0 var(--color-border-purple); }
-.tk-bar[data-hue='orange'] { background: var(--color-background-orange); box-shadow: inset 3px 0 0 var(--color-border-orange); }
-.tk-bar[data-hue='teal'] { background: var(--color-background-teal); box-shadow: inset 3px 0 0 var(--color-border-teal); }
-.tk-bar[data-hue='pink'] { background: var(--color-background-pink); box-shadow: inset 3px 0 0 var(--color-border-pink); }
-.tk-bar[data-hue='cyan'] { background: var(--color-background-cyan); box-shadow: inset 3px 0 0 var(--color-border-cyan); }
-.tk-bar[data-hue='yellow'] { background: var(--color-background-yellow); box-shadow: inset 3px 0 0 var(--color-border-yellow); }
-.tk-bar[data-hue='red'] { background: var(--color-background-red); box-shadow: inset 3px 0 0 var(--color-border-red); }
-.tk-bar[data-hue='gray'] { background: var(--color-background-gray); box-shadow: inset 3px 0 0 var(--color-border-gray); }
-.tk-dot[data-hue='blue'] { background: var(--color-icon-blue); }
-.tk-dot[data-hue='green'] { background: var(--color-icon-green); }
-.tk-dot[data-hue='purple'] { background: var(--color-icon-purple); }
-.tk-dot[data-hue='orange'] { background: var(--color-icon-orange); }
-.tk-dot[data-hue='teal'] { background: var(--color-icon-teal); }
-.tk-dot[data-hue='pink'] { background: var(--color-icon-pink); }
-.tk-dot[data-hue='cyan'] { background: var(--color-icon-cyan); }
-.tk-dot[data-hue='yellow'] { background: var(--color-icon-yellow); }
-.tk-dot[data-hue='red'] { background: var(--color-icon-red); }
-.tk-dot[data-hue='gray'] { background: var(--color-icon-gray); }

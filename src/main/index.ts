@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, nativeTheme, shell } from 'electron'
 import type { Data } from '../shared/domain'
-import { IPC } from '../shared/ipc'
+import { IPC, type IpcResult } from '../shared/ipc'
 import { createPersistence } from './persistence'
 import { type AppLocation, externalUrl, isAppUrl } from './security'
 
@@ -22,30 +22,24 @@ const appLocation: AppLocation = {
   devUrl: devEnv('ELECTRON_RENDERER_URL'),
 }
 
-// ─── IPC: 앱 화면에서 온 요청만 처리한다 ─────────────────────────────
-function assertFromApp(e: IpcMainEvent | IpcMainInvokeEvent): void {
-  const url = e.senderFrame?.url ?? ''
-  if (!isAppUrl(url, appLocation)) throw new Error(`앱 화면이 아닌 곳의 요청을 거부했습니다: ${url}`)
+// ─── IPC: 앱 화면에서 온 요청만 처리하고, 실패는 이유를 담아 돌려준다 ──────
+function fromApp<T>(e: IpcMainEvent | IpcMainInvokeEvent, work: () => T): IpcResult<T> {
+  try {
+    const url = e.senderFrame?.url ?? ''
+    if (!isAppUrl(url, appLocation)) throw new Error(`앱 화면이 아닌 곳의 요청을 거부했습니다: ${url}`)
+    const value = work()
+    return (value === undefined ? { ok: true } : { ok: true, value }) as IpcResult<T>
+  } catch (err) {
+    console.error('[ipc]', err)
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+  }
 }
 
-ipcMain.handle(IPC.load, (e) => {
-  assertFromApp(e)
-  return persistence.load()
-})
-ipcMain.handle(IPC.save, (e, data: Data) => {
-  assertFromApp(e)
-  persistence.save(data)
-})
-// 창이 닫힐 때의 동기 저장. 실패해도 반드시 응답해야 화면이 멈추지 않는다.
+ipcMain.handle(IPC.load, (e) => fromApp(e, () => persistence.load()))
+ipcMain.handle(IPC.save, (e, data: Data) => fromApp(e, () => persistence.save(data)))
+// 창이 닫힐 때의 동기 저장. fromApp이 예외를 결과로 바꾸므로 반드시 응답해서 화면이 멈추지 않는다.
 ipcMain.on(IPC.saveSync, (e, data: Data) => {
-  try {
-    assertFromApp(e)
-    persistence.save(data)
-    e.returnValue = true
-  } catch (err) {
-    console.error('[saveSync]', err)
-    e.returnValue = false
-  }
+  e.returnValue = fromApp(e, () => persistence.save(data))
 })
 
 // ─── 창 이동·새 창: 앱 화면 밖으로는 나가지 않는다 ───────────────────
@@ -81,7 +75,9 @@ function createWindow(): void {
 
   const query = initialState ? { state: initialState } : undefined
   if (appLocation.devUrl) {
-    void win.loadURL(query ? `${appLocation.devUrl}?state=${encodeURIComponent(initialState!)}` : appLocation.devUrl)
+    const url = new URL(appLocation.devUrl)
+    if (initialState) url.searchParams.set('state', initialState)
+    void win.loadURL(url.href)
   } else {
     void win.loadFile(appLocation.indexFile, { query })
   }

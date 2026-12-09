@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'date-fns'
-import { type Data, emptyData } from '../../shared/domain'
+import { type Data, emptyData, toISODate } from '../../shared/domain'
 
 export type Persistence = { load(): Data; save(data: Data): void }
 
@@ -9,7 +9,7 @@ const KEEP_BACKUPS = 7
 const BACKUP_NAME = /^data-\d{4}-\d{2}-\d{2}\.json$/
 
 /** 값이 v1 Data 모양인지 본다. 읽을 때와 쓸 때 같은 검사를 쓴다. */
-export function isData(value: unknown): value is Data {
+function isData(value: unknown): value is Data {
   const v = value as Partial<Data> | null
   return v?.version === 1 && Array.isArray(v.areas) && Array.isArray(v.projects) && Array.isArray(v.tasks)
 }
@@ -33,26 +33,21 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
   const file = join(dir, 'data.json')
   const backups = join(dir, 'backups')
 
+  /** 백업 파일 이름, 오래된 것부터 */
+  const backupNames = (): string[] =>
+    existsSync(backups) ? readdirSync(backups).filter((f) => BACKUP_NAME.test(f)).sort() : []
+
   function backupBeforeOverwrite(): void {
     if (!existsSync(file)) return
-    const target = join(backups, `data-${format(now(), 'yyyy-MM-dd')}.json`)
+    const target = join(backups, `data-${toISODate(now())}.json`)
     if (existsSync(target)) return
     mkdirSync(backups, { recursive: true })
     copyFileSync(file, target)
-    const old = readdirSync(backups)
-      .filter((f) => BACKUP_NAME.test(f))
-      .sort()
-      .slice(0, -KEEP_BACKUPS)
-    for (const f of old) rmSync(join(backups, f))
+    for (const f of backupNames().slice(0, -KEEP_BACKUPS)) rmSync(join(backups, f))
   }
 
   function latestBackup(): Data | null {
-    if (!existsSync(backups)) return null
-    const names = readdirSync(backups)
-      .filter((f) => BACKUP_NAME.test(f))
-      .sort()
-      .reverse()
-    for (const name of names) {
+    for (const name of backupNames().reverse()) {
       const data = parseData(readFileSync(join(backups, name), 'utf8'))
       if (data) return data
     }

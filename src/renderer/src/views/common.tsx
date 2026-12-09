@@ -3,7 +3,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { type ReactNode, useState } from 'react'
-import type { Remaining } from '../../../shared/domain'
+import type { ProjectRow, Remaining } from '../../../shared/domain'
 import { remainingText } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 
@@ -14,6 +14,9 @@ const TONE_COLOR: Record<Tone, string> = {
   warning: 'var(--color-text-warning)',
   success: 'var(--color-text-success)',
 }
+
+/** 남은 기간의 색: 마감 초과는 빨강, D-3 이내는 노랑, 그 밖은 색 없음 */
+export const toneOf = (r: Remaining): Tone | null => (r.state === 'overdue' ? 'error' : r.state === 'soon' ? 'warning' : null)
 
 /** 상태 하나를 점과 글자로 보여준다. Badge는 개수 전용이라 상태 표시에 쓰지 않는다(AGENTS.md). */
 export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; children: string; size?: 'sm' | 'xsm' }) {
@@ -27,18 +30,10 @@ export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; childr
   )
 }
 
-export function ErrorText({ text }: { text: string | null }) {
-  return text ? (
-    <Text size="sm" color="inherit" style={{ color: TONE_COLOR.error }}>
-      {text}
-    </Text>
-  ) : null
-}
-
-/** 남은 기간: 마감 초과는 빨강, D-3 이내는 노랑 (명세 2장) */
+/** 남은 기간 (명세 2장) */
 export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'sm' | 'xsm' }) {
-  if (remaining.state === 'overdue') return <StatusText tone="error" size={size}>{remainingText(remaining)}</StatusText>
-  if (remaining.state === 'soon') return <StatusText tone="warning" size={size}>{remainingText(remaining)}</StatusText>
+  const tone = toneOf(remaining)
+  if (tone) return <StatusText tone={tone} size={size}>{remainingText(remaining)}</StatusText>
   return (
     <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
       {remainingText(remaining)}
@@ -46,20 +41,44 @@ export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remainin
   )
 }
 
+/** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */
+export const errorStatus = (message: string | null) => (message ? { type: 'error' as const, message } : undefined)
+
+/** 되돌릴 수 없는 일을 하기 전에 한 번 묻는다. ask()로 열고, dialog를 화면에 둔다. */
+export function useConfirm(): {
+  ask: (opts: { title: string; description: string; actionLabel?: string; onConfirm: () => void }) => void
+  dialog: ReactNode
+} {
+  const [opts, setOpts] = useState<{ title: string; description: string; actionLabel?: string; onConfirm: () => void } | null>(null)
+  const dialog = (
+    <AlertDialog
+      isOpen={opts !== null}
+      onOpenChange={(open) => !open && setOpts(null)}
+      title={opts?.title ?? ''}
+      description={opts?.description ?? ''}
+      actionLabel={opts?.actionLabel ?? '삭제'}
+      cancelLabel="취소"
+      onAction={() => {
+        opts?.onConfirm()
+        setOpts(null)
+      }}
+    />
+  )
+  return { ask: setOpts, dialog }
+}
+
 /**
  * 업무 완료 (명세 4.3): 남은 할 일이 있으면 "남은 할 일 n개도 완료 처리할까요?"를 묻고,
  * 확인하면 업무와 남은 할 일을 함께 완료한다. 취소하면 아무것도 바꾸지 않는다.
  * 완료된 업무를 다시 누르면 되돌린다.
  */
-export function useProjectCompletion(dispatch: Dispatch): {
-  toggle: (project: { id: string; done: boolean; openTasks: number }) => void
-  dialog: ReactNode
-} {
+export function useProjectCompletion(dispatch: Dispatch): { toggle: (row: ProjectRow) => void; dialog: ReactNode } {
   const [pending, setPending] = useState<{ id: string; openTasks: number } | null>(null)
-  const toggle = (p: { id: string; done: boolean; openTasks: number }) => {
-    if (p.done) dispatch({ type: 'project.reopen', id: p.id })
-    else if (p.openTasks > 0) setPending({ id: p.id, openTasks: p.openTasks })
-    else dispatch({ type: 'project.complete', id: p.id })
+  const toggle = (row: ProjectRow) => {
+    const openTasks = row.progress.total - row.progress.done
+    if (row.done) dispatch({ type: 'project.reopen', id: row.id })
+    else if (openTasks > 0) setPending({ id: row.id, openTasks })
+    else dispatch({ type: 'project.complete', id: row.id })
   }
   const dialog = (
     <AlertDialog

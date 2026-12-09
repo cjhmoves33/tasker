@@ -1,8 +1,21 @@
 import type { ISODateString } from '@astryxdesign/core/Calendar'
 import type { ISOTimeString } from '@astryxdesign/core/TimeInput'
-import { addDays, format, parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { type Data, type DomainErrorCode, type Group, type ISODate, type Remaining, SOON_DAYS, type Scope, toISODate } from '../../../shared/domain'
+import {
+  type Data,
+  type DomainErrorCode,
+  type Group,
+  type ISODate,
+  type Progress,
+  type Remaining,
+  SOON_DAYS,
+  type Scope,
+  addISODays,
+} from '../../../shared/domain'
+
+export const UNCLASSIFIED_LABEL = '미분류'
+export const INBOX_LABEL = '기본함'
 
 /** 도메인의 날짜·시각 문자열을 Astryx 입력 컴포넌트의 타입으로 넘긴다. 형식은 도메인이 보장한다. */
 export const asDate = (iso: string | null | undefined) => (iso ?? undefined) as ISODateString | undefined
@@ -15,9 +28,12 @@ export const shortDate = (iso: ISODate) => format(parseISO(iso), 'M/d')
 
 export function relativeDay(iso: ISODate, today: ISODate): string {
   if (iso === today) return '오늘'
-  if (iso === toISODate(addDays(parseISO(today), 1))) return '내일'
+  if (iso === addISODays(today, 1)) return '내일'
   return dayLabel(iso)
 }
+
+/** 3/10 */
+export const progressText = (p: Progress) => `${p.done}/${p.total}`
 
 /** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만) */
 export function remainingText(r: Remaining): string {
@@ -56,9 +72,9 @@ export function scopeTitle(scope: Scope, data: Data): string {
     case 'deadlines':
       return '마감 임박'
     case 'inbox':
-      return '기본함'
+      return INBOX_LABEL
     case 'unclassified':
-      return '미분류'
+      return UNCLASSIFIED_LABEL
     case 'completed':
       return '완료 목록'
     case 'area':

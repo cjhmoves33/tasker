@@ -37,6 +37,10 @@
 | `calendar(data, filter, today)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목 |
 | `search(data, query, today)` | 제목과 메모 검색 |
 | `detail(data, ref, today)` | 상세 패널에 보여줄 업무 또는 할 일. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)도 준다 |
+| `resolveScope(data, scope)` | 지워진 리스트·업무를 가리키는 범위를 오늘로 돌린다 |
+| `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |
+
+- 질의는 데이터 하나당 한 번 만드는 색인(업무 찾기, 진행률, 검색용 소문자 텍스트)을 `WeakMap`에 기억해 두고 쓴다. `apply`가 늘 새 `Data`를 돌려주므로 객체 동일성이 곧 무효화 기준이다.
 
 - `ctx = { today, newId, now }`: 시계와 ID 생성기를 바깥에서 받는다. 그래서 테스트에서 시간을 고정할 수 있다.
 - 잘못된 명령은 `DomainError`(코드 포함)를 던진다. 예: 마감 없는 업무, 없는 ID.
@@ -61,7 +65,9 @@
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<Data>, save(data): Promise<void>, saveSync(data): void }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult }`
+
+`IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
 `saveSync`는 창이 닫힐 때 아직 보내지 않은 저장을 끝내는 용도다. 실패해도 반드시 `false`를 돌려줘서 화면이 멈추지 않는다.
 
@@ -75,9 +81,10 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 
 ## 4. 화면 상태 `src/renderer/src/app`
 
-`useTasker()` → `{ data, today, dispatch }`
+`useTasker()` → `{ data, today, dispatch, problem, retrySave }`
 
-- `dispatch`는 `apply`를 부르고 상태를 바꾼 뒤, 저장을 300ms 단위로 묶어서 보낸다.
+- `dispatch`는 `apply`를 부르고 상태를 바꾼 뒤, 저장을 300ms 단위로 묶어서 보낸다. 규칙에 어긋나면 데이터를 바꾸지 않고 화면에 보여 줄 한국어 문구를 돌려준다.
+- 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다.
 - `today`는 창이 다시 포커스를 받을 때, 그리고 자정에 새로 계산한다.
 
 ## 5. 개발·캡처용 장치

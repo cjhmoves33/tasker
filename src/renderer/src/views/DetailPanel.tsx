@@ -1,4 +1,3 @@
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { DateInput } from '@astryxdesign/core/DateInput'
@@ -15,32 +14,23 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useState } from 'react'
-import { type Command, type Data, type Detail, type DetailRef, type ISODate, detail } from '../../../shared/domain'
-import { asDate, asTime, errorMessage, shortDate } from '../app/format'
+import type { Command, Data, Detail } from '../../../shared/domain'
+import { INBOX_LABEL, UNCLASSIFIED_LABEL, asDate, asTime, errorMessage, progressText, shortDate } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { ErrorText, RemainingLabel, StatusText, useProjectCompletion } from './common'
+import { RemainingLabel, StatusText, errorStatus, toneOf, useConfirm, useProjectCompletion } from './common'
 
 type ProjectPatch = Extract<Command, { type: 'project.update' }>['patch']
 type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
 
-type Props = {
-  data: Data
-  today: ISODate
-  selected: DetailRef
-  dispatch: Dispatch
-  onClose: () => void
-}
-
 const INBOX = '__inbox'
 const NO_AREA = '__none'
 
-export function DetailPanel({ data, today, selected, dispatch, onClose }: Props) {
-  const d = detail(data, selected, today)
-  if (!d) return null
+/** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 지워지면 App이 패널을 닫는다. */
+export function DetailPanel({ d, data, dispatch }: { d: Detail; data: Data; dispatch: Dispatch }) {
   return d.kind === 'project' ? (
-    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onClose={onClose} />
+    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} />
   ) : (
-    <TaskDetail key={d.task.id} d={d} dispatch={dispatch} onClose={onClose} />
+    <TaskDetail key={d.task.id} d={d} dispatch={dispatch} />
   )
 }
 
@@ -86,15 +76,8 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
       {mode === 'edit' ? (
         <TextArea label="메모" isLabelHidden rows={10} placeholder="마크다운으로 적을 수 있습니다." value={draft} onChange={setDraft} onBlur={save} />
       ) : draft.trim() ? (
-        <Markdown
-          density="compact"
-          contentWidth="100%"
-          // 메모 속 링크는 앱 창에서 열지 않고 외부 브라우저로 넘긴다(main의 window open 처리 → shell.openExternal)
-          onLinkClick={(href) => {
-            window.open(href, '_blank', 'noopener')
-            return false
-          }}
-        >
+        // 링크를 누르면 main이 앱 창 이동을 막고 기본 브라우저로 연다(src/main/security.ts)
+        <Markdown density="compact" contentWidth="100%">
           {draft}
         </Markdown>
       ) : (
@@ -104,17 +87,14 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
   )
 }
 
-function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch; onClose: () => void }) {
+function ProjectDetail({ d, data, dispatch }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch }) {
   const { project, row } = d
-  const update = (patch: ProjectPatch) => {
-    const code = dispatch({ type: 'project.update', id: project.id, patch })
-    return code ? errorMessage(code) : null
-  }
+  const update = (patch: ProjectPatch) => dispatch({ type: 'project.update', id: project.id, patch })
   const name = useDraft(project.name, (v) => update({ name: v }))
-  const [dateError, setDateError] = useState<string | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [dateError, setDateError] = useState<{ field: 'start' | 'due'; message: string } | null>(null)
+  const setDate = (field: 'start' | 'due', message: string | null) => setDateError(message ? { field, message } : null)
+  const confirm = useConfirm()
   const completion = useProjectCompletion(dispatch)
-  const toggleDone = () => completion.toggle({ id: project.id, done: row.done, openTasks: row.progress.total - row.progress.done })
 
   return (
     <VStack gap={5}>
@@ -122,8 +102,15 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
         <Text type="label" color="secondary">
           업무
         </Text>
-        <TextInput label="업무 이름" isLabelHidden value={name.draft} onChange={name.setDraft} onBlur={name.save} onEnter={name.save} />
-        <ErrorText text={name.error} />
+        <TextInput
+          label="업무 이름"
+          isLabelHidden
+          value={name.draft}
+          onChange={name.setDraft}
+          onBlur={name.save}
+          onEnter={name.save}
+          status={errorStatus(name.error)}
+        />
       </VStack>
 
       {project.completedAt ? (
@@ -136,8 +123,8 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
             value={row.progress.done}
             max={Math.max(row.progress.total, 1)}
             hasValueLabel
-            formatValueLabel={() => `${row.progress.done}/${row.progress.total}`}
-            variant={row.remaining.state === 'overdue' ? 'error' : row.remaining.state === 'soon' ? 'warning' : 'accent'}
+            formatValueLabel={() => progressText(row.progress)}
+            variant={toneOf(row.remaining) ?? 'accent'}
           />
         </VStack>
       )}
@@ -146,16 +133,22 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
         <Selector
           label="리스트"
           value={project.areaId ?? NO_AREA}
-          options={[{ value: NO_AREA, label: '미분류' }, ...data.areas.map((a) => ({ value: a.id, label: a.name }))]}
+          options={[{ value: NO_AREA, label: UNCLASSIFIED_LABEL }, ...data.areas.map((a) => ({ value: a.id, label: a.name }))]}
           onChange={(v) => update({ areaId: v === NO_AREA || v === null ? null : v })}
         />
-        <DateInput label="시작일" value={asDate(project.start)} placeholder="없음" onChange={(v) => setDateError(update({ start: v ?? null }))} />
+        <DateInput
+          label="시작일"
+          value={asDate(project.start)}
+          placeholder="없음"
+          onChange={(v) => setDate('start', update({ start: v ?? null }))}
+          status={errorStatus(dateError?.field === 'start' ? dateError.message : null)}
+        />
         <DateInput
           label="마감"
           value={asDate(project.due)}
-          onChange={(v) => setDateError(v ? update({ due: v }) : errorMessage('due-required'))}
+          onChange={(v) => setDate('due', v ? update({ due: v }) : errorMessage('due-required'))}
+          status={errorStatus(dateError?.field === 'due' ? dateError.message : null)}
         />
-        <ErrorText text={dateError} />
       </VStack>
 
       <Divider />
@@ -163,36 +156,31 @@ function ProjectDetail({ d, data, dispatch, onClose }: { d: Extract<Detail, { ki
       <Divider />
 
       <HStack gap={2} justify="between">
-        <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={toggleDone} />
-        <Button label="삭제" variant="destructive" onClick={() => setConfirmDelete(true)} />
+        <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />
+        <Button
+          label="삭제"
+          variant="destructive"
+          onClick={() =>
+            confirm.ask({
+              title: `'${project.name}' 업무를 삭제할까요?`,
+              description: `이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. 되돌릴 수 없습니다.`,
+              onConfirm: () => dispatch({ type: 'project.delete', id: project.id }),
+            })
+          }
+        />
       </HStack>
-
       {completion.dialog}
-      <AlertDialog
-        isOpen={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={`'${project.name}' 업무를 삭제할까요?`}
-        description={`이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. 되돌릴 수 없습니다.`}
-        actionLabel="삭제"
-        cancelLabel="취소"
-        onAction={() => {
-          dispatch({ type: 'project.delete', id: project.id })
-          setConfirmDelete(false)
-          onClose()
-        }}
-      />
+      {confirm.dialog}
     </VStack>
   )
 }
 
-function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch; onClose: () => void }) {
+function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch }) {
   const { task, row, projectOptions } = d
-  const update = (patch: TaskPatch) => {
-    const code = dispatch({ type: 'task.update', id: task.id, patch })
-    return code ? errorMessage(code) : null
-  }
+  const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
   const title = useDraft(task.title, (v) => update({ title: v }))
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [dateError, setDateError] = useState<string | null>(null)
+  const confirm = useConfirm()
 
   return (
     <VStack gap={5}>
@@ -200,13 +188,21 @@ function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task
         <Text type="label" color="secondary">
           할 일
         </Text>
-        <HStack gap={2} align="center">
+        <HStack gap={2} align="start">
           <CheckboxInput label="완료" isLabelHidden value={row.done} onChange={() => dispatch({ type: 'task.toggle', id: task.id })} />
           <StackItem size="fill">
-            <TextInput label="할 일 제목" isLabelHidden width="100%" value={title.draft} onChange={title.setDraft} onBlur={title.save} onEnter={title.save} />
+            <TextInput
+              label="할 일 제목"
+              isLabelHidden
+              width="100%"
+              value={title.draft}
+              onChange={title.setDraft}
+              onBlur={title.save}
+              onEnter={title.save}
+              status={errorStatus(title.error)}
+            />
           </StackItem>
         </HStack>
-        <ErrorText text={title.error} />
       </VStack>
 
       {(row.slipped || row.afterDue || row.project) && (
@@ -223,12 +219,18 @@ function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task
           value={task.projectId ?? INBOX}
           hasSearch
           options={[
-            { value: INBOX, label: '기본함 (업무 없음)' },
+            { value: INBOX, label: `${INBOX_LABEL} (업무 없음)` },
             ...projectOptions.map((p) => ({ value: p.id, label: p.name, description: `${shortDate(p.due)} 마감` })),
           ]}
           onChange={(v) => update({ projectId: v === INBOX || v === null ? null : v })}
         />
-        <DateInput label="예정일" value={asDate(task.scheduled)} placeholder="없음" onChange={(v) => update({ scheduled: v ?? null })} />
+        <DateInput
+          label="예정일"
+          value={asDate(task.scheduled)}
+          placeholder="없음"
+          onChange={(v) => setDateError(update({ scheduled: v ?? null }))}
+          status={errorStatus(dateError)}
+        />
         <TimeInput
           label="시각"
           placeholder="없음"
@@ -245,21 +247,19 @@ function TaskDetail({ d, dispatch, onClose }: { d: Extract<Detail, { kind: 'task
       <Divider />
 
       <HStack justify="end">
-        <Button label="삭제" variant="destructive" onClick={() => setConfirmDelete(true)} />
+        <Button
+          label="삭제"
+          variant="destructive"
+          onClick={() =>
+            confirm.ask({
+              title: `'${task.title}' 할 일을 삭제할까요?`,
+              description: '되돌릴 수 없습니다.',
+              onConfirm: () => dispatch({ type: 'task.delete', id: task.id }),
+            })
+          }
+        />
       </HStack>
-      <AlertDialog
-        isOpen={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={`'${task.title}' 할 일을 삭제할까요?`}
-        description="되돌릴 수 없습니다."
-        actionLabel="삭제"
-        cancelLabel="취소"
-        onAction={() => {
-          dispatch({ type: 'task.delete', id: task.id })
-          setConfirmDelete(false)
-          onClose()
-        }}
-      />
+      {confirm.dialog}
     </VStack>
   )
 }

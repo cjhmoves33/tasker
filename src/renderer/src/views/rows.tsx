@@ -3,7 +3,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
-import { relativeDay, shortDate } from '../app/format'
+import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate } from '../app/format'
 import { RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
@@ -63,12 +63,12 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
           {row.title}
         </Text>
       }
-      description={`${row.area?.name ?? '미분류'} · ${period}`}
+      description={`${row.area?.name ?? UNCLASSIFIED_LABEL} · ${period}`}
       endContent={
         <HStack gap={3} align="center">
           {!row.done && <RemainingLabel remaining={row.remaining} />}
           <Text size="sm" color="secondary" hasTabularNumbers>
-            {row.progress.done}/{row.progress.total}
+            {progressText(row.progress)}
           </Text>
         </HStack>
       }

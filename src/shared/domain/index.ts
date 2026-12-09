@@ -1,9 +1,10 @@
 // 도메인 모듈의 공개 인터페이스 (docs/design/modules.md 1장)
 export * from './types'
 export { apply, DomainError, type Command, type DomainErrorCode } from './apply'
-export { toISODate } from './dates'
+export { addISODays, toISODate, toLocalDateTime } from './dates'
 export { SOON_DAYS } from './remaining'
 export {
+  homeScopeOf,
   resolveScope,
   scopeView,
   type Group,

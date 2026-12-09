@@ -1,14 +1,15 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { useHotkeys } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { type CalendarFilterKey, type DetailRef, type Scope, resolveScope } from '../../../shared/domain'
+import { useMemo, useRef, useState } from 'react'
+import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
@@ -49,23 +50,29 @@ export function App() {
     }))
   const select = (selected: DetailRef | null) => setUi((u) => ({ ...u, selected }))
 
-  // ⌘N: 빠른 추가, ⌘K: 검색
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.metaKey) return
-      if (e.key === 'k') {
+  // ⌘K: 검색, ⌘N: 빠른 추가 (입력 중에도 동작)
+  useHotkeys([
+    {
+      keys: 'mod+k',
+      allowInInputs: true,
+      onPress: (e) => {
         e.preventDefault()
         setSearchOpen(true)
-      }
-      if (e.key === 'n') {
+      },
+    },
+    {
+      keys: 'mod+n',
+      allowInInputs: true,
+      onPress: (e) => {
         e.preventDefault()
         setView('checklist')
         setTimeout(() => quickAddRef.current?.focus(), 0)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+      },
+    },
+  ])
+
+  // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
+  const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today) : null), [data, ui.selected, today])
 
   if (!data) {
     return (
@@ -86,17 +93,8 @@ export function App() {
   // 지워진 리스트·업무를 보고 있었다면 오늘 범위로 돌아간다.
   const scope = resolveScope(data, ui.scope)
 
-  // 검색에서 고른 항목: 업무면 그 업무 범위로, 할 일이면 소속 업무(없으면 기본함) 범위로 간다.
-  const pick = (ref: DetailRef) => {
-    if (ref.kind === 'project') return setScope({ kind: 'project', projectId: ref.id })
-    const task = data.tasks.find((t) => t.id === ref.id)
-    setUi((u) => ({
-      ...u,
-      view: 'checklist',
-      scope: task?.projectId ? { kind: 'project', projectId: task.projectId } : { kind: 'inbox' },
-      selected: ref,
-    }))
-  }
+  // 검색에서 고른 항목: 그 항목이 속한 범위로 가서 상세를 연다.
+  const pick = (ref: DetailRef) => setUi((u) => ({ ...u, view: 'checklist', scope: homeScopeOf(data, ref), selected: ref }))
 
   const railButton = (view: View, label: string, icon: React.ComponentType) => (
     <IconButton
@@ -160,9 +158,9 @@ export function App() {
               )
             }
             end={
-              ui.selected ? (
+              selected ? (
                 <LayoutPanel width={360} hasDivider padding={4} label="상세">
-                  <DetailPanel data={data} today={today} selected={ui.selected} dispatch={dispatch} onClose={() => select(null)} />
+                  <DetailPanel d={selected} data={data} dispatch={dispatch} />
                 </LayoutPanel>
               ) : undefined
             }

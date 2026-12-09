@@ -1,6 +1,6 @@
 import { isValid, parseISO } from 'date-fns'
 import { toISODate } from './dates'
-import { type Scope, quickAddSpec } from './scopes'
+import { type Scope, isDone, isOpenProject, quickAddSpec } from './scopes'
 import type { Ctx, Data, ISODate, Project, Task } from './types'
 
 export type DomainErrorCode =
@@ -21,7 +21,7 @@ export class DomainError extends Error {
 
 export type Command =
   | { type: 'area.create'; name: string }
-  | { type: 'project.create'; name: string; areaId: string | null; start: ISODate | null; due: ISODate; memo?: string }
+  | { type: 'project.create'; name: string; areaId: string | null; start: ISODate | null; due: ISODate | null; memo?: string }
   | { type: 'task.create'; title: string; projectId: string | null; scheduled: ISODate | null; time: string | null; memo?: string }
   | { type: 'task.toggle'; id: string }
   | { type: 'project.complete'; id: string }
@@ -49,7 +49,7 @@ function requireDate(iso: string): void {
   if (!ISO_DATE.test(iso) || !isValid(date) || toISODate(date) !== iso) throw new DomainError('invalid-date')
 }
 
-function requirePeriod(start: ISODate | null, due: ISODate): void {
+function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due is ISODate {
   if (!due) throw new DomainError('due-required')
   requireDate(due)
   if (start !== null) requireDate(start)
@@ -113,7 +113,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const project = find(data.projects, command.id)
       return {
         ...replaceProject(data, { ...project, completedAt: ctx.now }),
-        tasks: data.tasks.map((t) => (t.projectId === project.id && !t.completedAt ? { ...t, completedAt: ctx.now } : t)),
+        tasks: data.tasks.map((t) => (t.projectId === project.id && !isDone(t) ? { ...t, completedAt: ctx.now } : t)),
       }
     }
     case 'project.reopen': {
@@ -173,11 +173,11 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         return apply(data, { type: 'task.create', title, projectId, scheduled, time: null }, ctx)
       }
       const areaId = scope.kind === 'area' ? scope.areaId : null
-      return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? '' }, ctx)
+      return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? null }, ctx)
     }
     case 'task.toggle': {
       const task = find(data.tasks, command.id)
-      return replaceTask(data, { ...task, completedAt: task.completedAt ? null : ctx.now })
+      return replaceTask(data, { ...task, completedAt: isDone(task) ? null : ctx.now })
     }
   }
 }
@@ -195,7 +195,7 @@ function requireProject(data: Data, projectId: string | null): void {
 /** 할 일을 새로 넣을 업무: 있어야 하고, 완료되지 않았어야 한다 */
 function requireOpenProject(data: Data, projectId: string | null): void {
   if (projectId === null) return
-  if (find(data.projects, projectId).completedAt) throw new DomainError('project-completed')
+  if (!isOpenProject(find(data.projects, projectId))) throw new DomainError('project-completed')
 }
 
 const replaceProject = (data: Data, project: Project): Data => ({

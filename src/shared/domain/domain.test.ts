@@ -9,6 +9,7 @@ import {
   calendar,
   detail,
   emptyData,
+  homeScopeOf,
   resolveScope,
   scopeView,
   search,
@@ -535,5 +536,19 @@ describe('리뷰 반영: 사라진 범위', () => {
     expect(resolveScope(projectGone, { kind: 'project', projectId: 'id2' })).toEqual({ kind: 'today' })
     const areaGone = apply(data, { type: 'area.delete', id: 'id1' }, ctx())
     expect(resolveScope(areaGone, { kind: 'area', areaId: 'id1' })).toEqual({ kind: 'today' })
+  })
+})
+
+describe('항목이 속한 범위', () => {
+  const data = run([
+    { type: 'project.create', name: '업무', areaId: null, start: null, due: '2026-12-20' },
+    { type: 'task.create', title: '업무 안 일', projectId: 'id1', scheduled: null, time: null },
+    { type: 'task.create', title: '기본함 일', projectId: null, scheduled: null, time: null },
+  ])
+
+  it('업무는 그 업무 범위, 할 일은 소속 업무 범위(없으면 기본함)다', () => {
+    expect(homeScopeOf(data, { kind: 'project', id: 'id1' })).toEqual({ kind: 'project', projectId: 'id1' })
+    expect(homeScopeOf(data, { kind: 'task', id: 'id2' })).toEqual({ kind: 'project', projectId: 'id1' })
+    expect(homeScopeOf(data, { kind: 'task', id: 'id3' })).toEqual({ kind: 'inbox' })
   })
 })

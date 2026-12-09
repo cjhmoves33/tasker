@@ -6,11 +6,11 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, sidebar } from '../../../shared/domain'
-import { errorMessage, scopeTitle } from '../app/format'
+import { scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { ErrorText, RemainingLabel } from './common'
+import { RemainingLabel, errorStatus } from './common'
 
 type Props = {
   data: Data
@@ -31,7 +31,7 @@ function Count({ n }: { n: number }) {
 }
 
 export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
-  const nav = sidebar(data, today)
+  const nav = useMemo(() => sidebar(data, today), [data, today])
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -60,8 +60,8 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
     ))
 
   const submitArea = () => {
-    const code = dispatch({ type: 'area.create', name })
-    if (code) return setError(errorMessage(code))
+    const message = dispatch({ type: 'area.create', name })
+    if (message) return setError(message)
     setName('')
     setError(null)
     setAdding(false)
@@ -93,9 +93,9 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
               value={name}
               onChange={setName}
               onEnter={submitArea}
+              status={errorStatus(error)}
               hasAutoFocus
             />
-            <ErrorText text={error} />
           </VStack>
         )}
         <List density="compact">

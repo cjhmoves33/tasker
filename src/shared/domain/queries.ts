@@ -4,11 +4,13 @@ import {
   type ProjectRow,
   type Scope,
   type TaskRow,
-  byDue,
+  indexOf,
   isOpenProject,
-  progressOf,
+  openProjectsOf,
+  projectOf,
   projectRow,
   scopeView,
+  taskFlags,
   taskRow,
 } from './scopes'
 import type { Data, ISODate, Progress, Project, Remaining, Task } from './types'
@@ -31,11 +33,12 @@ function countOf(data: Data, scope: Scope, today: ISODate, kinds: GroupKind[]): 
 }
 
 export function sidebar(data: Data, today: ISODate): Sidebar {
+  // 리스트 범위의 업무 목록과 같은 규칙(진행 중, 마감 순)으로 만든다
   const navOf = (areaId: string | null): ProjectNav[] =>
-    data.projects
-      .filter((p) => p.areaId === areaId && isOpenProject(p))
-      .sort(byDue)
-      .map((p) => ({ id: p.id, name: p.name, remaining: remaining(p.due, today), progress: progressOf(data, p.id) }))
+    openProjectsOf(data, areaId).map((p) => {
+      const row = projectRow(data, p, today)
+      return { id: row.id, name: row.title, remaining: row.remaining, progress: row.progress }
+    })
   return {
     counts: {
       today: countOf(data, { kind: 'today' }, today, ['slipped', 'scheduled']),
@@ -72,15 +75,15 @@ export type CalendarTask = {
   done: boolean
   slipped: boolean
   afterDue: boolean
-  projectId: string | null
   filterKey: CalendarFilterKey
 }
 
 export type CalendarView = { projects: CalendarProject[]; tasks: CalendarTask[] }
 
+/** 업무는 소속 리스트(없으면 미분류), 업무 없는 할 일은 기본함 */
+const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? FILTER_UNCLASSIFIED) : FILTER_INBOX)
+
 export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, today: ISODate): CalendarView {
-  /** 업무는 소속 리스트(없으면 미분류), 업무 없는 할 일은 기본함 */
-  const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? FILTER_UNCLASSIFIED) : FILTER_INBOX)
   const visible = (key: CalendarFilterKey) => !filter.hidden.includes(key)
 
   const projects = data.projects
@@ -94,24 +97,11 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
       filterKey: filterKeyOf(p),
     }))
 
-  const tasks = data.tasks
-    .filter((t): t is Task & { scheduled: ISODate } => t.scheduled !== null)
-    .map((t) => ({ t, key: filterKeyOf(data.projects.find((p) => p.id === t.projectId)) }))
-    .filter(({ key }) => visible(key))
-    .map(({ t, key }) => {
-      const row = taskRow(data, t, today)
-      return {
-        id: t.id,
-        title: t.title,
-        date: t.scheduled,
-        time: t.time,
-        done: row.done,
-        slipped: row.slipped,
-        afterDue: row.afterDue,
-        projectId: t.projectId,
-        filterKey: key,
-      }
-    })
+  const tasks = data.tasks.flatMap((t) => {
+    const key = filterKeyOf(projectOf(data, t.projectId))
+    if (t.scheduled === null || !visible(key)) return []
+    return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key }]
+  })
 
   return { projects, tasks }
 }
@@ -122,10 +112,11 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
 export function search(data: Data, query: string, today: ISODate): (ProjectRow | TaskRow)[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const hit = (...texts: string[]) => texts.some((x) => x.toLowerCase().includes(q))
+  const { searchText } = indexOf(data)
+  const hit = (id: string) => searchText.get(id)?.includes(q) ?? false
   const rows: (ProjectRow | TaskRow)[] = [
-    ...data.projects.filter((p) => hit(p.name, p.memo)).map((p) => projectRow(data, p, today)),
-    ...data.tasks.filter((t) => hit(t.title, t.memo)).map((t) => taskRow(data, t, today)),
+    ...data.projects.filter((p) => hit(p.id)).map((p) => projectRow(data, p, today)),
+    ...data.tasks.filter((t) => hit(t.id)).map((t) => taskRow(data, t, today)),
   ]
   return rows.sort((a, b) => Number(a.done) - Number(b.done))
 }
@@ -145,7 +136,7 @@ export type Detail =
 
 export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | null {
   if (ref.kind === 'project') {
-    const project = data.projects.find((p) => p.id === ref.id)
+    const project = projectOf(data, ref.id)
     return project ? { kind: 'project', project, row: projectRow(data, project, today) } : null
   }
   const task = data.tasks.find((t) => t.id === ref.id)

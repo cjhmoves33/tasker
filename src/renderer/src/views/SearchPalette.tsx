@@ -1,12 +1,11 @@
 import { CommandPalette } from '@astryxdesign/core/CommandPalette'
-import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMemo } from 'react'
 import { type Data, type DetailRef, type ISODate, search } from '../../../shared/domain'
-import { remainingText, shortDate } from '../app/format'
+import { INBOX_LABEL, UNCLASSIFIED_LABEL, remainingText, shortDate } from '../app/format'
 
-type Item = { id: string; label: string; auxiliaryData: { ref: DetailRef; meta: string; done: boolean } }
+type Item = { id: string; label: string; auxiliaryData: { meta: string; done: boolean } }
 
 type Props = {
   data: Data
@@ -24,12 +23,11 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
           id: `${r.kind}:${r.id}`,
           label: r.title,
           auxiliaryData: {
-            ref: { kind: r.kind, id: r.id },
             done: r.done,
             meta:
               r.kind === 'project'
-                ? `업무 · ${r.area?.name ?? '미분류'} · ${r.done ? '완료' : remainingText(r.remaining)}`
-                : `할 일 · ${r.project?.name ?? '기본함'}${r.scheduled ? ` · ${shortDate(r.scheduled)}` : ''}${r.done ? ' · 완료' : ''}`,
+                ? `업무 · ${r.area?.name ?? UNCLASSIFIED_LABEL} · ${r.done ? '완료' : remainingText(r.remaining)}`
+                : `할 일 · ${r.project?.name ?? INBOX_LABEL}${r.scheduled ? ` · ${shortDate(r.scheduled)}` : ''}${r.done ? ' · 완료' : ''}`,
           },
         })),
       bootstrap: (): Item[] => [],
@@ -52,9 +50,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
       }}
       renderItem={(item: Item) => (
         <VStack gap={0}>
-          <HStack gap={2}>
-            <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
-          </HStack>
+          <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
           <Text size="xsm" color="secondary">
             {item.auxiliaryData.meta}
           </Text>
