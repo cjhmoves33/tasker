@@ -13,9 +13,12 @@ import {
   taskFlags,
   taskRow,
 } from './scopes'
-import type { Data, ISODate, Progress, Project, Remaining, Task } from './types'
+import type { Data, ISODate, Progress, Project, Remaining, Tag, Task } from './types'
 
 // ─── 사이드바 ────────────────────────────────────────────────
+
+/** 모든 태그, 이름 순. 사이드바 태그 구역과 상세 패널의 선택지가 같은 순서를 쓴다 */
+const tagsByName = (data: Data): Tag[] => [...data.tags].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
 
 export type ProjectNav = { id: string; name: string; remaining: Remaining; progress: Progress }
 
@@ -23,6 +26,8 @@ export type Sidebar = {
   counts: { today: number; next7: number; deadlines: number; inbox: number }
   areas: { id: string; name: string; projects: ProjectNav[] }[]
   unclassified: ProjectNav[]
+  /** 태그 구역: 이름 순. 개수는 태그 범위의 진행 중인 할 일 수 */
+  tags: { id: string; name: string; count: number }[]
 }
 
 /** 범위 보기에서 지정한 그룹들의 줄 수. 사이드바 숫자와 목록이 늘 같게 하려고 범위 보기를 그대로 쓴다. */
@@ -48,6 +53,7 @@ export function sidebar(data: Data, today: ISODate): Sidebar {
     },
     areas: data.areas.map((a) => ({ id: a.id, name: a.name, projects: navOf(a.id) })),
     unclassified: navOf(null),
+    tags: tagsByName(data).map((t) => ({ ...t, count: countOf(data, { kind: 'tag', tagId: t.id }, today, ['open']) })),
   }
 }
 
@@ -108,7 +114,7 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
 
 // ─── 검색 ────────────────────────────────────────────────────
 
-/** 제목과 메모에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. */
+/** 제목과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. */
 export function search(data: Data, query: string, today: ISODate): (ProjectRow | TaskRow)[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
@@ -132,6 +138,8 @@ export type Detail =
       row: TaskRow
       /** 이 할 일을 옮길 수 있는 업무: 진행 중 업무와 지금 소속된 업무 */
       projectOptions: { id: string; name: string; due: ISODate }[]
+      /** 붙일 수 있는 태그: 모든 태그, 이름 순 */
+      tagOptions: Tag[]
     }
 
 export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | null {
@@ -144,5 +152,5 @@ export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | nul
   const projectOptions = data.projects
     .filter((p) => isOpenProject(p) || p.id === task.projectId)
     .map((p) => ({ id: p.id, name: p.name, due: p.due }))
-  return { kind: 'task', task, row: taskRow(data, task, today), projectOptions }
+  return { kind: 'task', task, row: taskRow(data, task, today), projectOptions, tagOptions: tagsByName(data) }
 }

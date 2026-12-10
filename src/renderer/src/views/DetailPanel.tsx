@@ -13,8 +13,10 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
+import { Tokenizer } from '@astryxdesign/core/Tokenizer'
+import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { type Command, type Data, type Detail, PRIORITIES, type Priority } from '../../../shared/domain'
 import { INBOX_LABEL, PRIORITY_LABEL, UNCLASSIFIED_LABEL, asDate, asTime, errorMessage, progressText, shortDate } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
@@ -177,12 +179,14 @@ function ProjectDetail({ d, data, dispatch }: { d: Extract<Detail, { kind: 'proj
 }
 
 function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch }) {
-  const { task, row, projectOptions } = d
+  const { task, row, projectOptions, tagOptions } = d
   const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
   const title = useDraft(task.title, (v) => update({ title: v }))
   const [dateError, setDateError] = useState<string | null>(null)
   const confirm = useConfirm()
   const priorityId = useId()
+  const [tagError, setTagError] = useState<string | null>(null)
+  const tagSource = useMemo(() => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))), [tagOptions])
 
   return (
     <VStack gap={5}>
@@ -255,6 +259,25 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
             ))}
           </SegmentedControl>
         </Field>
+        {/* 고르거나 새 이름을 입력하고 Enter. 없는 이름이면 도메인이 태그를 새로 만든다 */}
+        <Tokenizer
+          label="태그"
+          placeholder="태그 이름 입력 후 Enter"
+          size="sm"
+          width="100%"
+          hasCreate
+          hasEntriesOnFocus
+          debounceMs={0}
+          searchSource={tagSource}
+          value={row.tags.map((t) => ({ id: t.id, label: t.name }))}
+          onChange={(_, change) => {
+            if (change.type === 'add' || change.type === 'create')
+              setTagError(dispatch({ type: 'task.tag', id: task.id, name: change.item.label }))
+            else if (change.type === 'remove') setTagError(dispatch({ type: 'task.untag', id: task.id, tagId: change.item.id }))
+          }}
+          emptySearchText="Enter로 새 태그를 만듭니다"
+          status={errorStatus(tagError)}
+        />
       </VStack>
 
       <Divider />

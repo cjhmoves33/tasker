@@ -111,7 +111,10 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "priority": "medium",
-   "tagIds": [],
+   "tagIds": [
+    "g2",
+    "g3"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
@@ -171,7 +174,9 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "priority": "none",
-   "tagIds": [],
+   "tagIds": [
+    "g1"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
@@ -261,7 +266,9 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "priority": "high",
-   "tagIds": [],
+   "tagIds": [
+    "g3"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
@@ -276,7 +283,9 @@
    "completedAt": "2026-12-08T17:00:00",
    "createdAt": "2026-12-01T09:00:00",
    "priority": "high",
-   "tagIds": [],
+   "tagIds": [
+    "g1"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
@@ -291,7 +300,9 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "priority": "none",
-   "tagIds": [],
+   "tagIds": [
+    "g1"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
@@ -306,13 +317,28 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "priority": "none",
-   "tagIds": [],
+   "tagIds": [
+    "g2"
+   ],
    "recurrence": null,
    "deletedAt": null,
    "deletedWithProject": false
   }
  ],
- "tags": [],
+ "tags": [
+  {
+   "id": "g1",
+   "name": "회의"
+  },
+  {
+   "id": "g2",
+   "name": "대기 중"
+  },
+  {
+   "id": "g3",
+   "name": "검토 요청"
+  }
+ ],
  "daysOff": {
   "added": [],
   "removed": []

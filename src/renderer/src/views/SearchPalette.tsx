@@ -3,7 +3,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMemo } from 'react'
 import { type Data, type DetailRef, type ISODate, search } from '../../../shared/domain'
-import { INBOX_LABEL, UNCLASSIFIED_LABEL, remainingText, shortDate } from '../app/format'
+import { INBOX_LABEL, UNCLASSIFIED_LABEL, remainingText, shortDate, tagsText } from '../app/format'
 
 type Item = { id: string; label: string; auxiliaryData: { meta: string; done: boolean } }
 
@@ -27,7 +27,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
             meta:
               r.kind === 'project'
                 ? `업무 · ${r.area?.name ?? UNCLASSIFIED_LABEL} · ${r.done ? '완료' : remainingText(r.remaining)}`
-                : `할 일 · ${r.project?.name ?? INBOX_LABEL}${r.scheduled ? ` · ${shortDate(r.scheduled)}` : ''}${r.done ? ' · 완료' : ''}`,
+                : `할 일 · ${r.project?.name ?? INBOX_LABEL}${r.scheduled ? ` · ${shortDate(r.scheduled)}` : ''}${r.tags.length ? ` · ${tagsText(r.tags)}` : ''}${r.done ? ' · 완료' : ''}`,
           },
         })),
       bootstrap: (): Item[] => [],
@@ -42,7 +42,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
       onOpenChange={onOpenChange}
       searchSource={source}
       emptySearchText="찾는 항목이 없습니다"
-      emptyBootstrapText="업무와 할 일의 제목·메모에서 찾습니다"
+      emptyBootstrapText="업무와 할 일의 제목·메모, 할 일의 태그 이름에서 찾습니다"
       onValueChange={(value) => {
         const [kind, id] = value.split(':') as ['project' | 'task', string]
         onPick({ kind, id })

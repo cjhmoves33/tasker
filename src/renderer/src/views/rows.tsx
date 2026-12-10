@@ -3,7 +3,7 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
-import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate } from '../app/format'
+import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
 import { PriorityLabel, RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
@@ -23,6 +23,8 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
     showDate && row.scheduled ? relativeDay(row.scheduled, today) : null,
     row.time,
     showProjectName ? row.project?.name : null,
+    // 붙은 태그 이름 (spec-v2 "화면에 보이는 것")
+    row.tags.length ? tagsText(row.tags) : null,
   ].filter(Boolean)
   return (
     <ListItem

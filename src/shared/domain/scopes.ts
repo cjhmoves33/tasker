@@ -1,6 +1,6 @@
 import { addISODays } from './dates'
 import { remaining } from './remaining'
-import { type Data, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Task } from './types'
+import { type Data, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Tag, type Task } from './types'
 
 export type Scope =
   | { kind: 'today' }
@@ -10,6 +10,7 @@ export type Scope =
   | { kind: 'area'; areaId: string }
   | { kind: 'project'; projectId: string }
   | { kind: 'unclassified' }
+  | { kind: 'tag'; tagId: string }
   | { kind: 'completed' }
 
 export type TaskRow = {
@@ -20,6 +21,8 @@ export type TaskRow = {
   scheduled: ISODate | null
   time: string | null
   priority: Priority
+  /** 붙은 태그, 붙인 순서 */
+  tags: Tag[]
   /** 밀린 할 일 */
   slipped: boolean
   /** 예정일이 소속 업무 마감보다 늦다 */
@@ -53,6 +56,7 @@ export function quickAddSpec(scope: Scope): QuickAddSpec | null {
     case 'next7':
     case 'inbox':
     case 'project':
+    case 'tag':
       return { creates: 'task', needsDue: false }
     case 'area':
     case 'deadlines':
@@ -85,8 +89,9 @@ const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.l
 
 type Index = {
   projectsById: Map<string, Project>
+  tagsById: Map<string, Tag>
   progressByProject: Map<string, Progress>
-  /** 검색용: id → 소문자로 바꾼 제목과 메모 */
+  /** 검색용: id → 소문자로 바꾼 제목과 메모(할 일은 붙은 태그 이름까지) */
   searchText: Map<string, string>
 }
 const indexes = new WeakMap<Data, Index>()
@@ -100,12 +105,16 @@ export function indexOf(data: Data): Index {
     const p = progressByProject.get(t.projectId) ?? { done: 0, total: 0 }
     progressByProject.set(t.projectId, { done: p.done + (isDone(t) ? 1 : 0), total: p.total + 1 })
   }
+  const tagsById = new Map(data.tags.map((t) => [t.id, t]))
+  // 화면처럼 #회의로 넣어 두어, #을 붙여 찾아도 걸린다
+  const tagNames = (t: Task) => t.tagIds.map((id) => `#${tagsById.get(id)?.name ?? ''}`).join('\n')
   const index: Index = {
     projectsById: new Map(data.projects.map((p) => [p.id, p])),
+    tagsById,
     progressByProject,
     searchText: new Map([
       ...data.projects.map((p) => [p.id, `${p.name}\n${p.memo}`.toLowerCase()] as const),
-      ...data.tasks.map((t) => [t.id, `${t.title}\n${t.memo}`.toLowerCase()] as const),
+      ...data.tasks.map((t) => [t.id, `${t.title}\n${t.memo}\n${tagNames(t)}`.toLowerCase()] as const),
     ]),
   }
   indexes.set(data, index)
@@ -116,6 +125,11 @@ export const projectOf = (data: Data, projectId: string | null) =>
   projectId === null ? undefined : indexOf(data).projectsById.get(projectId)
 export const progressOf = (data: Data, projectId: string): Progress =>
   indexOf(data).progressByProject.get(projectId) ?? { done: 0, total: 0 }
+/** 할 일에 붙은 태그, 붙인 순서 */
+const tagsOf = (data: Data, t: Task): Tag[] => {
+  const { tagsById } = indexOf(data)
+  return t.tagIds.flatMap((id) => tagsById.get(id) ?? [])
+}
 /** 지정한 리스트(null이면 미분류)의 진행 중 업무, 마감 순 */
 export const openProjectsOf = (data: Data, areaId: string | null) =>
   data.projects.filter((p) => p.areaId === areaId && isOpenProject(p)).sort(byDue)
@@ -132,6 +146,7 @@ export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
     scheduled: t.scheduled,
     time: t.time,
     priority: t.priority,
+    tags: tagsOf(data, t),
     slipped: isSlipped(t, today),
     afterDue: isAfterDue(t, project),
     project: project ? { id: project.id, name: project.name, remaining: remaining(project.due, today) } : null,
@@ -173,10 +188,11 @@ export function scopeView(data: Data, scope: Scope, today: ISODate): ScopeView {
   return { groups: groupsOf(data, scope, today), quickAdd: closed ? null : quickAddSpec(scope) }
 }
 
-/** 지워진 리스트·업무를 가리키는 범위는 오늘로 돌린다. 나머지는 그대로 둔다. */
+/** 지워진 리스트·업무·태그를 가리키는 범위는 오늘로 돌린다. 나머지는 그대로 둔다. */
 export function resolveScope(data: Data, scope: Scope): Scope {
   if (scope.kind === 'area' && !data.areas.some((a) => a.id === scope.areaId)) return { kind: 'today' }
   if (scope.kind === 'project' && !projectOf(data, scope.projectId)) return { kind: 'today' }
+  if (scope.kind === 'tag' && !indexOf(data).tagsById.has(scope.tagId)) return { kind: 'today' }
   return scope
 }
 
@@ -211,6 +227,8 @@ function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {
       return group('open', projectRows(openProjectsOf(data, scope.areaId)))
     case 'unclassified':
       return group('open', projectRows(openProjectsOf(data, null)))
+    case 'tag':
+      return group('open', rowsOf(data.tasks.filter((t) => !isDone(t) && t.tagIds.includes(scope.tagId)).sort(bySchedule)))
     case 'completed':
       return completedGroups()
   }

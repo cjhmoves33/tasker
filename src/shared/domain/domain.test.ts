@@ -836,3 +836,238 @@ describe('우선순위', () => {
     expect(() => apply(made, bad, ctx())).toThrow(new DomainError('invalid-priority'))
   })
 })
+
+describe('태그', () => {
+  /** 사이드바 태그 구역의 이름들 */
+  const tagNames = (data: Data) => sidebar(data, TODAY).tags.map((t) => t.name)
+  const tagIdOf = (data: Data, name: string) => sidebar(data, TODAY).tags.find((t) => t.name === name)!.id
+
+  /** 범위를 [그룹 종류, "제목 #태그…"들]로 줄여서 본다. */
+  function tagged(data: Data, scope: Scope) {
+    return scopeView(data, scope, TODAY).groups.map((g) => [
+      g.kind,
+      g.rows.map((r) => (r.kind === 'task' ? [r.title, ...r.tags.map((t) => `#${t.name}`)].join(' ') : r.title)),
+    ])
+  }
+
+  it('이름을 넣어 붙이면 없는 태그는 새로 생기고, 있는 태그는 다시 쓴다. 여러 개를 붙이고 뗄 수 있다', () => {
+    const data = run([
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+      { type: 'task.tag', id: 'id1', name: ' 회의 ' },
+      { type: 'task.tag', id: 'id1', name: '대기 중' },
+      { type: 'task.tag', id: 'id2', name: '회의' },
+    ])
+    expect(tagged(data, { kind: 'inbox' })).toEqual([['open', ['주간 보고 #회의 #대기 중', '디자인 리뷰 #회의']]])
+    expect(tagNames(data)).toEqual(['대기 중', '회의'])
+
+    const untagged = apply(data, { type: 'task.untag', id: 'id1', tagId: tagIdOf(data, '회의') }, ctx())
+    expect(tagged(untagged, { kind: 'inbox' })).toEqual([['open', ['주간 보고 #대기 중', '디자인 리뷰 #회의']]])
+  })
+
+  it('태그 범위는 그 태그가 붙은 진행 중인 할 일을 예정일 순(같은 날은 다른 범위와 같은 정렬)으로 보여 준다', () => {
+    const base = run([
+      { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+      { type: 'task.create', title: '날짜 없는 회의 메모', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '리뷰 회의', projectId: 'id1', scheduled: '2026-12-10', time: '16:00' },
+      { type: 'task.create', title: '킥오프', projectId: 'id1', scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '지난주 회고', projectId: null, scheduled: '2026-12-07', time: null },
+      { type: 'task.create', title: '끝난 회의', projectId: null, scheduled: '2026-12-08', time: null },
+      { type: 'task.create', title: '태그 없는 일', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '내일 스탠드업', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.tag', id: 'id2', name: '회의' },
+      { type: 'task.tag', id: 'id3', name: '회의' },
+      { type: 'task.tag', id: 'id4', name: '회의' },
+      { type: 'task.tag', id: 'id5', name: '회의' },
+      { type: 'task.tag', id: 'id6', name: '회의' },
+      { type: 'task.tag', id: 'id8', name: '회의' },
+      { type: 'task.toggle', id: 'id6' },
+      { type: 'task.update', id: 'id8', patch: { priority: 'high' } },
+    ])
+    const scope: Scope = { kind: 'tag', tagId: tagIdOf(base, '회의') }
+
+    expect(tagged(base, scope)).toEqual([
+      ['open', ['지난주 회고 #회의', '내일 스탠드업 #회의', '킥오프 #회의', '리뷰 회의 #회의', '날짜 없는 회의 메모 #회의']],
+    ])
+    expect(sidebar(base, TODAY).tags.map((t) => [t.name, t.count])).toEqual([['회의', 5]])
+    const row = scopeView(base, scope, TODAY).groups[0].rows[3]
+    expect(row).toMatchObject({
+      title: '리뷰 회의',
+      project: { name: '결제 리뉴얼' },
+    })
+  })
+
+  it('태그 범위의 입력창은 그 태그를 붙인 기본함 할 일(예정일 없음)을 만든다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-09', time: null },
+        { type: 'task.tag', id: 'id1', name: '보고' },
+      ],
+      c,
+    )
+    const scope: Scope = { kind: 'tag', tagId: tagIdOf(base, '보고') }
+    expect(scopeView(base, scope, TODAY).quickAdd).toEqual({ creates: 'task', needsDue: false })
+
+    const data = apply(base, { type: 'quickAdd', scope, title: '월간 보고' }, c)
+
+    expect(tagged(data, scope)).toEqual([['open', ['주간 보고 #보고', '월간 보고 #보고']]])
+    expect(tagged(data, { kind: 'inbox' })).toEqual([['open', ['주간 보고 #보고', '월간 보고 #보고']]])
+  })
+
+  it('태그 이름을 바꾸면 붙은 할 일 모두에 반영된다. 빈 이름과 이미 있는 이름은 거부한다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: 'API 리뷰', projectId: null, scheduled: null, time: null },
+        { type: 'task.tag', id: 'id1', name: '리뷰' },
+        { type: 'task.tag', id: 'id2', name: '리뷰' },
+        { type: 'task.tag', id: 'id2', name: '대기 중' },
+      ],
+      c,
+    )
+    const id = tagIdOf(base, '리뷰')
+
+    const renamed = apply(base, { type: 'tag.rename', id, name: ' 검토 요청 ' }, c)
+
+    expect(tagged(renamed, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #검토 요청', 'API 리뷰 #검토 요청 #대기 중']]])
+    expect(tagNames(renamed)).toEqual(['검토 요청', '대기 중'])
+    expect(() => apply(base, { type: 'tag.rename', id, name: '  ' }, c)).toThrow(new DomainError('name-required'))
+    expect(() => apply(base, { type: 'tag.rename', id, name: '대기 중' }, c)).toThrow(new DomainError('tag-exists'))
+    // 제 이름의 대소문자만 바꾸는 것은 된다
+    const upper = run([
+      { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+      { type: 'task.tag', id: 'id1', name: 'qa' },
+    ])
+    expect(tagNames(apply(upper, { type: 'tag.rename', id: tagIdOf(upper, 'qa'), name: 'QA' }, ctx()))).toEqual(['QA'])
+  })
+
+  it('이미 있는 태그와 대소문자만 다른 이름을 붙이면 있는 태그를 쓴다', () => {
+    const data = run([
+      { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+      { type: 'task.tag', id: 'id1', name: 'QA' },
+      { type: 'task.tag', id: 'id1', name: 'qa' },
+    ])
+    expect(tagged(data, { kind: 'inbox' })).toEqual([['open', ['배포 #QA']]])
+    expect(tagNames(data)).toEqual(['QA'])
+  })
+
+  it('태그를 지우면 할 일에서 떨어지기만 하고 할 일은 남는다. 그 태그 범위는 오늘로 돌아간다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: '2026-12-09', time: null },
+        { type: 'task.tag', id: 'id1', name: '리뷰' },
+        { type: 'task.tag', id: 'id1', name: '대기 중' },
+      ],
+      c,
+    )
+    const scope: Scope = { kind: 'tag', tagId: tagIdOf(base, '리뷰') }
+
+    const data = apply(base, { type: 'tag.delete', id: tagIdOf(base, '리뷰') }, c)
+
+    expect(tagged(data, { kind: 'today' })).toEqual([['scheduled', ['디자인 리뷰 #대기 중']]])
+    expect(tagNames(data)).toEqual(['대기 중'])
+    expect(resolveScope(data, scope)).toEqual({ kind: 'today' })
+    expect(resolveScope(base, scope)).toEqual(scope)
+  })
+
+  it('검색은 제목·메모에 더해 태그 이름도 찾고, 이름을 바꾸면 바뀐 이름으로 찾는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '보고서 초안', projectId: null, scheduled: null, time: null, memo: '대기 목록 정리' },
+        { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+        { type: 'task.tag', id: 'id1', name: '대기 중' },
+      ],
+      c,
+    )
+    const titles = (data: Data, q: string) => search(data, q, TODAY).map((r) => r.title)
+
+    expect(titles(base, '대기')).toEqual(['디자인 리뷰', '보고서 초안'])
+
+    const renamed = apply(base, { type: 'tag.rename', id: tagIdOf(base, '대기 중'), name: '회신 기다림' }, c)
+    expect(titles(renamed, '회신')).toEqual(['디자인 리뷰'])
+    expect(titles(renamed, '대기')).toEqual(['보고서 초안'])
+  })
+
+  it('붙이기(새 태그 만들기 포함)·떼기·이름 바꾸기·지우기는 각각 실행 취소 한 단계다', () => {
+    const c = ctx()
+    const h1 = [
+      { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+      { type: 'task.tag', id: 'id1', name: '리뷰' },
+    ].reduce((h, cmd) => record(h, cmd as Command, c), startHistory(emptyData()))
+    expect(tagged(h1.data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #리뷰']]])
+
+    // 붙이기를 실행 취소하면 그때 만든 태그도 사라진다
+    expect(tagged(undo(h1).data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰']]])
+    expect(tagNames(undo(h1).data)).toEqual([])
+
+    const id = tagIdOf(h1.data, '리뷰')
+    const h2 = record(h1, { type: 'tag.rename', id, name: '검토' }, c)
+    expect(tagged(undo(h2).data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #리뷰']]])
+
+    const h3 = record(h2, { type: 'tag.delete', id }, c)
+    expect(tagged(h3.data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰']]])
+    expect(tagged(undo(h3).data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #검토']]])
+
+    const h4 = record(h2, { type: 'task.untag', id: 'id1', tagId: id }, c)
+    expect(tagged(undo(h4).data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #검토']]])
+
+    // 이미 붙은 태그를 또 붙이면 바뀐 것이 없어 단계로 남지 않는다
+    expect(record(h2, { type: 'task.tag', id: 'id1', name: '검토' }, c)).toBe(h2)
+  })
+
+  it('할 일 상세는 붙은 태그와 고를 수 있는 모든 태그(이름 순)를 준다', () => {
+    const data = run([
+      { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+      { type: 'task.tag', id: 'id1', name: '회의' },
+      { type: 'task.tag', id: 'id2', name: '대기 중' },
+      { type: 'task.tag', id: 'id1', name: '검토' },
+    ])
+    const d = detail(data, { kind: 'task', id: 'id1' }, TODAY)
+    expect(d?.kind === 'task' && d.row.tags.map((t) => t.name)).toEqual(['회의', '검토'])
+    expect(d?.kind === 'task' && d.tagOptions.map((t) => t.name)).toEqual(['검토', '대기 중', '회의'])
+  })
+
+  it('없는 할 일이나 태그를 가리키면 거부한다', () => {
+    const data = run([
+      { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+    ])
+    expect(() => apply(data, { type: 'task.tag', id: 'nope', name: '회의' }, ctx())).toThrow(new DomainError('not-found'))
+    expect(() => apply(data, { type: 'task.tag', id: 'id1', name: ' ' }, ctx())).toThrow(new DomainError('name-required'))
+    expect(() => apply(data, { type: 'tag.rename', id: 'nope', name: '회의' }, ctx())).toThrow(new DomainError('not-found'))
+    expect(() => apply(data, { type: 'tag.delete', id: 'nope' }, ctx())).toThrow(new DomainError('not-found'))
+    expect(() =>
+      apply(
+        data,
+        {
+          type: 'quickAdd',
+          scope: { kind: 'tag', tagId: 'nope' },
+          title: '새 일',
+        },
+        ctx(),
+      ),
+    ).toThrow(new DomainError('not-found'))
+  })
+
+  it('이름 앞의 #은 떼고 쓴다. 검색은 #을 붙여 찾아도 태그 이름을 찾는다', () => {
+    const c = ctx()
+    const data = run(
+      [
+        { type: 'task.create', title: '디자인 리뷰', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '배포', projectId: null, scheduled: null, time: null },
+        { type: 'task.tag', id: 'id1', name: '#회의' },
+        { type: 'task.tag', id: 'id2', name: '회의' },
+      ],
+      c,
+    )
+    expect(tagged(data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #회의', '배포 #회의']]])
+    expect(tagNames(apply(data, { type: 'tag.rename', id: tagIdOf(data, '회의'), name: ' #검토' }, c))).toEqual(['검토'])
+    expect(() => apply(data, { type: 'task.tag', id: 'id1', name: '#' }, c)).toThrow(new DomainError('name-required'))
+    expect(search(data, '#회의', TODAY).map((r) => r.title)).toEqual(['디자인 리뷰', '배포'])
+  })
+})

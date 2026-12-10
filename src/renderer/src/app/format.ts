@@ -18,6 +18,9 @@ import {
 export const UNCLASSIFIED_LABEL = '미분류'
 export const INBOX_LABEL = '기본함'
 
+/** 붙은 태그 이름: #회의 #대기 중 */
+export const tagsText = (tags: { name: string }[]) => tags.map((t) => `#${t.name}`).join(' ')
+
 /** 우선순위 이름 */
 export const PRIORITY_LABEL: Record<Priority, string> = { high: '높음', medium: '보통', low: '낮음', none: '없음' }
 
@@ -85,6 +88,8 @@ export function scopeTitle(scope: Scope, data: Data): string {
       return data.areas.find((a) => a.id === scope.areaId)?.name ?? '리스트'
     case 'project':
       return data.projects.find((p) => p.id === scope.projectId)?.name ?? '업무'
+    case 'tag':
+      return tagsText([data.tags.find((t) => t.id === scope.tagId) ?? { name: '태그' }])
   }
 }
 
@@ -106,6 +111,8 @@ export function errorMessage(code: DomainErrorCode): string {
       return '완료된 업무에는 할 일을 넣을 수 없습니다. 업무를 먼저 되돌려 주세요.'
     case 'invalid-priority':
       return '우선순위는 높음·보통·낮음·없음 중 하나입니다.'
+    case 'tag-exists':
+      return '같은 이름의 태그가 이미 있습니다.'
   }
 }
 

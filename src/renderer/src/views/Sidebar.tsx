@@ -2,15 +2,16 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { List, ListItem } from '@astryxdesign/core/List'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun } from 'lucide-react'
+import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { type Data, type ISODate, type ProjectNav, type Scope, sidebar } from '../../../shared/domain'
+import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { RemainingLabel, errorStatus } from './common'
+import { RemainingLabel, errorStatus, useConfirm } from './common'
 
 type Props = {
   data: Data
@@ -120,7 +121,96 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         </List>
       </VStack>
 
+      <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} />
+
       <List density="compact">{item({ kind: 'completed' }, CheckCircle2)}</List>
+    </VStack>
+  )
+}
+
+type TagNav = SidebarNav['tags'][number]
+
+/**
+ * 태그 구역(미분류 다음, 완료 목록 앞). 태그는 할 일 상세에서 붙일 때 생기므로 태그가 없으면 구역을 그리지 않는다.
+ * 줄의 메뉴에서 이름을 바꾸거나 지운다. 지운 태그 범위를 보고 있었으면 App의 resolveScope가 오늘로 돌린다.
+ */
+function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope: Scope; onScope: (scope: Scope) => void; dispatch: Dispatch }) {
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const confirm = useConfirm()
+  if (tags.length === 0) return null
+
+  const startRename = (tag: TagNav) => {
+    setRenaming(tag.id)
+    setName(tag.name)
+    setError(null)
+  }
+  /** Enter나 포커스를 잃을 때 저장한다. 거부되면 입력칸을 남겨 오류를 보여 준다(입력을 조용히 버리지 않는다) */
+  const submitRename = (tag: TagNav) => {
+    const message = name === tag.name ? null : dispatch({ type: 'tag.rename', id: tag.id, name })
+    setError(message)
+    if (!message) setRenaming(null)
+  }
+
+  return (
+    <VStack gap={1}>
+      <HStack paddingInline={2}>
+        <Text type="label" color="secondary">
+          태그
+        </Text>
+      </HStack>
+      <List density="compact">
+        {tags.map((tag) =>
+          renaming === tag.id ? (
+            <VStack key={tag.id} gap={1} paddingInline={2}>
+              <TextInput
+                label="태그 이름"
+                isLabelHidden
+                size="sm"
+                value={name}
+                onChange={setName}
+                onEnter={() => submitRename(tag)}
+                onBlur={() => submitRename(tag)}
+                status={errorStatus(error)}
+                hasAutoFocus
+              />
+            </VStack>
+          ) : (
+            <ListItem
+              key={tag.id}
+              label={<Text maxLines={1}>{tag.name}</Text>}
+              startContent={<Icon icon={Tag} size="sm" color="secondary" />}
+              endContent={
+                <HStack gap={1} align="center">
+                  <Count n={tag.count} />
+                  <MoreMenu
+                    label={`'${tag.name}' 태그 메뉴`}
+                    size="sm"
+                    alignment="end"
+                    items={[
+                      { label: '이름 바꾸기', onClick: () => startRename(tag) },
+                      {
+                        label: '삭제',
+                        variant: 'destructive',
+                        onClick: () =>
+                          confirm.ask({
+                            title: `'${tag.name}' 태그를 삭제할까요?`,
+                            description: '태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.',
+                            onConfirm: () => dispatch({ type: 'tag.delete', id: tag.id }),
+                          }),
+                      },
+                    ]}
+                  />
+                </HStack>
+              }
+              isSelected={same(scope, { kind: 'tag', tagId: tag.id })}
+              onClick={() => onScope({ kind: 'tag', tagId: tag.id })}
+            />
+          ),
+        )}
+      </List>
+      {confirm.dialog}
     </VStack>
   )
 }

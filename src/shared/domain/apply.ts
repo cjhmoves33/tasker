@@ -1,7 +1,7 @@
 import { isValid, parseISO } from 'date-fns'
 import { toISODate } from './dates'
 import { type Scope, isDone, isOpenProject, quickAddSpec } from './scopes'
-import { type Ctx, type Data, type ISODate, PRIORITIES, type Priority, type Project, type Task } from './types'
+import { type Ctx, type Data, type ISODate, PRIORITIES, type Priority, type Project, type Tag, type Task } from './types'
 
 export type DomainErrorCode =
   | 'name-required'
@@ -12,6 +12,7 @@ export type DomainErrorCode =
   | 'not-allowed'
   | 'project-completed'
   | 'invalid-priority'
+  | 'tag-exists'
 
 export class DomainError extends Error {
   constructor(readonly code: DomainErrorCode) {
@@ -33,8 +34,17 @@ export type Command =
   | { type: 'project.delete'; id: string }
   | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo' | 'priority'>> }
   | { type: 'task.delete'; id: string }
+  /** 이름으로 태그를 붙인다. 같은 이름(대소문자 무시)의 태그가 없으면 새로 만든다 */
+  | { type: 'task.tag'; id: string; name: string }
+  | { type: 'task.untag'; id: string; tagId: string }
+  /** 붙은 할 일 모두에 반영된다. 다른 태그와 같은 이름(대소문자 무시)은 거부한다 */
+  | { type: 'tag.rename'; id: string; name: string }
+  /** 태그만 지운다. 붙어 있던 할 일은 남고 태그만 떨어진다 */
+  | { type: 'tag.delete'; id: string }
   /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
   | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
+
+type TaskCreate = Extract<Command, { type: 'task.create' }>
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -94,32 +104,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         ],
       }
     }
-    case 'task.create': {
-      const title = requireName(command.title)
-      requireOpenProject(data, command.projectId)
-      if (command.scheduled !== null) requireDate(command.scheduled)
-      return {
-        ...data,
-        tasks: [
-          ...data.tasks,
-          {
-            id: ctx.newId(),
-            title,
-            projectId: command.projectId,
-            scheduled: command.scheduled,
-            time: command.scheduled ? command.time : null,
-            memo: command.memo ?? '',
-            completedAt: null,
-            createdAt: ctx.now,
-            priority: 'none',
-            tagIds: [],
-            recurrence: null,
-            deletedAt: null,
-            deletedWithProject: false,
-          },
-        ],
-      }
-    }
+    case 'task.create':
+      return createTask(data, command, [], ctx)
     case 'project.complete': {
       const project = find(data.projects, command.id)
       return {
@@ -182,10 +168,39 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (spec.creates === 'task') {
         const scheduled = scope.kind === 'today' || scope.kind === 'next7' ? ctx.today : null
         const projectId = scope.kind === 'project' ? scope.projectId : null
-        return apply(data, { type: 'task.create', title, projectId, scheduled, time: null }, ctx)
+        // 태그 범위: 그 태그를 붙인 기본함 할 일
+        const tagIds = scope.kind === 'tag' ? [find(data.tags, scope.tagId).id] : []
+        return createTask(data, { title, projectId, scheduled, time: null }, tagIds, ctx)
       }
       const areaId = scope.kind === 'area' ? scope.areaId : null
       return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? null }, ctx)
+    }
+    case 'task.tag': {
+      const task = find(data.tasks, command.id)
+      const name = requireTagName(command.name)
+      const existing = tagNamed(data, name)
+      const tag: Tag = existing ?? { id: ctx.newId(), name }
+      if (task.tagIds.includes(tag.id)) return data
+      const tags = existing ? data.tags : [...data.tags, tag]
+      return replaceTask({ ...data, tags }, { ...task, tagIds: [...task.tagIds, tag.id] })
+    }
+    case 'task.untag': {
+      const task = find(data.tasks, command.id)
+      return replaceTask(data, withoutTag(task, command.tagId))
+    }
+    case 'tag.rename': {
+      const tag = find(data.tags, command.id)
+      const name = requireTagName(command.name)
+      if (tagNamed(data, name, tag.id)) throw new DomainError('tag-exists')
+      return { ...data, tags: data.tags.map((t) => (t.id === tag.id ? { ...t, name } : t)) }
+    }
+    case 'tag.delete': {
+      const tag = find(data.tags, command.id)
+      return {
+        ...data,
+        tags: data.tags.filter((t) => t.id !== tag.id),
+        tasks: data.tasks.map((t) => (t.tagIds.includes(tag.id) ? withoutTag(t, tag.id) : t)),
+      }
     }
     case 'task.toggle': {
       const task = find(data.tasks, command.id)
@@ -208,6 +223,40 @@ function requireProject(data: Data, projectId: string | null): void {
 function requireOpenProject(data: Data, projectId: string | null): void {
   if (projectId === null) return
   if (!isOpenProject(find(data.projects, projectId))) throw new DomainError('project-completed')
+}
+
+/** 태그 이름: 앞뒤 공백과 앞에 붙인 #을 뗀다. 화면이 #회의처럼 보여 주므로 그대로 입력해도 같은 이름이 된다 */
+function requireTagName(name: string): string {
+  return requireName(name.trim().replace(/^#+/, ''))
+}
+
+/** 같은 이름의 태그(exceptId는 빼고). 대소문자 없이 견준다 */
+const tagNamed = (data: Data, name: string, exceptId?: string): Tag | undefined =>
+  data.tags.find((t) => t.id !== exceptId && t.name.toLowerCase() === name.toLowerCase())
+
+const withoutTag = (task: Task, tagId: string): Task => ({ ...task, tagIds: task.tagIds.filter((id) => id !== tagId) })
+
+/** 할 일을 새로 만든다. 빠른 추가는 범위의 태그를 처음부터 붙여 만든다 */
+function createTask(data: Data, fields: Omit<TaskCreate, 'type'>, tagIds: string[], ctx: Ctx): Data {
+  const title = requireName(fields.title)
+  requireOpenProject(data, fields.projectId)
+  if (fields.scheduled !== null) requireDate(fields.scheduled)
+  const task: Task = {
+    id: ctx.newId(),
+    title,
+    projectId: fields.projectId,
+    scheduled: fields.scheduled,
+    time: fields.scheduled ? fields.time : null,
+    memo: fields.memo ?? '',
+    completedAt: null,
+    createdAt: ctx.now,
+    priority: 'none',
+    tagIds,
+    recurrence: null,
+    deletedAt: null,
+    deletedWithProject: false,
+  }
+  return { ...data, tasks: [...data.tasks, task] }
 }
 
 const replaceProject = (data: Data, project: Project): Data => ({
