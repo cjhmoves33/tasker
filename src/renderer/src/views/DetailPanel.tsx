@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { DateInput } from '@astryxdesign/core/DateInput'
 import { Divider } from '@astryxdesign/core/Divider'
+import { Field } from '@astryxdesign/core/Field'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Markdown } from '@astryxdesign/core/Markdown'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
@@ -13,9 +14,9 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useState } from 'react'
-import type { Command, Data, Detail } from '../../../shared/domain'
-import { INBOX_LABEL, UNCLASSIFIED_LABEL, asDate, asTime, errorMessage, progressText, shortDate } from '../app/format'
+import { useEffect, useId, useState } from 'react'
+import { type Command, type Data, type Detail, PRIORITIES, type Priority } from '../../../shared/domain'
+import { INBOX_LABEL, PRIORITY_LABEL, UNCLASSIFIED_LABEL, asDate, asTime, errorMessage, progressText, shortDate } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 import { RemainingLabel, StatusText, errorStatus, toneOf, useConfirm, useProjectCompletion } from './common'
 
@@ -181,6 +182,7 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
   const title = useDraft(task.title, (v) => update({ title: v }))
   const [dateError, setDateError] = useState<string | null>(null)
   const confirm = useConfirm()
+  const priorityId = useId()
 
   return (
     <VStack gap={5}>
@@ -240,6 +242,19 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
           hourFormat="24h"
           onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
         />
+        <Field label="우선순위" inputID={priorityId} isGroupLabel>
+          <SegmentedControl
+            label="우선순위"
+            size="sm"
+            layout="fill"
+            value={task.priority}
+            onChange={(v) => update({ priority: v as Priority })}
+          >
+            {PRIORITIES.map((p) => (
+              <SegmentedControlItem key={p} value={p} label={PRIORITY_LABEL[p]} />
+            ))}
+          </SegmentedControl>
+        </Field>
       </VStack>
 
       <Divider />

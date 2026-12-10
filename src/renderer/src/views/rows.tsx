@@ -4,7 +4,7 @@ import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
 import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate } from '../app/format'
-import { RemainingLabel, StatusText } from './common'
+import { PriorityLabel, RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
   row: TaskRow
@@ -38,6 +38,8 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
       description={meta.length ? meta.join(' · ') : undefined}
       endContent={
         <HStack gap={3} align="center">
+          {/* 완료한 할 일 줄에는 D-n처럼 우선순위도 붙이지 않는다 */}
+          {!row.done && <PriorityLabel priority={row.priority} size="xsm" />}
           {row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
           {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
           {/* 명세 2장: D-n은 업무에 속한 할 일 줄에도 붙는다 */}

@@ -4,6 +4,7 @@ import {
   type Ctx,
   type Data,
   DomainError,
+  type Priority,
   type Scope,
   apply,
   calendar,
@@ -688,5 +689,150 @@ describe('실행 취소와 다시 실행', () => {
       expect(resolveScope(undo(made).data, { kind: 'project', projectId: madeId })).toEqual({ kind: 'today' })
       expect(detail(undo(made).data, { kind: 'project', id: madeId }, TODAY)).toBeNull()
     })
+  })
+})
+
+describe('우선순위', () => {
+  /** 범위를 [그룹 종류, "제목(우선순위)"들]로 줄여서 본다. 우선순위 없음은 제목만 쓴다. */
+  function prioritized(data: Data, scope: Scope) {
+    return scopeView(data, scope, TODAY).groups.map((g) => [
+      g.kind,
+      g.rows.map((r) => (r.kind === 'task' && r.priority !== 'none' ? `${r.title}(${r.priority})` : r.title)),
+    ])
+  }
+
+  it('새 할 일은 우선순위 없음이고, 높음·보통·낮음·없음으로 바꿀 수 있다', () => {
+    const made = run([{ type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null }])
+    const priorityOf = (data: Data) => {
+      const d = detail(data, { kind: 'task', id: 'id1' }, TODAY)
+      return d?.kind === 'task' ? d.row.priority : undefined
+    }
+    expect(priorityOf(made)).toBe('none')
+
+    const high = apply(made, { type: 'task.update', id: 'id1', patch: { priority: 'high' } }, ctx())
+    expect(prioritized(high, { kind: 'inbox' })).toEqual([['open', ['보고서 쓰기(high)']]])
+    const low = apply(high, { type: 'task.update', id: 'id1', patch: { priority: 'low' } }, ctx())
+    expect(priorityOf(low)).toBe('low')
+    const none = apply(low, { type: 'task.update', id: 'id1', patch: { priority: 'none' } }, ctx())
+    expect(prioritized(none, { kind: 'inbox' })).toEqual([['open', ['보고서 쓰기']]])
+  })
+
+  /** 할 일을 차례로 만들고, 우선순위가 주어진 것만 그 우선순위로 바꾼다. projectId가 없으면 기본함이다. */
+  function tasksWith(
+    specs: { title: string; scheduled: string | null; time?: string; priority?: Priority }[],
+    projectId: string | null = null,
+    start: Data = emptyData(),
+  ) {
+    const c = ctx()
+    let data = start
+    for (const s of specs) {
+      data = apply(data, { type: 'task.create', title: s.title, projectId, scheduled: s.scheduled, time: s.time ?? null }, c)
+      if (s.priority) data = apply(data, { type: 'task.update', id: taskId(data, s.title), patch: { priority: s.priority } }, c)
+    }
+    return data
+  }
+
+  it('같은 예정일 안에서 시각 없는 할 일은 높음→보통→낮음→없음, 같으면 만든 순서다. 시각 있는 할 일은 그 뒤에 시각 순이다', () => {
+    const data = tasksWith([
+      { title: '리뷰 회의', scheduled: '2026-12-09', time: '16:00', priority: 'high' },
+      { title: '메일 답장', scheduled: '2026-12-09' },
+      { title: '경비 정리', scheduled: '2026-12-09', priority: 'low' },
+      { title: '배포 확인', scheduled: '2026-12-09', priority: 'high' },
+      { title: '스탠드업', scheduled: '2026-12-09', time: '09:30', priority: 'low' },
+      { title: '문서 검토', scheduled: '2026-12-09', priority: 'medium' },
+      { title: '장애 대응', scheduled: '2026-12-09', priority: 'high' },
+      { title: '자료 찾기', scheduled: '2026-12-09' },
+    ])
+
+    expect(prioritized(data, { kind: 'today' })).toEqual([
+      [
+        'scheduled',
+        [
+          '배포 확인(high)',
+          '장애 대응(high)',
+          '문서 검토(medium)',
+          '경비 정리(low)',
+          '메일 답장',
+          '자료 찾기',
+          '스탠드업(low)',
+          '리뷰 회의(high)',
+        ],
+      ],
+    ])
+  })
+
+  it('예정일 없는 할 일끼리도 우선순위 순, 같으면 만든 순서다. 예정일 있는 할 일 뒤에 온다', () => {
+    const data = tasksWith([
+      { title: '책상 정리', scheduled: null },
+      { title: '내일 회의 준비', scheduled: '2026-12-10', priority: 'low' },
+      { title: '견적 요청', scheduled: null, priority: 'medium' },
+      { title: '계약서 확인', scheduled: null, priority: 'high' },
+      { title: '모레 발표', scheduled: '2026-12-11' },
+      { title: '내일 보고', scheduled: '2026-12-10', priority: 'high' },
+      { title: '명함 주문', scheduled: null, priority: 'medium' },
+    ])
+
+    expect(prioritized(data, { kind: 'inbox' })).toEqual([
+      [
+        'open',
+        ['내일 보고(high)', '내일 회의 준비(low)', '모레 발표', '계약서 확인(high)', '견적 요청(medium)', '명함 주문(medium)', '책상 정리'],
+      ],
+    ])
+  })
+
+  it('업무 범위, 다음 7일의 날짜별 묶음, 밀린 할 일에도 같은 정렬이 적용된다', () => {
+    const project = run([{ type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' }])
+    const data = tasksWith(
+      [
+        { title: '지난주 정리', scheduled: '2026-12-07' },
+        { title: '지난주 장애 보고', scheduled: '2026-12-07', priority: 'high' },
+        { title: '어제 테스트', scheduled: '2026-12-08' },
+        { title: '내일 QA', scheduled: '2026-12-10', priority: 'low' },
+        { title: '내일 배포', scheduled: '2026-12-10', priority: 'high' },
+        { title: '날짜 없는 조사', scheduled: null },
+        { title: '날짜 없는 정리', scheduled: null, priority: 'medium' },
+      ],
+      'id1',
+      project,
+    )
+
+    expect(prioritized(data, { kind: 'project', projectId: 'id1' })).toEqual([
+      [
+        'open',
+        [
+          '지난주 장애 보고(high)',
+          '지난주 정리',
+          '어제 테스트',
+          '내일 배포(high)',
+          '내일 QA(low)',
+          '날짜 없는 정리(medium)',
+          '날짜 없는 조사',
+        ],
+      ],
+    ])
+    expect(prioritized(data, { kind: 'next7' })).toEqual([
+      ['slipped', ['지난주 장애 보고(high)', '지난주 정리', '어제 테스트']],
+      ['date', ['내일 배포(high)', '내일 QA(low)']],
+    ])
+  })
+
+  it('우선순위 바꾸기는 실행 취소 한 단계다', () => {
+    const c = ctx()
+    const h = [
+      { type: 'task.create', title: '배포 확인', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '메일 답장', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.update', id: 'id2', patch: { priority: 'high' } },
+    ].reduce((acc, cmd) => record(acc, cmd as Command, c), startHistory(emptyData()))
+    expect(prioritized(h.data, { kind: 'today' })).toEqual([['scheduled', ['메일 답장(high)', '배포 확인']]])
+
+    const undone = undo(h)
+    expect(prioritized(undone.data, { kind: 'today' })).toEqual([['scheduled', ['배포 확인', '메일 답장']]])
+    expect(prioritized(redo(undone).data, { kind: 'today' })).toEqual([['scheduled', ['메일 답장(high)', '배포 확인']]])
+  })
+
+  it('정해진 네 값이 아닌 우선순위는 거부한다', () => {
+    const made = run([{ type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null }])
+    const bad = { type: 'task.update', id: 'id1', patch: { priority: 'urgent' } } as unknown as Command
+    expect(() => apply(made, bad, ctx())).toThrow(new DomainError('invalid-priority'))
   })
 })

@@ -22,6 +22,8 @@ export type Project = {
 
 /** 우선순위. 'none'은 고르지 않은 것이다 */
 export type Priority = 'high' | 'medium' | 'low' | 'none'
+/** 우선순위를 높은 것부터. 정렬 순서이자 상세 패널의 선택지 순서다 */
+export const PRIORITIES: readonly Priority[] = ['high', 'medium', 'low', 'none']
 
 /** 반복 규칙(docs/spec-v2.md "반복 규칙의 동작"). 늘 열린 반복 할 일 하나만 가진다 */
 export type Recurrence = {

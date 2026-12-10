@@ -3,16 +3,17 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { type ReactNode, useState } from 'react'
-import type { ProjectRow, Remaining } from '../../../shared/domain'
-import { remainingText } from '../app/format'
+import type { Priority, ProjectRow, Remaining } from '../../../shared/domain'
+import { PRIORITY_LABEL, remainingText } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 
-type Tone = 'error' | 'warning' | 'success'
+type Tone = 'error' | 'warning' | 'success' | 'neutral'
 
 const TONE_COLOR: Record<Tone, string> = {
   error: 'var(--color-text-error)',
   warning: 'var(--color-text-warning)',
   success: 'var(--color-text-success)',
+  neutral: 'var(--color-text-secondary)',
 }
 
 /** 남은 기간의 색: 마감 초과는 빨강, D-3 이내는 노랑, 그 밖은 색 없음 */
@@ -27,6 +28,19 @@ export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; childr
         {children}
       </Text>
     </HStack>
+  )
+}
+
+/** 우선순위의 색: 높음은 빨강, 보통은 노랑, 낮음은 회색. 없음은 표시하지 않는다 */
+const PRIORITY_TONE: Record<Exclude<Priority, 'none'>, Tone> = { high: 'error', medium: 'warning', low: 'neutral' }
+
+/** 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 없음이면 아무것도 그리지 않는다 */
+export function PriorityLabel({ priority, size = 'sm' }: { priority: Priority; size?: 'sm' | 'xsm' }) {
+  if (priority === 'none') return null
+  return (
+    <StatusText tone={PRIORITY_TONE[priority]} size={size}>
+      {PRIORITY_LABEL[priority]}
+    </StatusText>
   )
 }
 

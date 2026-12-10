@@ -1,6 +1,6 @@
 import { addISODays } from './dates'
 import { remaining } from './remaining'
-import type { Data, ISODate, Progress, Project, Remaining, Task } from './types'
+import { type Data, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Task } from './types'
 
 export type Scope =
   | { kind: 'today' }
@@ -19,6 +19,7 @@ export type TaskRow = {
   done: boolean
   scheduled: ISODate | null
   time: string | null
+  priority: Priority
   /** 밀린 할 일 */
   slipped: boolean
   /** 예정일이 소속 업무 마감보다 늦다 */
@@ -70,9 +71,11 @@ const completedOn = (t: Task) => t.completedAt?.slice(0, 10) ?? null
 const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.scheduled !== null && t.scheduled < today
 const isAfterDue = (t: Task, project: Project | undefined) => !!project && t.scheduled !== null && t.scheduled > project.due
 
-/** 시각 없는 할 일 먼저(만든 순서), 그다음 시각 순 */
+/** 같은 날 안의 순서: 시각 없는 할 일 먼저(우선순위 순, 같으면 만든 순서), 그다음 시각 순(같으면 만든 순서) */
 const byTime = (a: Task, b: Task) =>
-  (a.time ?? '').localeCompare(b.time ?? '') || a.createdAt.localeCompare(b.createdAt)
+  (a.time ?? '').localeCompare(b.time ?? '') ||
+  (a.time === null ? PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) : 0) ||
+  a.createdAt.localeCompare(b.createdAt)
 const bySchedule = (a: Task, b: Task) => (a.scheduled ?? '9999').localeCompare(b.scheduled ?? '9999') || byTime(a, b)
 const byCompletedDesc = (a: Task, b: Task) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')
 const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)
@@ -128,6 +131,7 @@ export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
     done: isDone(t),
     scheduled: t.scheduled,
     time: t.time,
+    priority: t.priority,
     slipped: isSlipped(t, today),
     afterDue: isAfterDue(t, project),
     project: project ? { id: project.id, name: project.name, remaining: remaining(project.due, today) } : null,

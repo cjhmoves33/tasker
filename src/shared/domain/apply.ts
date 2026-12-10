@@ -1,7 +1,7 @@
 import { isValid, parseISO } from 'date-fns'
 import { toISODate } from './dates'
 import { type Scope, isDone, isOpenProject, quickAddSpec } from './scopes'
-import type { Ctx, Data, ISODate, Project, Task } from './types'
+import { type Ctx, type Data, type ISODate, PRIORITIES, type Priority, type Project, type Task } from './types'
 
 export type DomainErrorCode =
   | 'name-required'
@@ -11,6 +11,7 @@ export type DomainErrorCode =
   | 'not-found'
   | 'not-allowed'
   | 'project-completed'
+  | 'invalid-priority'
 
 export class DomainError extends Error {
   constructor(readonly code: DomainErrorCode) {
@@ -30,7 +31,7 @@ export type Command =
   | { type: 'area.delete'; id: string }
   | { type: 'project.update'; id: string; patch: Partial<Pick<Project, 'name' | 'areaId' | 'start' | 'due' | 'memo'>> }
   | { type: 'project.delete'; id: string }
-  | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo'>> }
+  | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo' | 'priority'>> }
   | { type: 'task.delete'; id: string }
   /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
   | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
@@ -54,6 +55,10 @@ function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due 
   requireDate(due)
   if (start !== null) requireDate(start)
   if (start !== null && start > due) throw new DomainError('start-after-due')
+}
+
+function requirePriority(priority: Priority): void {
+  if (!PRIORITIES.includes(priority)) throw new DomainError('invalid-priority')
 }
 
 function requireArea(data: Data, areaId: string | null): void {
@@ -163,6 +168,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       else requireProject(data, next.projectId)
       if (next.scheduled !== null) requireDate(next.scheduled)
       if (next.scheduled === null) next.time = null
+      requirePriority(next.priority)
       return replaceTask(data, next)
     }
     case 'task.delete': {

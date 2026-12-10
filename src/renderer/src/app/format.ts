@@ -7,6 +7,7 @@ import {
   type DomainErrorCode,
   type Group,
   type ISODate,
+  type Priority,
   type Progress,
   type Remaining,
   SOON_DAYS,
@@ -16,6 +17,9 @@ import {
 
 export const UNCLASSIFIED_LABEL = '미분류'
 export const INBOX_LABEL = '기본함'
+
+/** 우선순위 이름 */
+export const PRIORITY_LABEL: Record<Priority, string> = { high: '높음', medium: '보통', low: '낮음', none: '없음' }
 
 /** 도메인의 날짜·시각 문자열을 Astryx 입력 컴포넌트의 타입으로 넘긴다. 형식은 도메인이 보장한다. */
 export const asDate = (iso: string | null | undefined) => (iso ?? undefined) as ISODateString | undefined
@@ -100,6 +104,8 @@ export function errorMessage(code: DomainErrorCode): string {
       return '달력에 없는 날짜입니다.'
     case 'project-completed':
       return '완료된 업무에는 할 일을 넣을 수 없습니다. 업무를 먼저 되돌려 주세요.'
+    case 'invalid-priority':
+      return '우선순위는 높음·보통·낮음·없음 중 하나입니다.'
   }
 }
 
