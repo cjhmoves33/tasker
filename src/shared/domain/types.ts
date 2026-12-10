@@ -25,20 +25,34 @@ export type Priority = 'high' | 'medium' | 'low' | 'none'
 /** 우선순위를 높은 것부터. 정렬 순서이자 상세 패널의 선택지 순서다 */
 export const PRIORITIES: readonly Priority[] = ['high', 'medium', 'low', 'none']
 
-/** 반복 규칙(docs/spec-v2.md "반복 규칙의 동작"). 늘 열린 반복 할 일 하나만 가진다 */
-export type Recurrence = {
+type RecurrenceBase = {
   /** n일·n주·n개월·n년마다 */
   interval: number
   /** 이 날보다 늦으면 다음 할 일을 만들지 않는다 */
   until: ISODate | null
-} & (
-  | { kind: 'daily' }
-  /** weekdays: 1=월 … 7=일 */
-  | { kind: 'weekly'; weekdays: number[] }
-  /** monthDay: 처음 예정일의 날짜. 그 날짜가 없는 달은 말일 */
-  | { kind: 'monthly'; monthDay: number }
-  | { kind: 'yearly' }
-)
+}
+
+/** 반복 규칙(docs/spec-v2.md "반복 규칙의 동작"). 늘 열린 반복 할 일 하나만 가진다 */
+export type Recurrence = RecurrenceBase &
+  (
+    | { kind: 'daily' }
+    /** weekdays: 1=월 … 7=일 */
+    | { kind: 'weekly'; weekdays: number[] }
+    /** monthDay: 처음 예정일의 날짜. 그 날짜가 없는 달은 말일 */
+    | { kind: 'monthly'; monthDay: number }
+    /** month·monthDay: 처음 예정일의 월·일. 2/29처럼 그 날짜가 없는 해는 그달 말일 */
+    | { kind: 'yearly'; month: number; monthDay: number }
+  )
+
+/** 반복 규칙의 종류. 상세 패널의 선택지 순서다 */
+export const RECURRENCE_KINDS: readonly Recurrence['kind'][] = ['daily', 'weekly', 'monthly', 'yearly']
+
+/**
+ * 반복 규칙을 정할 때 넣는 값. 기준 날짜(매월의 날짜, 매년의 월·일)는 도메인이 예정일에서 정한다.
+ * 매주의 요일을 빼면 예정일의 요일 하나다.
+ */
+export type RecurrenceInput = RecurrenceBase &
+  ({ kind: 'daily' } | { kind: 'weekly'; weekdays?: number[] } | { kind: 'monthly' } | { kind: 'yearly' })
 
 /** 할 일 */
 export type Task = {

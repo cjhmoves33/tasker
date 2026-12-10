@@ -3,6 +3,7 @@ export * from './types'
 export { apply, DomainError, type Command, type DomainErrorCode } from './apply'
 export { addISODays, toISODate, toLocalDateTime } from './dates'
 export { record, redo, startHistory, undo, type UndoHistory } from './history'
+export { MAX_INTERVAL } from './recurrence'
 export { SOON_DAYS } from './remaining'
 export {
   homeScopeOf,

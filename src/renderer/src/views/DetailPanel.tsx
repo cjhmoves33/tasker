@@ -5,6 +5,7 @@ import { Divider } from '@astryxdesign/core/Divider'
 import { Field } from '@astryxdesign/core/Field'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Markdown } from '@astryxdesign/core/Markdown'
+import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -13,12 +14,37 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useEffect, useId, useMemo, useState } from 'react'
-import { type Command, type Data, type Detail, PRIORITIES, type Priority } from '../../../shared/domain'
-import { INBOX_LABEL, PRIORITY_LABEL, UNCLASSIFIED_LABEL, asDate, asTime, errorMessage, progressText, shortDate } from '../app/format'
+import {
+  type Command,
+  type Data,
+  type Detail,
+  MAX_INTERVAL,
+  PRIORITIES,
+  RECURRENCE_KINDS,
+  type Priority,
+  type Recurrence,
+  type RecurrenceInput,
+  type Task,
+} from '../../../shared/domain'
+import {
+  INBOX_LABEL,
+  INTERVAL_UNIT,
+  PRIORITY_LABEL,
+  RECURRENCE_LABEL,
+  UNCLASSIFIED_LABEL,
+  WEEKDAY_LABEL,
+  anchorText,
+  asDate,
+  asTime,
+  errorMessage,
+  progressText,
+  shortDate,
+} from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 import { RemainingLabel, StatusText, errorStatus, toneOf, useConfirm, useProjectCompletion } from './common'
 
@@ -246,6 +272,7 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
           hourFormat="24h"
           onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
         />
+        <RecurrenceEditor task={task} dispatch={dispatch} />
         <Field label="우선순위" inputID={priorityId} isGroupLabel>
           <SegmentedControl
             label="우선순위"
@@ -298,6 +325,92 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
         />
       </HStack>
       {confirm.dialog}
+    </VStack>
+  )
+}
+
+const NO_RECURRENCE = 'none'
+
+/**
+ * 반복 규칙 (spec-v2 "반복 규칙의 동작"). 예정일이 있는 열린 할 일에만 정한다.
+ * 종류를 새로 고르면 간격은 1로 돌아가고, 매주의 요일·매월의 날짜·매년의 월·일은 도메인이 예정일에서 정한다.
+ */
+function RecurrenceEditor({ task, dispatch }: { task: Task; dispatch: Dispatch }) {
+  const rule = task.recurrence
+  const [error, setError] = useState<string | null>(null)
+  const weekdaysId = useId()
+  const recur = (recurrence: RecurrenceInput | null) => setError(dispatch({ type: 'task.recur', id: task.id, recurrence }))
+  // 반복 규칙은 예정일이 있는 열린 할 일만 가진다(도메인이 task-completed·recurrence-needs-date로 거부한다)
+  const blockedReason = task.completedAt
+    ? errorMessage('task-completed')
+    : !task.scheduled
+      ? '예정일을 정하면 반복할 수 있습니다.'
+      : undefined
+
+  return (
+    <VStack gap={3}>
+      <Selector
+        label="반복"
+        value={rule?.kind ?? NO_RECURRENCE}
+        options={[
+          { value: NO_RECURRENCE, label: '안 함' },
+          ...RECURRENCE_KINDS.map((k) => ({ value: k, label: RECURRENCE_LABEL[k] })),
+        ]}
+        isDisabled={blockedReason !== undefined}
+        description={blockedReason}
+        status={errorStatus(error)}
+        onChange={(v) => {
+          if (v === rule?.kind) return
+          recur(v === NO_RECURRENCE || v === null ? null : { kind: v as Recurrence['kind'], interval: 1, until: rule?.until ?? null })
+        }}
+      />
+      {rule && (
+        <>
+          <NumberInput
+            label="간격"
+            value={rule.interval}
+            min={1}
+            max={MAX_INTERVAL}
+            isIntegerOnly
+            units={INTERVAL_UNIT[rule.kind]}
+            onChange={(interval) => recur({ ...rule, interval })}
+          />
+          {rule.kind === 'weekly' && (
+            <Field label="요일" inputID={weekdaysId} isGroupLabel>
+              <ToggleButtonGroup
+                label="요일"
+                type="multiple"
+                size="sm"
+                value={rule.weekdays.map(String)}
+                onChange={(v) => {
+                  // 요일은 하나 이상이어야 한다. 마지막 요일을 끄는 것은 받지 않는다
+                  const weekdays = (v as string[]).map(Number)
+                  if (weekdays.length) recur({ ...rule, weekdays })
+                }}
+              >
+                {WEEKDAY_LABEL.map((label, i) => (
+                  <ToggleButton key={label} value={String(i + 1)} label={label}>
+                    {label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Field>
+          )}
+          {(rule.kind === 'monthly' || rule.kind === 'yearly') && (
+            <Text size="sm" color="secondary">
+              {anchorText(rule)}
+            </Text>
+          )}
+          <DateInput
+            label="끝나는 날"
+            placeholder="없음"
+            value={asDate(rule.until)}
+            min={asDate(task.scheduled)}
+            hasClear
+            onChange={(v) => recur({ ...rule, until: v ?? null })}
+          />
+        </>
+      )}
     </VStack>
   )
 }

@@ -5,6 +5,7 @@ import {
   type Data,
   DomainError,
   type Priority,
+  type RecurrenceInput,
   type Scope,
   apply,
   calendar,
@@ -1069,5 +1070,366 @@ describe('태그', () => {
     expect(tagNames(apply(data, { type: 'tag.rename', id: tagIdOf(data, '회의'), name: ' #검토' }, c))).toEqual(['검토'])
     expect(() => apply(data, { type: 'task.tag', id: 'id1', name: '#' }, c)).toThrow(new DomainError('name-required'))
     expect(search(data, '#회의', TODAY).map((r) => r.title)).toEqual(['디자인 리뷰', '배포'])
+  })
+})
+
+describe('반복 할 일', () => {
+  /** 범위를 [그룹 종류, "제목 예정일 반복"들]로 줄여서 본다. 반복 규칙이 없는 할 일은 "반복"을 붙이지 않는다. */
+  function repeating(data: Data, scope: Scope, today = TODAY) {
+    return scopeView(data, scope, today).groups.map((g) => [
+      g.kind,
+      g.rows.map((r) => (r.kind === 'task' ? [r.title, r.scheduled ?? '날짜 없음', r.recurring ? '반복' : ''].filter(Boolean).join(' ') : r.title)),
+    ])
+  }
+  /** 같은 ID 생성기를 쓰면서 오늘만 바꾼다. 다른 날 완료할 때 쓴다. */
+  const on = (c: Ctx, today: string): Ctx => ({ ...c, today, now: `${today}T10:00:00` })
+  const inbox = { kind: 'inbox' } as const
+  /** 기본함의 열린 할 일을 차례로 완료하며, 처음과 그때마다 열린 할 일의 예정일을 모은다. 열린 할 일이 없으면 '없음'. */
+  function scheduledInTurn(data: Data, completions: number, c: Ctx): string[] {
+    const openTask = (d: Data) => {
+      const row = scopeView(d, inbox, c.today).groups.find((g) => g.kind === 'open')?.rows[0]
+      return row?.kind === 'task' ? row : undefined
+    }
+    const dates = [openTask(data)?.scheduled ?? '없음']
+    for (let i = 0; i < completions; i++) {
+      data = apply(data, { type: 'task.toggle', id: openTask(data)!.id }, c)
+      dates.push(openTask(data)?.scheduled ?? '없음')
+    }
+    return dates
+  }
+
+  it('완료하면 그 할 일은 완료로 남고, 다음 예정일에 제목·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '운영', areaId: null, start: null, due: '2027-03-31' },
+        { type: 'task.create', title: '주간 보고', projectId: 'id1', scheduled: '2026-12-07', time: '09:30', memo: '지난주 한 일' },
+        { type: 'task.update', id: 'id2', patch: { priority: 'high' } },
+        { type: 'task.tag', id: 'id2', name: '보고' },
+        { type: 'task.recur', id: 'id2', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+    expect(repeating(base, { kind: 'project', projectId: 'id1' })).toEqual([['open', ['주간 보고 2026-12-07 반복']]])
+
+    // 매주 월요일, 12/7 할 일을 12/9(수)에 완료 → 12/14
+    const done = apply(base, { type: 'task.toggle', id: 'id2' }, c)
+
+    expect(repeating(done, { kind: 'project', projectId: 'id1' })).toEqual([
+      ['open', ['주간 보고 2026-12-14 반복']],
+      ['done', ['주간 보고 2026-12-07']],
+    ])
+    const next = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY).groups[0].rows[0]
+    expect(next).toMatchObject({ time: '09:30', priority: 'high', project: { name: '운영' }, recurring: true })
+    expect(next.kind === 'task' && next.tags.map((t) => t.name)).toEqual(['보고'])
+    const d = detail(done, { kind: 'task', id: next.id }, TODAY)
+    expect(d?.kind === 'task' && d.task.memo).toBe('지난주 한 일')
+    // 규칙도 옮겨 갔다: 새 할 일을 완료하면 그다음 월요일(12/21)에 또 생긴다
+    expect(repeating(apply(done, { type: 'task.toggle', id: next.id }, c), { kind: 'project', projectId: 'id1' })).toEqual([
+      ['open', ['주간 보고 2026-12-21 반복']],
+      ['done', ['주간 보고 2026-12-07', '주간 보고 2026-12-14']],
+    ])
+  })
+
+  it('늦게 완료하면 지난 날짜를 건너뛴다: 매일 반복, 12/7 할 일을 12/10에 완료 → 12/11', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '메일 정리', projectId: null, scheduled: '2026-12-07', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+      ],
+      c,
+    )
+
+    const done = apply(base, { type: 'task.toggle', id: 'id1' }, on(c, '2026-12-10'))
+
+    expect(repeating(done, inbox, '2026-12-10')).toEqual([
+      ['open', ['메일 정리 2026-12-11 반복']],
+      ['done', ['메일 정리 2026-12-07']],
+    ])
+  })
+
+  it('일찍 완료하면 지금 예정일 다음 날짜로 간다: 매주 월요일, 12/14 할 일을 12/10(목)에 완료 → 12/21', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+
+    const done = apply(base, { type: 'task.toggle', id: 'id1' }, on(c, '2026-12-10'))
+
+    expect(repeating(done, inbox, '2026-12-10')).toEqual([
+      ['open', ['주간 보고 2026-12-21 반복']],
+      ['done', ['주간 보고 2026-12-14']],
+    ])
+  })
+
+  it('매월 반복은 처음 예정일의 날짜를 기억하고, 그 날짜가 없는 달은 말일이다: 1/31 → 2/28 → 3/31', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '월말 정산', projectId: null, scheduled: '2027-01-31', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'monthly', interval: 1, until: null } },
+      ],
+      c,
+    )
+
+    expect(scheduledInTurn(base, 2, c)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'])
+  })
+
+  it('매년 반복은 처음 예정일의 월·일을 기억한다. 2/29에 시작하면 평년에는 2/28, 윤년에는 2/29다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '도메인 갱신', projectId: null, scheduled: '2028-02-29', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'yearly', interval: 1, until: null } },
+      ],
+      c,
+    )
+
+    expect(scheduledInTurn(base, 4, c)).toEqual(['2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29'])
+  })
+
+  it('간격을 정하면 n주마다 반복한다: 2주마다 월·수, 12/7 할 일을 12/9에 완료 → 12/21 → 12/23 → 1/4', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '격주 회의', projectId: null, scheduled: '2026-12-07', time: '14:00' },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 2, weekdays: [3, 1], until: null } },
+      ],
+      c,
+    )
+
+    expect(scheduledInTurn(base, 3, c)).toEqual(['2026-12-07', '2026-12-21', '2026-12-23', '2027-01-04'])
+  })
+
+  it('다음 예정일이 끝나는 날보다 늦으면 새 할 일을 만들지 않고 반복이 끝난다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: '2026-12-21' } },
+      ],
+      c,
+    )
+
+    expect(scheduledInTurn(base, 2, c)).toEqual(['2026-12-14', '2026-12-21', '없음'])
+  })
+
+  it('완료한 반복 할 일의 체크를 풀면 반복 없는 보통 할 일이 되고, 이미 생긴 다음 할 일은 그대로 남는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-07', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+        { type: 'task.toggle', id: 'id1' },
+      ],
+      c,
+    )
+
+    const unchecked = apply(base, { type: 'task.toggle', id: 'id1' }, c)
+
+    expect(repeating(unchecked, inbox)).toEqual([['open', ['주간 보고 2026-12-07', '주간 보고 2026-12-14 반복']]])
+  })
+
+  it('다음 예정일이 업무 마감보다 늦어도 할 일이 생기고 마감 뒤 경고가 붙는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-10' },
+        { type: 'task.create', title: '진행 공유', projectId: 'id1', scheduled: '2026-12-07', time: null },
+        { type: 'task.recur', id: 'id2', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+
+    const done = apply(base, { type: 'task.toggle', id: 'id2' }, c)
+
+    const open = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY).groups[0]
+    expect(open.rows).toMatchObject([{ title: '진행 공유', scheduled: '2026-12-14', afterDue: true }])
+  })
+
+  it('완료 체크 하나(완료, 다음 할 일 만들기, 규칙 옮기기)는 실행 취소 한 단계다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-07', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+    const checked = record(startHistory(base), { type: 'task.toggle', id: 'id1' }, c)
+    expect(repeating(checked.data, inbox)).toEqual([
+      ['open', ['주간 보고 2026-12-14 반복']],
+      ['done', ['주간 보고 2026-12-07']],
+    ])
+
+    expect(repeating(undo(checked).data, inbox)).toEqual([['open', ['주간 보고 2026-12-07 반복']]])
+    expect(repeating(redo(undo(checked)).data, inbox)).toEqual(repeating(checked.data, inbox))
+  })
+
+  it('반복 규칙을 고치면 지금 열린 반복 할 일에 적용되고, 없애면 완료해도 다음 할 일이 생기지 않는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '점검', projectId: null, scheduled: '2026-12-07', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+        { type: 'task.toggle', id: 'id1' },
+      ],
+      c,
+    )
+    const openId = scopeView(base, inbox, TODAY).groups[0].rows[0].id
+
+    const daily = apply(base, { type: 'task.recur', id: openId, recurrence: { kind: 'daily', interval: 3, until: null } }, c)
+    expect(scheduledInTurn(daily, 1, c)).toEqual(['2026-12-14', '2026-12-17'])
+
+    const stopped = apply(base, { type: 'task.recur', id: openId, recurrence: null }, c)
+    expect(repeating(stopped, inbox)).toEqual([
+      ['open', ['점검 2026-12-14']],
+      ['done', ['점검 2026-12-07']],
+    ])
+    expect(scheduledInTurn(stopped, 1, c)).toEqual(['2026-12-14', '없음'])
+  })
+
+  it('완료된 업무 안의 할 일에는 반복 규칙을 정할 수 없다(완료된 업무에는 할 일을 넣을 수 없다)', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: '진행 공유', projectId: 'id1', scheduled: '2026-12-14', time: null },
+        { type: 'project.complete', id: 'id1' },
+        // 완료된 업무 안에서 체크를 푼다
+        { type: 'task.toggle', id: 'id2' },
+      ],
+      c,
+    )
+
+    expect(() =>
+      apply(base, { type: 'task.recur', id: 'id2', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } }, c),
+    ).toThrow(new DomainError('project-completed'))
+  })
+
+  it('같은 종류로 규칙을 고치면 기억한 날짜를 그대로 쓰고, 종류를 새로 고르면 지금 예정일의 날짜를 기억한다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '월말 정산', projectId: null, scheduled: '2027-01-31', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'monthly', interval: 1, until: null } },
+        { type: 'task.toggle', id: 'id1' },
+      ],
+      c,
+    )
+    const openId = scopeView(base, inbox, TODAY).groups[0].rows[0].id
+    const recur = (data: Data, recurrence: RecurrenceInput) => apply(data, { type: 'task.recur', id: openId, recurrence }, c)
+
+    // 2/28 할 일을 2개월마다로 고치면 31일을 그대로 기억한다 → 4/30
+    const everyTwo = recur(base, { kind: 'monthly', interval: 2, until: null })
+    expect(scheduledInTurn(everyTwo, 2, c)).toEqual(['2027-02-28', '2027-04-30', '2027-06-30'])
+
+    // 매일로 바꿨다가 다시 매월을 고르면 지금 예정일(2/28)의 28일을 기억한다
+    const reset = recur(recur(base, { kind: 'daily', interval: 1, until: null }), { kind: 'monthly', interval: 1, until: null })
+    expect(scheduledInTurn(reset, 2, c)).toEqual(['2027-02-28', '2027-03-28', '2027-04-28'])
+  })
+
+  it('업무를 완료하면 반복 할 일도 완료되고 다음 할 일은 생기지 않는다. 업무를 되돌려도 반복은 살아나지 않는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: '진행 공유', projectId: 'id1', scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id2', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+    const project = { kind: 'project', projectId: 'id1' } as const
+
+    const completed = apply(base, { type: 'project.complete', id: 'id1' }, c)
+    expect(repeating(completed, project)).toEqual([['done', ['진행 공유 2026-12-14']]])
+
+    const reopened = apply(completed, { type: 'project.reopen', id: 'id1' }, c)
+    expect(repeating(reopened, project)).toEqual([['done', ['진행 공유 2026-12-14']]])
+    expect(repeating(apply(reopened, { type: 'task.toggle', id: 'id2' }, c), project)).toEqual([['open', ['진행 공유 2026-12-14']]])
+  })
+
+  it('매주에서 요일을 고르지 않으면 예정일의 요일에 반복한다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '수요 점검', projectId: null, scheduled: '2026-12-09', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, until: null } },
+      ],
+      c,
+    )
+
+    expect(scheduledInTurn(base, 1, c)).toEqual(['2026-12-09', '2026-12-16'])
+  })
+
+  it('예정일 없는 할 일과 완료한 할 일에는 반복 규칙을 정할 수 없고, 반복 할 일의 예정일은 지울 수 없다', () => {
+    const c = ctx()
+    const data = run(
+      [
+        { type: 'task.create', title: '날짜 없는 일', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '끝낸 일', projectId: null, scheduled: '2026-12-08', time: null },
+        { type: 'task.toggle', id: 'id2' },
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id3', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+    const daily = { kind: 'daily', interval: 1, until: null } as const
+
+    expect(() => apply(data, { type: 'task.recur', id: 'id1', recurrence: daily }, c)).toThrow(new DomainError('recurrence-needs-date'))
+    expect(() => apply(data, { type: 'task.recur', id: 'id2', recurrence: daily }, c)).toThrow(new DomainError('task-completed'))
+    expect(() => apply(data, { type: 'task.update', id: 'id3', patch: { scheduled: null } }, c)).toThrow(
+      new DomainError('recurrence-needs-date'),
+    )
+    expect(() => apply(data, { type: 'task.recur', id: 'nope', recurrence: daily }, c)).toThrow(new DomainError('not-found'))
+    // 반복 할 일의 예정일을 다른 날로 옮기는 것은 된다
+    expect(repeating(apply(data, { type: 'task.update', id: 'id3', patch: { scheduled: '2026-12-15' } }, c), inbox)).toEqual([
+      ['open', ['주간 보고 2026-12-15 반복', '날짜 없는 일 날짜 없음']],
+      ['done', ['끝낸 일 2026-12-08']],
+    ])
+  })
+
+  it('간격은 1~999의 정수, 매주의 요일은 하나 이상(1=월 … 7=일), 끝나는 날은 달력에 있는 날짜여야 한다', () => {
+    const c = ctx()
+    const data = run([{ type: 'task.create', title: '점검', projectId: null, scheduled: '2026-12-09', time: null }], c)
+    const codeOf = (recurrence: RecurrenceInput) => {
+      try {
+        apply(data, { type: 'task.recur', id: 'id1', recurrence }, c)
+      } catch (e) {
+        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+      }
+      return 'no-error'
+    }
+
+    expect(codeOf({ kind: 'daily', interval: 0, until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'daily', interval: 1.5, until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'monthly', interval: 1000, until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'yearly', interval: 999, until: null })).toBe('no-error')
+    expect(codeOf({ kind: 'weekly', interval: 1, weekdays: [], until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'weekly', interval: 1, weekdays: [0], until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'weekly', interval: 1, weekdays: [8], until: null })).toBe('invalid-recurrence')
+    expect(codeOf({ kind: 'daily', interval: 1, until: '2027-02-31' })).toBe('invalid-date')
+    expect(codeOf({ kind: 'hourly', interval: 1, until: null } as unknown as RecurrenceInput)).toBe('invalid-recurrence')
+  })
+
+  it('반복 할 일을 지우면 반복도 멈춘다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      ],
+      c,
+    )
+
+    const deleted = apply(base, { type: 'task.delete', id: 'id1' }, c)
+
+    expect(repeating(deleted, inbox)).toEqual([])
+    expect(calendar(deleted, { hidden: [] }, TODAY).tasks).toEqual([])
   })
 })

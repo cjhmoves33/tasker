@@ -1,7 +1,9 @@
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
+import { Repeat } from 'lucide-react'
 import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
 import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
 import { PriorityLabel, RemainingLabel, StatusText } from './common'
@@ -40,6 +42,8 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
       description={meta.length ? meta.join(' · ') : undefined}
       endContent={
         <HStack gap={3} align="center">
+          {/* 반복 표시 (spec-v2 "화면에 보이는 것"). 완료한 할 일은 반복 규칙을 다음 할 일로 넘겨서 붙지 않는다 */}
+          {row.recurring && <Icon icon={Repeat} size="xsm" color="secondary" label="반복 할 일" />}
           {/* 완료한 할 일 줄에는 D-n처럼 우선순위도 붙이지 않는다 */}
           {!row.done && <PriorityLabel priority={row.priority} size="xsm" />}
           {row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}

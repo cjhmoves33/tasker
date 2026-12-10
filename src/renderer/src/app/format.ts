@@ -9,6 +9,7 @@ import {
   type ISODate,
   type Priority,
   type Progress,
+  type Recurrence,
   type Remaining,
   SOON_DAYS,
   type Scope,
@@ -20,6 +21,18 @@ export const INBOX_LABEL = '기본함'
 
 /** 붙은 태그 이름: #회의 #대기 중 */
 export const tagsText = (tags: { name: string }[]) => tags.map((t) => `#${t.name}`).join(' ')
+
+/** 반복 규칙의 종류 이름과 간격의 단위 */
+export const RECURRENCE_LABEL: Record<Recurrence['kind'], string> = { daily: '매일', weekly: '매주', monthly: '매월', yearly: '매년' }
+export const INTERVAL_UNIT: Record<Recurrence['kind'], string> = { daily: '일마다', weekly: '주마다', monthly: '개월마다', yearly: '년마다' }
+/** 요일 이름. 1=월 … 7=일 순서다 */
+export const WEEKDAY_LABEL = ['월', '화', '수', '목', '금', '토', '일'] as const
+
+/** 매월·매년 반복이 기억하는 날짜: 매월 31일 · 그 날짜가 없는 달은 말일 */
+export function anchorText(rule: Extract<Recurrence, { kind: 'monthly' | 'yearly' }>): string {
+  if (rule.kind === 'monthly') return `매월 ${rule.monthDay}일${rule.monthDay > 28 ? ' · 그 날짜가 없는 달은 말일' : ''}`
+  return `매년 ${rule.month}월 ${rule.monthDay}일${rule.month === 2 && rule.monthDay === 29 ? ' · 평년에는 2월 28일' : ''}`
+}
 
 /** 우선순위 이름 */
 export const PRIORITY_LABEL: Record<Priority, string> = { high: '높음', medium: '보통', low: '낮음', none: '없음' }
@@ -113,6 +126,12 @@ export function errorMessage(code: DomainErrorCode): string {
       return '우선순위는 높음·보통·낮음·없음 중 하나입니다.'
     case 'tag-exists':
       return '같은 이름의 태그가 이미 있습니다.'
+    case 'invalid-recurrence':
+      return '반복 규칙이 올바르지 않습니다.'
+    case 'recurrence-needs-date':
+      return '반복 할 일에는 예정일이 필요합니다. 예정일을 지우려면 반복을 먼저 꺼 주세요.'
+    case 'task-completed':
+      return '완료한 할 일에는 반복 규칙을 정할 수 없습니다.'
   }
 }
 

@@ -1,7 +1,19 @@
 import { isValid, parseISO } from 'date-fns'
 import { toISODate } from './dates'
+import { makeRecurrence, nextOccurrence } from './recurrence'
 import { type Scope, isDone, isOpenProject, quickAddSpec } from './scopes'
-import { type Ctx, type Data, type ISODate, PRIORITIES, type Priority, type Project, type Tag, type Task } from './types'
+import {
+  type Ctx,
+  type Data,
+  type ISODate,
+  PRIORITIES,
+  type Priority,
+  type Project,
+  type Recurrence,
+  type RecurrenceInput,
+  type Tag,
+  type Task,
+} from './types'
 
 export type DomainErrorCode =
   | 'name-required'
@@ -13,6 +25,9 @@ export type DomainErrorCode =
   | 'project-completed'
   | 'invalid-priority'
   | 'tag-exists'
+  | 'invalid-recurrence'
+  | 'recurrence-needs-date'
+  | 'task-completed'
 
 export class DomainError extends Error {
   constructor(readonly code: DomainErrorCode) {
@@ -41,6 +56,8 @@ export type Command =
   | { type: 'tag.rename'; id: string; name: string }
   /** 태그만 지운다. 붙어 있던 할 일은 남고 태그만 떨어진다 */
   | { type: 'tag.delete'; id: string }
+  /** 반복 규칙을 정하거나 고친다. null이면 없앤다 */
+  | { type: 'task.recur'; id: string; recurrence: RecurrenceInput | null }
   /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
   | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
 
@@ -110,7 +127,10 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const project = find(data.projects, command.id)
       return {
         ...replaceProject(data, { ...project, completedAt: ctx.now }),
-        tasks: data.tasks.map((t) => (t.projectId === project.id && !isDone(t) ? { ...t, completedAt: ctx.now } : t)),
+        // 반복 할 일도 완료하되 다음 할 일은 만들지 않는다. 규칙은 버려지므로 업무를 되돌려도 반복은 살아나지 않는다
+        tasks: data.tasks.map((t) =>
+          t.projectId === project.id && !isDone(t) ? { ...t, completedAt: ctx.now, recurrence: null } : t,
+        ),
       }
     }
     case 'project.reopen': {
@@ -154,6 +174,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       else requireProject(data, next.projectId)
       if (next.scheduled !== null) requireDate(next.scheduled)
       if (next.scheduled === null) next.time = null
+      // 반복 할 일에는 예정일이 늘 있다. 예정일을 지우려면 반복 규칙을 먼저 없앤다
+      if (next.scheduled === null && next.recurrence !== null) throw new DomainError('recurrence-needs-date')
       requirePriority(next.priority)
       return replaceTask(data, next)
     }
@@ -202,9 +224,25 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         tasks: data.tasks.map((t) => (t.tagIds.includes(tag.id) ? withoutTag(t, tag.id) : t)),
       }
     }
+    case 'task.recur': {
+      const task = find(data.tasks, command.id)
+      if (command.recurrence === null) return replaceTask(data, { ...task, recurrence: null })
+      // 반복 규칙은 열린 할 일만 가진다. 완료하면 다음 할 일로 옮겨 가기 때문이다
+      if (isDone(task)) throw new DomainError('task-completed')
+      if (task.scheduled === null) throw new DomainError('recurrence-needs-date')
+      // 반복하면 할 일이 새로 생기는데, 완료된 업무에는 할 일을 넣을 수 없다
+      requireOpenProject(data, task.projectId)
+      if (command.recurrence.until !== null) requireDate(command.recurrence.until)
+      const recurrence = makeRecurrence(command.recurrence, task.scheduled, task.recurrence)
+      if (!recurrence) throw new DomainError('invalid-recurrence')
+      return replaceTask(data, { ...task, recurrence })
+    }
     case 'task.toggle': {
       const task = find(data.tasks, command.id)
-      return replaceTask(data, { ...task, completedAt: isDone(task) ? null : ctx.now })
+      if (isDone(task)) return replaceTask(data, { ...task, completedAt: null })
+      // 완료, 다음 할 일 만들기, 규칙 옮기기가 명령 하나다. 그래서 실행 취소 한 번에 모두 되돌아간다
+      const checked = replaceTask(data, { ...task, completedAt: ctx.now, recurrence: null })
+      return task.recurrence ? repeatNext(checked, task, task.recurrence, ctx) : checked
     }
   }
 }
@@ -257,6 +295,34 @@ function createTask(data: Data, fields: Omit<TaskCreate, 'type'>, tagIds: string
     deletedWithProject: false,
   }
   return { ...data, tasks: [...data.tasks, task] }
+}
+
+/**
+ * 완료한 반복 할 일의 다음 할 일을 만들고 반복 규칙을 그리로 옮긴다.
+ * 다음 예정일은 "지금 예정일과 오늘 중 늦은 날" 다음의 첫 반복 날짜다. 업무 마감보다 늦어도 만든다(v1 경고).
+ * 끝나는 날보다 늦으면 만들지 않고 반복이 끝난다. task는 완료하기 전의 반복 할 일이다.
+ * 완료된 업무 안에는 반복 할 일이 없다(업무를 완료하면 규칙을 버리고, 완료된 업무 안에서는 규칙을 정할 수 없다).
+ */
+function repeatNext(data: Data, task: Task, rule: Recurrence, ctx: Ctx): Data {
+  const scheduled = task.scheduled!
+  const scheduledNext = nextOccurrence(rule, scheduled, scheduled > ctx.today ? scheduled : ctx.today)
+  if (scheduledNext === null) return data
+  const next: Task = {
+    id: ctx.newId(),
+    title: task.title,
+    projectId: task.projectId,
+    scheduled: scheduledNext,
+    time: task.time,
+    memo: task.memo,
+    completedAt: null,
+    createdAt: ctx.now,
+    priority: task.priority,
+    tagIds: task.tagIds,
+    recurrence: rule,
+    deletedAt: null,
+    deletedWithProject: false,
+  }
+  return { ...data, tasks: [...data.tasks, next] }
 }
 
 const replaceProject = (data: Data, project: Project): Data => ({

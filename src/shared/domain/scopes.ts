@@ -23,6 +23,8 @@ export type TaskRow = {
   priority: Priority
   /** 붙은 태그, 붙인 순서 */
   tags: Tag[]
+  /** 반복 규칙이 있다 */
+  recurring: boolean
   /** 밀린 할 일 */
   slipped: boolean
   /** 예정일이 소속 업무 마감보다 늦다 */
@@ -147,6 +149,7 @@ export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
     time: t.time,
     priority: t.priority,
     tags: tagsOf(data, t),
+    recurring: t.recurrence !== null,
     slipped: isSlipped(t, today),
     afterDue: isAfterDue(t, project),
     project: project ? { id: project.id, name: project.name, remaining: remaining(project.due, today) } : null,
