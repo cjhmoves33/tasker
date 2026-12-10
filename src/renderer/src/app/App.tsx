@@ -5,10 +5,11 @@ import { useHotkeys } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
+import { ResizeHandle } from '@astryxdesign/core/Resizable'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarDays, ListChecks, Settings } from 'lucide-react'
+import { CalendarDays, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, nextTaskOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
@@ -20,6 +21,7 @@ import { Sidebar } from '../views/Sidebar'
 import { KOREAN_HOLIDAYS } from './holidays'
 import { type Dispatch, useTasker } from './useTasker'
 import { loadCalendarPeriod, saveCalendarPeriod } from './uiPrefs'
+import { usePanels } from './usePanels'
 import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
 
@@ -56,6 +58,8 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
+  // ⌘L로 포커스를 옮길 체크리스트 목록 자리
+  const listRef = useRef<HTMLDivElement | null>(null)
 
   const setView = (view: View) => setUi((u) => ({ ...u, view }))
   const setScope = (scope: Scope) =>
@@ -112,6 +116,17 @@ export function App() {
         setTimeout(() => quickAddRef.current?.focus(), 0)
       },
     },
+    {
+      // 목록으로 바로 가기(2026-12-11 UI 점검 D3): 왼쪽 막대·사이드바·빠른 추가를 Tab으로 지나지 않고 첫 줄에 포커스를 둔다.
+      // 입력칸 안에서는 듣지 않는다(⌘L은 기존 단축키·메뉴와 겹치지 않는다)
+      keys: 'mod+l',
+      onPress: (e) => {
+        e.preventDefault()
+        setView('checklist')
+        // 줄을 여는 단추(ListItem이 그린다). 체크박스는 input이라 걸리지 않는다. 휴지통 줄은 [복원]에 간다
+        setTimeout(() => listRef.current?.querySelector<HTMLElement>('li button')?.focus(), 0)
+      },
+    },
   ])
 
   // ⌘Z·⇧⌘Z, 메뉴 막대 "편집"의 실행 취소·다시 실행
@@ -134,6 +149,8 @@ export function App() {
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])
+  // 사이드바·상세 패널 폭 조절과 접기. 좁은 창에서는 가운데 칸 최소 폭을 지키려고 사이드바를 숨기고 상세 패널을 줄인다(app/panelLayout)
+  const panels = usePanels(ui.view, selected !== null)
   // 지워진 리스트·업무(휴지통 포함)를 보고 있었다면 오늘 범위로 돌아간다.
   const scope = data ? resolveScope(data, ui.scope) : ui.scope
 
@@ -203,20 +220,33 @@ export function App() {
               {railButton('calendar', '캘린더', CalendarDays)}
               <IconButton label="검색 (⌘K)" tooltip="검색 (⌘K)" icon={<Icon icon="search" />} variant="ghost" onClick={openSearch} />
               <IconButton label="설정 (⌘,)" tooltip="설정 (⌘,)" icon={<Icon icon={Settings} />} variant="ghost" onClick={openSettings} />
+              {/* 접었거나 좁아서 숨긴 사이드바를 다시 연다. 끌어서 접고 펼 수도 있다(사이드바 오른쪽 가장자리) */}
+              <IconButton
+                label={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
+                tooltip={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
+                icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
+                variant="ghost"
+                onClick={panels.toggleSidebar}
+              />
             </VStack>
           </LayoutPanel>
         }
         content={
           <Layout
+            ref={panels.layoutRef}
             height="fill"
             start={
-              <LayoutPanel width={272} hasDivider padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
-                {ui.view === 'checklist' ? (
-                  <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
-                ) : (
-                  <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
-                )}
-              </LayoutPanel>
+              <>
+                <LayoutPanel resizable={panels.sidebar} padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
+                  {ui.view === 'checklist' ? (
+                    <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
+                  ) : (
+                    <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
+                  )}
+                </LayoutPanel>
+                {/* 구분선은 손잡이가 그린다. 끝까지 왼쪽으로 끌면 사이드바를 접는다 */}
+                <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
+              </>
             }
             content={
               ui.view === 'checklist' ? (
@@ -229,6 +259,8 @@ export function App() {
                   onScope={setScope}
                   dispatch={dispatchAndFollow}
                   quickAddRef={quickAddRef}
+                  listRef={listRef}
+                  isCompactRows={panels.isCompactRows}
                 />
               ) : (
                 <CalendarView
@@ -244,9 +276,19 @@ export function App() {
             }
             end={
               selected ? (
-                <LayoutPanel width={360} hasDivider padding={4} label="상세">
-                  <DetailPanel d={selected} data={data} dispatch={dispatchAndFollow} onDelete={moveToTrash} />
-                </LayoutPanel>
+                <>
+                  {/* 좁아서 고른 폭보다 줄여 그리는 동안에는 폭 조절을 막는다(끌어도 그리는 폭이 따라오지 않는다) */}
+                  <ResizeHandle
+                    isReversed
+                    hasDivider
+                    resizable={panels.detail.props}
+                    label="상세 패널 폭 조절"
+                    isDisabled={panels.fit.detailWidth < panels.detail.size}
+                  />
+                  <LayoutPanel width={panels.fit.detailWidth} padding={4} label="상세">
+                    <DetailPanel d={selected} data={data} dispatch={dispatchAndFollow} onDelete={moveToTrash} />
+                  </LayoutPanel>
+                </>
               ) : undefined
             }
           />

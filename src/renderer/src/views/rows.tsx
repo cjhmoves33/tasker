@@ -23,6 +23,8 @@ type TaskRowProps = {
    * 날짜를 쓰지 않는 범위(다음 7일)나 다른 범위에서는 붙인다
    */
   showSlipped: boolean
+  /** 가운데 칸이 좁을 때: 제목이 먼저 자리를 갖게 줄 끝 라벨을 줄인다(우선순위는 아이콘만, 밀림은 날짜 없이, 남은 기간은 D-n만) */
+  isCompact: boolean
   isSelected: boolean
   onSelect: () => void
   onToggle: () => void
@@ -43,7 +45,7 @@ function taskMeta(row: TaskRow, today: ISODate, { showDate, place }: { showDate:
   return meta.length ? meta.join(' · ') : undefined
 }
 
-export function TaskRowItem({ row, today, showDate, showProjectName, showRemaining, showSlipped, isSelected, onSelect, onToggle }: TaskRowProps) {
+export function TaskRowItem({ row, today, showDate, showProjectName, showRemaining, showSlipped, isCompact, isSelected, onSelect, onToggle }: TaskRowProps) {
   return (
     <ListItem
       itemKey={row.id}
@@ -61,23 +63,23 @@ export function TaskRowItem({ row, today, showDate, showProjectName, showRemaini
           {/* 완료한 할 일은 반복 규칙을 다음 할 일로 넘겨서 반복 표시가 붙지 않는다 */}
           {row.recurring && <RecurringMark />}
           {/* 완료한 할 일 줄에는 D-n처럼 우선순위도 붙이지 않는다 */}
-          {!row.done && <PriorityLabel priority={row.priority} />}
-          {showSlipped && row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
+          {!row.done && <PriorityLabel priority={row.priority} isIconOnly={isCompact} />}
+          {showSlipped && row.slipped && row.scheduled && <StatusText tone="error">{isCompact ? '밀림' : `밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
           {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
           {/* 명세 2장: D-n은 업무에 속한 할 일 줄에도 붙는다 */}
-          {showRemaining && row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="base" />}
+          {showRemaining && row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="base" isShort={isCompact} />}
         </HStack>
       }
     />
   )
 }
 
-type ProjectRowProps = { row: ProjectRow; isSelected: boolean; onSelect: () => void; onToggle: () => void }
+type ProjectRowProps = { row: ProjectRow; isCompact: boolean; isSelected: boolean; onSelect: () => void; onToggle: () => void }
 
 /** 3/1 ~ 3/10 마감 */
 const periodText = (row: ProjectRow) => `${row.start ? `${shortDate(row.start)} ~ ` : ''}${shortDate(row.due)} 마감`
 
-export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectRowProps) {
+export function ProjectRowItem({ row, isCompact, isSelected, onSelect, onToggle }: ProjectRowProps) {
   const period = periodText(row)
   return (
     <ListItem
@@ -93,7 +95,7 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
       description={`${row.area?.name ?? UNCLASSIFIED_LABEL} · ${period}`}
       endContent={
         <HStack gap={3} align="center">
-          {!row.done && <RemainingLabel remaining={row.remaining} size="base" />}
+          {!row.done && <RemainingLabel remaining={row.remaining} size="base" isShort={isCompact} />}
           <Text size="sm" color="secondary" hasTabularNumbers>
             {progressText(row.progress)}
           </Text>

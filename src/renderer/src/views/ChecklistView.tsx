@@ -37,9 +37,13 @@ type Props = {
   onScope: (scope: Scope) => void
   dispatch: Dispatch
   quickAddRef: RefObject<HTMLInputElement | null>
+  /** 목록 자리. App의 ⌘L이 첫 줄에 포커스를 옮길 때 쓴다 */
+  listRef: RefObject<HTMLDivElement | null>
+  /** 가운데 칸이 좁아 줄 끝 라벨을 줄인다(app/panelLayout) */
+  isCompactRows: boolean
 }
 
-export function ChecklistView({ data, today, scope, selected, onSelect, onScope, dispatch, quickAddRef }: Props) {
+export function ChecklistView({ data, today, scope, selected, onSelect, onScope, dispatch, quickAddRef, listRef, isCompactRows }: Props) {
   const view = useMemo(() => scopeView(data, scope, today, KOREAN_HOLIDAYS), [data, scope, today])
   const isSel = (ref: DetailRef) => selected?.kind === ref.kind && selected.id === ref.id
   const dateGrouped = scope.kind === 'next7'
@@ -56,7 +60,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
         </LayoutHeader>
       }
       content={
-        <LayoutContent padding={4}>
+        <LayoutContent padding={4} ref={listRef}>
           <VStack gap={5}>
             {view.quickAdd && <QuickAdd key={JSON.stringify(scope)} scope={scope} spec={view.quickAdd} dispatch={dispatch} inputRef={quickAddRef} />}
             {view.groups.length === 0 && <EmptyState {...emptyText(scope, view.quickAdd !== null)} isCompact />}
@@ -93,6 +97,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                         showRemaining={scope.kind !== 'project'}
                         // 밀린 할 일 묶음에서 줄 설명이 원래 날짜를 쓰면(오늘 범위) 밀림 라벨은 겹친다. 다음 7일은 설명에 날짜가 없어 라벨을 둔다
                         showSlipped={g.kind !== 'slipped' || dateGrouped}
+                        isCompact={isCompactRows}
                         isSelected={isSel({ kind: 'task', id: row.id })}
                         onSelect={() => onSelect({ kind: 'task', id: row.id })}
                         onToggle={() => dispatch({ type: 'task.toggle', id: row.id })}
@@ -101,6 +106,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                       <ProjectRowItem
                         key={row.id}
                         row={row}
+                        isCompact={isCompactRows}
                         isSelected={isSel({ kind: 'project', id: row.id })}
                         onSelect={() => onScope({ kind: 'project', projectId: row.id })}
                         onToggle={() => completion.toggle(row)}

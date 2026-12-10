@@ -57,10 +57,21 @@ const PRIORITY_LOOK: Record<Exclude<Priority, 'none'>, { color: 'info' | 'purple
   low: { color: 'secondary', icon: ChevronDown },
 }
 
-/** 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 줄 끝에 작게 붙는다. 없음이면 아무것도 그리지 않는다 */
-export function PriorityLabel({ priority }: { priority: Priority }) {
+/**
+ * 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 줄 끝에 작게 붙는다. 없음이면 아무것도 그리지 않는다.
+ * isIconOnly: 가운데 칸이 좁을 때 제목에 자리를 내주려고 아이콘만 둔다(이름은 툴팁과 화면 낭독기로)
+ */
+export function PriorityLabel({ priority, isIconOnly = false }: { priority: Priority; isIconOnly?: boolean }) {
   if (priority === 'none') return null
   const look = PRIORITY_LOOK[priority]
+  if (isIconOnly) {
+    const name = `우선순위 ${PRIORITY_LABEL[priority]}`
+    return (
+      <Tooltip content={name}>
+        <Icon icon={look.icon} size="sm" color={look.color} label={name} />
+      </Tooltip>
+    )
+  }
   return (
     <HStack gap={1} align="center">
       <Icon icon={look.icon} size="sm" color={look.color} />
@@ -78,21 +89,26 @@ export function RecurringMark({ label = '반복 할 일' }: { label?: string }) 
 
 /**
  * 남은 기간 (명세 2장). 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유를 툴팁으로 알린다.
- * 체크리스트의 핵심 정보라 줄에서는 본문 크기(base)로 쓴다. 폭이 좁은 사이드바·상세 패널은 sm
+ * 체크리스트의 핵심 정보라 줄에서는 본문 크기(base)로 쓴다. 폭이 좁은 사이드바·상세 패널은 sm.
+ * isShort: 가운데 칸이 좁을 때 D-n만 쓰고 영업일은 툴팁으로 돌린다(제목이 먼저 자리를 갖게)
  */
-export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'base' | 'sm' }) {
+export function RemainingLabel({ remaining, size = 'sm', isShort = false }: { remaining: Remaining; size?: 'base' | 'sm'; isShort?: boolean }) {
   const tone = toneOf(remaining)
+  const text = isShort ? remaining.label : remainingText(remaining)
   const label = tone ? (
     <StatusText tone={tone} size={size}>
-      {remainingText(remaining)}
+      {text}
     </StatusText>
   ) : (
     <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
-      {remainingText(remaining)}
+      {text}
     </Text>
   )
-  if (!remaining.noHolidayInfo) return label
-  return <Tooltip content={NO_HOLIDAY_INFO_HINT}>{label}</Tooltip>
+  const hint = [isShort && text !== remainingText(remaining) ? remainingText(remaining) : null, remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null]
+    .filter(Boolean)
+    .join(' · ')
+  if (!hint) return label
+  return <Tooltip content={hint}>{label}</Tooltip>
 }
 
 /** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */

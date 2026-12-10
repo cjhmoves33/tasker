@@ -68,10 +68,21 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.tk-bar__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tk-bar__due { flex: none; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
-.tk-bar[data-tone='soon'] .tk-bar__due { color: var(--color-text-warning); font-weight: var(--font-weight-semibold); }
-.tk-bar[data-tone='overdue'] .tk-bar__due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
+/* 좁은 막대(2026-12-11 UI 점검 D2): 이름이 먼저 자리를 갖고 D-n은 남긴다. "· 영업일 n"(data-more, ::after)은 다른 칸보다 훨씬 먼저 줄어들고(flex-shrink),
+   하루짜리 막대 폭(9rem 미만)에서는 빠진다. 다 들어가지 않으면 말줄임표로 줄인다 */
+.tk-bar { container-type: inline-size; }
+.tk-bar__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk-bar__due,
+.tk-bar[data-more]::after { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+.tk-bar__due { flex: none; margin-inline-start: auto; }
+.tk-bar[data-more]::after { content: attr(data-more); flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container (width < 9rem) {
+  .tk-bar[data-more]::after { display: none; }
+}
+.tk-bar[data-tone='soon'] .tk-bar__due,
+.tk-bar[data-tone='soon']::after { color: var(--color-text-warning); font-weight: var(--font-weight-semibold); }
+.tk-bar[data-tone='overdue'] .tk-bar__due,
+.tk-bar[data-tone='overdue']::after { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
 
 /* 할 일 줄 */
 .tk-dot { flex: none; width: var(--spacing-1-5); height: var(--spacing-1-5); border-radius: var(--radius-full); background: var(--tk-hue-dot); }

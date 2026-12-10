@@ -325,16 +325,17 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
           if (entry.kind === 'project') {
             const p = entry.item
             // 막대는 FullCalendar가 잡은 칸 너비를 채워야 해서 직접 만든 요소로 그린다(calendar.css)
+            // 남은 기간은 막대 끝에 붙인다. 일 뷰는 하루만 보여서 업무 중간 날에도 붙인다
+            const showDue = info.isEnd || period === 'day'
+            const due = remainingText(p.remaining)
+            // 막대가 좁으면 이름이 먼저 자리를 갖고, 남은 기간은 D-n만 남긴다. "· 영업일 n"은 막대의 ::after(data-more)로 그려 먼저 줄거나 빠진다(calendar.css).
+            // 잘린 글자는 마우스를 올리면 다 보인다. 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유도 함께 보인다
+            const title = [p.name, showDue ? due : null, showDue && p.remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null].filter(Boolean).join(' · ')
+            const more = showDue && due !== p.remaining.label ? due.slice(p.remaining.label.length).trimStart() : undefined
             return (
-              <span className="tk-bar" data-tone={p.remaining.state} style={hueVars(data, p.filterKey)}>
+              <span className="tk-bar" data-tone={p.remaining.state} data-more={more} style={hueVars(data, p.filterKey)} title={title}>
                 <span className="tk-bar__name">{p.name}</span>
-                {/* 남은 기간은 막대 끝에 붙인다. 일 뷰는 하루만 보여서 업무 중간 날에도 붙인다 */}
-                {/* 공휴일 정보가 없어 "영업일 최대 n"이면 이유는 마우스를 올릴 때 보인다 */}
-                {(info.isEnd || period === 'day') && (
-                  <span className="tk-bar__due" title={p.remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : undefined}>
-                    {remainingText(p.remaining)}
-                  </span>
-                )}
+                {showDue && <span className="tk-bar__due">{p.remaining.label}</span>}
               </span>
             )
           }

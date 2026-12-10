@@ -114,6 +114,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 주·일 뷰에서 할 일을 시간 칸에 놓으면 `task.move`에 `inTimeSlot`을 붙이고, 30분 칸에 맞추는 것은 도메인이 한다(FullCalendar는 원래 시각에서 30분씩 옮긴다). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(질의 결과의 `movable`이 false인 것, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
 - 앞으로의 반복 일정(`views/CalendarView`): FullCalendar `datesSet`이 알려 준 보이는 기간을 화면 상태로 두고 `calendar`에 넘긴다. 일정은 두 묶음(`eventSources`)으로 넘긴다: 업무·할 일은 데이터·걸러 보기·오늘이 그대로면 같은 배열로 남고, 날짜를 옮길 때는 앞으로의 반복 일정 묶음만 새로 만든다(FullCalendar는 바뀐 묶음만 다시 읽는다). 같은 날 안에서 할 일 뒤에 놓고, 흐리게(`tk-upcoming`) 체크박스 없이 그린다. 누르면 `taskId`의 상세 패널을 연다.
 - 화면 설정(`app/uiPrefs`): 마지막에 본 캘린더의 월·주·일 뷰. 앱 데이터(`Data`)가 아니라서 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다. 화면의 `localStorage`(Electron userData 폴더 안)에 둔다.
+- 사이드바·상세 패널 폭(`app/usePanels`): 끌어서 바꾼 폭은 Astryx `useResizable`의 `autoSaveId`가 같은 `localStorage`에 둔다(`astryx-resizable:tasker.sidebar`·`astryx-resizable:tasker.detailPanel`). 사이드바를 접었는지는 `tasker.sidebarCollapsed`(uiPrefs). 좁은 창에서 가운데 칸 최소 폭(체크리스트 440, 캘린더 732)을 지키려고 사이드바를 잠시 숨기거나 상세 패널을 줄여 그리는 것(`app/panelLayout`)은 기억하지 않는다. ⌘L(입력칸 밖)은 체크리스트 첫 줄로 포커스를 옮긴다.
 
 ## 5. 개발·캡처용 장치
 

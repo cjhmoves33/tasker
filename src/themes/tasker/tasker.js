@@ -324,6 +324,9 @@ export const taskerTheme = {
     "item": {
       "selected": {
         "--color-text-secondary": "light-dark(#474747, #c6c6c6)"
+      },
+      "base": {
+        "outlineOffset": "calc(-1 * var(--focus-outline-width))"
       }
     },
     "tree-list-item": {

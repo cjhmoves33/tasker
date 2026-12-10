@@ -14,5 +14,10 @@ export const taskerTheme = defineTheme({
     'segmented-control-item': {
       selected: { boxShadow: 'inset 0 0 0 1px var(--color-border-control)' },
     },
+    // 목록 줄(List·ListItem이 그리는 Item)의 키보드 포커스 고리를 줄 안쪽에 그린다(2026-12-11 UI 점검 D3).
+    // 바깥에 그리면 목록이 줄의 좌우를 잘라 위아래 선 두 줄만 남아 구분선처럼 보인다. 고리 두께만큼 안으로 들인다
+    item: {
+      base: { outlineOffset: 'calc(-1 * var(--focus-outline-width))' },
+    },
   },
 })
