@@ -16,6 +16,13 @@ type TaskRowProps = {
   showDate: boolean
   /** 업무 범위 안에서는 업무 이름을 다시 쓰지 않는다 */
   showProjectName: boolean
+  /** 업무 범위 안에서는 업무의 D-n을 다시 쓰지 않는다. 범위 머리글에 있다 */
+  showRemaining: boolean
+  /**
+   * "밀림 · 원래 날짜" 라벨. 밀린 할 일 묶음에서 줄 설명에 원래 날짜를 쓸 때는 머리글("밀린 할 일")과 설명이 같은 것을 말하므로 뺀다.
+   * 날짜를 쓰지 않는 범위(다음 7일)나 다른 범위에서는 붙인다
+   */
+  showSlipped: boolean
   isSelected: boolean
   onSelect: () => void
   onToggle: () => void
@@ -36,7 +43,7 @@ function taskMeta(row: TaskRow, today: ISODate, { showDate, place }: { showDate:
   return meta.length ? meta.join(' · ') : undefined
 }
 
-export function TaskRowItem({ row, today, showDate, showProjectName, isSelected, onSelect, onToggle }: TaskRowProps) {
+export function TaskRowItem({ row, today, showDate, showProjectName, showRemaining, showSlipped, isSelected, onSelect, onToggle }: TaskRowProps) {
   return (
     <ListItem
       itemKey={row.id}
@@ -55,10 +62,10 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
           {row.recurring && <RecurringMark />}
           {/* 완료한 할 일 줄에는 D-n처럼 우선순위도 붙이지 않는다 */}
           {!row.done && <PriorityLabel priority={row.priority} />}
-          {row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
+          {showSlipped && row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
           {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
           {/* 명세 2장: D-n은 업무에 속한 할 일 줄에도 붙는다 */}
-          {row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="xsm" />}
+          {showRemaining && row.project && !row.done && <RemainingLabel remaining={row.project.remaining} size="base" />}
         </HStack>
       }
     />
@@ -86,7 +93,7 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
       description={`${row.area?.name ?? UNCLASSIFIED_LABEL} · ${period}`}
       endContent={
         <HStack gap={3} align="center">
-          {!row.done && <RemainingLabel remaining={row.remaining} />}
+          {!row.done && <RemainingLabel remaining={row.remaining} size="base" />}
           <Text size="sm" color="secondary" hasTabularNumbers>
             {progressText(row.progress)}
           </Text>

@@ -41,10 +41,10 @@ function initialUi(): UiState {
   }
 }
 
-/** 저장·불러오기 실패의 원인(시스템이 준 원문). 고치는 법 아래에 작게 둔다. 배너 안에서는 배너 글자색을 물려받는다 */
-function CauseText({ message, color = 'secondary' }: { message: string; color?: 'secondary' | 'inherit' }) {
+/** 저장·불러오기 실패의 원인(시스템이 준 원문). 고치는 법 아래에 작게 둔다. 저장 실패 배너에서는 접힌 칸 안에 둔다 */
+function CauseText({ message }: { message: string }) {
   return (
-    <Text size="xsm" color={color}>
+    <Text size="sm" color="secondary">
       원인: {message}
     </Text>
   )
@@ -184,15 +184,14 @@ export function App() {
           status="error"
           container="section"
           title="저장하지 못했습니다"
-          description={
-            <VStack gap={1}>
-              {/* 고치는 법과 버튼 이름을 맞춘다. 저장 전에 닫으면 바꾼 내용이 사라진다는 것도 함께 알린다 */}
-              <Text color="inherit">디스크 공간과 폴더 권한을 확인한 뒤, 앱을 닫기 전에 [다시 저장]을 누르세요.</Text>
-              <CauseText message={problem.message} color="inherit" />
-            </VStack>
-          }
+          // 고치는 법과 버튼 이름을 맞춘다. 저장 전에 닫으면 바꾼 내용이 사라진다는 것도 함께 알린다
+          description="디스크 공간과 폴더 권한을 확인한 뒤, 앱을 닫기 전에 [다시 저장]을 누르세요."
+          // 시스템이 준 원인은 접어 둔다(펼치기 단추). 배너가 화면을 덜 밀게 한다
+          collapsible={{ defaultIsOpen: false }}
           endContent={<Button label="다시 저장" size="sm" onClick={retrySave} />}
-        />
+        >
+          <CauseText message={problem.message} />
+        </Banner>
       )}
       {/* 명세 3장: 왼쪽 세로 막대에서 체크리스트 뷰 · 캘린더 뷰 · 검색을 오간다 */}
       <Layout

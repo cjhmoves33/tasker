@@ -53,7 +53,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
       renderItem={(item: Item) => (
         <VStack gap={0}>
           <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
-          <Text size="xsm" color="secondary">
+          <Text size="sm" color="secondary">
             {item.auxiliaryData.meta}
           </Text>
         </VStack>

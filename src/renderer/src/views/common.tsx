@@ -4,7 +4,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
-import { Repeat } from 'lucide-react'
+import { ChevronDown, ChevronsUp, Equal, Repeat } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Priority, ProjectRow, Remaining } from '../../../shared/domain'
 import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, remainingText } from '../app/format'
@@ -35,7 +35,7 @@ export function ToneText({ tone, children }: { tone: Tone; children: ReactNode }
 }
 
 /** 상태 하나를 점과 글자로 보여준다. Badge는 개수 전용이라 상태 표시에 쓰지 않는다(AGENTS.md). */
-export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; children: string; size?: 'sm' | 'xsm' }) {
+export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; children: string; size?: 'base' | 'sm' }) {
   return (
     <ToneText tone={tone}>
       <StatusDot variant={tone} label={children} />
@@ -46,16 +46,28 @@ export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; childr
   )
 }
 
-/** 우선순위의 색: 높음은 빨강, 보통은 노랑, 낮음은 회색. 없음은 표시하지 않는다 */
-const PRIORITY_TONE: Record<Exclude<Priority, 'none'>, Tone> = { high: 'error', medium: 'warning', low: 'neutral' }
+/**
+ * 우선순위의 색과 모양 (spec-v2 사용자 이야기 22, 2026-12-10 UI 점검 C1).
+ * 빨강·노랑은 시간 경고(밀림·마감 초과·D-3 이내)에만 쓰므로 우선순위 아이콘은 파랑·보라·회색으로 칠하고,
+ * 색만으로 구분하지 않도록 아이콘 모양(높음 ⇈, 보통 =, 낮음 ⌄)으로도 높낮이를 보인다. 글자는 보조 글자색으로 둬 줄 끝의 경고보다 조용하게 둔다
+ */
+const PRIORITY_LOOK: Record<Exclude<Priority, 'none'>, { color: 'info' | 'purple' | 'secondary'; icon: typeof Equal }> = {
+  high: { color: 'info', icon: ChevronsUp },
+  medium: { color: 'purple', icon: Equal },
+  low: { color: 'secondary', icon: ChevronDown },
+}
 
 /** 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 줄 끝에 작게 붙는다. 없음이면 아무것도 그리지 않는다 */
 export function PriorityLabel({ priority }: { priority: Priority }) {
   if (priority === 'none') return null
+  const look = PRIORITY_LOOK[priority]
   return (
-    <StatusText tone={PRIORITY_TONE[priority]} size="xsm">
-      {PRIORITY_LABEL[priority]}
-    </StatusText>
+    <HStack gap={1} align="center">
+      <Icon icon={look.icon} size="sm" color={look.color} />
+      <Text size="sm" color="secondary" textWrap="nowrap">
+        {PRIORITY_LABEL[priority]}
+      </Text>
+    </HStack>
   )
 }
 
@@ -64,8 +76,11 @@ export function RecurringMark({ label = '반복 할 일' }: { label?: string }) 
   return <Icon icon={Repeat} size="xsm" color="secondary" label={label} />
 }
 
-/** 남은 기간 (명세 2장). 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유를 툴팁으로 알린다 */
-export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'sm' | 'xsm' }) {
+/**
+ * 남은 기간 (명세 2장). 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유를 툴팁으로 알린다.
+ * 체크리스트의 핵심 정보라 줄에서는 본문 크기(base)로 쓴다. 폭이 좁은 사이드바·상세 패널은 sm
+ */
+export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'base' | 'sm' }) {
   const tone = toneOf(remaining)
   const label = tone ? (
     <StatusText tone={tone} size={size}>

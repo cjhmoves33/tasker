@@ -9,6 +9,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { useContainerReveal } from '@astryxdesign/core/hooks'
 import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
@@ -56,7 +57,8 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         key={p.id}
         label={<Text maxLines={1}>{p.name}</Text>}
         startContent={<Icon icon={Folder} size="xsm" color="tertiary" />}
-        endContent={<RemainingLabel remaining={p.remaining} size="xsm" />}
+        // 사이드바는 폭이 좁아 업무 이름이 먼저 보이도록 남은 기간을 한 단계 작게(sm) 쓴다
+        endContent={<RemainingLabel remaining={p.remaining} size="sm" />}
         isSelected={same(scope, { kind: 'project', projectId: p.id })}
         onClick={() => onScope({ kind: 'project', projectId: p.id })}
       />
@@ -205,40 +207,63 @@ function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope:
               />
             </VStack>
           ) : (
-            <ListItem
+            <TagRow
               key={tag.id}
-              label={<Text maxLines={1}>{tag.name}</Text>}
-              startContent={<Icon icon={Tag} size="sm" color="secondary" />}
-              endContent={
-                <HStack gap={1} align="center">
-                  <Count n={tag.count} />
-                  <MoreMenu
-                    label={`'${tag.name}' 태그 메뉴`}
-                    size="sm"
-                    alignment="end"
-                    items={[
-                      { label: '이름 바꾸기', onClick: () => startRename(tag) },
-                      {
-                        label: '삭제',
-                        variant: 'destructive',
-                        onClick: () =>
-                          confirm.ask({
-                            title: `'${tag.name}' 태그를 삭제할까요?`,
-                            description: '태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.',
-                            onConfirm: () => dispatch({ type: 'tag.delete', id: tag.id }),
-                          }),
-                      },
-                    ]}
-                  />
-                </HStack>
-              }
+              tag={tag}
               isSelected={same(scope, { kind: 'tag', tagId: tag.id })}
-              onClick={() => onScope({ kind: 'tag', tagId: tag.id })}
+              onSelect={() => onScope({ kind: 'tag', tagId: tag.id })}
+              onRename={() => startRename(tag)}
+              onDelete={() =>
+                confirm.ask({
+                  title: `'${tag.name}' 태그를 삭제할까요?`,
+                  description: '태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.',
+                  onConfirm: () => dispatch({ type: 'tag.delete', id: tag.id }),
+                })
+              }
             />
           ),
         )}
       </List>
       {confirm.dialog}
     </VStack>
+  )
+}
+
+type TagRowProps = { tag: TagNav; isSelected: boolean; onSelect: () => void; onRename: () => void; onDelete: () => void }
+
+/**
+ * 태그 줄. 메뉴("…") 버튼은 줄에 마우스를 올리거나 줄·버튼에 포커스가 있을 때만 보인다(Tab으로도 닿는다).
+ * 보이지 않을 때도 자리는 지켜(isLayoutPreserved) 나타날 때 개수가 밀리지 않고, 메뉴가 열린 동안은 계속 보인다.
+ * 버튼(28px)이 줄을 높이지 않게(다른 줄과 같은 28px) 버튼 칸을 글자 한 줄 높이(spacing-5)로 두고 버튼을 줄의 위아래 여백에 겹쳐 둔다
+ */
+function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
+  const reveal = useContainerReveal()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuReveal = reveal.getContentRevealProps({ isLayoutPreserved: true })
+  return (
+    <ListItem
+      {...reveal.getContainerProps({ hoverDelay: 150, forceState: menuOpen ? 'active' : undefined })}
+      label={<Text maxLines={1}>{tag.name}</Text>}
+      startContent={<Icon icon={Tag} size="sm" color="secondary" />}
+      endContent={
+        <HStack gap={1} align="center">
+          <Count n={tag.count} />
+          <HStack {...menuReveal} height="var(--spacing-5)" align="center">
+            <MoreMenu
+              label={`'${tag.name}' 태그 메뉴`}
+              size="sm"
+              alignment="end"
+              onOpenChange={setMenuOpen}
+              items={[
+                { label: '이름 바꾸기', onClick: onRename },
+                { label: '삭제', variant: 'destructive', onClick: onDelete },
+              ]}
+            />
+          </HStack>
+        </HStack>
+      }
+      isSelected={isSelected}
+      onClick={onSelect}
+    />
   )
 }

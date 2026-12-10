@@ -90,6 +90,9 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                         today={today}
                         showDate={!dateGrouped && g.kind !== 'scheduled'}
                         showProjectName={scope.kind !== 'project'}
+                        showRemaining={scope.kind !== 'project'}
+                        // 밀린 할 일 묶음에서 줄 설명이 원래 날짜를 쓰면(오늘 범위) 밀림 라벨은 겹친다. 다음 7일은 설명에 날짜가 없어 라벨을 둔다
+                        showSlipped={g.kind !== 'slipped' || dateGrouped}
                         isSelected={isSel({ kind: 'task', id: row.id })}
                         onSelect={() => onSelect({ kind: 'task', id: row.id })}
                         onToggle={() => dispatch({ type: 'task.toggle', id: row.id })}

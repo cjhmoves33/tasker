@@ -117,7 +117,8 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
         <TextArea label="메모" isLabelHidden rows={10} placeholder="마크다운으로 적을 수 있습니다." value={draft} onChange={setDraft} onBlur={save} />
       ) : draft.trim() ? (
         // 링크를 누르면 main이 앱 창 이동을 막고 기본 브라우저로 연다(src/main/security.ts)
-        <Markdown density="compact" contentWidth="100%">
+        // 메모의 #은 h3(범위 제목과 같은 크기)부터 쓴다. 메모 제목이 페이지 제목보다 커지지 않게
+        <Markdown density="compact" contentWidth="100%" headingLevelStart={3}>
           {draft}
         </Markdown>
       ) : (

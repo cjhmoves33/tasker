@@ -132,11 +132,11 @@ function EventLine({ hue, lead, time, title, isDone = false, children }: { hue: 
       <span className="tk-dot" style={hue} />
       {lead}
       {time && (
-        <Text size="xsm" color="secondary" hasTabularNumbers>
+        <Text size="sm" color="secondary" hasTabularNumbers>
           {time}
         </Text>
       )}
-      <Text size="xsm" maxLines={1} hasStrikethrough={isDone} color={isDone ? 'secondary' : 'primary'}>
+      <Text size="sm" maxLines={1} hasStrikethrough={isDone} color={isDone ? 'secondary' : 'primary'}>
         {title}
       </Text>
       {children}
@@ -144,10 +144,10 @@ function EventLine({ hue, lead, time, title, isDone = false, children }: { hue: 
   )
 }
 
-/** 날짜 글자에 공휴일 이름을 작게 붙인다. 좁으면 이름을 말줄임하고 툴팁으로 전체를 보인다 */
+/** 날짜 글자에 공휴일 이름을 한 단계 작게(sm) 붙인다. 좁으면 이름을 말줄임하고 툴팁으로 전체를 보인다 */
 function WithHoliday({ text, holiday, namePlacement, justify }: { text: string; holiday: string; namePlacement: 'before' | 'after'; justify: 'end' | 'center' }) {
   const name = (
-    <Text size="2xs" color="inherit" maxLines={1}>
+    <Text size="sm" color="inherit" maxLines={1}>
       {holiday}
     </Text>
   )
@@ -267,6 +267,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         firstDay={1}
         fixedWeekCount={false}
         headerToolbar={{ start: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay prev,today,next' }}
+        // 제목은 체크리스트 범위 제목(Heading level 3)과 같은 크기로 쓴다(calendar.css)
+        toolbarTitleClass="tk-title"
         // 월 뷰는 내용만큼 늘인다. 주·일 뷰는 높이를 정해야 시간 칸에 스크롤이 생기고 scrollTime이 듣는다(조사 1.5)
         height={isTimeGrid ? '100%' : 'auto'}
         datesSet={(info) => {

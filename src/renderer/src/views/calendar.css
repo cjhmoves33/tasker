@@ -38,6 +38,13 @@
 
 .tk-weekend { background: var(--color-overlay-hover); }
 .tk-today { box-shadow: inset 0 0 0 2px var(--color-border-control); } /* 테두리 두께 토큰이 없어 2px를 둔다 */
+/* 글자 크기는 앱의 단계(본문 base, 보조 sm, 페이지 제목 heading-3)만 쓴다. FullCalendar 기본값(제목 24px, 날짜·요일 16px)을 덮는다 */
+.tk-calendar .tk-title {
+  font-size: var(--text-heading-3-size);
+  font-weight: var(--text-heading-3-weight);
+  line-height: var(--text-heading-3-leading);
+}
+
 /* 쉬는 날: 날짜 숫자와 공휴일 이름을 빨갛게 (docs/spec-v2.md "캘린더") */
 .tk-day-off { color: var(--color-text-error); }
 
@@ -52,7 +59,7 @@
   height: var(--spacing-5);
   padding: 0 var(--spacing-1-5);
   border-radius: var(--radius-inner);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm); /* 칸 안 할 일 줄(Text sm)과 같은 크기 */
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   background: var(--tk-hue-bg);

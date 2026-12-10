@@ -7,6 +7,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { type TableColumn, Table, pixel } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
@@ -44,12 +45,14 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
       onOpenChange={onOpenChange}
       width={720}
       maxHeight="85dvh"
-      padding={5}
       // 설정에서 바꾼 것은 이 화면에 바로 보이므로 ⌘Z가 앱 데이터를 실행 취소한다(useUndoRedo)
       data-app-undo=""
     >
-      <DialogHeader title="설정" onOpenChange={onOpenChange} />
-      {isOpen && <DaysOffSettings data={data} today={today} dispatch={dispatch} />}
+      {/* 머리글과 본문을 Layout으로 나눠 둘이 같은 여백을 쓴다(제목과 본문의 왼쪽 끝이 맞는다). 본문만 스크롤된다 */}
+      <Layout
+        header={<DialogHeader title="설정" onOpenChange={onOpenChange} />}
+        content={<LayoutContent>{isOpen && <DaysOffSettings data={data} today={today} dispatch={dispatch} />}</LayoutContent>}
+      />
     </Dialog>
   )
 }
@@ -112,18 +115,19 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
       header: '',
       width: pixel(150),
       align: 'end',
-      renderCell: (d: DayOffEntry) =>
-        d.mark === null ? (
-          <Button label="쉬는 날에서 빼기" size="sm" variant="ghost" onClick={() => dispatch({ type: 'dayOff.remove', date: d.date })} />
-        ) : (
-          // 직접 더하거나 뺀 표시를 지운다. 확인창의 "취소"나 "실행 취소"와 섞이지 않게 일어날 일을 이름으로 쓴다
-          <Button
-            label={d.mark === 'added' ? '쉬는 날에서 빼기' : '다시 쉬는 날로'}
-            size="sm"
-            variant="ghost"
-            onClick={() => dispatch({ type: 'dayOff.cancel', date: d.date })}
-          />
-        ),
+      // 줄마다 되풀이되는 버튼이라 글자를 보조 글자(sm, secondary)로 옅게 둔다. 표에서 날짜·이름보다 먼저 눈에 띄지 않게
+      renderCell: (d: DayOffEntry) => {
+        // 공휴일은 쉬는 날에서 빼고(dayOff.remove), 직접 더하거나 뺀 날은 그 표시를 지운다(dayOff.cancel). 확인창의 "취소"나 "실행 취소"와 섞이지 않게 일어날 일을 이름으로 쓴다
+        const label = d.mark === 'removed' ? '다시 쉬는 날로' : '쉬는 날에서 빼기'
+        const command = d.mark === null ? ({ type: 'dayOff.remove', date: d.date } as const) : ({ type: 'dayOff.cancel', date: d.date } as const)
+        return (
+          <Button label={label} size="sm" variant="ghost" onClick={() => dispatch(command)}>
+            <Text size="sm" color="secondary" textWrap="nowrap">
+              {label}
+            </Text>
+          </Button>
+        )
+      },
     },
   ]
 
