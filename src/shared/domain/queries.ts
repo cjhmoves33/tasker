@@ -1,3 +1,4 @@
+import { type DomainErrorCode, recurBlockedBy } from './apply'
 import { type CalendarDay, daysOffOf } from './daysOff'
 import { addISODays } from './dates'
 import { nextOccurrence, nextScheduled } from './recurrence'
@@ -8,8 +9,11 @@ import {
   type Scope,
   type TaskRow,
   bySchedule,
+  inTagScope,
   indexOf,
   isDone,
+  isMovableProject,
+  isMovableTask,
   isOpenProject,
   openProjectsOf,
   projectOf,
@@ -22,8 +26,16 @@ import type { Data, HolidayList, ISODate, Progress, Project, Recurrence, Remaini
 
 // ─── 사이드바 ────────────────────────────────────────────────
 
+// data.tags는 태그가 바뀔 때만 새 배열이 된다(apply). 그래서 정렬한 결과를 그 배열을 키로 기억해 두면,
+// 상세 패널의 태그 선택지(tagOptions)가 태그가 바뀌지 않는 한 같은 배열이다
+const sortedTags = new WeakMap<Tag[], Tag[]>()
+
 /** 모든 태그, 이름 순. 사이드바 태그 구역과 상세 패널의 선택지가 같은 순서를 쓴다 */
-const tagsByName = (data: Data): Tag[] => [...data.tags].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+function tagsByName(data: Data): Tag[] {
+  let sorted = sortedTags.get(data.tags)
+  if (!sorted) sortedTags.set(data.tags, (sorted = [...data.tags].sort((a, b) => a.name.localeCompare(b.name, 'ko'))))
+  return sorted
+}
 
 export type ProjectNav = { id: string; name: string; remaining: Remaining; progress: Progress }
 
@@ -43,14 +55,13 @@ function countOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayList
 }
 
 /**
- * 태그마다 진행 중인 할 일 수. 태그 범위(scopeView의 'tag')와 같은 규칙으로, 휴지통 밖의 진행 중인 할 일을 한 번 훑어 센다.
+ * 태그마다 진행 중인 할 일 수. 태그 범위(scopeView의 'tag')와 같은 판정(inTagScope)으로, 휴지통 밖의 할 일을 한 번 훑어 센다.
  * 태그마다 범위 보기를 통째로 만들지 않으려는 것이다
  */
 function openTaskCountByTag(data: Data): Map<string, number> {
   const counts = new Map<string, number>()
   for (const t of indexOf(data).tasks) {
-    if (isDone(t)) continue
-    for (const id of new Set(t.tagIds)) counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (const id of new Set(t.tagIds)) if (inTagScope(t, id)) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
 }
@@ -90,6 +101,8 @@ export type CalendarProject = {
   due: ISODate
   remaining: Remaining
   filterKey: CalendarFilterKey
+  /** 끌어 옮길 수 있다(project.move와 같은 판정) */
+  movable: boolean
 }
 
 export type CalendarTask = {
@@ -101,6 +114,8 @@ export type CalendarTask = {
   slipped: boolean
   afterDue: boolean
   filterKey: CalendarFilterKey
+  /** 끌어 옮길 수 있다(task.move와 같은 판정). 완료한 할 일은 끌 수 없다 */
+  movable: boolean
 }
 
 /**
@@ -138,6 +153,10 @@ export type CalendarView = {
 /** 업무는 소속 리스트(없으면 미분류), 업무 없는 할 일은 기본함 */
 const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? FILTER_UNCLASSIFIED) : FILTER_INBOX)
 
+/** 앞으로의 반복 일정을 만드는 할 일: 열린 반복 할 일. 반복 할 일에는 예정일이 늘 있다 */
+type RepeatingTask = Task & { recurrence: Recurrence; scheduled: ISODate }
+const isRepeating = (t: Task): t is RepeatingTask => !isDone(t) && t.recurrence !== null && t.scheduled !== null
+
 export function calendar(data: Data, query: CalendarQuery, today: ISODate, holidays: HolidayList): CalendarView {
   const shown = (key: CalendarFilterKey) => !query.hidden.includes(key)
   const live = indexOf(data)
@@ -152,21 +171,30 @@ export function calendar(data: Data, query: CalendarQuery, today: ISODate, holid
       due: p.due,
       remaining: remaining(p.due, today, off),
       filterKey: filterKeyOf(p),
+      movable: isMovableProject(p),
     }))
 
+  const keyOf = (t: Task) => filterKeyOf(projectOf(data, t.projectId))
   // 같은 날 안의 순서는 체크리스트 뷰와 같다(시각 없는 것 우선순위 순 → 시각 순). 화면은 이 순서를 캘린더 칸 안 순서로 넘긴다
-  const tasks = [...live.tasks].sort(bySchedule).flatMap((t) => {
-    const key = filterKeyOf(projectOf(data, t.projectId))
-    if (t.scheduled === null || !shown(key)) return []
-    return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key }]
+  const tasks = [...live.tasks].sort(bySchedule).flatMap((t): CalendarTask[] => {
+    if (t.scheduled === null) return []
+    const key = keyOf(t)
+    if (!shown(key)) return []
+    return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key, movable: isMovableTask(t) }]
   })
 
   // 앞으로의 반복 일정: 휴지통 밖의 열린 반복 할 일에서만 만든다(휴지통의 할 일도 반복 규칙을 갖고 있다)
-  const repeating = live.tasks.flatMap((t) => {
-    const key = filterKeyOf(projectOf(data, t.projectId))
-    return !isDone(t) && t.recurrence !== null && t.scheduled !== null && shown(key) ? [{ task: t, rule: t.recurrence, base: t.scheduled, key }] : []
-  })
-  const upcoming = query.range ? upcomingIn(repeating, query.range, today) : []
+  const { range } = query
+  const upcoming = range
+    ? upcomingIn(
+        live.tasks.filter(isRepeating).flatMap((task) => {
+          const key = keyOf(task)
+          return shown(key) ? [{ task, key }] : []
+        }),
+        range,
+        today,
+      )
+    : []
 
   return { projects, tasks, upcoming, days: off.days }
 }
@@ -175,13 +203,10 @@ export function calendar(data: Data, query: CalendarQuery, today: ISODate, holid
  * 보이는 기간 안의 앞으로의 반복 일정. 첫 날짜는 오늘 완료했을 때 생길 다음 예정일(nextScheduled)이고,
  * 그다음은 열린 할 일의 예정일을 기준으로 차례로 구한다(완료를 거듭할 때 생길 날짜와 같다). 끝나는 날을 넘지 않는다.
  */
-function upcomingIn(
-  repeating: { task: Task; rule: Recurrence; base: ISODate; key: CalendarFilterKey }[],
-  range: CalendarRange,
-  today: ISODate,
-): CalendarUpcoming[] {
+function upcomingIn(repeating: { task: RepeatingTask; key: CalendarFilterKey }[], range: CalendarRange, today: ISODate): CalendarUpcoming[] {
   const found: { task: Task; date: ISODate; key: CalendarFilterKey }[] = []
-  for (const { task, rule, base, key } of repeating) {
+  for (const { task, key } of repeating) {
+    const { recurrence: rule, scheduled: base } = task
     let date = nextScheduled(rule, base, today)
     // 보이는 기간 앞은 건너뛴다
     if (date !== null && date < range.from) date = nextOccurrence(rule, base, addISODays(range.from, -1))
@@ -196,11 +221,32 @@ function upcomingIn(
 
 // ─── 검색 ────────────────────────────────────────────────────
 
+/**
+ * 검색용: id → 소문자로 바꾼 제목과 메모(할 일은 붙은 태그 이름까지). 휴지통 밖의 것만 넣는다.
+ * 검색할 때만 만들고 마지막으로 검색한 데이터 하나의 것만 기억한다. 질의 색인(indexOf)처럼 데이터마다 기억하면
+ * 실행 취소 이력의 사본마다 따로 쌓이기 때문이다
+ */
+let searchCache: { data: Data; text: Map<string, string> } | null = null
+
+function searchTextOf(data: Data): Map<string, string> {
+  if (searchCache?.data === data) return searchCache.text
+  const { projects, tasks, tagsById } = indexOf(data)
+  // 화면처럼 #회의로 넣어 두어, #을 붙여 찾아도 걸린다
+  const tagNames = (t: Task) => t.tagIds.map((id) => `#${tagsById.get(id)?.name ?? ''}`).join('\n')
+  const text = new Map([
+    ...projects.map((p) => [p.id, `${p.name}\n${p.memo}`.toLowerCase()] as const),
+    ...tasks.map((t) => [t.id, `${t.title}\n${t.memo}\n${tagNames(t)}`.toLowerCase()] as const),
+  ])
+  searchCache = { data, text }
+  return text
+}
+
 /** 제목과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. 휴지통에 있는 것은 찾지 않는다. */
 export function search(data: Data, query: string, today: ISODate, holidays: HolidayList): (ProjectRow | TaskRow)[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const { searchText, projects, tasks } = indexOf(data)
+  const { projects, tasks } = indexOf(data)
+  const searchText = searchTextOf(data)
   const hit = (id: string) => searchText.get(id)?.includes(q) ?? false
   const rows: (ProjectRow | TaskRow)[] = [
     ...projects.filter((p) => hit(p.id)).map((p) => projectRow(data, p, today, holidays)),
@@ -220,8 +266,10 @@ export type Detail =
       row: TaskRow
       /** 이 할 일을 옮길 수 있는 업무: 휴지통 밖의 진행 중 업무와 지금 소속된 업무 */
       projectOptions: { id: string; name: string; due: ISODate }[]
-      /** 붙일 수 있는 태그: 모든 태그, 이름 순 */
+      /** 붙일 수 있는 태그: 모든 태그, 이름 순. 태그가 바뀌지 않으면 같은 배열이다 */
       tagOptions: Tag[]
+      /** 반복 규칙을 정할 수 없는 이유(task.recur가 거부할 코드). 정할 수 있으면 null */
+      recurBlockedBy: DomainErrorCode | null
     }
 
 export function detail(data: Data, ref: DetailRef, today: ISODate, holidays: HolidayList): Detail | null {
@@ -236,5 +284,12 @@ export function detail(data: Data, ref: DetailRef, today: ISODate, holidays: Hol
   const projectOptions = projects
     .filter((p) => isOpenProject(p) || p.id === task.projectId)
     .map((p) => ({ id: p.id, name: p.name, due: p.due }))
-  return { kind: 'task', task, row: taskRow(data, task, today, holidays), projectOptions, tagOptions: tagsByName(data) }
+  return {
+    kind: 'task',
+    task,
+    row: taskRow(data, task, today, holidays),
+    projectOptions,
+    tagOptions: tagsByName(data),
+    recurBlockedBy: recurBlockedBy(data, task),
+  }
 }

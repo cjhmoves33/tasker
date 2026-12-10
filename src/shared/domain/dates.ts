@@ -9,3 +9,9 @@ export const toLocalDateTime = (date: Date): LocalDateTime => format(date, "yyyy
 
 /** 'yyyy-MM-dd'에 n일을 더한 'yyyy-MM-dd' */
 export const addISODays = (iso: ISODate, n: number): ISODate => toISODate(addDays(parseISO(iso), n))
+
+/** 'yyyy-MM-ddTHH:mm:ss' 시각의 날짜 부분 */
+export const dateOf = (at: LocalDateTime): ISODate => at.slice(0, 10)
+
+/** 'yyyy-MM-dd'의 연도 */
+export const yearOf = (iso: ISODate): number => Number(iso.slice(0, 4))

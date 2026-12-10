@@ -24,6 +24,7 @@ import {
   type Data,
   type Detail,
   type DetailRef,
+  type DomainErrorCode,
   MAX_INTERVAL,
   PRIORITIES,
   RECURRENCE_KINDS,
@@ -200,7 +201,7 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
 }
 
 function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch; onDelete: OnDelete }) {
-  const { task, row, projectOptions, tagOptions } = d
+  const { task, row, projectOptions, tagOptions, recurBlockedBy } = d
   const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
   const title = useDraft(task.title, (v) => update({ title: v }))
   const [dateError, setDateError] = useState<string | null>(null)
@@ -267,7 +268,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           hourFormat="24h"
           onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
         />
-        <RecurrenceEditor task={task} dispatch={dispatch} />
+        <RecurrenceEditor task={task} blockedBy={recurBlockedBy} dispatch={dispatch} />
         <Field label="우선순위" inputID={priorityId} isGroupLabel>
           <SegmentedControl
             label="우선순위"
@@ -320,7 +321,7 @@ const NO_RECURRENCE = 'none'
  * 반복 규칙 (spec-v2 "반복 규칙의 동작"). 예정일이 있는 열린 할 일에만 정한다.
  * 종류를 새로 고르면 간격은 1로 돌아가고, 매주의 요일·매월의 날짜·매년의 월·일은 도메인이 예정일에서 정한다.
  */
-function RecurrenceEditor({ task, dispatch }: { task: Task; dispatch: Dispatch }) {
+function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy: DomainErrorCode | null; dispatch: Dispatch }) {
   const rule = task.recurrence
   const [error, setError] = useState<string | null>(null)
   // 간격 입력칸은 포커스가 빠지거나 Enter일 때 한 번만 보낸다(NumberInput이 그때만 onChange를 부른다).
@@ -329,12 +330,9 @@ function RecurrenceEditor({ task, dispatch }: { task: Task; dispatch: Dispatch }
   const [intervalKey, setIntervalKey] = useState(0)
   const weekdaysId = useId()
   const recur = (recurrence: RecurrenceInput | null) => setError(dispatch({ type: 'task.recur', id: task.id, recurrence }))
-  // 반복 규칙은 예정일이 있는 열린 할 일만 가진다(도메인이 task-completed·recurrence-needs-date로 거부한다)
-  const blockedReason = task.completedAt
-    ? errorMessage('task-completed')
-    : !task.scheduled
-      ? '예정일을 정하면 반복할 수 있습니다.'
-      : undefined
+  // 반복 규칙을 정할 수 없는 이유는 도메인이 판정한다(detail의 recurBlockedBy). 예정일이 없을 때만 할 일을 안내한다
+  const blockedReason =
+    blockedBy === null ? undefined : blockedBy === 'recurrence-needs-date' ? '예정일을 정하면 반복할 수 있습니다.' : errorMessage(blockedBy)
 
   return (
     <VStack gap={3}>

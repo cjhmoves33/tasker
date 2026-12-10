@@ -12,7 +12,7 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { type Data, type DayOffEntry, type ISODate, daysOffYear } from '../../../shared/domain'
+import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from '../../../shared/domain'
 import { dayLabel } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
@@ -56,7 +56,7 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
 
 /** 설정 "쉬는 날": 연도별 공휴일과 직접 더하거나 뺀 날을 보고 고친다(사용자 이야기 63~66) */
 function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOpenChange'>) {
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
+  const [year, setYear] = useState(() => yearOf(today))
   const [date, setDate] = useState<ISODateString | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const view = useMemo(() => daysOffYear(data, year, KOREAN_HOLIDAYS), [data, year])
@@ -64,7 +64,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
   const add = () => {
     if (!date) return setError('더할 날짜를 골라 주세요.')
     // 이미 쉬는 날이면 더해도 바뀌는 것이 없다. 실행 취소 단계만 생기지 않도록 알리고 만다
-    const dateYear = Number(date.slice(0, 4))
+    const dateYear = yearOf(date)
     if (daysOffYear(data, dateYear, KOREAN_HOLIDAYS).days.some((d) => d.date === date && d.dayOff)) return setError('이미 쉬는 날입니다.')
     const failed = dispatch({ type: 'dayOff.add', date })
     setError(failed)

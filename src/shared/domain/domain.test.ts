@@ -424,6 +424,19 @@ describe('캘린더', () => {
     ])
   })
 
+  it('끌 수 있는지(movable)를 이동 명령과 같은 판정으로 준다: 완료한 할 일은 끌 수 없다', () => {
+    const done = apply(data, { type: 'task.toggle', id: taskId(data, '회의') }, ctx())
+    const cal = calendar(done, { hidden: [] }, TODAY, NO_HOLIDAYS)
+    expect(cal.projects.map((p) => [p.name, p.movable])).toEqual([
+      ['결제 리뉴얼', true],
+      ['쿠폰 연동', true],
+    ])
+    expect(cal.tasks.map((t) => [t.title, t.movable])).toEqual([
+      ['회의', false],
+      ['PG 연동', true],
+    ])
+  })
+
   it('리스트·미분류·기본함 단위로 숨길 수 있다', () => {
     const cal = calendar(data, { hidden: ['id1', 'inbox'] }, TODAY, NO_HOLIDAYS)
     expect(cal.projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
@@ -800,6 +813,40 @@ describe('상세', () => {
 
   it('없는 항목이면 null을 준다', () => {
     expect(detail(data, { kind: 'task', id: 'nope' }, TODAY, NO_HOLIDAYS)).toBeNull()
+  })
+
+  it('할 일 상세는 반복을 정할 수 없는 이유를 반복 규칙 명령과 같은 판정으로 준다', () => {
+    const c = ctx()
+    const d = run(
+      [
+        { type: 'project.create', name: '끝난 업무', areaId: null, start: null, due: '2026-12-20' },
+        { type: 'task.create', title: '다시 연 일', projectId: 'id1', scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '날짜 없는 일', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '끝낸 일', projectId: null, scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '반복할 일', projectId: null, scheduled: '2026-12-10', time: null },
+        { type: 'task.toggle', id: 'id4' },
+        { type: 'project.complete', id: 'id1' },
+        // 완료된 업무 안에서 할 일만 다시 연다
+        { type: 'task.toggle', id: 'id2' },
+      ],
+      c,
+    )
+    const blockedBy = (id: string) => {
+      const result = detail(d, { kind: 'task', id }, TODAY, NO_HOLIDAYS)
+      return result?.kind === 'task' ? result.recurBlockedBy : 'no-detail'
+    }
+    const recurCode = (id: string) => {
+      try {
+        apply(d, { type: 'task.recur', id, recurrence: { kind: 'daily', interval: 1, until: null } }, c)
+        return null
+      } catch (e) {
+        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+      }
+    }
+
+    const ids = ['id2', 'id3', 'id4', 'id5']
+    expect(ids.map(blockedBy)).toEqual(['project-completed', 'recurrence-needs-date', 'task-completed', null])
+    expect(ids.map(recurCode)).toEqual(ids.map(blockedBy))
   })
 })
 
@@ -1852,6 +1899,49 @@ describe('휴지통', () => {
     ])
     expect(sidebar(deleted, TODAY, NO_HOLIDAYS).unclassified).toEqual([])
     expect(outline(deleted, { kind: 'deadlines' })).toEqual([])
+  })
+
+  it('휴지통 줄은 복원하면 갈 자리(restoreTo)를 준다: 업무는 리스트나 미분류, 할 일은 휴지통 밖의 원래 업무나 기본함', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'area.create', name: '샵바이' },
+        { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+        { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: null, time: null },
+        { type: 'task.create', title: '쿠폰 검수', projectId: 'id3', scheduled: null, time: null },
+        { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+      ],
+      c,
+    )
+    const restoreTo = (data: Data) =>
+      scopeView(data, trashScope, TODAY, NO_HOLIDAYS).groups.flatMap((g) => g.rows.map((r) => [r.title, r.restoreTo]))
+
+    const deleted = applyAt(base, c, [
+      ['2026-12-09T09:00:00', { type: 'task.delete', id: 'id5' }],
+      ['2026-12-09T10:00:00', { type: 'task.delete', id: 'id6' }],
+      ['2026-12-09T11:00:00', { type: 'project.delete', id: 'id2' }],
+    ])
+    expect(restoreTo(deleted)).toEqual([
+      ['결제 리뉴얼', { kind: 'area', id: 'id1', name: '샵바이' }],
+      // 업무와 함께 지운 할 일만 복원하면 업무가 휴지통에 있으므로 기본함으로 간다
+      ['PG 연동', { kind: 'inbox' }],
+      ['잡일', { kind: 'inbox' }],
+      ['쿠폰 검수', { kind: 'project', id: 'id3', name: '쿠폰 연동' }],
+    ])
+
+    // 원래 업무가 휴지통에 들어가면 기본함, 리스트가 지워진 업무는 미분류로 간다
+    const later = applyAt(deleted, c, [
+      ['2026-12-09T12:00:00', { type: 'project.delete', id: 'id3' }],
+      ['2026-12-09T12:00:00', { type: 'area.delete', id: 'id1' }],
+    ])
+    expect(restoreTo(later)).toEqual([
+      ['쿠폰 연동', { kind: 'unclassified' }],
+      ['결제 리뉴얼', { kind: 'unclassified' }],
+      ['PG 연동', { kind: 'inbox' }],
+      ['잡일', { kind: 'inbox' }],
+      ['쿠폰 검수', { kind: 'inbox' }],
+    ])
   })
 
   it('업무를 복원하면 함께 지운 할 일만 돌아오고, 그 전에 따로 지운 할 일은 휴지통에 남는다', () => {

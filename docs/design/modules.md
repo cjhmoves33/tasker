@@ -32,11 +32,11 @@
 | 함수 | 하는 일 |
 |---|---|
 | `apply(data, command, ctx)` | 명령 하나를 적용한 **새** `Data`를 돌려준다. 모든 변경은 이 함수 하나로만 한다 |
-| `scopeView(data, scope, today, holidays)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일(`noHolidayInfo`: 마감이 있는 해의 공휴일 목록이 없음), 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다 |
+| `scopeView(data, scope, today, holidays)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일(`noHolidayInfo`: 마감이 있는 해의 공휴일 목록이 없음), 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다. 휴지통 범위의 줄에만 복원하면 갈 자리(`restoreTo`: 업무는 리스트·미분류, 할 일은 휴지통 밖의 원래 업무·기본함)가 있고, `project.restore`·`task.restore`와 같은 도우미로 정한다 |
 | `sidebar(data, today, holidays)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
-| `calendar(data, { hidden, range }, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목, 앞으로의 반복 일정(`upcoming`), 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다. 앞으로의 반복 일정은 저장하지 않고 보이는 기간(`range`: 첫날·마지막 날, 없으면 계산하지 않음) 안에서 휴지통 밖의 열린 반복 할 일로 계산한다. 오늘 완료하면 생길 날짜부터 끝나는 날까지이고, id는 `<할 일 id>@<날짜>`, `taskId`는 누르면 열 지금 열린 반복 할 일이다. 같은 순서 규칙으로 따로 주고, 화면은 같은 날 안에서 할 일 뒤에 놓는다 |
+| `calendar(data, { hidden, range }, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목(끌어 옮길 수 있는지 `movable`: `project.move`·`task.move`와 같은 판정), 앞으로의 반복 일정(`upcoming`), 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다. 앞으로의 반복 일정은 저장하지 않고 보이는 기간(`range`: 첫날·마지막 날, 없으면 계산하지 않음) 안에서 휴지통 밖의 열린 반복 할 일로 계산한다. 오늘 완료하면 생길 날짜부터 끝나는 날까지이고, id는 `<할 일 id>@<날짜>`, `taskId`는 누르면 열 지금 열린 반복 할 일이다. 같은 순서 규칙으로 따로 주고, 화면은 같은 날 안에서 할 일 뒤에 놓는다 |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
-| `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순)도 준다 |
+| `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순. 태그가 바뀌지 않으면 같은 배열), 반복 규칙을 정할 수 없는 이유(`recurBlockedBy`: `task.recur`가 거부할 오류 코드, 정할 수 있으면 null)도 준다 |
 | `daysOffYear(data, year, holidays)` | 설정 화면 "쉬는 날"의 한 해: 공휴일 목록이 없는 해인지(`noHolidayInfo`), 그 해의 공휴일(이름)과 직접 더하거나 뺀 날을 날짜 순으로. 줄마다 쉬는 날인지(`dayOff`)와 직접 입력(`mark`: `'added'` 직접 더한 날·`'removed'` 쉬는 날에서 뺀 날·null 공휴일 그대로. 공휴일을 더한 것은 null로 본다) |
 | `resolveScope(data, scope)` | 지워진(휴지통에 있는 업무 포함) 리스트·업무·태그를 가리키는 범위를 오늘로 돌린다 |
 | `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |
@@ -45,7 +45,7 @@
 | `undo(history)` / `redo(history)` | 실행 취소·다시 실행. 돌릴 것이 없으면 이력을 그대로 돌려준다 |
 | `purgeExpiredTrash(history, today)` | 휴지통에 들어간 지 30일(`TRASH_KEEP_DAYS`)이 다 지난 항목을 영구 삭제한다(지운 날로부터 31일째 되는 날). 단계로 남기지 않고 이력의 사본에도 적용한다. 정리할 것이 없으면 이력을 그대로 돌려준다 |
 
-- 질의는 데이터 하나당 한 번 만드는 색인(업무 찾기, 진행률, 검색용 소문자 텍스트)을 `WeakMap`에 기억해 두고 쓴다. `apply`가 늘 새 `Data`를 돌려주므로 객체 동일성이 곧 무효화 기준이다.
+- 질의는 데이터 하나당 한 번 만드는 색인(업무 찾기, 진행률)을 `WeakMap`에 기억해 두고 쓴다. `apply`가 늘 새 `Data`를 돌려주므로 객체 동일성이 곧 무효화 기준이다. 검색용 소문자 텍스트는 `search`가 불릴 때만 만들고 마지막으로 검색한 데이터 하나의 것만 기억한다(실행 취소 이력의 사본마다 쌓이지 않게). 태그 이름 순 정렬은 `data.tags` 배열을 키로 기억한다.
 
 - 실행 취소 이력은 단계마다 그때의 `Data`를 통째로 기억한다. `apply`가 바뀌지 않은 항목을 그대로 함께 쓰므로 50단계를 들고 있어도 가볍다.
 - 사람의 조작이 아닌 변경은 이력에 넣지 않는다. v1 데이터 옮기기는 불러오기 전에 끝나서 이력과 만나지 않는다. 30일 지난 휴지통 정리는 `apply`를 거치지 않는 유일한 변경이다(`purgeExpiredTrash`). 이력이 통째 사본이라 지금 데이터에만 하면 실행 취소 한 번에 정리한 항목이 되살아나므로, 사본마다 30일 지난 휴지통 항목을 없애고 지금 데이터에서 정리한 항목은 사본에서 휴지통 밖에 있어도 없앤다. 정리로 내용이 같아진 단계는 뺀다.
@@ -110,7 +110,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - `today`는 창이 다시 포커스를 받을 때, 그리고 1분마다 새로 계산한다. 불러온 직후와 `today`가 바뀔 때 `purgeExpiredTrash`로 30일 지난 휴지통 항목을 정리한다. 지금 데이터가 바뀌었을 때만 저장한다.
 - 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
-- 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(완료한 할 일, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
+- 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(질의 결과의 `movable`이 false인 것, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
 - 앞으로의 반복 일정(`views/CalendarView`): FullCalendar `datesSet`이 알려 준 보이는 기간을 화면 상태로 두고 `calendar`에 넘긴다. 같은 날 안에서 할 일 뒤에 놓고, 흐리게(`tk-upcoming`) 체크박스 없이 그린다. 누르면 `taskId`의 상세 패널을 연다.
 - 화면 설정(`app/uiPrefs`): 마지막에 본 캘린더의 월·주·일 뷰. 앱 데이터(`Data`)가 아니라서 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다. 화면의 `localStorage`(Electron userData 폴더 안)에 둔다.
 

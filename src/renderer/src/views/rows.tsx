@@ -5,7 +5,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { CornerDownRight, Folder, ListTodo, Repeat } from 'lucide-react'
-import type { ISODate, ProjectRow, Row, TaskRow } from '../../../shared/domain'
+import type { ISODate, ProjectRow, RestorePlace, Row, TaskRow } from '../../../shared/domain'
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
 import { PriorityLabel, RemainingLabel, StatusText } from './common'
 
@@ -88,20 +88,25 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
   )
 }
 
+/** 복원하면 갈 자리의 이름 */
+const placeName = (place: RestorePlace) =>
+  place.kind === 'inbox' ? INBOX_LABEL : place.kind === 'unclassified' ? UNCLASSIFIED_LABEL : place.name
+
 /**
  * 휴지통 범위의 줄 (spec-v2 "범위와 사이드바"). 체크하거나 열 수 없고, 복원하거나 영구 삭제만 한다.
- * 설명에는 복원하면 갈 자리를 쓴다: 업무는 리스트(없으면 미분류), 할 일은 업무(휴지통에 있거나 없으면 기본함).
- * 업무와 함께 지운 할 일은 바로 위 업무 줄에 묶여 들여 보인다. 그 줄만 복원하면 업무가 휴지통에 있으므로 기본함으로 간다.
+ * 설명에는 복원하면 갈 자리(질의 결과의 restoreTo)를 쓴다.
+ * 업무와 함께 지운 할 일은 바로 위 업무 줄에 묶여 들여 보이므로 설명에 자리를 쓰지 않고, 복원 버튼의 도움말로 알린다.
  */
 export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; today: ISODate; onRestore: () => void; onPurge: () => void }) {
   const bundled = row.kind === 'task' && row.deletedWithProject
+  const place = row.restoreTo ? placeName(row.restoreTo) : null
   const description =
     row.kind === 'project'
-      ? `업무 · ${row.area?.name ?? UNCLASSIFIED_LABEL} · ${periodText(row)}`
+      ? `업무 · ${place} · ${periodText(row)}`
       : [
           row.scheduled ? relativeDay(row.scheduled, today) : null,
           row.time,
-          bundled ? null : (row.project?.name ?? INBOX_LABEL),
+          bundled ? null : place,
           row.tags.length ? tagsText(row.tags) : null,
         ]
           .filter(Boolean)
@@ -125,7 +130,7 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
             label="복원"
             variant="secondary"
             size="sm"
-            tooltip={row.kind === 'project' ? '함께 지운 할 일도 돌아옵니다' : bundled ? `이 할 일만 ${INBOX_LABEL}으로 복원합니다` : undefined}
+            tooltip={row.kind === 'project' ? '함께 지운 할 일도 돌아옵니다' : bundled ? `이 할 일만 ${place}으로 복원합니다` : undefined}
             onClick={onRestore}
           />
           {/* 확인창은 부르는 쪽이 띄운다(spec-v2: 영구 삭제와 휴지통 비우기만 확인창) */}

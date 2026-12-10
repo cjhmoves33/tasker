@@ -1,4 +1,5 @@
 import { getDay, parseISO } from 'date-fns'
+import { yearOf } from './dates'
 import type { Data, DaysOff, HolidayList, ISODate } from './types'
 
 /** 캘린더에 표시할 날. 공휴일이거나 쉬는 날이다 */
@@ -18,6 +19,9 @@ export type DaysOffIndex = {
   weekdaysOff: ISODate[]
   /** 공휴일이거나 쉬는 날인 날, 날짜 순 */
   days: CalendarDay[]
+  /** 데이터에서 직접 더한 날과 뺀 날 */
+  added: ReadonlySet<ISODate>
+  removed: ReadonlySet<ISODate>
 }
 
 const isWeekend = (date: ISODate) => {
@@ -48,18 +52,15 @@ export function daysOffOf(data: Data, holidays: HolidayList): DaysOffIndex {
     covers: (year) => years.has(year),
     weekdaysOff: marked.filter((d) => isDayOff(d) && !isWeekend(d)),
     days: marked.map((date) => ({ date, dayOff: isDayOff(date), holiday: names.get(date) ?? null })),
+    added,
+    removed,
   }
   byDaysOff.set(data.daysOff, index)
   return index
 }
 
-/** 설정 화면 "쉬는 날"의 한 줄: 공휴일이거나 직접 더하거나 뺀 날 */
-export type DayOffEntry = {
-  date: ISODate
-  /** 공휴일 이름. 같은 날 공휴일이 겹치면 함께 적는다. 공휴일이 아니면 null */
-  holiday: string | null
-  /** 쉬는 날이다 */
-  dayOff: boolean
+/** 설정 화면 "쉬는 날"의 한 줄: 공휴일이거나 직접 더하거나 뺀 날. 직접 뺀 날은 공휴일이 아니면 쉬는 날도 공휴일도 아니다 */
+export type DayOffEntry = CalendarDay & {
   /**
    * 직접 입력: 'added'는 직접 더한 날(공휴일이 아닌 날), 'removed'는 쉬는 날에서 직접 뺀 날, null은 공휴일 목록 그대로.
    * 공휴일을 더한 것은 쉬는 날을 바꾸지 않으므로 null로 본다. 그 날도 쉬는 날에서 빼면 된다(dayOff.remove가 더한 표시도 지운다)
@@ -79,21 +80,19 @@ export type DaysOffYear = {
 /** 설정 화면 "쉬는 날"(docs/spec-v2.md "공휴일과 쉬는 날"): 한 해의 공휴일과 직접 더하거나 뺀 날 */
 export function daysOffYear(data: Data, year: number, holidays: HolidayList): DaysOffYear {
   const off = daysOffOf(data, holidays)
-  const inYear = (date: ISODate) => date.startsWith(`${year}-`)
+  const { added, removed } = off
+  const inYear = (date: ISODate) => yearOf(date) === year
   // off.days에는 공휴일(뺀 것 포함)과 쉬는 날이 있다. 뺀 날 가운데 공휴일이 아닌 날만 여기에 없다
   const byDate = new Map(off.days.filter((d) => inYear(d.date)).map((d) => [d.date, d]))
-  const added = new Set(data.daysOff.added)
-  const removed = new Set(data.daysOff.removed)
-  const dates = [...new Set([...byDate.keys(), ...data.daysOff.added.filter(inYear), ...data.daysOff.removed.filter(inYear)])].sort()
+  const dates = [...new Set([...byDate.keys(), ...[...added].filter(inYear), ...[...removed].filter(inYear)])].sort()
   return {
     year,
     noHolidayInfo: !off.covers(year),
-    days: dates.map((date) => ({
-      date,
-      holiday: byDate.get(date)?.holiday ?? null,
-      dayOff: byDate.get(date)?.dayOff ?? false,
+    days: dates.map((date) => {
+      const day = byDate.get(date) ?? { date, dayOff: false, holiday: null }
       // 명령으로는 둘 다에 들어가지 않지만, 불러온 데이터에 그런 날이 있으면 뺀 쪽이 이긴다. 쉬는 날 계산과 같다
-      mark: removed.has(date) ? 'removed' : added.has(date) && !byDate.get(date)?.holiday ? 'added' : null,
-    })),
+      const mark = removed.has(date) ? 'removed' : added.has(date) && !day.holiday ? 'added' : null
+      return { ...day, mark }
+    }),
   }
 }

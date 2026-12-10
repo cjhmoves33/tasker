@@ -143,6 +143,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         start: p.start,
         end: addISODays(p.due, 1), // FullCalendar의 end는 배타적
         allDay: true,
+        editable: p.movable,
         order: 0,
         entry: { kind: 'project', item: p } satisfies Item,
       })),
@@ -153,7 +154,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         // 시각 있는 할 일은 주·일 뷰의 시간 칸에 30분 길이(defaultTimedEventDuration)로, 없는 것은 종일 줄에 놓인다
         start: t.time ? `${t.date}T${t.time}` : t.date,
         allDay: !t.time,
-        editable: !t.done, // 완료한 할 일은 끌 수 없다
+        editable: t.movable, // 끌 수 있는지는 도메인이 정한다(완료한 할 일은 끌 수 없다)
         durationEditable: false, // 할 일의 길이는 조절할 수 없다
         order: 1 + i,
         entry: { kind: 'task', item: t } satisfies Item,
@@ -217,7 +218,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         eventOrder={['order', 'start']}
         eventOrderStrict
         events={events}
-        // 끌기와 업무 막대 끝 조절. 끌 수 없는 일정(완료한 할 일)은 일정마다 editable을 끈다.
+        // 끌기와 업무 막대 끝 조절. 끌 수 없는 일정(질의 결과의 movable이 false인 것, 앞으로의 반복 일정)은 일정마다 editable을 끈다.
         // 보이는 기간 밖으로는 끌 수 없다. 그때는 상세 패널에서 날짜를 고친다
         editable
         // 업무는 시간 칸에 놓을 수 없다(여러 날 기간이 1시간 일정이 된다)

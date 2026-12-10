@@ -1,5 +1,5 @@
 import { addDays, differenceInCalendarDays, getDaysInMonth, getISODay, parseISO, startOfISOWeek } from 'date-fns'
-import { addISODays, toISODate } from './dates'
+import { addISODays, toISODate, yearOf } from './dates'
 import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput } from './types'
 
 /** 반복 간격의 최댓값. 999년마다처럼 큰 값도 날짜 계산이 달력 범위를 벗어나지 않는다 */
@@ -81,7 +81,7 @@ function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate {
   }
 }
 
-const dateParts = (iso: ISODate) => ({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) })
+const dateParts = (iso: ISODate) => ({ year: yearOf(iso), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) })
 const monthNumber = (iso: ISODate) => dateParts(iso).year * 12 + dateParts(iso).month - 1
 
 /** year년 month월(1~12)의 day일. 그달에 그 날짜가 없으면 말일이다 */

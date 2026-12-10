@@ -1,7 +1,7 @@
-import { addISODays } from './dates'
+import { addISODays, dateOf } from './dates'
 import { daysOffOf } from './daysOff'
 import { remaining } from './remaining'
-import { type Data, type HolidayList, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Tag, type Task } from './types'
+import { type Area, type Data, type HolidayList, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Tag, type Task } from './types'
 
 export type Scope =
   | { kind: 'today' }
@@ -34,6 +34,8 @@ export type TaskRow = {
   /** 예정일이 소속 업무 마감보다 늦다 */
   afterDue: boolean
   project: { id: string; name: string; remaining: Remaining } | null
+  /** 휴지통 범위의 줄에만 있다: 복원하면 갈 자리 */
+  restoreTo?: RestorePlace
 }
 
 export type ProjectRow = {
@@ -46,7 +48,19 @@ export type ProjectRow = {
   due: ISODate
   remaining: Remaining
   progress: Progress
+  /** 휴지통 범위의 줄에만 있다: 복원하면 갈 자리 */
+  restoreTo?: RestorePlace
 }
+
+/**
+ * 휴지통의 항목을 복원하면 갈 자리. 업무는 리스트(없으면 미분류)로,
+ * 할 일은 휴지통 밖의 원래 업무(휴지통에 있거나 없으면 기본함)로 간다(task.restore·project.restore와 같은 판정)
+ */
+export type RestorePlace =
+  | { kind: 'area'; id: string; name: string }
+  | { kind: 'unclassified' }
+  | { kind: 'project'; id: string; name: string }
+  | { kind: 'inbox' }
 
 export type Row = TaskRow | ProjectRow
 
@@ -93,9 +107,14 @@ export const isOpenProject = (p: Project) => p.completedAt === null
 export const isTrashed = (item: Task | Project) => item.deletedAt !== null
 /** 업무와 함께 휴지통에 들어간 그 업무의 할 일. 업무를 복원하면 함께 돌아오고, 휴지통 범위에서 업무 줄 아래에 묶인다 */
 export const isTrashedWith = (t: Task, projectId: string) => t.projectId === projectId && t.deletedWithProject && isTrashed(t)
-const completedOn = (t: Task) => t.completedAt?.slice(0, 10) ?? null
+const completedOn = (t: Task) => (t.completedAt === null ? null : dateOf(t.completedAt))
 const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.scheduled !== null && t.scheduled < today
 const isAfterDue = (t: Task, project: Project | undefined) => !!project && t.scheduled !== null && t.scheduled > project.due
+/** 태그 범위에 드는 할 일: 그 태그가 붙은 진행 중인 할 일. 사이드바의 태그 개수도 이것으로 센다 */
+export const inTagScope = (t: Task, tagId: string) => !isDone(t) && t.tagIds.includes(tagId)
+/** 캘린더에서 끌어 옮길 수 있다(task.move·project.move). 완료한 것은 기록이라 끌어서 바꾸지 않는다(사용자 이야기 43) */
+export const isMovableTask = (t: Task) => !isDone(t)
+export const isMovableProject = (p: Project) => isOpenProject(p)
 
 /** 같은 날 안의 순서: 시각 없는 할 일 먼저(우선순위 순, 같으면 만든 순서), 그다음 시각 순(같으면 만든 순서) */
 const byTime = (a: Task, b: Task) =>
@@ -119,8 +138,6 @@ type Index = {
   projectsById: Map<string, Project>
   tagsById: Map<string, Tag>
   progressByProject: Map<string, Progress>
-  /** 검색용: id → 소문자로 바꾼 제목과 메모(할 일은 붙은 태그 이름까지) */
-  searchText: Map<string, string>
 }
 const indexes = new WeakMap<Data, Index>()
 
@@ -135,19 +152,12 @@ export function indexOf(data: Data): Index {
     const p = progressByProject.get(t.projectId) ?? { done: 0, total: 0 }
     progressByProject.set(t.projectId, { done: p.done + (isDone(t) ? 1 : 0), total: p.total + 1 })
   }
-  const tagsById = new Map(data.tags.map((t) => [t.id, t]))
-  // 화면처럼 #회의로 넣어 두어, #을 붙여 찾아도 걸린다
-  const tagNames = (t: Task) => t.tagIds.map((id) => `#${tagsById.get(id)?.name ?? ''}`).join('\n')
   const index: Index = {
     projects,
     tasks,
     projectsById: new Map(projects.map((p) => [p.id, p])),
-    tagsById,
+    tagsById: new Map(data.tags.map((t) => [t.id, t])),
     progressByProject,
-    searchText: new Map([
-      ...projects.map((p) => [p.id, `${p.name}\n${p.memo}`.toLowerCase()] as const),
-      ...tasks.map((t) => [t.id, `${t.title}\n${t.memo}\n${tagNames(t)}`.toLowerCase()] as const),
-    ]),
   }
   indexes.set(data, index)
   return index
@@ -163,6 +173,10 @@ const tagsOf = (data: Data, t: Task): Tag[] => {
   const { tagsById } = indexOf(data)
   return t.tagIds.flatMap((id) => tagsById.get(id) ?? [])
 }
+/** 할 일을 복원하면 갈 업무: 휴지통 밖의 원래 업무. 휴지통에 있거나 없으면 undefined(기본함으로 간다) */
+export const restoredProjectOf = (data: Data, t: Task): Project | undefined => projectOf(data, t.projectId)
+/** 업무를 복원하면 갈 리스트. 없으면 undefined(미분류로 간다) */
+export const restoredAreaOf = (data: Data, p: Project): Area | undefined => data.areas.find((a) => a.id === p.areaId)
 /** 지정한 리스트(null이면 미분류)의 진행 중 업무, 마감 순 */
 export const openProjectsOf = (data: Data, areaId: string | null) =>
   indexOf(data).projects.filter((p) => p.areaId === areaId && isOpenProject(p)).sort(byDue)
@@ -266,17 +280,17 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
     case 'unclassified':
       return group('open', projectRows(openProjectsOf(data, null)))
     case 'tag':
-      return group('open', rowsOf(tasks.filter((t) => !isDone(t) && t.tagIds.includes(scope.tagId)).sort(bySchedule)))
+      return group('open', rowsOf(tasks.filter((t) => inTagScope(t, scope.tagId)).sort(bySchedule)))
     case 'completed':
       return completedGroups()
     case 'trash':
       return trashGroups()
   }
 
-  function taskList(tasks: Task[]): Group[] {
+  function taskList(tasks: Task[], toRow = (t: Task): Row => taskRow(data, t, today, holidays)): Group[] {
     return [
-      ...group('open', rowsOf(tasks.filter((t) => !isDone(t)).sort(bySchedule))),
-      ...group('done', rowsOf(tasks.filter(isDone).sort(byCompletedDesc))),
+      ...group('open', tasks.filter((t) => !isDone(t)).sort(bySchedule).map(toRow)),
+      ...group('done', tasks.filter(isDone).sort(byCompletedDesc).map(toRow)),
     ]
   }
 
@@ -291,15 +305,25 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
 
   /** 지운 시각이 최근인 것부터, 지운 날별로. 업무는 함께 지운 할 일을 바로 아래에 묶는다 */
   function trashGroups(): Group[] {
+    const trashTaskRow = (t: Task): TaskRow => {
+      const project = restoredProjectOf(data, t)
+      const restoreTo: RestorePlace = project ? { kind: 'project', id: project.id, name: project.name } : { kind: 'inbox' }
+      return { ...taskRow(data, t, today, holidays), restoreTo }
+    }
+    const trashProjectRow = (p: Project): ProjectRow => {
+      const area = restoredAreaOf(data, p)
+      const restoreTo: RestorePlace = area ? { kind: 'area', id: area.id, name: area.name } : { kind: 'unclassified' }
+      return { ...projectRow(data, p, today, holidays), restoreTo }
+    }
     const bundled = new Set<string>()
     const projectEntries = data.projects.filter(isTrashed).map((p) => {
       const bundle = data.tasks.filter((t) => isTrashedWith(t, p.id))
       bundle.forEach((t) => bundled.add(t.id))
-      return { at: p.deletedAt!, rows: [projectRow(data, p, today, holidays), ...taskList(bundle).flatMap((g) => g.rows)] }
+      return { at: p.deletedAt!, rows: [trashProjectRow(p), ...taskList(bundle, trashTaskRow).flatMap((g) => g.rows)] }
     })
     const taskEntries = data.tasks
       .filter((t) => isTrashed(t) && !bundled.has(t.id))
-      .map((t) => ({ at: t.deletedAt!, rows: [taskRow(data, t, today, holidays) as Row] }))
+      .map((t) => ({ at: t.deletedAt!, rows: [trashTaskRow(t) as Row] }))
     return byDay('deletedOn', [...projectEntries, ...taskEntries].sort(byAtDesc))
   }
 }
@@ -308,7 +332,7 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
 function byDay(kind: GroupKind, entries: { at: string; rows: Row[] }[]): Group[] {
   const groups: Group[] = []
   for (const { at, rows } of entries) {
-    const day = at.slice(0, 10)
+    const day = dateOf(at)
     const last = groups.at(-1)
     if (last?.date === day) last.rows.push(...rows)
     else groups.push({ kind, date: day, rows: [...rows] })
