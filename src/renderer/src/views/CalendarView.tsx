@@ -8,6 +8,7 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/react/daygrid'
 import koLocale from '@fullcalendar/react/locales/ko'
 import classicThemePlugin from '@fullcalendar/react/themes/classic'
+import timeGridPlugin from '@fullcalendar/react/timegrid'
 import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import type { CSSProperties } from 'react'
@@ -61,17 +62,27 @@ function hueVars(data: Data, filterKey: CalendarFilterKey): CSSProperties {
   } as CSSProperties
 }
 
+const weekendClass = (arg: { dow: number }) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')
+
 type Item = { kind: 'project'; item: CalendarProject } | { kind: 'task'; item: CalendarTask }
+
+/** 캘린더 뷰의 월·주·일 뷰. 마지막에 본 것을 기억한다(app/uiPrefs) */
+export type CalendarPeriod = 'month' | 'week' | 'day'
+export const CALENDAR_PERIODS: readonly CalendarPeriod[] = ['month', 'week', 'day']
+const FC_VIEW: Record<CalendarPeriod, string> = { month: 'dayGridMonth', week: 'timeGridWeek', day: 'timeGridDay' }
+const periodOf = (viewType: string): CalendarPeriod | undefined => CALENDAR_PERIODS.find((p) => FC_VIEW[p] === viewType)
 
 type Props = {
   data: Data
   today: ISODate
   hidden: CalendarFilterKey[]
+  period: CalendarPeriod
+  onPeriodChange: (period: CalendarPeriod) => void
   onSelect: (ref: DetailRef) => void
   dispatch: Dispatch
 }
 
-export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props) {
+export function CalendarView({ data, today, hidden, period, onPeriodChange, onSelect, dispatch }: Props) {
   // FullCalendar는 events 원소가 바뀌었는지를 객체 동일성으로 본다. 데이터가 그대로면 같은 배열을 넘긴다.
   const { events, days } = useMemo(() => {
     const cal = calendar(data, { hidden }, today, KOREAN_HOLIDAYS)
@@ -87,30 +98,45 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
         order: 0,
         entry: { kind: 'project', item: p } satisfies Item,
       })),
-      ...cal.tasks.map((t) => ({
+      // 같은 날 안의 순서는 도메인이 정한 순서(질의 결과의 순서)를 그대로 쓴다
+      ...cal.tasks.map((t, i) => ({
         id: t.id,
         title: t.title,
+        // 시각 있는 할 일은 주·일 뷰의 시간 칸에 30분 길이(defaultTimedEventDuration)로, 없는 것은 종일 줄에 놓인다
         start: t.time ? `${t.date}T${t.time}` : t.date,
         allDay: !t.time,
-        order: 1,
+        durationEditable: false, // 할 일의 길이는 조절할 수 없다
+        order: 1 + i,
         entry: { kind: 'task', item: t } satisfies Item,
       })),
     ]
     return { events, days }
   }, [data, hidden, today])
 
+  const isTimeGrid = period !== 'month'
+  // 주·일 뷰는 날짜 숫자가 머리글에 있어 쉬는 날 표시를 머리글에 붙인다. 월 뷰의 머리글은 요일뿐이고, 팝오버 머리글은 칸이 아니다
+  const headerDay = (arg: { date: Date; inPopover: boolean }) => (isTimeGrid && !arg.inPopover ? days.get(toISODate(arg.date)) : undefined)
+
   return (
-    <LayoutContent padding={4} className="tk-calendar">
+    <LayoutContent padding={4} className="tk-calendar" isScrollable={!isTimeGrid}>
       <FullCalendar
-        plugins={[dayGridPlugin, classicThemePlugin]}
-        initialView="dayGridMonth"
+        plugins={[dayGridPlugin, timeGridPlugin, classicThemePlugin]}
+        initialView={FC_VIEW[period]}
         initialDate={today}
-        now={today}
+        // now는 넘기지 않는다. 고정값을 주면 현재 시각 선이 그 날 0시에 붙는다(docs/research/fullcalendar-week-day-drag.md 1.4)
         locale={koLocale}
         firstDay={1}
         fixedWeekCount={false}
-        headerToolbar={{ start: 'title', end: 'prev,today,next' }}
-        height="auto"
+        headerToolbar={{ start: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay prev,today,next' }}
+        // 월 뷰는 내용만큼 늘인다. 주·일 뷰는 높이를 정해야 시간 칸에 스크롤이 생기고 scrollTime이 듣는다(조사 1.5)
+        height={isTimeGrid ? '100%' : 'auto'}
+        datesSet={(info) => {
+          const next = periodOf(info.view.type)
+          if (next && next !== period) onPeriodChange(next)
+        }}
+        nowIndicator
+        scrollTime="08:00:00"
+        defaultTimedEventDuration="00:30:00"
         dayMaxEvents={5}
         eventDisplay="block"
         eventOrder={['order', 'start']}
@@ -131,7 +157,21 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
           )
         }}
         dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? 'tk-day-off' : '')}
-        dayCellClass={(arg) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')}
+        dayCellClass={weekendClass}
+        dayLaneClass={weekendClass}
+        dayHeaderContent={(arg) => {
+          const holiday = headerDay(arg)?.holiday
+          if (!holiday) return arg.text
+          return (
+            <HStack gap={1} align="center" justify="center" style={{ minWidth: 0 }}>
+              <Text color="inherit">{arg.text}</Text>
+              <Text size="2xs" color="inherit" maxLines={1}>
+                {holiday}
+              </Text>
+            </HStack>
+          )
+        }}
+        dayHeaderClass={(arg) => (headerDay(arg)?.dayOff ? 'tk-day-off' : '')}
         eventClick={(info) => {
           // FullCalendar는 클릭을 자체 리스너로 받으므로, 칸 안 체크박스를 누른 경우는 여기서 걸러낸다
           if ((info.jsEvent.target as HTMLElement | null)?.closest('.tk-check')) return
@@ -145,7 +185,8 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
             return (
               <span className="tk-bar" data-tone={p.remaining.state} style={hueVars(data, p.filterKey)}>
                 <span className="tk-bar__name">{p.name}</span>
-                {info.isEnd && <span className="tk-bar__due">{remainingText(p.remaining)}</span>}
+                {/* 남은 기간은 막대 끝에 붙인다. 일 뷰는 하루만 보여서 업무 중간 날에도 붙인다 */}
+                {(info.isEnd || period === 'day') && <span className="tk-bar__due">{remainingText(p.remaining)}</span>}
               </span>
             )
           }
@@ -153,7 +194,14 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
           return (
             <HStack gap={1} align="center" width="100%" style={{ minWidth: 0, overflow: 'hidden' }}>
               <span className="tk-dot" style={hueVars(data, t.filterKey)} />
-              <span className="tk-check">
+              <span
+                className="tk-check"
+                // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다(조사 4.1). 그래서 체크박스의 이 두 키는
+                // 거기까지 올려 보내지 않는다(v1 버그). 다른 키(⌘Z·⌘K 등 window의 단축키)는 그대로 올려 보낸다
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') e.stopPropagation()
+                }}
+              >
                 <CheckboxInput size="sm" isLabelHidden label={`${t.title} 완료`} value={t.done} onChange={() => dispatch({ type: 'task.toggle', id: t.id })} />
               </span>
               {t.time && (

@@ -4,14 +4,19 @@
 # 사용: scripts/capture/shot.sh <이름> '<첫 화면 상태 JSON>' ['<화면에서 실행할 스크립트>']
 #   결과: out/capture/<이름>.png, 로그: out/capture/<이름>.log ([script-result], [blocked-*] 줄 확인)
 # 환경 변수: SEED=<표본 json>(기본 seed.json), CHMOD_RO=1(데이터 폴더 읽기 전용 → 저장 실패 시험),
-#            TASKER_THEME=dark|light
+#            TASKER_THEME=dark|light, KEEP_DATA=1(앞 실행의 데이터 폴더를 그대로 씀 → 다시 켠 앱 테스트)
+#   데이터 폴더 안 chromium/ 에 localStorage(화면 설정)가 남는다.
 set -u
 ROOT=${0:A:h:h:h}
 OUT=$ROOT/out/capture
 DATA=$OUT/data
 mkdir -p $OUT
-chmod -R u+w $DATA 2>/dev/null; rm -rf $DATA && mkdir -p $DATA
-cp ${SEED:-$ROOT/scripts/capture/seed.json} $DATA/data.json
+chmod -R u+w $DATA 2>/dev/null
+if [ -z "${KEEP_DATA:-}" ]; then
+  rm -rf $DATA && mkdir -p $DATA
+  cp ${SEED:-$ROOT/scripts/capture/seed.json} $DATA/data.json
+fi
+mkdir -p $DATA/chromium # 읽기 전용 테스트(CHMOD_RO)에서도 Chromium 저장소는 쓸 수 있게 미리 만든다
 [ -n "${CHMOD_RO:-}" ] && chmod 555 $DATA
 rm -f $OUT/$1.png
 cd $ROOT

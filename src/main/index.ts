@@ -10,7 +10,11 @@ import { type AppLocation, externalUrl, isAppUrl } from './security'
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
 
 // 데이터 위치: ~/Library/Application Support/Tasker. 개발 중에는 TASKER_DATA_DIR로 바꿀 수 있다.
-const dataDir = devEnv('TASKER_DATA_DIR') ?? app.getPath('userData')
+const devDataDir = devEnv('TASKER_DATA_DIR')
+const dataDir = devDataDir ?? app.getPath('userData')
+// 데이터 폴더를 바꿨으면 Chromium 저장소(화면 설정을 두는 localStorage 등)도 그 안으로 옮긴다.
+// 개발·캡처 실행이 실제 앱의 화면 설정(마지막에 본 캘린더 뷰)을 바꾸지 않게 한다.
+if (devDataDir) app.setPath('userData', join(devDataDir, 'chromium'))
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() })
 
 // 캡처용: TASKER_SHOT=/abs.png 이면 화면을 한 번 찍고 종료한다. TASKER_STATE는 첫 화면 상태(JSON).

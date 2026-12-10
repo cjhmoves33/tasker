@@ -5,6 +5,7 @@ import {
   type ProjectRow,
   type Scope,
   type TaskRow,
+  bySchedule,
   indexOf,
   isOpenProject,
   openProjectsOf,
@@ -111,7 +112,8 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
       filterKey: filterKeyOf(p),
     }))
 
-  const tasks = live.tasks.flatMap((t) => {
+  // 같은 날 안의 순서는 체크리스트 뷰와 같다(시각 없는 것 우선순위 순 → 시각 순). 화면은 이 순서를 캘린더 칸 안 순서로 넘긴다
+  const tasks = [...live.tasks].sort(bySchedule).flatMap((t) => {
     const key = filterKeyOf(projectOf(data, t.projectId))
     if (t.scheduled === null || !visible(key)) return []
     return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key }]

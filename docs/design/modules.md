@@ -34,7 +34,7 @@
 | `apply(data, command, ctx)` | 명령 하나를 적용한 **새** `Data`를 돌려준다. 모든 변경은 이 함수 하나로만 한다 |
 | `scopeView(data, scope, today, holidays)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일(`noHolidayInfo`: 마감이 있는 해의 공휴일 목록이 없음), 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다 |
 | `sidebar(data, today, holidays)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
-| `calendar(data, filter, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목, 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해) |
+| `calendar(data, filter, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목, 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다 |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순)도 준다 |
 | `daysOffYear(data, year, holidays)` | 설정 화면 "쉬는 날"의 한 해: 공휴일 목록이 없는 해인지(`noHolidayInfo`), 그 해의 공휴일(이름)과 직접 더하거나 뺀 날을 날짜 순으로. 줄마다 쉬는 날인지(`dayOff`)와 직접 입력(`mark`: `'added'` 직접 더한 날·`'removed'` 쉬는 날에서 뺀 날·null 공휴일 그대로. 공휴일을 더한 것은 null로 본다) |
@@ -110,6 +110,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - `today`는 창이 다시 포커스를 받을 때, 그리고 1분마다 새로 계산한다. 불러온 직후와 `today`가 바뀔 때 `purgeExpiredTrash`로 30일 지난 휴지통 항목을 정리한다. 지금 데이터가 바뀌었을 때만 저장한다.
 - 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
+- 화면 설정(`app/uiPrefs`): 마지막에 본 캘린더의 월·주·일 뷰. 앱 데이터(`Data`)가 아니라서 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다. 화면의 `localStorage`(Electron userData 폴더 안)에 둔다.
 
 ## 5. 개발·캡처용 장치
 
@@ -117,7 +118,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 
 | 환경 변수 | 하는 일 |
 |---|---|
-| `TASKER_DATA_DIR` | 데이터 폴더를 바꾼다(실제 데이터를 건드리지 않고 시험할 때) |
+| `TASKER_DATA_DIR` | 데이터 폴더를 바꾼다(실제 데이터를 건드리지 않고 시험할 때). Chromium 저장소(`localStorage`의 화면 설정 등)도 그 안 `chromium/`으로 옮긴다 |
 | `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다 |
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 시험용) |

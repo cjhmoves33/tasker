@@ -10,7 +10,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, resolveScope } from '../../../shared/domain'
-import { CalendarFilters, CalendarView } from '../views/CalendarView'
+import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
@@ -18,22 +18,25 @@ import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { KOREAN_HOLIDAYS } from './holidays'
 import { useTasker } from './useTasker'
+import { loadCalendarPeriod, saveCalendarPeriod } from './uiPrefs'
 import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
 
 type View = 'checklist' | 'calendar'
-type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: CalendarFilterKey[] }
+type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: CalendarFilterKey[]; calendarPeriod: CalendarPeriod }
 
-const DEFAULT_UI: UiState = { view: 'checklist', scope: { kind: 'today' }, selected: null, hidden: [] }
+const DEFAULT_UI: Omit<UiState, 'calendarPeriod'> = { view: 'checklist', scope: { kind: 'today' }, selected: null, hidden: [] }
 
 /** 개발·캡처용: main이 TASKER_STATE를 ?state=로 넘기면 첫 화면 상태로 쓴다(패키지 앱에서는 넘기지 않는다). */
 function initialUi(): UiState {
+  // 캘린더의 월·주·일 뷰는 마지막에 본 것으로 시작한다(화면 설정, app/uiPrefs)
+  const base: UiState = { ...DEFAULT_UI, calendarPeriod: loadCalendarPeriod() }
   const raw = new URLSearchParams(location.search).get('state')
-  if (!raw) return DEFAULT_UI
+  if (!raw) return base
   try {
-    return { ...DEFAULT_UI, ...(JSON.parse(raw) as Partial<UiState>) }
+    return { ...base, ...(JSON.parse(raw) as Partial<UiState>) }
   } catch {
-    return DEFAULT_UI
+    return base
   }
 }
 
@@ -54,6 +57,10 @@ export function App() {
       selected: scope.kind === 'project' ? { kind: 'project', id: scope.projectId } : null,
     }))
   const select = (selected: DetailRef | null) => setUi((u) => ({ ...u, selected }))
+  const setCalendarPeriod = (calendarPeriod: CalendarPeriod) => {
+    saveCalendarPeriod(calendarPeriod)
+    setUi((u) => ({ ...u, calendarPeriod }))
+  }
   // 검색과 설정은 대화상자라 겹쳐 띄우지 않는다
   const openSearch = () => {
     setSettingsOpen(false)
@@ -197,7 +204,15 @@ export function App() {
                   quickAddRef={quickAddRef}
                 />
               ) : (
-                <CalendarView data={data} today={today} hidden={ui.hidden} onSelect={select} dispatch={dispatch} />
+                <CalendarView
+                  data={data}
+                  today={today}
+                  hidden={ui.hidden}
+                  period={ui.calendarPeriod}
+                  onPeriodChange={setCalendarPeriod}
+                  onSelect={select}
+                  dispatch={dispatch}
+                />
               )
             }
             end={

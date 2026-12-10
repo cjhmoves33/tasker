@@ -419,8 +419,8 @@ describe('캘린더', () => {
       ['쿠폰 연동', '2026-12-11', '2026-12-11', 'unclassified'],
     ])
     expect(cal.tasks.map((t) => [t.title, t.date, t.time, t.filterKey])).toEqual([
-      ['PG 연동', '2026-12-10', '14:00', 'id1'],
       ['회의', '2026-12-09', null, 'inbox'],
+      ['PG 연동', '2026-12-10', '14:00', 'id1'],
     ])
   })
 
@@ -428,6 +428,31 @@ describe('캘린더', () => {
     const cal = calendar(data, { hidden: ['id1', 'inbox'] }, TODAY, NO_HOLIDAYS)
     expect(cal.projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
     expect(cal.tasks).toEqual([])
+  })
+
+  it('주·일 뷰: 할 일은 날짜 순, 같은 날 안에서는 시각 없는 것(종일 줄, 우선순위 순) 먼저, 시각 있는 것(시간 칸) 시각 순이다', () => {
+    // 12/07(월)~12/13(일) 한 주. 같은 날 안의 순서는 체크리스트 뷰와 같다
+    const week = run([
+      { type: 'task.create', title: '목요일 회고', projectId: null, scheduled: '2026-12-10', time: '17:00' },
+      { type: 'task.create', title: '리뷰 회의', projectId: null, scheduled: '2026-12-09', time: '16:00' },
+      { type: 'task.create', title: '메일 답장', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+      { type: 'task.create', title: '배포 확인', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '월요일 정리', projectId: null, scheduled: '2026-12-07', time: null },
+    ])
+    const high = apply(week, { type: 'task.update', id: taskId(week, '배포 확인'), patch: { priority: 'high' } }, ctx())
+    const data = apply(high, { type: 'task.toggle', id: taskId(week, '월요일 정리') }, ctx())
+
+    const cal = calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS)
+
+    expect(cal.tasks.map((t) => [t.title, t.date, t.time, t.done])).toEqual([
+      ['월요일 정리', '2026-12-07', null, true],
+      ['배포 확인', '2026-12-09', null, false],
+      ['메일 답장', '2026-12-09', null, false],
+      ['스탠드업', '2026-12-09', '09:30', false],
+      ['리뷰 회의', '2026-12-09', '16:00', false],
+      ['목요일 회고', '2026-12-10', '17:00', false],
+    ])
   })
 })
 

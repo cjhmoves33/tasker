@@ -102,7 +102,7 @@ const byTime = (a: Task, b: Task) =>
   (a.time ?? '').localeCompare(b.time ?? '') ||
   (a.time === null ? PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) : 0) ||
   a.createdAt.localeCompare(b.createdAt)
-const bySchedule = (a: Task, b: Task) => (a.scheduled ?? '9999').localeCompare(b.scheduled ?? '9999') || byTime(a, b)
+export const bySchedule = (a: Task, b: Task) => (a.scheduled ?? '9999').localeCompare(b.scheduled ?? '9999') || byTime(a, b)
 const byCompletedDesc = (a: Task, b: Task) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '')
 /** 시각(at)이 최근인 것부터. 완료 목록과 휴지통이 쓴다 */
 const byAtDesc = (a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at)
