@@ -13,6 +13,13 @@ const api: TaskerApi = {
       ipcRenderer.removeListener(IPC.edit, handler)
     }
   },
+  onOpenSettings: (listener) => {
+    const handler = () => listener()
+    ipcRenderer.on(IPC.openSettings, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.openSettings, handler)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld('tasker', api)

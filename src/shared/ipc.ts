@@ -14,6 +14,8 @@ export type TaskerApi = {
   saveSync(data: Data): IpcResult
   /** 메뉴 막대 "편집"에서 실행 취소·다시 실행을 고르면 알린다. 돌려받은 함수를 부르면 그만 듣는다. */
   onEdit(listener: (action: EditAction) => void): () => void
+  /** 앱 메뉴의 "설정…"(⌘,)을 고르면 알린다. 화면은 새 창 없이 설정 화면을 띄운다. 돌려받은 함수를 부르면 그만 듣는다. */
+  onOpenSettings(listener: () => void): () => void
 }
 
 export const IPC = {
@@ -21,4 +23,5 @@ export const IPC = {
   save: 'tasker:save',
   saveSync: 'tasker:save-sync',
   edit: 'tasker:edit',
+  openSettings: 'tasker:open-settings',
 } as const

@@ -7,13 +7,14 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarDays, ListChecks } from 'lucide-react'
+import { CalendarDays, ListChecks, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
+import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { KOREAN_HOLIDAYS } from './holidays'
 import { useTasker } from './useTasker'
@@ -40,6 +41,7 @@ export function App() {
   const { data, today, dispatch, undo, redo, current, problem, retrySave } = useTasker()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
 
   const setView = (view: View) => setUi((u) => ({ ...u, view }))
@@ -52,6 +54,18 @@ export function App() {
       selected: scope.kind === 'project' ? { kind: 'project', id: scope.projectId } : null,
     }))
   const select = (selected: DetailRef | null) => setUi((u) => ({ ...u, selected }))
+  // 검색과 설정은 대화상자라 겹쳐 띄우지 않는다
+  const openSearch = () => {
+    setSettingsOpen(false)
+    setSearchOpen(true)
+  }
+  const openSettings = () => {
+    setSearchOpen(false)
+    setSettingsOpen(true)
+  }
+
+  // 앱 메뉴 "설정…"(⌘,): main이 알리면 설정 화면을 띄운다. 새 창은 만들지 않는다
+  useEffect(() => window.tasker.onOpenSettings(openSettings), [])
 
   // ⌘K: 검색, ⌘N: 빠른 추가 (입력 중에도 동작)
   useHotkeys([
@@ -60,7 +74,16 @@ export function App() {
       allowInInputs: true,
       onPress: (e) => {
         e.preventDefault()
-        setSearchOpen(true)
+        openSearch()
+      },
+    },
+    {
+      // 메뉴 단축키와 같다. 화면이 먼저 받으면 메뉴 단축키는 불리지 않는다
+      keys: 'mod+,',
+      allowInInputs: true,
+      onPress: (e) => {
+        e.preventDefault()
+        openSettings()
       },
     },
     {
@@ -144,7 +167,8 @@ export function App() {
             <VStack gap={2} hAlign="center">
               {railButton('checklist', '체크리스트', ListChecks)}
               {railButton('calendar', '캘린더', CalendarDays)}
-              <IconButton label="검색 (⌘K)" tooltip="검색 (⌘K)" icon={<Icon icon="search" />} variant="ghost" onClick={() => setSearchOpen(true)} />
+              <IconButton label="검색 (⌘K)" tooltip="검색 (⌘K)" icon={<Icon icon="search" />} variant="ghost" onClick={openSearch} />
+              <IconButton label="설정 (⌘,)" tooltip="설정 (⌘,)" icon={<Icon icon={Settings} />} variant="ghost" onClick={openSettings} />
             </VStack>
           </LayoutPanel>
         }
@@ -187,6 +211,7 @@ export function App() {
         }
       />
       <SearchPalette data={data} today={today} isOpen={searchOpen} onOpenChange={setSearchOpen} onPick={pick} />
+      <SettingsDialog data={data} today={today} isOpen={settingsOpen} onOpenChange={setSettingsOpen} dispatch={dispatch} />
     </VStack>
   )
 }

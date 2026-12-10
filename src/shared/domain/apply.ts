@@ -72,6 +72,12 @@ export type Command =
   | { type: 'task.recur'; id: string; recurrence: RecurrenceInput | null }
   /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
   | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
+  /** 날짜를 쉬는 날로 직접 더한다(회사 휴무, 연차). 쉬는 날에서 뺀 날이었으면 그 표시를 지운다 */
+  | { type: 'dayOff.add'; date: ISODate }
+  /** 날짜를 쉬는 날에서 직접 뺀다(공휴일이지만 출근하는 날). 직접 더한 날이었으면 그 표시를 지운다 */
+  | { type: 'dayOff.remove'; date: ISODate }
+  /** 직접 더하거나 뺀 것을 취소한다. 그 날은 공휴일 목록 그대로가 된다 */
+  | { type: 'dayOff.cancel'; date: ISODate }
 
 type TaskCreate = Extract<Command, { type: 'task.create' }>
 
@@ -283,6 +289,21 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const recurrence = makeRecurrence(command.recurrence, task.scheduled, task.recurrence)
       if (!recurrence) throw new DomainError('invalid-recurrence')
       return replaceTask(data, { ...task, recurrence })
+    }
+    case 'dayOff.add':
+    case 'dayOff.remove':
+    case 'dayOff.cancel': {
+      // 쉬는 날 = 공휴일 + added − removed. 한 날짜는 added와 removed 가운데 한쪽에만 둔다.
+      // 공휴일 목록은 도메인 바깥에서 넣으므로 여기서는 공휴일인지 보지 않는다
+      requireDate(command.date)
+      const { date } = command
+      const { added, removed } = data.daysOff
+      const shouldBeAdded = command.type === 'dayOff.add'
+      const shouldBeRemoved = command.type === 'dayOff.remove'
+      // 바뀐 것이 없으면 그대로 돌려준다. daysOff가 새 객체면 쉬는 날 색인을 새로 만든다(daysOff.ts)
+      if (added.includes(date) === shouldBeAdded && removed.includes(date) === shouldBeRemoved) return data
+      const place = (dates: ISODate[], has: boolean) => (has ? [...new Set([...dates, date])].sort() : dates.filter((d) => d !== date))
+      return { ...data, daysOff: { added: place(added, shouldBeAdded), removed: place(removed, shouldBeRemoved) } }
     }
     case 'task.toggle': {
       const task = findLive(data.tasks, command.id)

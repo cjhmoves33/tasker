@@ -73,10 +73,31 @@ function sendEdit(action: EditAction): void {
   else contents.send(IPC.edit, action)
 }
 
+// 앱 메뉴의 "설정…"(⌘,): 새 창을 만들지 않고 포커스된 창의 앱 화면에 설정 화면을 띄우라고 알린다(docs/spec-v2.md 모듈과 경계).
+function openSettings(): void {
+  BrowserWindow.getFocusedWindow()?.webContents.send(IPC.openSettings)
+}
+
 function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'appMenu' },
+      {
+        // Electron 기본 앱 메뉴(role: 'appMenu')와 같은 항목에 "설정…"을 더한다
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { label: '설정…', accelerator: 'CmdOrCtrl+,', click: openSettings },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
       { role: 'fileMenu' },
       {
         label: '편집',

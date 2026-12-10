@@ -14,14 +14,16 @@ function isTextField(el: Element | null): boolean {
  * ⌘Z·⇧⌘Z와 메뉴 막대 "편집"의 실행 취소·다시 실행(docs/spec-v2.md 휴지통·실행 취소의 화면 동작).
  * 입력칸에 포커스가 있으면 그 칸의 글자만 실행 취소·다시 실행하고, 아니면 앱 데이터를 실행 취소·다시 실행한다.
  * 확인창 같은 대화상자에 포커스가 있으면 앱 데이터는 건드리지 않는다. 열린 확인창 뒤에서 데이터가 바뀌지 않게 하기 위해서다.
+ * 설정 화면처럼 바꾼 것이 그 대화상자에 바로 보이는 곳(data-app-undo)은 예외로, 앱 데이터를 실행 취소·다시 실행한다.
  */
 export function useUndoRedo(undo: () => void, redo: () => void): void {
   useEffect(() => {
     const run = (action: EditAction) => {
       const focused = document.activeElement
+      const dialog = focused?.closest('dialog, [role="dialog"], [role="alertdialog"]')
       // 글자 쪽은 메뉴의 기본 역할(role: 'undo')과 같은 브라우저 편집 명령이다.
       if (isTextField(focused)) document.execCommand(action)
-      else if (focused?.closest('dialog, [role="dialog"], [role="alertdialog"]')) return
+      else if (dialog && !dialog.hasAttribute('data-app-undo')) return
       else if (action === 'undo') undo()
       else redo()
     }

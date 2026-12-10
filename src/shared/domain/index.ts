@@ -2,7 +2,7 @@
 export * from './types'
 export { apply, DomainError, TRASH_KEEP_DAYS, type Command, type DomainErrorCode } from './apply'
 export { addISODays, toISODate, toLocalDateTime } from './dates'
-export type { CalendarDay } from './daysOff'
+export { daysOffYear, type CalendarDay, type DayOffEntry, type DaysOffYear } from './daysOff'
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from './history'
 export { MAX_INTERVAL } from './recurrence'
 export { SOON_DAYS } from './remaining'

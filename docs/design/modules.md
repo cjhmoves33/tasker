@@ -37,6 +37,7 @@
 | `calendar(data, filter, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목, 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해) |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순)도 준다 |
+| `daysOffYear(data, year, holidays)` | 설정 화면 "쉬는 날"의 한 해: 공휴일 목록이 없는 해인지(`noHolidayInfo`), 그 해의 공휴일(이름)과 직접 더하거나 뺀 날을 날짜 순으로. 줄마다 쉬는 날인지(`dayOff`)와 직접 입력(`mark`: `'added'` 직접 더한 날·`'removed'` 쉬는 날에서 뺀 날·null 공휴일 그대로. 공휴일을 더한 것은 null로 본다) |
 | `resolveScope(data, scope)` | 지워진(휴지통에 있는 업무 포함) 리스트·업무·태그를 가리키는 범위를 오늘로 돌린다 |
 | `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |
 | `startHistory(data)` | 실행 취소할 것이 없는 이력(`UndoHistory`)으로 시작한다. 앱을 켜서 불러온 데이터가 여기서 시작한다 |
@@ -50,10 +51,10 @@
 - 사람의 조작이 아닌 변경은 이력에 넣지 않는다. v1 데이터 옮기기는 불러오기 전에 끝나서 이력과 만나지 않는다. 30일 지난 휴지통 정리는 `apply`를 거치지 않는 유일한 변경이다(`purgeExpiredTrash`). 이력이 통째 사본이라 지금 데이터에만 하면 실행 취소 한 번에 정리한 항목이 되살아나므로, 사본마다 30일 지난 휴지통 항목을 없애고 지금 데이터에서 정리한 항목은 사본에서 휴지통 밖에 있어도 없앤다. 정리로 내용이 같아진 단계는 뺀다.
 
 - `ctx = { today, newId, now }`: 시계와 ID 생성기를 바깥에서 받는다. 그래서 테스트에서 시간을 고정할 수 있다.
-- 공휴일 목록(`HolidayList = { years, holidays }`)도 질의의 `holidays` 인자로 바깥에서 받는다. 앱은 `src/renderer/src/app/holidays.ts`의 `KOREAN_HOLIDAYS`(`@hyunbinseo/holidays-kr`를 옮긴 것, 인터넷 연결 없음)를 넘기고, 테스트는 날짜를 적은 목록을 넘긴다. 쉬는 날(공휴일 + `daysOff.added` − `daysOff.removed`) 계산은 내부 모듈 `daysOff.ts`(`daysOffOf(data, holidays)`)에 모여 있고, 남은 영업일과 캘린더가 함께 쓴다. 설정 화면의 연도별 질의(티켓 09)도 이 색인을 쓰면 된다. 색인은 공휴일 목록과 `data.daysOff` 객체를 키로 기억한다.
+- 공휴일 목록(`HolidayList = { years, holidays }`)도 질의의 `holidays` 인자로 바깥에서 받는다. 앱은 `src/renderer/src/app/holidays.ts`의 `KOREAN_HOLIDAYS`(`@hyunbinseo/holidays-kr`를 옮긴 것, 인터넷 연결 없음)를 넘기고, 테스트는 날짜를 적은 목록을 넘긴다. 쉬는 날(공휴일 + `daysOff.added` − `daysOff.removed`) 계산은 내부 모듈 `daysOff.ts`(`daysOffOf(data, holidays)`)에 모여 있고, 남은 영업일, 캘린더, 설정 화면(`daysOffYear`)이 함께 쓴다. 색인은 공휴일 목록과 `data.daysOff` 객체를 키로 기억한다.
 - 남은 영업일 = 오늘 다음 날부터 마감까지의 평일 − 그 사이 평일에 걸린 쉬는 날. 마감이 있는 해가 `years`에 없으면 주말만 빼고 `noHolidayInfo`를 켠다(마감이 오늘이거나 지났으면 끈다).
 - 잘못된 명령은 `DomainError`(코드 포함)를 던진다. 예: 마감 없는 업무, 없는 ID.
-- 명령 종류: 리스트·업무·할 일의 생성/수정/삭제(업무·할 일은 휴지통으로), 업무·할 일 복원(`project.restore`, `task.restore`), 업무 완료/되돌리기, 할 일 체크, 빠른 추가(`quickAdd`: 범위에 따라 무엇을 만들지 도메인이 정한다), 태그 붙이기(`task.tag`: 이름으로, 없으면 새로 만든다)/떼기(`task.untag`), 태그 이름 바꾸기/지우기(`tag.rename`, `tag.delete`), 반복 규칙 정하기/없애기(`task.recur`), 영구 삭제(`task.purge`, `project.purge`: 휴지통에 있는 것만), 휴지통 비우기(`trash.empty`). 영구 삭제와 휴지통 비우기는 사람의 조작이라 보통 명령처럼 실행 취소 한 단계다. 태그 이름은 대소문자 없이 견준다.
+- 명령 종류: 리스트·업무·할 일의 생성/수정/삭제(업무·할 일은 휴지통으로), 업무·할 일 복원(`project.restore`, `task.restore`), 업무 완료/되돌리기, 할 일 체크, 빠른 추가(`quickAdd`: 범위에 따라 무엇을 만들지 도메인이 정한다), 태그 붙이기(`task.tag`: 이름으로, 없으면 새로 만든다)/떼기(`task.untag`), 태그 이름 바꾸기/지우기(`tag.rename`, `tag.delete`), 반복 규칙 정하기/없애기(`task.recur`), 영구 삭제(`task.purge`, `project.purge`: 휴지통에 있는 것만), 휴지통 비우기(`trash.empty`), 쉬는 날 직접 더하기·빼기·취소(`dayOff.add`·`dayOff.remove`·`dayOff.cancel`: 한 날짜는 `daysOff.added`와 `.removed` 가운데 한쪽에만 두고, 공휴일인지는 보지 않는다). 영구 삭제와 휴지통 비우기는 사람의 조작이라 보통 명령처럼 실행 취소 한 단계다. 태그 이름은 대소문자 없이 견준다.
 - 휴지통: 업무·할 일 삭제는 데이터에서 빼지 않고 `deletedAt`(업무와 함께면 `deletedWithProject`도)을 붙인다. 질의는 색인의 휴지통 밖 목록(`indexOf(data).tasks`·`.projects`, `projectOf`)만 보고, 휴지통 범위만 `data`를 그대로 본다. 새 질의(캘린더의 앞으로의 반복 일정 등)도 이 목록에서 시작한다. 명령은 휴지통의 항목을 없는 것으로 본다(`not-found`): 복원 말고는 바꿀 수 없고, 휴지통의 업무에는 할 일을 넣을 수 없다. 복원은 지금 데이터에 맞춰 자리를 정한다(업무가 휴지통에 있거나 없으면 기본함, 완료된 업무로 돌아가는 할 일은 업무 완료가 했을 대로 완료하고 반복 규칙을 버린다). 업무 완료는 휴지통의 할 일을 건드리지 않는다. 업무를 영구 삭제하면 함께 지운 할 일도 없어지고, 그 전에 따로 지운 할 일은 남아 업무가 비워진다(`projectId: null`, 복원하면 기본함).
 - 반복: 반복 규칙은 예정일이 있는 열린 할 일 하나만 가진다. 매월의 날짜와 매년의 월·일은 `task.recur`가 예정일에서 정하고, 같은 종류로 고칠 때는 그대로 둔다. 반복 할 일을 체크하는 `task.toggle` 하나가 완료, 다음 할 일 만들기, 규칙 옮기기를 함께 해서 실행 취소 한 단계가 된다. 다음 예정일 계산은 내부 모듈 `recurrence.ts`(`nextOccurrence`)에 있다. 캘린더의 앞으로의 반복 일정(티켓 12)도 이 함수를 쓰면 된다.
 
@@ -78,13 +79,15 @@
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void }`
 
 `IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
 `saveSync`는 창이 닫힐 때 아직 보내지 않은 저장을 끝내는 용도다. 실패해도 반드시 `false`를 돌려줘서 화면이 멈추지 않는다.
 
 `onEdit`은 메뉴 막대 "편집"의 실행 취소·다시 실행을 화면에 알린다. main은 기본 역할(`role: 'undo'`, 입력칸의 글자만 다룸) 대신 자기 메뉴 항목(⌘Z·⇧⌘Z)을 두고, 고르면 포커스된 창에 `'undo' | 'redo'`를 보낸다. 글자와 앱 데이터 중 무엇을 실행 취소할지는 화면이 정한다. 붙어 있는 개발자 도구에 포커스가 있으면 화면에 보내지 않고 그 안의 글자만 다룬다.
+
+`onOpenSettings`는 앱 메뉴의 "설정…"(⌘,)을 화면에 알린다. main은 포커스된 창에 알리기만 하고, 화면이 그 안에 설정 화면을 띄운다(새 창 없음).
 
 **보안 경계** (`src/main/security.ts`)
 - preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
@@ -105,6 +108,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - `useTrash`: 업무·할 일 삭제를 확인창 없이 휴지통으로 보내고 화면 아래에 "삭제함 · [실행 취소]" 안내(Astryx `useToast`, `main.tsx`의 `ToastViewport`)를 띄운다. 안내의 실행 취소는 `undo` 한 단계다. 안내가 떠 있는 동안 데이터가 다시 바뀌면 안내를 내려, 그 실행 취소가 삭제 아닌 다른 변경을 실행 취소하지 않게 한다. 리스트 삭제는 v1 그대로 확인창이다.
 - 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다. 삭제나 실행 취소로 대상이 사라지면 App은 화면 상태도 오늘 범위·패널 닫힘으로 옮겨 둔다(다시 실행으로 되살아나도 떠난 화면으로 돌아가지 않는다).
 - `today`는 창이 다시 포커스를 받을 때, 그리고 1분마다 새로 계산한다. 불러온 직후와 `today`가 바뀔 때 `purgeExpiredTrash`로 30일 지난 휴지통 항목을 정리한다. 지금 데이터가 바뀌었을 때만 저장한다.
+- 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
 
 ## 5. 개발·캡처용 장치

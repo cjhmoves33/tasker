@@ -10,6 +10,7 @@ import {
   type Scope,
   apply,
   calendar,
+  daysOffYear,
   detail,
   emptyData,
   homeScopeOf,
@@ -2012,8 +2013,12 @@ describe('쉬는 날을 뺀 남은 영업일', () => {
   }
   const ONLY_2026: HolidayList = { years: [2026], holidays: [{ date: '2026-12-25', name: '기독탄신일' }] }
 
-  // 직접 더하고 빼는 명령은 티켓 09에서 생긴다. 그때까지는 데이터에 바로 넣는다.
-  const withDaysOff = (data: Data, added: string[], removed: string[]): Data => ({ ...data, daysOff: { added, removed } })
+  /** 쉬는 날을 직접 더하고(added) 빼는(removed) 명령을 차례로 적용한다 */
+  const withDaysOff = (data: Data, added: string[], removed: string[]): Data =>
+    [
+      ...added.map((date): Command => ({ type: 'dayOff.add', date })),
+      ...removed.map((date): Command => ({ type: 'dayOff.remove', date })),
+    ].reduce((d, cmd) => apply(d, cmd, ctx()), data)
 
   const christmas = () =>
     run([
@@ -2115,6 +2120,127 @@ describe('쉬는 날을 뺀 남은 영업일', () => {
       ['성탄절 전 마감', 11],
       ['성탄절 마감', 11],
       ['성탄절 뒤 마감', 12],
+    ])
+  })
+})
+
+describe('설정 화면의 쉬는 날', () => {
+  const HOLIDAYS: HolidayList = {
+    years: [2026, 2027],
+    holidays: [
+      { date: '2026-05-01', name: '노동절' },
+      { date: '2026-12-25', name: '기독탄신일' },
+      { date: '2027-01-01', name: '1월 1일' },
+    ],
+  }
+
+  it('연도를 고르면 그 해의 공휴일(이름 포함)과 직접 더하거나 뺀 날이 날짜 순으로 보인다', () => {
+    const data = run([
+      { type: 'dayOff.add', date: '2026-12-31' },
+      { type: 'dayOff.add', date: '2026-08-14' },
+      { type: 'dayOff.remove', date: '2026-05-01' },
+      { type: 'dayOff.add', date: '2027-01-04' },
+    ])
+
+    expect(daysOffYear(data, 2026, HOLIDAYS)).toEqual({
+      year: 2026,
+      noHolidayInfo: false,
+      days: [
+        { date: '2026-05-01', holiday: '노동절', dayOff: false, mark: 'removed' },
+        { date: '2026-08-14', holiday: null, dayOff: true, mark: 'added' },
+        { date: '2026-12-25', holiday: '기독탄신일', dayOff: true, mark: null },
+        { date: '2026-12-31', holiday: null, dayOff: true, mark: 'added' },
+      ],
+    })
+    expect(daysOffYear(data, 2027, HOLIDAYS).days).toEqual([
+      { date: '2027-01-01', holiday: '1월 1일', dayOff: true, mark: null },
+      { date: '2027-01-04', holiday: null, dayOff: true, mark: 'added' },
+    ])
+  })
+
+  it('목록에 없는 해는 "공휴일 정보 없음"이고, 직접 더한 날만 보인다', () => {
+    const data = run([{ type: 'dayOff.add', date: '2028-03-02' }])
+
+    expect(daysOffYear(data, 2028, HOLIDAYS)).toEqual({
+      year: 2028,
+      noHolidayInfo: true,
+      days: [{ date: '2028-03-02', holiday: null, dayOff: true, mark: 'added' }],
+    })
+    expect(daysOffYear(emptyData(), 2025, HOLIDAYS)).toEqual({ year: 2025, noHolidayInfo: true, days: [] })
+  })
+
+  it('더하고 뺀 것을 취소하면 그 날은 공휴일 목록 그대로가 된다', () => {
+    const changed = run([
+      { type: 'dayOff.add', date: '2026-12-24' },
+      { type: 'dayOff.remove', date: '2026-12-25' },
+    ])
+
+    const cancelled = (['2026-12-24', '2026-12-25'] as const).reduce(
+      (d, date) => apply(d, { type: 'dayOff.cancel', date }, ctx()),
+      changed,
+    )
+
+    expect(daysOffYear(cancelled, 2026, HOLIDAYS).days).toEqual([
+      { date: '2026-05-01', holiday: '노동절', dayOff: true, mark: null },
+      { date: '2026-12-25', holiday: '기독탄신일', dayOff: true, mark: null },
+    ])
+  })
+
+  it('쉬는 날에서 뺀 공휴일을 다시 더하면 쉬는 날로 돌아오고, 이미 그런 날이면 아무것도 바뀌지 않는다', () => {
+    const data = run([
+      { type: 'dayOff.remove', date: '2026-12-25' },
+      { type: 'dayOff.add', date: '2026-12-25' },
+      { type: 'dayOff.add', date: '2026-12-24' },
+    ])
+
+    // 공휴일을 더하면 따로 표시하지 않는다. 쉬는 날에서 빼기만 하면 된다
+    expect(daysOffYear(data, 2026, HOLIDAYS).days).toEqual([
+      { date: '2026-05-01', holiday: '노동절', dayOff: true, mark: null },
+      { date: '2026-12-24', holiday: null, dayOff: true, mark: 'added' },
+      { date: '2026-12-25', holiday: '기독탄신일', dayOff: true, mark: null },
+    ])
+    expect(daysOffYear(apply(data, { type: 'dayOff.remove', date: '2026-12-25' }, ctx()), 2026, HOLIDAYS).days[2]).toEqual({
+      date: '2026-12-25',
+      holiday: '기독탄신일',
+      dayOff: false,
+      mark: 'removed',
+    })
+    expect(apply(data, { type: 'dayOff.add', date: '2026-12-24' }, ctx())).toBe(data)
+    expect(apply(data, { type: 'dayOff.cancel', date: '2026-12-23' }, ctx())).toBe(data)
+  })
+
+  it('직접 더하고 빼는 것은 실행 취소 한 단계다', () => {
+    const start = run([{ type: 'project.create', name: '연말 배포', areaId: null, start: null, due: '2026-12-31' }])
+    const businessDays = (data: Data) => sidebar(data, TODAY, HOLIDAYS).unclassified[0].remaining.businessDays
+    const c = ctx()
+
+    // 12/10~12/31의 평일은 16일이고, 12/25(금)가 빠진다
+    const added = record(startHistory(start), { type: 'dayOff.add', date: '2026-12-24' }, c)
+    const removed = record(added, { type: 'dayOff.remove', date: '2026-12-25' }, c)
+
+    expect([businessDays(start), businessDays(added.data), businessDays(removed.data)]).toEqual([15, 14, 15])
+    expect(businessDays(undo(removed).data)).toBe(14)
+    expect(businessDays(undo(undo(removed)).data)).toBe(15)
+    expect(daysOffYear(undo(undo(removed)).data, 2026, HOLIDAYS).days.map((d) => d.mark)).toEqual([null, null])
+    expect(record(removed, { type: 'dayOff.remove', date: '2026-12-25' }, c)).toBe(removed)
+  })
+
+  it('달력에 없는 날짜는 거부한다', () => {
+    expect(() => run([{ type: 'dayOff.add', date: '2026-02-30' }])).toThrow(new DomainError('invalid-date'))
+    expect(() => run([{ type: 'dayOff.remove', date: '12/25' }])).toThrow(new DomainError('invalid-date'))
+  })
+
+  it('불러온 데이터에 더한 날과 뺀 날이 겹쳐 있으면 뺀 쪽이 이긴다', () => {
+    // 명령으로는 생기지 않지만 파일에서 읽은 데이터에는 있을 수 있다
+    const loaded: Data = { ...emptyData(), daysOff: { added: ['2026-12-16', '2026-12-25'], removed: ['2026-12-16', '2026-12-25', '2026-12-28'] } }
+
+    expect(daysOffYear(loaded, 2026, HOLIDAYS).days.slice(1)).toEqual([
+      { date: '2026-12-16', holiday: null, dayOff: false, mark: 'removed' },
+      { date: '2026-12-25', holiday: '기독탄신일', dayOff: false, mark: 'removed' },
+      { date: '2026-12-28', holiday: null, dayOff: false, mark: 'removed' },
+    ])
+    expect(calendar(loaded, { hidden: [] }, TODAY, HOLIDAYS).days.filter((d) => d.date.startsWith('2026-12'))).toEqual([
+      { date: '2026-12-25', dayOff: false, holiday: '기독탄신일' },
     ])
   })
 })
