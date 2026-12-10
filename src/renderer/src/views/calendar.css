@@ -1,7 +1,9 @@
 /* FullCalendar classic 팔레트 → Astryx 토큰 (docs/spec-v1.md 7.1).
    FullCalendar 자체 팔레트 대신 쓰고, 다크 모드는 Astryx 토큰을 따라간다.
-   :root가 아니라 캘린더 화면 안에서만 정의한다. */
-.tk-calendar {
+   :root가 아니라 캘린더 화면 안에서만 정의한다. "+n개 더보기" 팝오버(popoverClass)는 body에 붙어
+   .tk-calendar의 변수를 받지 못하므로(배경이 비어 보임) 함께 정의한다. */
+.tk-calendar,
+.tk-popover {
   --fc-classic-button: var(--color-background-card);
   --fc-classic-button-border: var(--color-border-control);
   --fc-classic-button-strong: var(--color-background-muted);

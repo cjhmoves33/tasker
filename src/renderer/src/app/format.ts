@@ -137,6 +137,8 @@ export function errorMessage(code: DomainErrorCode): string {
       return '반복 할 일에는 예정일이 필요합니다. 예정일을 지우려면 반복을 먼저 꺼 주세요.'
     case 'task-completed':
       return '완료한 할 일에는 반복 규칙을 정할 수 없습니다.'
+    case 'not-movable':
+      return '완료한 것은 끌어 옮길 수 없습니다.'
   }
 }
 

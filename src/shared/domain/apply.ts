@@ -1,4 +1,4 @@
-import { isValid, parseISO } from 'date-fns'
+import { differenceInCalendarDays, isValid, parseISO } from 'date-fns'
 import { addISODays, toISODate } from './dates'
 import { makeRecurrence, nextOccurrence } from './recurrence'
 import { type Scope, isDone, isOpenProject, isTrashed, isTrashedWith, projectOf, quickAddSpec } from './scopes'
@@ -28,6 +28,7 @@ export type DomainErrorCode =
   | 'invalid-recurrence'
   | 'recurrence-needs-date'
   | 'task-completed'
+  | 'not-movable'
 
 export class DomainError extends Error {
   constructor(readonly code: DomainErrorCode) {
@@ -46,11 +47,18 @@ export type Command =
   | { type: 'area.rename'; id: string; name: string }
   | { type: 'area.delete'; id: string }
   | { type: 'project.update'; id: string; patch: Partial<Pick<Project, 'name' | 'areaId' | 'start' | 'due' | 'memo'>> }
+  /** 캘린더에서 업무 막대를 끌어 옮긴다. 마감을 due로 옮기고, 시작일이 있으면 같은 날수만큼 옮긴다 */
+  | { type: 'project.move'; id: string; due: ISODate }
   /** 휴지통으로 보낸다. 그때 휴지통 밖에 있던 소속 할 일도 함께 간다 */
   | { type: 'project.delete'; id: string }
   /** 휴지통에서 꺼낸다. 함께 지운 할 일도 돌아온다 */
   | { type: 'project.restore'; id: string }
   | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo' | 'priority'>> }
+  /**
+   * 캘린더에서 할 일을 끌어 옮긴다. 예정일을 scheduled로, 시각을 time으로 바꾼다(null이면 지운다).
+   * 시각은 놓은 자리를 따른다: 월 뷰는 원래 시각, 주·일 뷰의 시간 칸은 놓은 시각, 종일 줄은 null
+   */
+  | { type: 'task.move'; id: string; scheduled: ISODate; time: string | null }
   /** 휴지통으로 보낸다 */
   | { type: 'task.delete'; id: string }
   /** 휴지통에서 꺼내 원래 업무로 돌린다. 그 업무가 휴지통에 있거나 없으면 기본함으로 간다 */
@@ -177,6 +185,15 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       requireArea(data, next.areaId)
       return replaceProject(data, next)
     }
+    case 'project.move': {
+      const project = findLive(data.projects, command.id)
+      // 완료한 것은 기록이라 끌어서 바꾸지 않는다(사용자 이야기 43). 날짜를 고치려면 상세 패널에서 한다
+      if (!isOpenProject(project)) throw new DomainError('not-movable')
+      requireDate(command.due)
+      const days = differenceInCalendarDays(parseISO(command.due), parseISO(project.due))
+      const start = project.start === null ? null : addISODays(project.start, days)
+      return replaceProject(data, { ...project, start, due: command.due })
+    }
     case 'project.delete': {
       // 업무와, 그때 휴지통 밖에 있던 소속 할 일을 같은 시각에 휴지통으로 보낸다. 그 전에 따로 지운 할 일은 묶지 않는다
       const project = findLive(data.projects, command.id)
@@ -209,6 +226,12 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (next.scheduled === null && next.recurrence !== null) throw new DomainError('recurrence-needs-date')
       requirePriority(next.priority)
       return replaceTask(data, next)
+    }
+    case 'task.move': {
+      const task = findLive(data.tasks, command.id)
+      if (isDone(task)) throw new DomainError('not-movable')
+      requireDate(command.scheduled)
+      return replaceTask(data, { ...task, scheduled: command.scheduled, time: command.time })
     }
     case 'task.delete': {
       // 휴지통으로 보낸다. 반복 규칙은 그대로 두어 복원하면 반복도 돌아온다

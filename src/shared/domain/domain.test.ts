@@ -456,6 +456,131 @@ describe('캘린더', () => {
   })
 })
 
+describe('캘린더에서 끌어서 일정 바꾸기', () => {
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18' },
+    { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
+  ])
+  const bars = (data: Data) => calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).projects.map((p) => [p.name, p.start, p.due])
+
+  it('업무 막대를 끌면 시작일과 마감이 같은 날수만큼 옮겨 간다', () => {
+    const moved = apply(base, { type: 'project.move', id: projectId(base, '결제 리뉴얼'), due: '2026-12-21' }, ctx())
+
+    expect(bars(moved)).toEqual([
+      ['결제 리뉴얼', '2026-12-04', '2026-12-21'],
+      ['쿠폰 연동', '2026-12-11', '2026-12-11'],
+    ])
+  })
+
+  it('시작일이 없는 업무를 끌면 마감만 옮기고, 시작일은 계속 없다', () => {
+    const id = projectId(base, '쿠폰 연동')
+    const moved = apply(base, { type: 'project.move', id, due: '2026-12-08' }, ctx())
+
+    expect(bars(moved)).toEqual([
+      ['결제 리뉴얼', '2026-12-01', '2026-12-18'],
+      ['쿠폰 연동', '2026-12-08', '2026-12-08'],
+    ])
+    expect(detail(moved, { kind: 'project', id }, TODAY, NO_HOLIDAYS)?.row).toMatchObject({ start: null, due: '2026-12-08' })
+  })
+
+  it('할 일을 끌면 예정일이 바뀌고, 시각은 놓은 자리를 따른다', () => {
+    const data = run([
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+      { type: 'task.create', title: '메일 답장', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '리뷰 회의', projectId: null, scheduled: '2026-12-09', time: '16:00' },
+    ])
+    const c = ctx()
+    // 월 뷰에서 다른 날로(시각 그대로), 주 뷰에서 종일 줄 → 시간 칸(시각을 정함), 시간 칸 → 종일 줄(시각을 지움)
+    const moves: Command[] = [
+      { type: 'task.move', id: taskId(data, '스탠드업'), scheduled: '2026-12-11', time: '09:30' },
+      { type: 'task.move', id: taskId(data, '메일 답장'), scheduled: '2026-12-10', time: '13:30' },
+      { type: 'task.move', id: taskId(data, '리뷰 회의'), scheduled: '2026-12-10', time: null },
+    ]
+    const moved = moves.reduce((d, cmd) => apply(d, cmd, c), data)
+
+    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.time])).toEqual([
+      ['리뷰 회의', '2026-12-10', null],
+      ['메일 답장', '2026-12-10', '13:30'],
+      ['스탠드업', '2026-12-11', '09:30'],
+    ])
+  })
+
+  it('완료한 할 일과 업무는 끌어 옮길 수 없다', () => {
+    const data = run([
+      { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
+      { type: 'task.create', title: '회의 자료 출력', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.toggle', id: 'id2' },
+      { type: 'project.complete', id: 'id1' },
+    ])
+
+    expect(() => apply(data, { type: 'task.move', id: 'id2', scheduled: '2026-12-10', time: null }, ctx())).toThrow(new DomainError('not-movable'))
+    expect(() => apply(data, { type: 'project.move', id: 'id1', due: '2026-12-14' }, ctx())).toThrow(new DomainError('not-movable'))
+  })
+
+  it('업무 막대의 끝을 늘이거나 줄이면 마감만 바뀐다', () => {
+    const id = projectId(base, '결제 리뉴얼')
+    const longer = apply(base, { type: 'project.update', id, patch: { due: '2026-12-22' } }, ctx())
+    const shorter = apply(base, { type: 'project.update', id, patch: { due: '2026-12-15' } }, ctx())
+
+    expect(bars(longer)[0]).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-22'])
+    expect(bars(shorter)[0]).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-15'])
+  })
+
+  it('할 일을 업무 마감보다 늦은 날에 놓아도 막지 않고 경고를 붙인다', () => {
+    const data = run([
+      { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
+      { type: 'task.create', title: '쿠폰 QA', projectId: 'id1', scheduled: '2026-12-10', time: null },
+    ])
+
+    const moved = apply(data, { type: 'task.move', id: 'id2', scheduled: '2026-12-14', time: null }, ctx())
+
+    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.afterDue])).toEqual([
+      ['쿠폰 QA', '2026-12-14', true],
+    ])
+  })
+
+  it('반복 할 일을 끌어 옮기면 옮긴 날부터 간격을 세고, 요일은 규칙대로다', () => {
+    // 매주 월요일 12/14 할 일을 12/16(수)로 옮겨 완료해도 다음은 월요일인 12/21이다(요일은 규칙에 남는다)
+    const weekly = run([
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+      { type: 'task.move', id: 'id1', scheduled: '2026-12-16', time: null },
+      { type: 'task.toggle', id: 'id1' },
+    ])
+    expect(calendar(weekly, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.date, t.done])).toEqual([
+      ['2026-12-16', true],
+      ['2026-12-21', false],
+    ])
+
+    // 격주 월요일. 12/14 할 일을 12/21(월)로 옮겨 완료하면 그 주부터 2주 뒤인 1/4다(옮기지 않았으면 12/28)
+    const c = ctx()
+    const data = run(
+      [
+        { type: 'task.create', title: '격주 회의', projectId: null, scheduled: '2026-12-14', time: '10:00' },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 2, weekdays: [1], until: null } },
+        { type: 'task.move', id: 'id1', scheduled: '2026-12-21', time: '10:00' },
+        { type: 'task.toggle', id: 'id1' },
+      ],
+      c,
+    )
+
+    expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.date, t.time, t.done])).toEqual([
+      ['2026-12-21', '10:00', true],
+      ['2027-01-04', '10:00', false],
+    ])
+  })
+
+  it('끌기 한 번은 실행 취소 한 단계다', () => {
+    const id = projectId(base, '결제 리뉴얼')
+    const moved = record(startHistory(base), { type: 'project.move', id, due: '2026-12-25' }, ctx())
+
+    expect(bars(moved.data)[0]).toEqual(['결제 리뉴얼', '2026-12-08', '2026-12-25'])
+    expect(bars(undo(moved).data)[0]).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-18'])
+    expect(bars(redo(undo(moved)).data)[0]).toEqual(['결제 리뉴얼', '2026-12-08', '2026-12-25'])
+  })
+})
+
 describe('검색', () => {
   const base = run([
     { type: 'project.create', name: '결제 페이지', areaId: null, start: null, due: '2026-12-18', memo: 'PG사 문서 링크' },
