@@ -86,23 +86,24 @@ function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        // Electron 기본 앱 메뉴(role: 'appMenu')와 같은 항목에 "설정…"을 더한다
+        // Electron 기본 앱 메뉴(role: 'appMenu')와 같은 항목에 "설정…"을 더한다. 라벨은 macOS 한국어 메뉴의 말을 따른다
         label: app.name,
         submenu: [
-          { role: 'about' },
+          { role: 'about', label: `${app.name}에 관하여` },
           { type: 'separator' },
           { label: '설정…', accelerator: 'CmdOrCtrl+,', click: openSettings },
           { type: 'separator' },
-          { role: 'services' },
+          { role: 'services', label: '서비스' },
           { type: 'separator' },
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
+          { role: 'hide', label: `${app.name} 가리기` },
+          { role: 'hideOthers', label: '기타 가리기' },
+          { role: 'unhide', label: '모두 보기' },
           { type: 'separator' },
-          { role: 'quit' },
+          { role: 'quit', label: `${app.name} 종료` },
         ],
       },
-      { role: 'fileMenu' },
+      // 아래 메뉴들은 Electron 기본 메뉴(fileMenu·viewMenu·windowMenu)와 같은 항목에 한국어 라벨만 붙인다
+      { label: '파일', submenu: [{ role: 'close', label: '윈도우 닫기' }] },
       {
         label: '편집',
         submenu: [
@@ -115,8 +116,31 @@ function setAppMenu(): void {
           { role: 'selectAll', label: '모두 선택' },
         ],
       },
-      { role: 'viewMenu' },
-      { role: 'windowMenu' },
+      {
+        label: '보기',
+        submenu: [
+          { role: 'reload', label: '다시 로드' },
+          { role: 'forceReload', label: '강제로 다시 로드' },
+          // 개발자 도구는 개발 중에만 둔다
+          ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: '개발자 도구' } as const]),
+          { type: 'separator' },
+          { role: 'resetZoom', label: '실제 크기' },
+          { role: 'zoomIn', label: '확대' },
+          { role: 'zoomOut', label: '축소' },
+          { type: 'separator' },
+          { role: 'togglefullscreen', label: '전체 화면' },
+        ],
+      },
+      {
+        label: '윈도우',
+        role: 'windowMenu',
+        submenu: [
+          { role: 'minimize', label: '최소화' },
+          { role: 'zoom', label: '확대/축소' },
+          { type: 'separator' },
+          { role: 'front', label: '모두 앞으로 가져오기' },
+        ],
+      },
     ]),
   )
 }

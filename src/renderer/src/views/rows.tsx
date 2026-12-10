@@ -44,7 +44,7 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
       onClick={onSelect}
       startContent={<CheckboxInput size="sm" isLabelHidden label={`${row.title} 완료`} value={row.done} onChange={onToggle} />}
       label={
-        <Text hasStrikethrough={row.done} color={row.done ? 'disabled' : 'primary'} maxLines={1}>
+        <Text hasStrikethrough={row.done} color={row.done ? 'secondary' : 'primary'} maxLines={1}>
           {row.title}
         </Text>
       }
@@ -79,7 +79,7 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
       onClick={onSelect}
       startContent={<CheckboxInput size="sm" isLabelHidden label={`${row.title} 업무 완료`} value={row.done} onChange={onToggle} />}
       label={
-        <Text weight="medium" hasStrikethrough={row.done} color={row.done ? 'disabled' : 'primary'} maxLines={1}>
+        <Text weight="medium" hasStrikethrough={row.done} color={row.done ? 'secondary' : 'primary'} maxLines={1}>
           {row.title}
         </Text>
       }
@@ -116,7 +116,7 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
       itemKey={row.id}
       startContent={<Icon icon={icon} size="sm" color="tertiary" />}
       label={
-        <Text weight={row.kind === 'project' ? 'medium' : undefined} hasStrikethrough={row.done} color={row.done ? 'disabled' : 'primary'} maxLines={1}>
+        <Text weight={row.kind === 'project' ? 'medium' : undefined} hasStrikethrough={row.done} color={row.done ? 'secondary' : 'primary'} maxLines={1}>
           {row.title}
         </Text>
       }
@@ -135,7 +135,7 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
           {/* 확인창은 부르는 쪽이 띄운다(spec-v2: 영구 삭제와 휴지통 비우기만 확인창) */}
           <Button
             label="영구 삭제"
-            variant="ghost"
+            variant="destructive"
             size="sm"
             tooltip={row.kind === 'project' ? '함께 지운 할 일도 영구 삭제합니다' : undefined}
             onClick={onPurge}

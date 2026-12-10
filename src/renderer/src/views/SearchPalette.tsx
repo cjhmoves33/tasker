@@ -1,4 +1,4 @@
-import { CommandPalette } from '@astryxdesign/core/CommandPalette'
+import { CommandPalette, CommandPaletteInput } from '@astryxdesign/core/CommandPalette'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useMemo } from 'react'
@@ -42,6 +42,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       searchSource={source}
+      input={<CommandPaletteInput placeholder="업무·할 일 찾기" label="업무·할 일 찾기" />}
       emptySearchText="찾는 항목이 없습니다"
       emptyBootstrapText="업무와 할 일의 제목·메모, 할 일의 태그 이름에서 찾습니다"
       onValueChange={(value) => {

@@ -14,6 +14,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { TimeInput } from '@astryxdesign/core/TimeInput'
+import { useToast } from '@astryxdesign/core/Toast'
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
@@ -68,18 +69,23 @@ export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: 
   )
 }
 
-/** 입력 중에는 로컬 값만 바꾸고, 포커스를 잃거나 Enter를 누를 때 저장한다. */
+/**
+ * 입력 중에는 로컬 값만 바꾸고, 포커스를 잃거나 Enter를 누를 때 저장한다.
+ * 도메인이 거부하면(예: 이름을 비움) 칸을 원래 값으로 되돌리고 그 사실을 알림으로 한 번 알린다.
+ * 칸 아래에 오류를 남기지 않는다. 값은 이미 원래대로라 남은 오류 문구가 틀린 말이 된다.
+ */
 function useDraft(value: string, commit: (v: string) => string | null) {
   const [draft, setDraft] = useState(value)
-  const [error, setError] = useState<string | null>(null)
+  const showToast = useToast()
   useEffect(() => setDraft(value), [value])
   const save = () => {
     if (draft === value) return
     const e = commit(draft)
-    setError(e)
-    if (e) setDraft(value)
+    if (!e) return
+    setDraft(value)
+    showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: 'error', uniqueID: 'draft-revert' })
   }
-  return { draft, setDraft, save, error }
+  return { draft, setDraft, save }
 }
 
 function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) => void }) {
@@ -131,7 +137,8 @@ function DeleteRow({ target, onDelete, start }: { target: DetailRef; onDelete: O
     <>
       <HStack gap={2} justify={start ? 'between' : 'end'}>
         {start}
-        <Button label="삭제" variant="destructive" onClick={() => setError(onDelete(target))} />
+        {/* 휴지통으로 보낼 뿐이라 빨간 강조를 쓰지 않는다. 빨간 강조(destructive)는 휴지통의 영구 삭제·비우기에만 쓴다 */}
+        <Button label="삭제" variant="secondary" onClick={() => setError(onDelete(target))} />
       </HStack>
       {error && <StatusText tone="error">{error}</StatusText>}
     </>
@@ -159,7 +166,6 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
           onChange={name.setDraft}
           onBlur={name.save}
           onEnter={name.save}
-          status={errorStatus(name.error)}
         />
       </VStack>
 
@@ -242,7 +248,6 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
               onChange={title.setDraft}
               onBlur={title.save}
               onEnter={title.save}
-              status={errorStatus(title.error)}
             />
           </StackItem>
         </HStack>

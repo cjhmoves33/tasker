@@ -6,8 +6,10 @@
 .tk-popover {
   --fc-classic-button: var(--color-background-card);
   --fc-classic-button-border: var(--color-border-control);
-  --fc-classic-button-strong: var(--color-background-muted);
-  --fc-classic-button-strong-border: var(--color-border-emphasized);
+  /* 고른 뷰(월·주·일) 버튼. 배경만으로는 칸과 구분되지 않아(다크 1.0:1) 강조 색 테두리로 표시한다(비선택 버튼 배경과 3:1 이상).
+     FullCalendar는 마우스를 올린 버튼에도 같은 변수를 쓴다 */
+  --fc-classic-button-strong: var(--color-accent-muted);
+  --fc-classic-button-strong-border: var(--color-accent);
   --fc-classic-button-outline: var(--color-border-emphasized);
   --fc-classic-button-foreground: var(--color-text-primary);
   --fc-classic-primary: var(--color-accent);
@@ -18,7 +20,8 @@
   --fc-classic-background-event-opacity: 15%;
   --fc-classic-background-event-foreground-opacity: 50%;
   --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
-  --fc-classic-today: var(--color-accent-muted);
+  /* 오늘 칸은 칠하지 않고 .tk-today 테두리(칸 배경과 3:1 이상)로 표시한다. 칠하면 다크 모드에서 그 위 보조 글자(완료한 할 일, 시각)가 4.5:1 아래로 떨어진다 */
+  --fc-classic-today: transparent;
   --fc-classic-now: var(--color-error);
   --fc-classic-small-dot-width: var(--spacing-2);
   --fc-classic-large-dot-width: var(--spacing-2);
@@ -34,6 +37,7 @@
 }
 
 .tk-weekend { background: var(--color-overlay-hover); }
+.tk-today { box-shadow: inset 0 0 0 2px var(--color-border-control); } /* 테두리 두께 토큰이 없어 2px를 둔다 */
 /* 쉬는 날: 날짜 숫자와 공휴일 이름을 빨갛게 (docs/spec-v2.md "캘린더") */
 .tk-day-off { color: var(--color-text-error); }
 

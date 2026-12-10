@@ -221,7 +221,8 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
         </VStack>
         <Button
           label="휴지통 비우기"
-          variant="ghost"
+          // 영구 삭제라 빨간 강조. 휴지통으로 보내는 상세 패널의 "삭제"는 secondary
+          variant="destructive"
           size="sm"
           isDisabled={isEmpty}
           onClick={() =>

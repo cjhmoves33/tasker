@@ -64,12 +64,15 @@ function hueVars(data: Data, filterKey: CalendarFilterKey): CSSProperties {
   const hue = hueOf(data, filterKey)
   return {
     '--tk-hue-bg': `var(--color-background-${hue})`,
-    '--tk-hue-edge': `var(--color-border-${hue})`,
+    // 회색(미분류·기본함)의 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 막대 왼쪽 띠가 사라진다. 컨트롤 테두리 토큰(칸과 3:1 이상)을 쓴다
+    '--tk-hue-edge': hue === 'gray' ? 'var(--color-border-control)' : `var(--color-border-${hue})`,
     '--tk-hue-dot': `var(--color-icon-${hue})`,
   } as CSSProperties
 }
 
-const weekendClass = (arg: { dow: number }) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')
+/** 주말 칸은 옅게 칠하고, 오늘 칸은 테두리로 표시한다(calendar.css) */
+const dayClass = (arg: { dow: number; isToday: boolean }) =>
+  [arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '', arg.isToday ? 'tk-today' : ''].filter(Boolean).join(' ')
 
 /** upcoming: 앞으로의 반복 일정. 흐리게 그리고, 체크하거나 끌 수 없고, 누르면 지금 열린 반복 할 일을 연다 */
 type Item = { kind: 'project'; item: CalendarProject } | { kind: 'task'; item: CalendarTask } | { kind: 'upcoming'; item: CalendarUpcoming }
@@ -133,7 +136,7 @@ function EventLine({ hue, lead, time, title, isDone = false, children }: { hue: 
           {time}
         </Text>
       )}
-      <Text size="xsm" maxLines={1} hasStrikethrough={isDone} color={isDone ? 'disabled' : 'primary'}>
+      <Text size="xsm" maxLines={1} hasStrikethrough={isDone} color={isDone ? 'secondary' : 'primary'}>
         {title}
       </Text>
       {children}
@@ -248,6 +251,19 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         initialDate={today}
         // now는 넘기지 않는다. 고정값을 주면 현재 시각 선이 그 날 0시에 붙는다(docs/research/fullcalendar-week-day-drag.md 1.4)
         locale={koLocale}
+        // FullCalendar 한국어 로케일에 없어 영어로 남는 문구(팝오버 닫기, 화면 낭독기용 힌트)를 채운다. $0은 FullCalendar가 채운다
+        closeHint="닫기"
+        eventsHint="일정"
+        timedText="시각 있는 일정"
+        prevHint="이전 $0"
+        nextHint="다음 $0"
+        todayHint={(unitText: string, unit: string) => (unit === 'day' ? '오늘' : `이번 ${unitText}`)}
+        viewHint="$0 보기"
+        viewChangeHint="보기 바꾸기"
+        navLinkHint="$0로 이동"
+        moreLinkHint={(count: number) => `일정 ${count}개 더 보기`}
+        // 시간 축도 할 일 시각(09:30)처럼 24시간으로 쓴다
+        slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
         firstDay={1}
         fixedWeekCount={false}
         headerToolbar={{ start: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay prev,today,next' }}
@@ -287,8 +303,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
           return holiday ? <WithHoliday text={number} holiday={holiday} namePlacement="before" justify="end" /> : number
         }}
         dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? 'tk-day-off' : '')}
-        dayCellClass={weekendClass}
-        dayLaneClass={weekendClass}
+        dayCellClass={dayClass}
+        dayLaneClass={dayClass}
         dayHeaderContent={(arg) => {
           const holiday = headerDay(arg)?.holiday
           // 주·일 머리글: 공휴일 이름은 날짜 뒤에, 가운데 정렬
