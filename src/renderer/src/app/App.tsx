@@ -9,7 +9,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, resolveScope } from '../../../shared/domain'
+import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, nextTaskOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
@@ -17,7 +17,7 @@ import { SearchPalette } from '../views/SearchPalette'
 import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { KOREAN_HOLIDAYS } from './holidays'
-import { useTasker } from './useTasker'
+import { type Dispatch, useTasker } from './useTasker'
 import { loadCalendarPeriod, saveCalendarPeriod } from './uiPrefs'
 import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
@@ -109,6 +109,19 @@ export function App() {
   // 업무·할 일 삭제: 휴지통으로 보내고 "삭제함 · [실행 취소]" 안내를 띄운다
   const moveToTrash = useTrash({ data, dispatch, undo, current })
 
+  // 상세 패널이 연 반복 할 일을 체크해 다음 할 일이 생기면 패널을 다음 할 일로 옮긴다(2026-12-10 사용자 결정, 티켓 05 Comments).
+  // 어디서 체크했든(상세 패널, 체크리스트 줄, 캘린더) 패널이 그 할 일을 열고 있을 때만이다. 다른 할 일을 체크하면 패널은 그대로다.
+  // 그 뒤 실행 취소하면 다음 할 일이 사라져 패널이 닫힌다(아래 "지운 뒤 화면")
+  const dispatchAndFollow: Dispatch = (command) => {
+    const before = current()
+    const message = dispatch(command)
+    const after = current()
+    if (message || command.type !== 'task.toggle' || !before || !after) return message
+    const next = nextTaskOf(before, after, command.id)
+    if (next) setUi((u) => (u.selected?.kind === 'task' && u.selected.id === command.id ? { ...u, selected: { kind: 'task', id: next } } : u))
+    return null
+  }
+
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])
   // 지워진 리스트·업무(휴지통 포함)를 보고 있었다면 오늘 범위로 돌아간다.
@@ -195,7 +208,7 @@ export function App() {
                   selected={ui.selected}
                   onSelect={select}
                   onScope={setScope}
-                  dispatch={dispatch}
+                  dispatch={dispatchAndFollow}
                   quickAddRef={quickAddRef}
                 />
               ) : (
@@ -206,14 +219,14 @@ export function App() {
                   period={ui.calendarPeriod}
                   onPeriodChange={setCalendarPeriod}
                   onSelect={select}
-                  dispatch={dispatch}
+                  dispatch={dispatchAndFollow}
                 />
               )
             }
             end={
               selected ? (
                 <LayoutPanel width={360} hasDivider padding={4} label="상세">
-                  <DetailPanel d={selected} data={data} dispatch={dispatch} onDelete={moveToTrash} />
+                  <DetailPanel d={selected} data={data} dispatch={dispatchAndFollow} onDelete={moveToTrash} />
                 </LayoutPanel>
               ) : undefined
             }

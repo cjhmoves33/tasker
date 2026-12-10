@@ -14,6 +14,7 @@ import {
   detail,
   emptyData,
   homeScopeOf,
+  nextTaskOf,
   purgeExpiredTrash,
   record,
   redo,
@@ -1876,6 +1877,41 @@ describe('반복 할 일', () => {
 
     expect(repeating(deleted, inbox)).toEqual([])
     expect(calendar(deleted, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks).toEqual([])
+  })
+
+  describe('체크해 새로 생긴 다음 할 일(상세 패널이 옮겨 갈 곳)', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: '2026-12-21' } },
+        { type: 'task.create', title: '메일 답장', projectId: null, scheduled: '2026-12-09', time: null },
+      ],
+      c,
+    )
+
+    it('반복 할 일을 체크하면 다음 예정일에 생긴 반복 할 일이다', () => {
+      const checked = apply(base, { type: 'task.toggle', id: 'id1' }, c)
+
+      const next = nextTaskOf(base, checked, 'id1')
+
+      const d = next === null ? null : detail(checked, { kind: 'task', id: next }, TODAY, NO_HOLIDAYS)
+      expect(d?.kind === 'task' && [d.task.title, d.task.scheduled, d.task.completedAt, d.recurBlockedBy]).toEqual(['주간 보고', '2026-12-21', null, null])
+    })
+
+    it('다음 할 일이 생기지 않으면 없다: 끝나는 날을 넘음, 반복이 없음, 체크를 풂', () => {
+      const once = apply(base, { type: 'task.toggle', id: 'id1' }, c)
+      const second = nextTaskOf(base, once, 'id1')!
+      // 12/21 할 일을 완료하면 다음(12/28)이 끝나는 날을 넘는다
+      const pastUntil = apply(once, { type: 'task.toggle', id: second }, c)
+      const mail = taskId(base, '메일 답장')
+      const plain = apply(base, { type: 'task.toggle', id: mail }, c)
+      const unchecked = apply(once, { type: 'task.toggle', id: 'id1' }, c)
+
+      expect(nextTaskOf(once, pastUntil, second)).toBeNull()
+      expect(nextTaskOf(base, plain, mail)).toBeNull()
+      expect(nextTaskOf(once, unchecked, 'id1')).toBeNull()
+    })
   })
 })
 

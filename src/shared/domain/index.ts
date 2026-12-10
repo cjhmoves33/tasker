@@ -21,6 +21,7 @@ export {
 export {
   calendar,
   detail,
+  nextTaskOf,
   search,
   sidebar,
   FILTER_INBOX,

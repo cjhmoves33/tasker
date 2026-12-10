@@ -293,3 +293,17 @@ export function detail(data: Data, ref: DetailRef, today: ISODate, holidays: Hol
     recurBlockedBy: recurBlockedBy(data, task),
   }
 }
+
+// ─── 반복 할 일의 다음 할 일 ──────────────────────────────────
+
+/**
+ * 반복 할 일을 체크해(task.toggle) 새로 생긴 다음 할 일의 id. after는 before에 그 체크 하나를 적용한 결과다.
+ * 다음 할 일이 생기지 않았으면 null이다: 반복이 없음, 끝나는 날을 넘음, 체크를 풂.
+ * 데이터에는 완료한 할 일과 다음 할 일을 잇는 칸이 없으므로 체크 전후를 견준다. 상세 패널이 다음 할 일로 옮겨 갈 때 쓴다.
+ */
+export function nextTaskOf(before: Data, after: Data, id: string): string | null {
+  const checked = before.tasks.find((t) => t.id === id)
+  if (!checked?.recurrence || isDone(checked)) return null
+  const existing = new Set(before.tasks.map((t) => t.id))
+  return after.tasks.find((t) => !existing.has(t.id) && t.recurrence !== null)?.id ?? null
+}
