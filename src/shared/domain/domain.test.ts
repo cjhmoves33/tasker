@@ -10,10 +10,14 @@ import {
   detail,
   emptyData,
   homeScopeOf,
+  record,
+  redo,
   resolveScope,
   scopeView,
   search,
   sidebar,
+  startHistory,
+  undo,
 } from './index'
 
 // 2026-12-09는 수요일이다. 테스트는 모두 이 날을 오늘로 둔다.
@@ -550,5 +554,139 @@ describe('항목이 속한 범위', () => {
     expect(homeScopeOf(data, { kind: 'project', id: 'id1' })).toEqual({ kind: 'project', projectId: 'id1' })
     expect(homeScopeOf(data, { kind: 'task', id: 'id2' })).toEqual({ kind: 'project', projectId: 'id1' })
     expect(homeScopeOf(data, { kind: 'task', id: 'id3' })).toEqual({ kind: 'inbox' })
+  })
+})
+
+describe('실행 취소와 다시 실행', () => {
+  /** 불러온 데이터로 이력을 시작하고, 사람이 한 명령을 차례로 기록한다. */
+  const recorded = (commands: Command[], c: Ctx = ctx(), start: Data = emptyData()) =>
+    commands.reduce((h, cmd) => record(h, cmd, c), startHistory(start))
+
+  it('할 일을 만든 뒤 실행 취소하면 사라지고, 다시 실행하면 돌아온다', () => {
+    const made = recorded([{ type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null }])
+
+    const undone = undo(made)
+
+    expect(outline(undone.data, { kind: 'inbox' })).toEqual([])
+    expect(outline(redo(undone).data, { kind: 'inbox' })).toEqual([['open', ['보고서 쓰기']]])
+  })
+
+  it('실행 취소한 뒤 새 변경을 하면 다시 실행할 것이 없어진다', () => {
+    const c = ctx()
+    const undone = undo(
+      recorded(
+        [
+          { type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null },
+          { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null },
+        ],
+        c,
+      ),
+    )
+    const changed = record(undone, { type: 'task.create', title: '회의 준비', projectId: null, scheduled: null, time: null }, c)
+
+    expect(outline(redo(changed).data, { kind: 'inbox' })).toEqual([['open', ['보고서 쓰기', '회의 준비']]])
+  })
+
+  it('최근 50단계까지만 실행 취소한다', () => {
+    const titles = Array.from({ length: 51 }, (_, i) => `할 일 ${i + 1}`)
+    let h = recorded(titles.map((title) => ({ type: 'task.create', title, projectId: null, scheduled: null, time: null })))
+
+    for (let i = 0; i < 60; i++) h = undo(h)
+
+    expect(outline(h.data, { kind: 'inbox' })).toEqual([['open', ['할 일 1']]])
+  })
+
+  describe('불러온 데이터에서 한 변경', () => {
+    const loaded = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+      { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+    ])
+    const project = { kind: 'project', projectId: 'id2' } as const
+    /** 불러온 뒤의 명령은 불러온 데이터와 겹치지 않는 ID를 쓴다. */
+    function afterLoad(): Ctx {
+      let n = 0
+      return { ...ctx(), newId: () => `new${++n}` }
+    }
+    const fromLoaded = (commands: Command[]) => recorded(commands, afterLoad(), loaded)
+
+    it('앱을 켠 직후에는 실행 취소할 것도 다시 실행할 것도 없다', () => {
+      const h = startHistory(loaded)
+      expect(outline(undo(h).data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+      expect(outline(redo(h).data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+    })
+
+    it('고치기·완료·옮기기를 한 단계씩 실행 취소하고 차례로 다시 실행한다', () => {
+      const changed = fromLoaded([
+        { type: 'task.update', id: 'id3', patch: { title: 'PG 연동 1차' } },
+        { type: 'task.toggle', id: 'id3' },
+        { type: 'task.update', id: 'id4', patch: { projectId: 'id2' } },
+      ])
+      expect(outline(changed.data, project)).toEqual([
+        ['open', ['잡일']],
+        ['done', ['PG 연동 1차']],
+      ])
+
+      const once = undo(changed)
+      expect(outline(once.data, project)).toEqual([['done', ['PG 연동 1차']]])
+      const twice = undo(once)
+      expect(outline(twice.data, project)).toEqual([['open', ['PG 연동 1차']]])
+      const thrice = undo(twice)
+      expect(outline(thrice.data, project)).toEqual([['open', ['PG 연동']]])
+
+      expect(outline(redo(redo(redo(thrice))).data, project)).toEqual([
+        ['open', ['잡일']],
+        ['done', ['PG 연동 1차']],
+      ])
+    })
+
+    it('규칙에 어긋난 명령은 기록하지 않고 DomainError를 던진다', () => {
+      const h = fromLoaded([{ type: 'task.update', id: 'id4', patch: { title: '잡일 정리' } }])
+      expect(() => record(h, { type: 'project.create', name: '마감 없는 업무', areaId: null, start: null, due: null }, afterLoad())).toThrow(
+        DomainError,
+      )
+    })
+
+    it('내용이 바뀌지 않는 명령은 단계로 남지 않고, 다시 실행할 것도 그대로 둔다', () => {
+      // 제목 앞뒤 공백은 잘리므로 ' 잡일 정리 '는 '잡일 정리'와 같다
+      const changed = fromLoaded([
+        { type: 'task.update', id: 'id4', patch: { title: '잡일 정리' } },
+        { type: 'task.update', id: 'id4', patch: { title: ' 잡일 정리 ' } },
+      ])
+      expect(outline(undo(changed).data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+
+      const same = record(undo(changed), { type: 'task.update', id: 'id4', patch: { title: '잡일 ' } }, afterLoad())
+      expect(outline(redo(same).data, { kind: 'inbox' })).toEqual([['open', ['잡일 정리']]])
+    })
+
+    it('업무를 지운 것을 실행 취소하면 업무와 그 할 일이 돌아온다', () => {
+      const undone = undo(fromLoaded([{ type: 'project.delete', id: 'id2' }]))
+      expect(sidebar(undone.data, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+      expect(outline(undone.data, project)).toEqual([['open', ['PG 연동']]])
+    })
+
+    it('리스트를 지운 것을 실행 취소하면 리스트와 그 업무가 돌아온다', () => {
+      const deleted = fromLoaded([{ type: 'area.delete', id: 'id1' }])
+      expect(sidebar(deleted.data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+
+      const nav = sidebar(undo(deleted).data, TODAY)
+      expect(nav.areas.map((a) => [a.name, a.projects.map((p) => p.name)])).toEqual([['샵바이', ['결제 리뉴얼']]])
+      expect(nav.unclassified).toEqual([])
+    })
+
+    it('업무 완료는 한 단계다. 실행 취소하면 함께 완료된 할 일도 진행 중으로 돌아온다', () => {
+      const undone = undo(fromLoaded([{ type: 'project.complete', id: 'id2' }]))
+      expect(sidebar(undone.data, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+      expect(outline(undone.data, project)).toEqual([['open', ['PG 연동']]])
+    })
+
+    it('실행 취소로 보고 있던 업무가 사라지면 그 범위는 오늘로 돌린다', () => {
+      const made = fromLoaded([{ type: 'project.create', name: '새 업무', areaId: null, start: null, due: '2026-12-20' }])
+      const madeId = projectId(made.data, '새 업무')
+
+      expect(resolveScope(undo(made).data, { kind: 'project', projectId: madeId })).toEqual({ kind: 'today' })
+      expect(detail(undo(made).data, { kind: 'project', id: madeId }, TODAY)).toBeNull()
+    })
   })
 })

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type Command,
   type Ctx,
-  type Data,
   DomainError,
-  apply,
+  type UndoHistory,
+  record,
+  redo as redoHistory,
+  startHistory,
   toISODate,
   toLocalDateTime,
+  undo as undoHistory,
 } from '../../../shared/domain'
 import { errorMessage } from './format'
 
@@ -26,29 +29,30 @@ export type Dispatch = (command: Command) => string | null
 type Problem = { kind: 'load' | 'save'; message: string }
 
 /**
- * 앱 데이터 하나와 dispatch.
- * dispatch는 도메인 apply로 새 데이터를 만들고, 저장은 300ms 단위로 묶어 보낸다.
+ * 앱 데이터 하나와 dispatch, 실행 취소·다시 실행.
+ * dispatch는 도메인 record로 명령을 적용하고 실행 취소 이력에 남긴다. 저장은 300ms 단위로 묶어 보낸다.
  * 규칙에 어긋난 명령은 데이터를 바꾸지 않고 오류 문구를 돌려준다.
+ * 이력은 앱을 켜 둔 동안만 들고 있다. 앱을 다시 켜면 불러온 데이터에서 빈 이력으로 시작한다.
  */
 export function useTasker() {
-  const [data, setData] = useState<Data | null>(null)
+  const [history, setHistory] = useState<UndoHistory | null>(null)
   const [today, setToday] = useState(todayISO)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const dataRef = useRef<Data | null>(null)
+  const historyRef = useRef<UndoHistory | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     void window.tasker.load().then((result) => {
       if (!result.ok) return setProblem({ kind: 'load', message: result.reason })
-      dataRef.current = result.value
-      setData(result.value)
+      historyRef.current = startHistory(result.value)
+      setHistory(historyRef.current)
     })
   }, [])
 
   /** 지금 데이터를 저장한다. 실패하면 알림을 띄우고, 다음 저장이 성공하면 알림을 내린다. */
   const saveNow = useCallback(() => {
-    if (!dataRef.current) return
-    void window.tasker.save(dataRef.current).then((result) => {
+    if (!historyRef.current) return
+    void window.tasker.save(historyRef.current.data).then((result) => {
       if (result.ok) setProblem((p) => (p?.kind === 'save' ? null : p))
       else setProblem({ kind: 'save', message: result.reason })
     })
@@ -68,10 +72,10 @@ export function useTasker() {
   // 창이 닫힐 때 미뤄 둔 저장을 바로 끝낸다.
   useEffect(() => {
     const flush = () => {
-      if (timer.current && dataRef.current) {
+      if (timer.current && historyRef.current) {
         clearTimeout(timer.current)
         timer.current = null
-        const result = window.tasker.saveSync(dataRef.current)
+        const result = window.tasker.saveSync(historyRef.current.data)
         if (!result.ok) console.error('[tasker] 창을 닫기 전 저장에 실패했습니다:', result.reason)
       }
     }
@@ -79,27 +83,49 @@ export function useTasker() {
     return () => window.removeEventListener('beforeunload', flush)
   }, [])
 
-  const dispatch: Dispatch = useCallback(
-    (command) => {
-      if (!dataRef.current) return null
-      let next: Data
-      try {
-        next = apply(dataRef.current, command, makeCtx())
-      } catch (e) {
-        if (e instanceof DomainError) return errorMessage(e.code)
-        throw e
-      }
-      dataRef.current = next
-      setData(next)
+  /** 바뀐 이력을 화면에 반영하고 저장을 미룬다. 실행 취소·다시 실행한 결과도 같은 길로 저장한다. */
+  const commit = useCallback(
+    (next: UndoHistory) => {
+      historyRef.current = next
+      setHistory(next)
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => {
         timer.current = null
         saveNow()
       }, SAVE_DELAY_MS)
-      return null
     },
     [saveNow],
   )
 
-  return { data, today, dispatch, problem, retrySave: saveNow }
+  const dispatch: Dispatch = useCallback(
+    (command) => {
+      const current = historyRef.current
+      if (!current) return null
+      let next: UndoHistory
+      try {
+        next = record(current, command, makeCtx())
+      } catch (e) {
+        if (e instanceof DomainError) return errorMessage(e.code)
+        throw e
+      }
+      if (next !== current) commit(next)
+      return null
+    },
+    [commit],
+  )
+
+  /** 이력을 한 단계 옮긴다(실행 취소·다시 실행). 옮길 것이 없으면 아무것도 하지 않는다. */
+  const moveHistory = useCallback(
+    (move: (h: UndoHistory) => UndoHistory) => {
+      const current = historyRef.current
+      if (!current) return
+      const next = move(current)
+      if (next !== current) commit(next)
+    },
+    [commit],
+  )
+  const undo = useCallback(() => moveHistory(undoHistory), [moveHistory])
+  const redo = useCallback(() => moveHistory(redoHistory), [moveHistory])
+
+  return { data: history?.data ?? null, today, dispatch, undo, redo, problem, retrySave: saveNow }
 }

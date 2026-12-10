@@ -44,7 +44,7 @@ export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remainin
 /** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */
 export const errorStatus = (message: string | null) => (message ? { type: 'error' as const, message } : undefined)
 
-/** 되돌릴 수 없는 일을 하기 전에 한 번 묻는다. ask()로 열고, dialog를 화면에 둔다. */
+/** 삭제처럼 큰 변경을 하기 전에 한 번 묻는다. ask()로 열고, dialog를 화면에 둔다. */
 export function useConfirm(): {
   ask: (opts: { title: string; description: string; actionLabel?: string; onConfirm: () => void }) => void
   dialog: ReactNode

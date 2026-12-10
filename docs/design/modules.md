@@ -39,8 +39,14 @@
 | `detail(data, ref, today)` | 상세 패널에 보여줄 업무 또는 할 일. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)도 준다 |
 | `resolveScope(data, scope)` | 지워진 리스트·업무를 가리키는 범위를 오늘로 돌린다 |
 | `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |
+| `startHistory(data)` | 실행 취소할 것이 없는 이력(`UndoHistory`)으로 시작한다. 앱을 켜서 불러온 데이터가 여기서 시작한다 |
+| `record(history, command, ctx)` | 사람이 한 명령을 `apply`로 적용하고 이력에 남긴다. 다시 실행할 것은 비운다. 최근 50단계만 남긴다. 내용이 바뀌지 않으면 단계로 남기지 않는다 |
+| `undo(history)` / `redo(history)` | 실행 취소·다시 실행. 돌릴 것이 없으면 이력을 그대로 돌려준다 |
 
 - 질의는 데이터 하나당 한 번 만드는 색인(업무 찾기, 진행률, 검색용 소문자 텍스트)을 `WeakMap`에 기억해 두고 쓴다. `apply`가 늘 새 `Data`를 돌려주므로 객체 동일성이 곧 무효화 기준이다.
+
+- 실행 취소 이력은 단계마다 그때의 `Data`를 통째로 기억한다. `apply`가 바뀌지 않은 항목을 그대로 함께 쓰므로 50단계를 들고 있어도 가볍다.
+- 사람의 조작이 아닌 변경은 이력에 넣지 않는다. v1 데이터 옮기기는 불러오기 전에 끝나서 이력과 만나지 않는다. 앱을 켜 둔 동안 일어나는 30일 지난 휴지통 정리는 아직 없다(티켓 07). 이력이 통째 사본이라, 그 정리를 이력 없이 지금 데이터에만 하면 실행 취소 한 번에 정리 전 사본으로 돌아가 정리한 항목이 되살아난다. 그래서 그 정리는 이력의 사본들에도 함께 적용하는 길을 이 모듈에 더해야 한다.
 
 - `ctx = { today, newId, now }`: 시계와 ID 생성기를 바깥에서 받는다. 그래서 테스트에서 시간을 고정할 수 있다.
 - 잘못된 명령은 `DomainError`(코드 포함)를 던진다. 예: 마감 없는 업무, 없는 ID.
@@ -67,11 +73,13 @@
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void }`
 
 `IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
 `saveSync`는 창이 닫힐 때 아직 보내지 않은 저장을 끝내는 용도다. 실패해도 반드시 `false`를 돌려줘서 화면이 멈추지 않는다.
+
+`onEdit`은 메뉴 막대 "편집"의 실행 취소·다시 실행을 화면에 알린다. main은 기본 역할(`role: 'undo'`, 입력칸의 글자만 다룸) 대신 자기 메뉴 항목(⌘Z·⇧⌘Z)을 두고, 고르면 포커스된 창에 `'undo' | 'redo'`를 보낸다. 글자와 앱 데이터 중 무엇을 실행 취소할지는 화면이 정한다. 붙어 있는 개발자 도구에 포커스가 있으면 화면에 보내지 않고 그 안의 글자만 다룬다.
 
 **보안 경계** (`src/main/security.ts`)
 - preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
@@ -83,10 +91,12 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 
 ## 4. 화면 상태 `src/renderer/src/app`
 
-`useTasker()` → `{ data, today, dispatch, problem, retrySave }`
+`useTasker()` → `{ data, today, dispatch, undo, redo, problem, retrySave }`
 
-- `dispatch`는 `apply`를 부르고 상태를 바꾼 뒤, 저장을 300ms 단위로 묶어서 보낸다. 규칙에 어긋나면 데이터를 바꾸지 않고 화면에 보여 줄 한국어 문구를 돌려준다.
-- 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다.
+- 상태는 `UndoHistory` 하나다(`data`는 그 안의 지금 데이터). 이력은 앱을 켜 둔 동안만 있고 저장하지 않는다.
+- `dispatch`는 `record`로 명령을 적용해 이력에 남기고, 저장을 300ms 단위로 묶어서 보낸다. 규칙에 어긋나면 데이터를 바꾸지 않고 화면에 보여 줄 한국어 문구를 돌려준다. `undo`·`redo`의 결과도 같은 길로 저장한다.
+- `useUndoRedo(undo, redo)`: ⌘Z·⇧⌘Z와 메뉴의 `onEdit`을 받는다. 글자를 고칠 수 있는 입력칸에 포커스가 있으면 그 칸의 글자만 실행 취소·다시 실행하고(`document.execCommand`), 확인창 같은 대화상자에 포커스가 있으면 아무것도 하지 않고, 그 밖에는 앱 데이터를 실행 취소·다시 실행한다. 키보드는 화면이 먼저 받아 처리하므로 메뉴 단축키가 다시 불리지 않는다. 한글 조합 중이거나 z로 읽히지 않는 키는 그대로 두어 메뉴 단축키가 받는다.
+- 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다. 삭제나 실행 취소로 대상이 사라지면 App은 화면 상태도 오늘 범위·패널 닫힘으로 옮겨 둔다(다시 실행으로 되살아나도 떠난 화면으로 돌아가지 않는다).
 - `today`는 창이 다시 포커스를 받을 때, 그리고 자정에 새로 계산한다.
 
 ## 5. 개발·캡처용 장치
@@ -107,4 +117,4 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 ## 일부러 두지 않은 seam
 
 - **저장소 인터페이스와 어댑터 여러 개**: 저장 방식은 JSON 파일 하나뿐이다. 어댑터가 하나뿐인 seam은 가정에 불과해서 만들지 않는다. SQLite로 바꿀 때는 `main/persistence` 안만 바꾸면 된다(ADR 0001).
-- **화면 상태 라이브러리**: 상태는 `Data` 하나와 `dispatch`가 전부라서 React 기본 기능으로 충분하다.
+- **화면 상태 라이브러리**: 상태는 실행 취소 이력(`UndoHistory`, 지금 `Data`를 품음) 하나와 `dispatch`가 전부라서 React 기본 기능으로 충분하다.

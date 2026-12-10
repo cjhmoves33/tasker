@@ -163,7 +163,7 @@ function ProjectDetail({ d, data, dispatch }: { d: Extract<Detail, { kind: 'proj
           onClick={() =>
             confirm.ask({
               title: `'${project.name}' 업무를 삭제할까요?`,
-              description: `이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. 되돌릴 수 없습니다.`,
+              description: `이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. ⌘Z로 실행 취소할 수 있습니다.`,
               onConfirm: () => dispatch({ type: 'project.delete', id: project.id }),
             })
           }
@@ -253,7 +253,7 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
           onClick={() =>
             confirm.ask({
               title: `'${task.title}' 할 일을 삭제할까요?`,
-              description: '되돌릴 수 없습니다.',
+              description: '⌘Z로 실행 취소할 수 있습니다.',
               onConfirm: () => dispatch({ type: 'task.delete', id: task.id }),
             })
           }

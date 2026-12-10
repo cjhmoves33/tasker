@@ -8,7 +8,7 @@ import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
@@ -16,6 +16,7 @@ import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
 import { Sidebar } from '../views/Sidebar'
 import { useTasker } from './useTasker'
+import { useUndoRedo } from './useUndoRedo'
 
 type View = 'checklist' | 'calendar'
 type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: CalendarFilterKey[] }
@@ -34,7 +35,7 @@ function initialUi(): UiState {
 }
 
 export function App() {
-  const { data, today, dispatch, problem, retrySave } = useTasker()
+  const { data, today, dispatch, undo, redo, problem, retrySave } = useTasker()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [searchOpen, setSearchOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
@@ -71,8 +72,22 @@ export function App() {
     },
   ])
 
+  // ⌘Z·⇧⌘Z, 메뉴 막대 "편집"의 실행 취소·다시 실행
+  useUndoRedo(undo, redo)
+
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today) : null), [data, ui.selected, today])
+
+  // 보고 있던 범위나 상세 대상이 사라지면(삭제, 실행 취소) 오늘 범위로 옮기고 패널을 닫는다(v1 "지운 뒤 화면").
+  // 화면은 아래에서 이미 그렇게 그리지만, 상태까지 옮겨 두어야 다시 실행으로 되살아날 때 떠난 화면으로 튀지 않는다.
+  useEffect(() => {
+    if (!data) return
+    setUi((u) => {
+      const scope = resolveScope(data, u.scope)
+      const kept = u.selected && detail(data, u.selected, today) ? u.selected : null
+      return scope === u.scope && kept === u.selected ? u : { ...u, scope, selected: kept }
+    })
+  }, [data, today])
 
   if (!data) {
     return (

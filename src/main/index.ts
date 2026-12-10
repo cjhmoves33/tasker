@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, ipcMain, nativeTheme, shell } from 'electron'
+import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, Menu, app, ipcMain, nativeTheme, shell } from 'electron'
 import type { Data } from '../shared/domain'
-import { IPC, type IpcResult } from '../shared/ipc'
+import { type EditAction, IPC, type IpcResult } from '../shared/ipc'
 import { createPersistence } from './persistence'
 import { type AppLocation, externalUrl, isAppUrl } from './security'
 
@@ -62,6 +62,40 @@ app.on('web-contents-created', (_e, contents) => {
   })
 })
 
+// ─── 메뉴 막대: "편집"의 실행 취소·다시 실행은 화면이 정한다 ──────────────
+// 입력칸에 포커스가 있으면 그 칸의 글자를, 아니면 앱 데이터를 실행 취소·다시 실행한다(docs/spec-v2.md 휴지통·실행 취소의 화면 동작).
+// 기본 역할(role: 'undo')은 입력칸의 글자만 다루므로 쓰지 않고 화면에 알린다.
+function sendEdit(action: EditAction): void {
+  const contents = BrowserWindow.getFocusedWindow()?.webContents
+  if (!contents) return
+  // 붙어 있는 개발자 도구에 포커스가 있으면 그 안의 글자만 다룬다(앱 데이터를 건드리지 않는다).
+  if (contents.isDevToolsFocused()) contents.devToolsWebContents?.[action]()
+  else contents.send(IPC.edit, action)
+}
+
+function setAppMenu(): void {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'fileMenu' },
+      {
+        label: '편집',
+        submenu: [
+          { label: '실행 취소', accelerator: 'CmdOrCtrl+Z', click: () => sendEdit('undo') },
+          { label: '다시 실행', accelerator: 'Shift+CmdOrCtrl+Z', click: () => sendEdit('redo') },
+          { type: 'separator' },
+          { role: 'cut', label: '오려두기' },
+          { role: 'copy', label: '복사하기' },
+          { role: 'paste', label: '붙여넣기' },
+          { role: 'selectAll', label: '모두 선택' },
+        ],
+      },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]),
+  )
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1320,
@@ -102,6 +136,7 @@ app.whenReady().then(() => {
   // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
   const theme = devEnv('TASKER_THEME')
   if (theme === 'dark' || theme === 'light') nativeTheme.themeSource = theme
+  setAppMenu()
   createWindow()
 })
 app.on('window-all-closed', () => app.quit())
