@@ -10,7 +10,18 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
 import { type RefObject, useMemo, useState } from 'react'
-import { type Data, type DetailRef, type ISODate, type QuickAddSpec, type Scope, detail, scopeView } from '../../../shared/domain'
+import {
+  type Command,
+  type Data,
+  type DetailRef,
+  type ISODate,
+  type QuickAddSpec,
+  type Row,
+  type Scope,
+  TRASH_KEEP_DAYS,
+  detail,
+  scopeView,
+} from '../../../shared/domain'
 import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, remainingText, scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 import { errorStatus, useConfirm, useProjectCompletion } from './common'
@@ -32,6 +43,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
   const isSel = (ref: DetailRef) => selected?.kind === ref.kind && selected.id === ref.id
   const dateGrouped = scope.kind === 'next7'
   const completion = useProjectCompletion(dispatch)
+  const confirm = useConfirm()
 
   return (
     <Layout
@@ -39,7 +51,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
       header={
         <LayoutHeader hasDivider padding={4}>
           {/* 범위가 바뀌면 이름 바꾸기 상태를 새로 시작한다(다른 리스트로 번지지 않게) */}
-          <ScopeHeader key={JSON.stringify(scope)} data={data} today={today} scope={scope} dispatch={dispatch} />
+          <ScopeHeader key={JSON.stringify(scope)} data={data} today={today} scope={scope} dispatch={dispatch} isEmpty={view.groups.length === 0} />
         </LayoutHeader>
       }
       content={
@@ -65,7 +77,16 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                         key={row.id}
                         row={row}
                         today={today}
-                        onRestore={() => dispatch(row.kind === 'project' ? { type: 'project.restore', id: row.id } : { type: 'task.restore', id: row.id })}
+                        onRestore={() => dispatch(trashActions(row).restore)}
+                        onPurge={() => {
+                          const actions = trashActions(row)
+                          confirm.ask({
+                            title: `'${row.title}' ${actions.purgeTitle}`,
+                            description: `${actions.purgeDescription} ${UNDO_WHILE_OPEN_TEXT}`,
+                            actionLabel: '영구 삭제',
+                            onConfirm: () => dispatch(actions.purge),
+                          })
+                        }}
                       />
                     ) : row.kind === 'task' ? (
                       <TaskRowItem
@@ -93,13 +114,45 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
             ))}
           </VStack>
           {completion.dialog}
+          {confirm.dialog}
         </LayoutContent>
       }
     />
   )
 }
 
-function ScopeHeader({ data, today, scope, dispatch }: { data: Data; today: ISODate; scope: Scope; dispatch: Dispatch }) {
+/** 영구 삭제·휴지통 비우기 확인창(spec-v2 사용자 이야기 53)의 실행 취소 안내. 이력은 앱을 켜 둔 동안만 있다(사용자 이야기 60) */
+const UNDO_WHILE_OPEN_TEXT = '앱을 켜 둔 동안에는 ⌘Z로 실행 취소할 수 있습니다.'
+/** 30일 정리 안내(사용자 이야기 54). 휴지통 머리글에 둔다 */
+const TRASH_KEEP_TEXT = `휴지통에 들어간 지 ${TRASH_KEEP_DAYS}일이 지나면 저절로 영구 삭제됩니다.`
+
+/** 휴지통 줄의 복원·영구 삭제 명령과 확인창 문구 */
+function trashActions(row: Row): { restore: Command; purge: Command; purgeTitle: string; purgeDescription: string } {
+  return row.kind === 'project'
+    ? {
+        restore: { type: 'project.restore', id: row.id },
+        purge: { type: 'project.purge', id: row.id },
+        purgeTitle: '업무를 영구 삭제할까요?',
+        purgeDescription: '업무와 함께 지운 할 일도 휴지통에서 완전히 없어집니다.',
+      }
+    : {
+        restore: { type: 'task.restore', id: row.id },
+        purge: { type: 'task.purge', id: row.id },
+        purgeTitle: '할 일을 영구 삭제할까요?',
+        purgeDescription: '휴지통에서 완전히 없어집니다.',
+      }
+}
+
+type ScopeHeaderProps = {
+  data: Data
+  today: ISODate
+  scope: Scope
+  dispatch: Dispatch
+  /** 보여 줄 줄이 없다. 휴지통이면 비우기를 막는다 */
+  isEmpty: boolean
+}
+
+function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps) {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -151,6 +204,34 @@ function ScopeHeader({ data, today, scope, dispatch }: { data: Data; today: ISOD
             }
           />
         </HStack>
+        {confirm.dialog}
+      </HStack>
+    )
+  }
+
+  if (scope.kind === 'trash') {
+    return (
+      <HStack justify="between" align="center" gap={3}>
+        <VStack gap={1}>
+          <Heading level={3}>{title}</Heading>
+          <Text size="sm" color="secondary">
+            {TRASH_KEEP_TEXT}
+          </Text>
+        </VStack>
+        <Button
+          label="휴지통 비우기"
+          variant="ghost"
+          size="sm"
+          isDisabled={isEmpty}
+          onClick={() =>
+            confirm.ask({
+              title: '휴지통을 비울까요?',
+              description: `휴지통의 모든 업무와 할 일이 완전히 없어집니다. ${UNDO_WHILE_OPEN_TEXT}`,
+              actionLabel: '비우기',
+              onConfirm: () => dispatch({ type: 'trash.empty' }),
+            })
+          }
+        />
         {confirm.dialog}
       </HStack>
     )

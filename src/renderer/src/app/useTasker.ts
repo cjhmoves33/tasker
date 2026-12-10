@@ -4,6 +4,7 @@ import {
   type Ctx,
   DomainError,
   type UndoHistory,
+  purgeExpiredTrash,
   record,
   redo as redoHistory,
   startHistory,
@@ -96,6 +97,22 @@ export function useTasker() {
     },
     [saveNow],
   )
+
+  // 30일 지난 휴지통 항목을 영구 삭제한다(spec-v2 "휴지통·실행 취소의 화면 동작"): 앱을 켤 때(불러온 뒤)와 날짜가 바뀔 때.
+  // 사람의 조작이 아니므로 실행 취소 단계로 남지 않고, 이력의 사본에도 함께 적용된다(purgeExpiredTrash).
+  // loaded: 불러오기가 끝난 직후에도 한 번 돌리려고 의존성에 둔다
+  const loaded = history !== null
+  useEffect(() => {
+    const current = historyRef.current
+    if (!current) return
+    const next = purgeExpiredTrash(current, today)
+    if (next === current) return
+    // 이력의 사본만 바뀌었으면 저장할 것이 없다
+    if (next.data === current.data) {
+      historyRef.current = next
+      setHistory(next)
+    } else commit(next)
+  }, [today, loaded, commit])
 
   const dispatch: Dispatch = useCallback(
     (command) => {

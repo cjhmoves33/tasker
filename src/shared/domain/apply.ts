@@ -1,5 +1,5 @@
 import { isValid, parseISO } from 'date-fns'
-import { toISODate } from './dates'
+import { addISODays, toISODate } from './dates'
 import { makeRecurrence, nextOccurrence } from './recurrence'
 import { type Scope, isDone, isOpenProject, isTrashed, isTrashedWith, projectOf, quickAddSpec } from './scopes'
 import {
@@ -55,6 +55,12 @@ export type Command =
   | { type: 'task.delete'; id: string }
   /** 휴지통에서 꺼내 원래 업무로 돌린다. 그 업무가 휴지통에 있거나 없으면 기본함으로 간다 */
   | { type: 'task.restore'; id: string }
+  /** 휴지통의 할 일을 영구 삭제한다 */
+  | { type: 'task.purge'; id: string }
+  /** 휴지통의 업무를 영구 삭제한다. 함께 지운 할 일도 영구 삭제된다 */
+  | { type: 'project.purge'; id: string }
+  /** 휴지통 비우기: 휴지통의 모든 업무와 할 일을 영구 삭제한다 */
+  | { type: 'trash.empty' }
   /** 이름으로 태그를 붙인다. 같은 이름(대소문자 무시)의 태그가 없으면 새로 만든다 */
   | { type: 'task.tag'; id: string; name: string }
   | { type: 'task.untag'; id: string; tagId: string }
@@ -214,6 +220,16 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         return replaceTask(data, { ...restored, completedAt: task.completedAt ?? project.completedAt, recurrence: null })
       return replaceTask(data, restored)
     }
+    case 'task.purge': {
+      const task = findTrashed(data.tasks, command.id)
+      return removeFromTrash(data, (item) => item === task)
+    }
+    case 'project.purge': {
+      const project = findTrashed(data.projects, command.id)
+      return removeFromTrash(data, (item) => item === project)
+    }
+    case 'trash.empty':
+      return removeFromTrash(data, () => true)
     case 'quickAdd': {
       const { scope, title } = command
       const spec = quickAddSpec(scope)
@@ -368,6 +384,45 @@ function repeatNext(data: Data, task: Task, rule: Recurrence, ctx: Ctx): Data {
     deletedWithProject: false,
   }
   return { ...data, tasks: [...data.tasks, next] }
+}
+
+/** 휴지통에 들어간 지 이만큼 다 지나면 저절로 영구 삭제된다(사용자 이야기 54) */
+export const TRASH_KEEP_DAYS = 30
+
+/**
+ * 30일 지난 휴지통 항목을 영구 삭제한다. 정리는 날짜가 바뀔 때 하므로 날짜로 센다.
+ * 지운 시각과 상관없이 30일이 다 지난 뒤에 정리되도록, 지운 날로부터 31일째 되는 날 정리한다(11/09에 지웠으면 12/10).
+ * 사람의 조작이 아니므로 명령이 아니고 실행 취소 이력에도 넣지 않는다. 이력에는 history.ts의 purgeExpiredTrash로 적용한다.
+ * 정리할 것이 없으면 data를 그대로 돌려준다.
+ */
+export function purgeExpired(data: Data, today: ISODate): Data {
+  const isExpired = (item: Task | Project) => isTrashed(item) && addISODays(item.deletedAt!.slice(0, 10), TRASH_KEEP_DAYS) < today
+  return removeFromTrash(data, isExpired)
+}
+
+/** 휴지통에서 고른 항목을 영구 삭제한다 */
+function removeFromTrash(data: Data, isGone: (item: Task | Project) => boolean): Data {
+  const ids = (items: (Task | Project)[]) => new Set(items.filter((x) => isTrashed(x) && isGone(x)).map((x) => x.id))
+  return removeItems(data, ids(data.projects), ids(data.tasks))
+}
+
+/**
+ * 고른 업무와 할 일을 데이터에서 없앤다. 업무와 함께 지운 할 일(isTrashedWith)도 함께 없앤다.
+ * 그 업무의 다른 할 일은 남기고 업무를 비워 둔다. 휴지통에 따로 지운 할 일이면 복원할 때 기본함으로 간다(사용자 이야기 51).
+ * 휴지통 밖 항목도 없앨 수 있는 것은 30일 정리를 이력의 사본에 적용할 때 쓰기 때문이다(purgeExpiredTrash).
+ * 없앨 것이 없으면 data를 그대로 돌려준다.
+ */
+export function removeItems(data: Data, projectIds: ReadonlySet<string>, taskIds: ReadonlySet<string>): Data {
+  const gone = new Set(data.projects.filter((p) => projectIds.has(p.id)).map((p) => p.id))
+  const isGoneTask = (t: Task) => taskIds.has(t.id) || (t.projectId !== null && gone.has(t.projectId) && isTrashedWith(t, t.projectId))
+  if (gone.size === 0 && !data.tasks.some(isGoneTask)) return data
+  return {
+    ...data,
+    projects: data.projects.filter((p) => !gone.has(p.id)),
+    tasks: data.tasks
+      .filter((t) => !isGoneTask(t))
+      .map((t) => (t.projectId !== null && gone.has(t.projectId) ? { ...t, projectId: null } : t)),
+  }
 }
 
 const replaceProject = (data: Data, project: Project): Data => ({

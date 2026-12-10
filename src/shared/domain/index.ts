@@ -1,8 +1,8 @@
 // 도메인 모듈의 공개 인터페이스 (docs/design/modules.md 1장)
 export * from './types'
-export { apply, DomainError, type Command, type DomainErrorCode } from './apply'
+export { apply, DomainError, TRASH_KEEP_DAYS, type Command, type DomainErrorCode } from './apply'
 export { addISODays, toISODate, toLocalDateTime } from './dates'
-export { record, redo, startHistory, undo, type UndoHistory } from './history'
+export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from './history'
 export { MAX_INTERVAL } from './recurrence'
 export { SOON_DAYS } from './remaining'
 export {

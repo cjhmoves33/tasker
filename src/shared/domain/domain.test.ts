@@ -12,6 +12,7 @@ import {
   detail,
   emptyData,
   homeScopeOf,
+  purgeExpiredTrash,
   record,
   redo,
   resolveScope,
@@ -1757,5 +1758,240 @@ describe('휴지통', () => {
     expect(outline(twice.data, { kind: 'project', projectId: 'id1' })).toEqual([['open', ['PG 연동']]])
 
     expect(outline(redo(redo(twice)).data, { kind: 'inbox' })).toEqual([['open', ['PG 연동']]])
+  })
+
+  describe('영구 삭제와 휴지통 비우기', () => {
+    it('휴지통의 할 일을 영구 삭제하면 휴지통에서도 사라진다. 휴지통 밖의 할 일은 영구 삭제할 수 없다', () => {
+      const c = ctx()
+      const data = applyAt(
+        run(
+          [
+            { type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null },
+            { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null },
+            { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+          ],
+          c,
+        ),
+        c,
+        [
+          ['2026-12-09T09:00:00', { type: 'task.delete', id: 'id1' }],
+          ['2026-12-09T09:10:00', { type: 'task.delete', id: 'id2' }],
+        ],
+      )
+
+      const purged = apply(data, { type: 'task.purge', id: 'id1' }, c)
+
+      expect(trashed(purged)).toEqual([['2026-12-09', ['메일 답장']]])
+      expect(outline(purged, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+      expect(() => apply(purged, { type: 'task.restore', id: 'id1' }, c)).toThrow(DomainError)
+      expect(() => apply(purged, { type: 'task.purge', id: 'id3' }, c)).toThrow(DomainError)
+    })
+
+    it('업무를 영구 삭제하면 함께 지운 할 일도 영구 삭제된다. 그 전에 따로 지운 할 일은 남고, 복원하면 업무가 없으므로 기본함으로 간다', () => {
+      const c = ctx()
+      const deleted = applyAt(
+        run(
+          [
+            { type: 'area.create', name: '샵바이' },
+            { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+            { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: null },
+            { type: 'task.create', title: '스키마 확인', projectId: 'id2', scheduled: '2026-12-08', time: null },
+            { type: 'project.create', name: '쿠폰 연동', areaId: 'id1', start: null, due: '2026-12-20' },
+          ],
+          c,
+        ),
+        c,
+        [
+          ['2026-12-08T17:00:00', { type: 'task.delete', id: 'id4' }],
+          ['2026-12-09T09:00:00', { type: 'project.delete', id: 'id2' }],
+        ],
+      )
+
+      const purged = apply(deleted, { type: 'project.purge', id: 'id2' }, c)
+
+      expect(trashed(purged)).toEqual([['2026-12-08', ['스키마 확인']]])
+      expect(sidebar(purged, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
+      expect(() => apply(purged, { type: 'project.restore', id: 'id2' }, c)).toThrow(DomainError)
+      expect(() => apply(purged, { type: 'project.purge', id: 'id5' }, c)).toThrow(DomainError)
+
+      const restored = apply(purged, { type: 'task.restore', id: 'id4' }, c)
+      expect(outline(restored, { kind: 'inbox' })).toEqual([['open', ['스키마 확인']]])
+      expect(trashed(restored)).toEqual([])
+    })
+
+    it('휴지통을 비우면 휴지통의 모든 업무와 할 일이 영구 삭제되고, 휴지통 밖의 것은 그대로다', () => {
+      const c = ctx()
+      const deleted = applyAt(
+        run(
+          [
+            { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+            { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+            { type: 'task.create', title: '스키마 확인', projectId: 'id1', scheduled: '2026-12-08', time: null },
+            { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+            { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null },
+          ],
+          c,
+        ),
+        c,
+        [
+          ['2026-12-08T17:00:00', { type: 'task.delete', id: 'id3' }],
+          ['2026-12-09T09:00:00', { type: 'project.delete', id: 'id1' }],
+          ['2026-12-09T09:10:00', { type: 'task.delete', id: 'id4' }],
+        ],
+      )
+      expect(trashed(deleted)).toEqual([
+        ['2026-12-09', ['잡일', '업무 결제 리뉴얼', '└ PG 연동']],
+        ['2026-12-08', ['스키마 확인']],
+      ])
+
+      const emptied = apply(deleted, { type: 'trash.empty' }, c)
+
+      expect(trashed(emptied)).toEqual([])
+      expect(outline(emptied, { kind: 'inbox' })).toEqual([['open', ['메일 답장']]])
+      expect(sidebar(emptied, TODAY).unclassified).toEqual([])
+    })
+
+    it('영구 삭제와 휴지통 비우기는 각각 실행 취소 한 단계다', () => {
+      const c = ctx()
+      const loaded = run(
+        [
+          { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+          { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+          { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+          { type: 'project.delete', id: 'id1' },
+          { type: 'task.delete', id: 'id3' },
+        ],
+        c,
+      )
+      const changed = (
+        [
+          { type: 'project.purge', id: 'id1' },
+          { type: 'trash.empty' },
+        ] as Command[]
+      ).reduce((h, cmd) => record(h, cmd, c), startHistory(loaded))
+      expect(trashed(changed.data)).toEqual([])
+
+      const once = undo(changed)
+      expect(trashed(once.data)).toEqual([['2026-12-09', ['잡일']]])
+      const twice = undo(once)
+      expect(trashed(twice.data)).toEqual([['2026-12-09', ['업무 결제 리뉴얼', '└ PG 연동', '잡일']]])
+      // 실행 취소로 돌아온 업무는 복원할 수 있다
+      expect(outline(apply(twice.data, { type: 'project.restore', id: 'id1' }, c), { kind: 'project', projectId: 'id1' })).toEqual([
+        ['open', ['PG 연동']],
+      ])
+
+      expect(trashed(redo(redo(twice)).data)).toEqual([])
+    })
+  })
+
+  describe('30일 지난 항목 정리', () => {
+    /** 11/01에 만들고, 지운 시각이 다른 항목 셋: 11/09 저녁에 지운 할 일, 11/10 아침에 지운 업무(함께 지운 할 일 포함), 12/01에 지운 할 일 */
+    function trashedLongAgo(c: Ctx) {
+      return applyAt(
+        run(
+          [
+            { type: 'task.create', title: '지난달 메모', projectId: null, scheduled: null, time: null },
+            { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+            { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: null },
+            { type: 'task.create', title: '이번 달 메모', projectId: null, scheduled: null, time: null },
+            { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+          ],
+          at(c, '2026-11-01T09:00:00'),
+        ),
+        c,
+        [
+          ['2026-11-09T18:00:00', { type: 'task.delete', id: 'id1' }],
+          ['2026-11-10T09:00:00', { type: 'project.delete', id: 'id2' }],
+          ['2026-12-01T09:00:00', { type: 'task.delete', id: 'id4' }],
+        ],
+      )
+    }
+
+    it('지운 지 30일이 다 지난 날 영구 삭제된다. 업무는 함께 지운 할 일과 함께 간다', () => {
+      const h = startHistory(trashedLongAgo(ctx()))
+
+      // 12/09: 11/09 18:00에 지운 것도 아직 30일이 다 지나지 않았다
+      expect(trashed(purgeExpiredTrash(h, '2026-12-09').data)).toEqual([
+        ['2026-12-01', ['이번 달 메모']],
+        ['2026-11-10', ['업무 결제 리뉴얼', '└ PG 연동']],
+        ['2026-11-09', ['지난달 메모']],
+      ])
+
+      // 12/10: 11/09에 지운 것은 정리되고, 11/10에 지운 것은 남는다
+      const on1210 = purgeExpiredTrash(h, '2026-12-10')
+      expect(trashed(on1210.data)).toEqual([
+        ['2026-12-01', ['이번 달 메모']],
+        ['2026-11-10', ['업무 결제 리뉴얼', '└ PG 연동']],
+      ])
+
+      // 12/11: 11/10에 지운 업무와 함께 지운 할 일도 정리된다
+      const on1211 = purgeExpiredTrash(on1210, '2026-12-11')
+      expect(trashed(on1211.data)).toEqual([['2026-12-01', ['이번 달 메모']]])
+      expect(outline(on1211.data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+    })
+
+    it('정리할 것이 없으면 이력을 그대로 돌려준다', () => {
+      const h = startHistory(trashedLongAgo(ctx()))
+      expect(purgeExpiredTrash(h, '2026-12-09')).toBe(h)
+    })
+
+    it('정리한 항목은 이력의 사본에서 휴지통 밖에 있어도 다시 실행으로 돌아오지 않는다', () => {
+      const c = ctx()
+      // 12/09에 11/09에 지운 할 일을 복원했다가 실행 취소했다. 다시 실행하면 복원된 사본이 돌아올 자리다
+      const undone = undo(record(startHistory(trashedLongAgo(c)), { type: 'task.restore', id: 'id1' }, at(c, '2026-12-09T09:00:00')))
+
+      // 12/10: 지금 데이터에서 휴지통에 있던 그 할 일이 정리된다
+      const purged = purgeExpiredTrash(undone, '2026-12-10')
+      expect(outline(purged.data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+
+      // 다시 실행해도 돌아오지 않는다
+      expect(outline(redo(purged).data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+      expect(trashed(redo(purged).data)).toEqual([
+        ['2026-12-01', ['이번 달 메모']],
+        ['2026-11-10', ['업무 결제 리뉴얼', '└ PG 연동']],
+      ])
+    })
+
+    it('정리는 실행 취소 이력에 넣지 않는다. 정리한 뒤 실행 취소·다시 실행해도 정리한 항목은 돌아오지 않는다', () => {
+      const c = ctx()
+      const later = (now: string): Ctx => ({ ...at(c, now), newId: () => `new-${now}` })
+      // 앱을 켜 둔 채 12/09에 사람이 한 변경 둘: 11/10에 지운 업무를 복원하고, 할 일을 하나 만든다
+      const restored = record(startHistory(trashedLongAgo(c)), { type: 'project.restore', id: 'id2' }, later('2026-12-09T09:00:00'))
+      const changed = record(restored, { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null }, later('2026-12-09T09:10:00'))
+      const undoneOnce = undo(changed)
+
+      // 날짜가 바뀌어 12/11이 되면 11/09·11/10에 지운 것이 정리된다. 복원한 업무는 휴지통 밖이라 남는다
+      const purged = purgeExpiredTrash(undoneOnce, '2026-12-11')
+      expect(trashed(purged.data)).toEqual([['2026-12-01', ['이번 달 메모']]])
+
+      // 다시 실행: 만든 할 일만 돌아온다
+      const redone = redo(purged)
+      expect(outline(redone.data, { kind: 'inbox' })).toEqual([['open', ['잡일', '메일 답장']]])
+      expect(trashed(redone.data)).toEqual([['2026-12-01', ['이번 달 메모']]])
+
+      // 실행 취소를 끝까지: 업무 복원을 실행 취소하면 업무는 휴지통으로 돌아가는 대신 정리된 채로 없다. 정리한 할 일도 돌아오지 않는다
+      const back = undo(undo(redone))
+      expect(trashed(back.data)).toEqual([['2026-12-01', ['이번 달 메모']]])
+      expect(sidebar(back.data, '2026-12-11').unclassified).toEqual([])
+      expect(outline(back.data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+    })
+
+    it('정리로 내용이 같아진 단계는 실행 취소 단계로 남지 않는다', () => {
+      const c = ctx()
+      const later = at(c, '2026-12-09T09:00:00')
+      // 12/09에 사람이 할 일을 하나 만들고, 11/09에 지운 할 일을 직접 영구 삭제했다
+      const changed = [
+        { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null },
+        { type: 'task.purge', id: 'id1' },
+      ].reduce((h, cmd) => record(h, cmd as Command, { ...later, newId: () => 'new1' }), startHistory(trashedLongAgo(c)))
+
+      // 그 할 일은 어차피 정리될 것이었으므로 영구 삭제 단계는 남지 않는다. 실행 취소 한 번에 만든 할 일이 사라진다
+      const once = undo(purgeExpiredTrash(changed, '2026-12-10'))
+      expect(outline(once.data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
+      expect(trashed(once.data)).toEqual([
+        ['2026-12-01', ['이번 달 메모']],
+        ['2026-11-10', ['업무 결제 리뉴얼', '└ PG 연동']],
+      ])
+    })
   })
 })

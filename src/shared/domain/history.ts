@@ -1,5 +1,5 @@
-import { type Command, apply } from './apply'
-import type { Ctx, Data } from './types'
+import { type Command, apply, purgeExpired, removeItems } from './apply'
+import type { Ctx, Data, ISODate } from './types'
 
 /** 실행 취소할 수 있는 최근 단계 수 */
 const UNDO_LIMIT = 50
@@ -41,6 +41,36 @@ export function redo(history: UndoHistory): UndoHistory {
   const next = history.future.at(-1)
   if (!next) return history
   return { data: next, past: [...history.past, history.data], future: history.future.slice(0, -1) }
+}
+
+/**
+ * 휴지통에 들어간 지 30일 지난 항목을 영구 삭제한다. 앱을 켤 때와 날짜가 바뀔 때 부른다.
+ * 사람의 조작이 아니므로 단계로 남기지 않고, 이력의 모든 사본에도 적용한다. 사본마다 30일 지난 휴지통 항목을 없애고,
+ * 지금 데이터에서 정리한 항목은 사본에서 휴지통 밖에 있어도 없앤다. 그래서 실행 취소·다시 실행해도 정리한 항목이 되살아나지 않는다.
+ * 정리로 내용이 같아진 단계는 뺀다. 정리할 것이 없으면 이력을 그대로 돌려준다.
+ */
+export function purgeExpiredTrash(history: UndoHistory, today: ISODate): UndoHistory {
+  const data = purgeExpired(history.data, today)
+  const goneIds = (items: { id: string }[], kept: { id: string }[]) => {
+    const keptIds = new Set(kept.map((x) => x.id))
+    return new Set(items.filter((x) => !keptIds.has(x.id)).map((x) => x.id))
+  }
+  const goneProjects = goneIds(history.data.projects, data.projects)
+  const goneTasks = goneIds(history.data.tasks, data.tasks)
+  const purge = (d: Data) => removeItems(purgeExpired(d, today), goneProjects, goneTasks)
+  const past = history.past.map(purge)
+  const future = history.future.map(purge)
+  const unchanged = (before: readonly Data[], after: Data[]) => after.every((d, i) => d === before[i])
+  if (data === history.data && unchanged(history.past, past) && unchanged(history.future, future)) return history
+  return { data, past: withoutRepeats(past, data), future: withoutRepeats(future, data) }
+}
+
+/** 이웃한 단계끼리, 그리고 지금 데이터와 내용이 같은 단계를 뺀다. steps의 끝이 지금 데이터 쪽이다 */
+function withoutRepeats(steps: Data[], data: Data): Data[] {
+  const kept: Data[] = []
+  for (const step of steps) if (kept.length === 0 || !sameContent(kept.at(-1), step)) kept.push(step)
+  if (kept.length > 0 && sameContent(kept.at(-1), data)) kept.pop()
+  return kept
 }
 
 /** 내용이 같은지 본다. apply는 바뀌지 않은 항목을 그대로 함께 쓰므로 대부분 참조 비교에서 끝난다. */
