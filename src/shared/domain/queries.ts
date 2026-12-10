@@ -1,4 +1,6 @@
 import { type CalendarDay, daysOffOf } from './daysOff'
+import { addISODays } from './dates'
+import { nextOccurrence, nextScheduled } from './recurrence'
 import { remaining } from './remaining'
 import {
   type GroupKind,
@@ -7,6 +9,7 @@ import {
   type TaskRow,
   bySchedule,
   indexOf,
+  isDone,
   isOpenProject,
   openProjectsOf,
   projectOf,
@@ -15,7 +18,7 @@ import {
   taskFlags,
   taskRow,
 } from './scopes'
-import type { Data, HolidayList, ISODate, Progress, Project, Remaining, Tag, Task } from './types'
+import type { Data, HolidayList, ISODate, Progress, Project, Recurrence, Remaining, Tag, Task } from './types'
 
 // ─── 사이드바 ────────────────────────────────────────────────
 
@@ -86,9 +89,34 @@ export type CalendarTask = {
   filterKey: CalendarFilterKey
 }
 
+/**
+ * 앞으로의 반복 일정: 열린 반복 할 일의 반복 규칙으로 계산한 다음 날짜. 저장하지 않는다.
+ * id는 업무·할 일 id와 겹치지 않게 `<할 일 id>@<날짜>`이고, 누르면 taskId(지금 열린 반복 할 일)를 연다
+ */
+export type CalendarUpcoming = {
+  id: string
+  taskId: string
+  title: string
+  date: ISODate
+  time: string | null
+  filterKey: CalendarFilterKey
+}
+
+/** 캘린더에 보이는 기간: 첫날과 마지막 날(둘 다 포함) */
+export type CalendarRange = { from: ISODate; to: ISODate }
+
+/** 캘린더 질의가 받는 것: 숨긴 걸러 보기 단위, 보이는 기간 */
+export type CalendarQuery = {
+  hidden: CalendarFilterKey[]
+  /** 없으면 앞으로의 반복 일정을 계산하지 않는다 */
+  range?: CalendarRange
+}
+
 export type CalendarView = {
   projects: CalendarProject[]
   tasks: CalendarTask[]
+  /** 보이는 기간 안의 앞으로의 반복 일정. 할 일과 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)다 */
+  upcoming: CalendarUpcoming[]
   /** 공휴일이거나 쉬는 날인 날, 날짜 순. 쉬는 날은 날짜 숫자를 빨갛게, 공휴일이면 이름을 작게 붙인다 */
   days: CalendarDay[]
 }
@@ -96,13 +124,13 @@ export type CalendarView = {
 /** 업무는 소속 리스트(없으면 미분류), 업무 없는 할 일은 기본함 */
 const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaId ?? FILTER_UNCLASSIFIED) : FILTER_INBOX)
 
-export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, today: ISODate, holidays: HolidayList): CalendarView {
-  const visible = (key: CalendarFilterKey) => !filter.hidden.includes(key)
+export function calendar(data: Data, query: CalendarQuery, today: ISODate, holidays: HolidayList): CalendarView {
+  const shown = (key: CalendarFilterKey) => !query.hidden.includes(key)
   const live = indexOf(data)
   const off = daysOffOf(data, holidays)
 
   const projects = live.projects
-    .filter((p) => isOpenProject(p) && visible(filterKeyOf(p)))
+    .filter((p) => isOpenProject(p) && shown(filterKeyOf(p)))
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -115,11 +143,41 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
   // 같은 날 안의 순서는 체크리스트 뷰와 같다(시각 없는 것 우선순위 순 → 시각 순). 화면은 이 순서를 캘린더 칸 안 순서로 넘긴다
   const tasks = [...live.tasks].sort(bySchedule).flatMap((t) => {
     const key = filterKeyOf(projectOf(data, t.projectId))
-    if (t.scheduled === null || !visible(key)) return []
+    if (t.scheduled === null || !shown(key)) return []
     return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key }]
   })
 
-  return { projects, tasks, days: off.days }
+  // 앞으로의 반복 일정: 휴지통 밖의 열린 반복 할 일에서만 만든다(휴지통의 할 일도 반복 규칙을 갖고 있다)
+  const repeating = live.tasks.flatMap((t) => {
+    const key = filterKeyOf(projectOf(data, t.projectId))
+    return !isDone(t) && t.recurrence !== null && t.scheduled !== null && shown(key) ? [{ task: t, rule: t.recurrence, base: t.scheduled, key }] : []
+  })
+  const upcoming = query.range ? upcomingIn(repeating, query.range, today) : []
+
+  return { projects, tasks, upcoming, days: off.days }
+}
+
+/**
+ * 보이는 기간 안의 앞으로의 반복 일정. 첫 날짜는 오늘 완료했을 때 생길 다음 예정일(nextScheduled)이고,
+ * 그다음은 열린 할 일의 예정일을 기준으로 차례로 구한다(완료를 거듭할 때 생길 날짜와 같다). 끝나는 날을 넘지 않는다.
+ */
+function upcomingIn(
+  repeating: { task: Task; rule: Recurrence; base: ISODate; key: CalendarFilterKey }[],
+  range: CalendarRange,
+  today: ISODate,
+): CalendarUpcoming[] {
+  const found: { task: Task; date: ISODate; key: CalendarFilterKey }[] = []
+  for (const { task, rule, base, key } of repeating) {
+    let date = nextScheduled(rule, base, today)
+    // 보이는 기간 앞은 건너뛴다
+    if (date !== null && date < range.from) date = nextOccurrence(rule, base, addISODays(range.from, -1))
+    for (; date !== null && date <= range.to; date = nextOccurrence(rule, base, date)) found.push({ task, date, key })
+  }
+  // 같은 날 안의 순서는 할 일과 같은 규칙이다
+  const asScheduled = (f: (typeof found)[number]) => ({ ...f.task, scheduled: f.date })
+  return found
+    .sort((a, b) => bySchedule(asScheduled(a), asScheduled(b)))
+    .map(({ task, date, key }) => ({ id: `${task.id}@${date}`, taskId: task.id, title: task.title, date, time: task.time, filterKey: key }))
 }
 
 // ─── 검색 ────────────────────────────────────────────────────

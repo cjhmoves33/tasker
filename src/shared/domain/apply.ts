@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, isValid, parseISO } from 'date-fns'
 import { addISODays, toISODate } from './dates'
-import { makeRecurrence, nextOccurrence } from './recurrence'
+import { makeRecurrence, nextScheduled } from './recurrence'
 import { type Scope, isDone, isOpenProject, isTrashed, isTrashedWith, projectOf, quickAddSpec } from './scopes'
 import {
   type Ctx,
@@ -410,7 +410,7 @@ function createTask(data: Data, fields: Omit<TaskCreate, 'type'>, tagIds: string
  */
 function repeatNext(data: Data, task: Task, rule: Recurrence, ctx: Ctx): Data {
   const scheduled = task.scheduled!
-  const scheduledNext = nextOccurrence(rule, scheduled, scheduled > ctx.today ? scheduled : ctx.today)
+  const scheduledNext = nextScheduled(rule, scheduled, ctx.today)
   if (scheduledNext === null) return data
   const next: Task = {
     id: ctx.newId(),

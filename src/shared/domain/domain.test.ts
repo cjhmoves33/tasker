@@ -581,6 +581,161 @@ describe('캘린더에서 끌어서 일정 바꾸기', () => {
   })
 })
 
+describe('캘린더의 앞으로의 반복 일정', () => {
+  /** 캘린더 질의의 앞으로의 반복 일정을 [제목, 날짜, 시각]으로 줄여서 본다. 보이는 기간은 첫날과 마지막 날(둘 다 포함)이다. */
+  function upcoming(data: Data, from: string, to: string, hidden: string[] = []) {
+    return calendar(data, { hidden, range: { from, to } }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [u.title, u.date, u.time])
+  }
+
+  it('보이는 기간 안에서 열린 반복 할 일의 다음 날짜들을 계산한다. 열린 할 일 자신의 예정일은 할 일로 놓인다', () => {
+    // 매주 월요일, 열린 할 일은 12/14. 보이는 기간은 12월 월 뷰(11/30 월 ~ 1/3 일)
+    const data = run([
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: '09:30' },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+    ])
+
+    expect(upcoming(data, '2026-11-30', '2027-01-03')).toEqual([
+      ['주간 보고', '2026-12-21', '09:30'],
+      ['주간 보고', '2026-12-28', '09:30'],
+    ])
+    expect(calendar(data, { hidden: [], range: { from: '2026-11-30', to: '2027-01-03' } }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date])).toEqual([
+      ['주간 보고', '2026-12-14'],
+    ])
+  })
+
+  it('밀린 반복 할 일의 앞으로의 일정은 오늘 다음부터다(오늘 완료하면 생길 날짜부터). 지난 날짜는 그리지 않는다', () => {
+    // 매일 반복, 열린 할 일은 12/7(밀림). 오늘(12/9) 완료하면 12/10이 생긴다. 보이는 기간은 12/7(월) ~ 12/13(일) 한 주
+    const data = run([
+      { type: 'task.create', title: '메일 정리', projectId: null, scheduled: '2026-12-07', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+    ])
+
+    expect(upcoming(data, '2026-12-07', '2026-12-13').map(([, date]) => date)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'])
+  })
+
+  it('n주마다 여러 요일도 완료할 때와 같은 날짜다: 2주마다 월·수, 밀린 12/7 할 일 → 12/21 · 12/23 · 1/4 · 1/6', () => {
+    const data = run([
+      { type: 'task.create', title: '격주 회의', projectId: null, scheduled: '2026-12-07', time: '14:00' },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 2, weekdays: [1, 3], until: null } },
+    ])
+
+    expect(upcoming(data, '2026-12-14', '2027-01-10').map(([, date]) => date)).toEqual(['2026-12-21', '2026-12-23', '2027-01-04', '2027-01-06'])
+  })
+
+  it('끝나는 날을 넘지 않는다', () => {
+    const data = run([
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: '2026-12-21' } },
+    ])
+
+    expect(upcoming(data, '2026-11-30', '2027-01-03').map(([, date]) => date)).toEqual(['2026-12-21'])
+  })
+
+  it('매월 31일 반복은 그 날짜가 없는 달에는 말일에 놓이고, 다음 달에는 다시 31일이다', () => {
+    // 열린 할 일은 12/31. 월 뷰 세 개: 1월(12/28 ~ 1/31), 2월(2/1 ~ 2/28), 3월(3/1 ~ 4/4)
+    const data = run([
+      { type: 'task.create', title: '월말 정산', projectId: null, scheduled: '2026-12-31', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'monthly', interval: 1, until: null } },
+    ])
+
+    expect(upcoming(data, '2026-12-28', '2027-01-31').map(([, date]) => date)).toEqual(['2027-01-31'])
+    expect(upcoming(data, '2027-02-01', '2027-02-28').map(([, date]) => date)).toEqual(['2027-02-28'])
+    expect(upcoming(data, '2027-03-01', '2027-04-04').map(([, date]) => date)).toEqual(['2027-03-31'])
+  })
+
+  describe('그리는 반복 할 일', () => {
+    // 샵바이 리스트의 업무에 매일 반복(12/10부터), 기본함에 매주 월요일 반복(12/14). 보이는 기간은 12/14(월) ~ 12/20(일) 한 주
+    const base = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-31' },
+      { type: 'task.create', title: '배포 점검', projectId: 'id2', scheduled: '2026-12-16', time: null },
+      { type: 'task.recur', id: 'id3', recurrence: { kind: 'daily', interval: 2, until: null } },
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-07', time: null },
+      { type: 'task.recur', id: 'id4', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+    ])
+    const week = (data: Data, hidden: string[] = []) => upcoming(data, '2026-12-14', '2026-12-20', hidden)
+
+    it('리스트 걸러 보기가 적용된다', () => {
+      expect(week(base)).toEqual([
+        ['주간 보고', '2026-12-14', null],
+        ['배포 점검', '2026-12-18', null],
+        ['배포 점검', '2026-12-20', null],
+      ])
+      expect(week(base, ['id1'])).toEqual([['주간 보고', '2026-12-14', null]])
+      expect(week(base, ['inbox'])).toEqual([
+        ['배포 점검', '2026-12-18', null],
+        ['배포 점검', '2026-12-20', null],
+      ])
+    })
+
+    it('휴지통에 있는 반복 할 일은 그리지 않고, 복원하면 다시 그린다. 업무와 함께 지워도 같다', () => {
+      const deleted = apply(base, { type: 'task.delete', id: 'id4' }, ctx())
+      expect(week(deleted).map(([title]) => title)).toEqual(['배포 점검', '배포 점검'])
+      expect(week(apply(deleted, { type: 'task.restore', id: 'id4' }, ctx())).map(([title]) => title)).toEqual(['주간 보고', '배포 점검', '배포 점검'])
+
+      expect(week(apply(base, { type: 'project.delete', id: 'id2' }, ctx())).map(([title]) => title)).toEqual(['주간 보고'])
+    })
+
+    it('완료한 할 일과 완료한 업무의 할 일(반복이 끝났다)은 그리지 않는다. 반복을 없애도 그리지 않는다', () => {
+      expect(week(apply(base, { type: 'project.complete', id: 'id2' }, ctx())).map(([title]) => title)).toEqual(['주간 보고'])
+      expect(week(apply(base, { type: 'task.recur', id: 'id4', recurrence: null }, ctx())).map(([title]) => title)).toEqual(['배포 점검', '배포 점검'])
+
+      // 주간 보고를 완료하면 12/14에 새 할 일이 생긴다. 그 할 일은 할 일로 놓이고, 앞으로의 일정은 그다음 주부터라 이 주에는 없다
+      const checked = apply(base, { type: 'task.toggle', id: 'id4' }, ctx())
+      expect(week(checked).map(([title]) => title)).toEqual(['배포 점검', '배포 점검'])
+    })
+  })
+
+  it('오늘·다음 7일 범위에는 앞으로의 반복 일정이 나오지 않는다', () => {
+    // 매일 반복, 열린 할 일은 오늘(12/9). 캘린더에는 12/10부터 흐리게 그리지만 범위에는 열린 할 일 하나뿐이다
+    const data = run([
+      { type: 'task.create', title: '메일 정리', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+    ])
+
+    expect(upcoming(data, '2026-12-07', '2026-12-13').map(([, date]) => date)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'])
+    expect(outline(data, { kind: 'today' })).toEqual([['scheduled', ['메일 정리']]])
+    expect(outline(data, { kind: 'next7' })).toEqual([['date', ['메일 정리']]])
+  })
+
+  it('같은 날 안의 순서는 할 일과 같다: 시각 없는 것 우선순위 순(같으면 만든 순서), 그다음 시각 순', () => {
+    const data = run([
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-10', time: '09:30' },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+      { type: 'task.create', title: '메일 정리', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.recur', id: 'id2', recurrence: { kind: 'daily', interval: 1, until: null } },
+      { type: 'task.create', title: '배포 확인', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.recur', id: 'id3', recurrence: { kind: 'daily', interval: 1, until: null } },
+      { type: 'task.update', id: 'id3', patch: { priority: 'high' } },
+      { type: 'task.create', title: '회고', projectId: null, scheduled: '2026-12-10', time: '08:00' },
+      { type: 'task.recur', id: 'id4', recurrence: { kind: 'daily', interval: 1, until: null } },
+    ])
+
+    expect(upcoming(data, '2026-12-11', '2026-12-12')).toEqual([
+      ['배포 확인', '2026-12-11', null],
+      ['메일 정리', '2026-12-11', null],
+      ['회고', '2026-12-11', '08:00'],
+      ['스탠드업', '2026-12-11', '09:30'],
+      ['배포 확인', '2026-12-12', null],
+      ['메일 정리', '2026-12-12', null],
+      ['회고', '2026-12-12', '08:00'],
+      ['스탠드업', '2026-12-12', '09:30'],
+    ])
+  })
+
+  it('일정 id는 할 일 id와 날짜로 만들어 업무·할 일 id와 겹치지 않고, 누르면 지금 열린 반복 할 일(taskId)을 연다', () => {
+    const data = run([
+      { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+    ])
+
+    const cal = calendar(data, { hidden: [], range: { from: '2026-12-14', to: '2026-12-27' } }, TODAY, NO_HOLIDAYS)
+    expect(cal.upcoming.map((u) => [u.id, u.taskId, u.filterKey])).toEqual([['id1@2026-12-21', 'id1', 'inbox']])
+    // 보이는 기간을 주지 않으면 계산하지 않는다
+    expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).upcoming).toEqual([])
+  })
+})
+
 describe('검색', () => {
   const base = run([
     { type: 'project.create', name: '결제 페이지', areaId: null, start: null, due: '2026-12-18', memo: 'PG사 문서 링크' },

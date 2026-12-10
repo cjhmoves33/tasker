@@ -40,6 +40,14 @@ export function nextOccurrence(rule: Recurrence, base: ISODate, after: ISODate):
   return rule.until !== null && next > rule.until ? null : next
 }
 
+/**
+ * 반복 할 일을 오늘 완료했을 때 생길 다음 예정일: "지금 예정일과 오늘 중 늦은 날" 다음의 첫 반복 날짜다.
+ * 완료(task.toggle)와 캘린더의 앞으로의 반복 일정이 함께 써서, 미리 보인 날짜와 실제로 생기는 날짜가 같다.
+ */
+export function nextScheduled(rule: Recurrence, scheduled: ISODate, today: ISODate): ISODate | null {
+  return nextOccurrence(rule, scheduled, scheduled > today ? scheduled : today)
+}
+
 function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate {
   const n = rule.interval
   /** after가 든 구간(k)과 그다음 구간 안에 답이 늘 있다. datesIn은 구간 하나의 반복 날짜를 이른 순으로 준다 */

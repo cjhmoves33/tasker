@@ -65,3 +65,6 @@
 /* 할 일 줄 */
 .tk-dot { flex: none; width: var(--spacing-1-5); height: var(--spacing-1-5); border-radius: var(--radius-full); background: var(--tk-hue-dot); }
 .tk-check { flex: none; display: inline-flex; }
+
+/* 앞으로의 반복 일정: 저장하지 않은 예고라 흐리게 그린다 (docs/spec-v2.md "반복 규칙의 동작"). 불투명도 토큰이 없어 값을 둔다 */
+.tk-upcoming { opacity: 0.55; }

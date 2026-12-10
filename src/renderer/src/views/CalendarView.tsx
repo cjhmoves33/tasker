@@ -1,5 +1,6 @@
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
 import { LayoutContent } from '@astryxdesign/core/Layout'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
@@ -14,13 +15,16 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import { format } from 'date-fns'
+import { Repeat } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   type CalendarDay,
   type CalendarFilterKey,
   type CalendarProject,
+  type CalendarRange,
   type CalendarTask,
+  type CalendarUpcoming,
   type Command,
   type Data,
   type DetailRef,
@@ -68,7 +72,8 @@ function hueVars(data: Data, filterKey: CalendarFilterKey): CSSProperties {
 
 const weekendClass = (arg: { dow: number }) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')
 
-type Item = { kind: 'project'; item: CalendarProject } | { kind: 'task'; item: CalendarTask }
+/** upcoming: 앞으로의 반복 일정. 흐리게 그리고, 체크하거나 끌 수 없고, 누르면 지금 열린 반복 할 일을 연다 */
+type Item = { kind: 'project'; item: CalendarProject } | { kind: 'task'; item: CalendarTask } | { kind: 'upcoming'; item: CalendarUpcoming }
 
 const entryOf = (event: EventApi) => event.extendedProps.entry as Item
 
@@ -80,6 +85,7 @@ const lastDayOf = (event: EventApi): ISODate | null => (event.end ? addISODays(t
  * 업무 막대: 마감을 막대의 새 마지막 날로 옮기고, 시작일을 같은 날수만큼 옮기는 것(시작일이 없으면 마감만)은 도메인이 한다.
  *   시간 칸으로는 eventAllow가 막는다. 막대가 시각 일정이 되면 end가 없어(allDayMaintainDuration 기본값) null이다.
  * 할 일: 예정일은 놓은 날, 시각은 놓은 자리다. 월 뷰에서는 FullCalendar가 원래 시각을 그대로 두고, 종일 줄이면 시각이 없다.
+ * 앞으로의 반복 일정은 끌 수 없다(editable: false). 끌렸더라도 원래 자리로 돌린다.
  * null이면 원래 자리로 돌린다.
  */
 function dropCommand(event: EventApi): Command | null {
@@ -93,6 +99,8 @@ function dropCommand(event: EventApi): Command | null {
     }
     case 'task':
       return { type: 'task.move', id: entry.item.id, scheduled: toISODate(start), time: event.allDay ? null : format(start, 'HH:mm') }
+    case 'upcoming':
+      return null
   }
 }
 
@@ -121,9 +129,11 @@ type Props = {
 
 export function CalendarView({ data, today, hidden, period, onPeriodChange, onSelect, dispatch }: Props) {
   const showToast = useToast()
+  // 지금 보이는 기간(첫날과 마지막 날). 앞으로의 반복 일정은 이 안에서만 계산한다. FullCalendar가 처음 그린 뒤 datesSet으로 알려 준다
+  const [range, setRange] = useState<CalendarRange | undefined>(undefined)
   // FullCalendar는 events 원소가 바뀌었는지를 객체 동일성으로 본다. 데이터가 그대로면 같은 배열을 넘긴다.
   const { events, days } = useMemo(() => {
-    const cal = calendar(data, { hidden }, today, KOREAN_HOLIDAYS)
+    const cal = calendar(data, { hidden, range }, today, KOREAN_HOLIDAYS)
     // 쉬는 날·공휴일 표시는 날짜로 찾는다
     const days = new Map<ISODate, CalendarDay>(cal.days.map((d) => [d.date, d]))
     const events = [
@@ -148,9 +158,20 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         order: 1 + i,
         entry: { kind: 'task', item: t } satisfies Item,
       })),
+      // 앞으로의 반복 일정은 같은 날 안에서 할 일 뒤에, 도메인이 정한 순서대로 놓는다. id는 도메인이 할 일 id와 겹치지 않게 만든다
+      ...cal.upcoming.map((u, i) => ({
+        id: u.id,
+        title: u.title,
+        start: u.time ? `${u.date}T${u.time}` : u.date,
+        allDay: !u.time,
+        editable: false, // 끌 수 없다
+        className: 'tk-upcoming', // FullCalendar v7은 className(문자열)이다
+        order: 1 + cal.tasks.length + i,
+        entry: { kind: 'upcoming', item: u } satisfies Item,
+      })),
     ]
     return { events, days }
-  }, [data, hidden, today])
+  }, [data, hidden, today, range])
 
   const isTimeGrid = period !== 'month'
   // 주·일 뷰는 날짜 숫자가 머리글에 있어 쉬는 날 표시를 머리글에 붙인다. 월 뷰의 머리글은 요일뿐이고, 팝오버 머리글은 칸이 아니다
@@ -181,6 +202,10 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         // 월 뷰는 내용만큼 늘인다. 주·일 뷰는 높이를 정해야 시간 칸에 스크롤이 생기고 scrollTime이 듣는다(조사 1.5)
         height={isTimeGrid ? '100%' : 'auto'}
         datesSet={(info) => {
+          // end는 배타적이다
+          const from = toISODate(info.start)
+          const to = addISODays(toISODate(info.end), -1)
+          if (range?.from !== from || range?.to !== to) setRange({ from, to })
           const next = periodOf(info.view.type)
           if (next && next !== period) onPeriodChange(next)
         }}
@@ -234,7 +259,9 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         eventClick={(info) => {
           // FullCalendar는 클릭을 자체 리스너로 받으므로, 칸 안 체크박스를 누른 경우는 여기서 걸러낸다
           if ((info.jsEvent.target as HTMLElement | null)?.closest('.tk-check')) return
-          onSelect({ kind: entryOf(info.event).kind, id: info.event.id })
+          const entry = entryOf(info.event)
+          // 앞으로의 반복 일정은 지금 열린 반복 할 일을 연다
+          onSelect(entry.kind === 'upcoming' ? { kind: 'task', id: entry.item.taskId } : { kind: entry.kind, id: entry.item.id })
         }}
         eventContent={(info) => {
           const entry = entryOf(info.event)
@@ -247,6 +274,24 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                 {/* 남은 기간은 막대 끝에 붙인다. 일 뷰는 하루만 보여서 업무 중간 날에도 붙인다 */}
                 {(info.isEnd || period === 'day') && <span className="tk-bar__due">{remainingText(p.remaining)}</span>}
               </span>
+            )
+          }
+          if (entry.kind === 'upcoming') {
+            const u = entry.item
+            // 체크박스 대신 반복 표시를 둔다. 흐리게 하는 것은 일정 요소의 tk-upcoming(calendar.css)이다
+            return (
+              <HStack gap={1} align="center" width="100%" style={{ minWidth: 0, overflow: 'hidden' }}>
+                <span className="tk-dot" style={hueVars(data, u.filterKey)} />
+                <Icon icon={Repeat} size="xsm" color="secondary" label="앞으로의 반복 일정" />
+                {u.time && (
+                  <Text size="xsm" color="secondary" hasTabularNumbers>
+                    {u.time}
+                  </Text>
+                )}
+                <Text size="xsm" maxLines={1}>
+                  {u.title}
+                </Text>
+              </HStack>
             )
           }
           const t = entry.item
