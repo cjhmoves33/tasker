@@ -3,10 +3,11 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Repeat } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Priority, ProjectRow, Remaining } from '../../../shared/domain'
-import { PRIORITY_LABEL, remainingText } from '../app/format'
+import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, remainingText } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 
 type Tone = 'error' | 'warning' | 'success' | 'neutral'
@@ -63,15 +64,20 @@ export function RecurringMark({ label = '반복 할 일' }: { label?: string }) 
   return <Icon icon={Repeat} size="xsm" color="secondary" label={label} />
 }
 
-/** 남은 기간 (명세 2장) */
+/** 남은 기간 (명세 2장). 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유를 툴팁으로 알린다 */
 export function RemainingLabel({ remaining, size = 'sm' }: { remaining: Remaining; size?: 'sm' | 'xsm' }) {
   const tone = toneOf(remaining)
-  if (tone) return <StatusText tone={tone} size={size}>{remainingText(remaining)}</StatusText>
-  return (
+  const label = tone ? (
+    <StatusText tone={tone} size={size}>
+      {remainingText(remaining)}
+    </StatusText>
+  ) : (
     <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
       {remainingText(remaining)}
     </Text>
   )
+  if (!remaining.noHolidayInfo) return label
+  return <Tooltip content={NO_HOLIDAY_INFO_HINT}>{label}</Tooltip>
 }
 
 /** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */
@@ -118,7 +124,7 @@ export function useProjectCompletion(dispatch: Dispatch): { toggle: (row: Projec
       isOpen={pending !== null}
       onOpenChange={(open) => !open && setPending(null)}
       title={`남은 할 일 ${pending?.openTasks ?? 0}개도 완료 처리할까요?`}
-      description="확인하면 업무와 남은 할 일을 함께 완료합니다. 취소하면 아무것도 바뀌지 않습니다."
+      description="업무와 남은 할 일을 함께 완료합니다."
       actionLabel="완료 처리"
       actionVariant="primary"
       cancelLabel="취소"

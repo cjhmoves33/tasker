@@ -129,7 +129,7 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
             label="복원"
             variant="secondary"
             size="sm"
-            tooltip={row.kind === 'project' ? '함께 지운 할 일도 돌아옵니다' : bundled ? `이 할 일만 ${place}으로 복원합니다` : undefined}
+            tooltip={row.kind === 'project' ? '함께 지운 할 일도 복원합니다' : bundled ? `이 할 일만 ${place}으로 복원합니다` : undefined}
             onClick={onRestore}
           />
           {/* 확인창은 부르는 쪽이 띄운다(spec-v2: 영구 삭제와 휴지통 비우기만 확인창) */}

@@ -20,10 +20,13 @@ export const ASTRYX_OVERRIDES: Overrides = {
     '@astryx.commandPalette.footer.select': '열기',
     '@astryx.commandPalette.footer.close': '닫기',
 
-    // 날짜 입력 오류. "달력에 없는 날짜"는 앱 오류 문구(format.ts invalid-date)와 맞춘다
+    // 날짜·시각 입력 오류. "달력에 없는 날짜"는 앱 오류 문구(format.ts invalid-date)와 맞춘다.
+    // 고치는 법을 함께 말한다(문구집: 유효하지 않은 날짜/시간)
+    '@astryx.dateInput.invalidDate': '없는 날짜입니다. 달력에서 고르세요',
+    '@astryx.timeInput.invalidTime': '시각은 09:30처럼 입력하세요',
     '@astryx.dateInput.nonexistentDate': '{named, select, yes {달력에 없는 날짜입니다({calendar})} other {달력에 없는 날짜입니다}}',
     '@astryx.dateInput.outOfRangeDate':
-      '{bounds, select, both {{min}부터 {max}까지의 날짜를 입력하세요} min {{min} 이후 날짜를 입력하세요} max {{max} 이전 날짜를 입력하세요} other {고를 수 있는 날짜를 입력하세요}}',
+      '{bounds, select, both {{min}부터 {max}까지의 날짜를 고르세요} min {{min} 이후 날짜를 고르세요} max {{max} 이전 날짜를 고르세요} other {고를 수 있는 날짜를 고르세요}}',
     '@astryx.dateInput.formatHint': '예: {example}',
     '@astryx.dateInput.calendarDescription': '{calendar} 날짜',
 

@@ -33,7 +33,7 @@ import {
   calendar,
   toISODate,
 } from '../../../shared/domain'
-import { INBOX_LABEL, UNCLASSIFIED_LABEL, hueOf, remainingText } from '../app/format'
+import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, hueOf, remainingText } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
 import { RecurringMark } from './common'
@@ -327,7 +327,12 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
               <span className="tk-bar" data-tone={p.remaining.state} style={hueVars(data, p.filterKey)}>
                 <span className="tk-bar__name">{p.name}</span>
                 {/* 남은 기간은 막대 끝에 붙인다. 일 뷰는 하루만 보여서 업무 중간 날에도 붙인다 */}
-                {(info.isEnd || period === 'day') && <span className="tk-bar__due">{remainingText(p.remaining)}</span>}
+                {/* 공휴일 정보가 없어 "영업일 최대 n"이면 이유는 마우스를 올릴 때 보인다 */}
+                {(info.isEnd || period === 'day') && (
+                  <span className="tk-bar__due" title={p.remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : undefined}>
+                    {remainingText(p.remaining)}
+                  </span>
+                )}
               </span>
             )
           }

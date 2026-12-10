@@ -7,6 +7,7 @@ import {
   type DomainErrorCode,
   type Group,
   type ISODate,
+  MAX_INTERVAL,
   type Priority,
   type Progress,
   type Recurrence,
@@ -55,10 +56,18 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
 /** 3/10 */
 export const progressText = (p: Progress) => `${p.done}/${p.total}`
 
-/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만). 마감이 있는 해의 공휴일 목록이 없으면 뒤에 알린다 */
-export function remainingText(r: Remaining): string {
+/** 영업일 앞에 "최대"를 붙인 이유. 줄·사이드바·캘린더 막대에서는 툴팁으로 보여 준다 */
+export const NO_HOLIDAY_INFO_HINT = '마감이 있는 해의 공휴일 정보가 없어 주말과 직접 더한 쉬는 날만 뺐습니다. 실제 영업일은 더 적을 수 있습니다.'
+
+/**
+ * D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만).
+ * 마감이 있는 해의 공휴일 목록이 없으면 공휴일을 빼지 못한 값이라 "영업일 최대 270"으로 쓴다.
+ * "공휴일 정보 없음"은 업무 머리글에만 붙인다(withReason). 줄·사이드바·막대는 이유를 툴팁으로 알린다(spec-v2, 2026-12-10 사용자 결정)
+ */
+export function remainingText(r: Remaining, { withReason = false }: { withReason?: boolean } = {}): string {
   if (r.days <= 0) return r.label
-  return `${r.label} · 영업일 ${r.businessDays}${r.noHolidayInfo ? ' · 공휴일 정보 없음' : ''}`
+  if (!r.noHolidayInfo) return `${r.label} · 영업일 ${r.businessDays}`
+  return `${r.label} · 영업일 최대 ${r.businessDays}${withReason ? ' · 공휴일 정보 없음' : ''}`
 }
 
 export function groupTitle(group: Group, today: ISODate): string {
@@ -76,7 +85,8 @@ export function groupTitle(group: Group, today: ISODate): string {
     case 'soon':
       return `D-${SOON_DAYS} 이내`
     case 'later':
-      return '그 뒤'
+      // "D-4 이후"는 D-3·D-2로 읽힐 수 있어 남은 기간으로 쓴다
+      return `남은 기간 ${SOON_DAYS + 1}일 이상`
     case 'open':
       return '진행 중'
     case 'completedOn':
@@ -114,15 +124,17 @@ export function scopeTitle(scope: Scope, data: Data): string {
 export function errorMessage(code: DomainErrorCode): string {
   switch (code) {
     case 'name-required':
-      return '이름을 입력해 주세요.'
+      // 이름 칸을 비우면 원래 이름으로 돌리고 "…원래대로 되돌렸습니다."를 덧붙여 알린다(DetailPanel useDraft)
+      return '이름은 비워 둘 수 없습니다.'
     case 'due-required':
-      return '업무에는 마감이 필요합니다.'
+      return '업무에는 마감이 필요합니다. 마감 날짜를 골라 주세요.'
     case 'start-after-due':
       return '시작일이 마감보다 늦을 수 없습니다.'
     case 'not-found':
-      return '대상을 찾을 수 없습니다.'
+      return '이미 삭제되어 찾을 수 없습니다.'
     case 'not-allowed':
-      return '여기서는 추가할 수 없습니다.'
+      // 입력창이 없는 범위(완료 목록, 휴지통)
+      return '완료 목록과 휴지통에서는 추가할 수 없습니다.'
     case 'invalid-date':
       return '달력에 없는 날짜입니다.'
     case 'project-completed':
@@ -132,11 +144,11 @@ export function errorMessage(code: DomainErrorCode): string {
     case 'tag-exists':
       return '같은 이름의 태그가 이미 있습니다.'
     case 'invalid-recurrence':
-      return '반복 규칙이 올바르지 않습니다.'
+      return `간격은 1~${MAX_INTERVAL}, 매주 반복은 요일을 하나 이상 고르세요.`
     case 'recurrence-needs-date':
       return '반복 할 일에는 예정일이 필요합니다. 예정일을 지우려면 반복을 먼저 꺼 주세요.'
     case 'task-completed':
-      return '완료한 할 일에는 반복 규칙을 정할 수 없습니다.'
+      return '완료 체크를 풀면 반복할 수 있습니다.'
     case 'not-movable':
       return '완료한 것은 끌어 옮길 수 없습니다.'
   }

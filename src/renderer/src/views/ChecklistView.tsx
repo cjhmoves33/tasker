@@ -59,13 +59,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
         <LayoutContent padding={4}>
           <VStack gap={5}>
             {view.quickAdd && <QuickAdd key={JSON.stringify(scope)} scope={scope} spec={view.quickAdd} dispatch={dispatch} inputRef={quickAddRef} />}
-            {view.groups.length === 0 && (
-              <EmptyState
-                title="비어 있습니다"
-                description={view.quickAdd ? '위 입력창으로 추가해 보세요.' : scope.kind === 'trash' ? '삭제한 업무와 할 일이 여기에 모입니다.' : undefined}
-                isCompact
-              />
-            )}
+            {view.groups.length === 0 && <EmptyState {...emptyText(scope, view.quickAdd !== null)} isCompact />}
             {view.groups.map((g) => (
               <VStack key={`${g.kind}-${g.date ?? ''}`} gap={1}>
                 <Text type="label" color={g.kind === 'slipped' || g.kind === 'overdue' ? 'accent' : 'secondary'}>
@@ -83,7 +77,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                           const actions = trashActions(row)
                           confirm.ask({
                             title: `'${row.title}' ${actions.purgeTitle}`,
-                            description: `${actions.purgeDescription} ${UNDO_WHILE_OPEN_TEXT}`,
+                            description: [actions.purgeDescription, UNDO_WHILE_OPEN_TEXT].filter(Boolean).join(' '),
                             actionLabel: '영구 삭제',
                             onConfirm: () => dispatch(actions.purge),
                           })
@@ -122,8 +116,40 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
   )
 }
 
+/**
+ * 빈 범위의 안내. 범위마다 무엇이 없는지 말하고, 입력창이 있으면 거기서 무엇이 만들어지는지(빠른 추가 표: spec-v1 4.1, spec-v2 "화면에 보이는 것"),
+ * 입력창이 없으면(완료 목록, 휴지통, 완료한 업무) 무엇이 모이는지나 어떻게 하면 추가할 수 있는지 말한다
+ */
+function emptyText(scope: Scope, canAdd: boolean): { title: string; description: string } {
+  const addProject = '업무 이름과 마감을 넣어 추가하세요.'
+  switch (scope.kind) {
+    case 'today':
+      return { title: '오늘 예정된 할 일이 없습니다', description: '추가하는 할 일은 오늘 예정으로 들어갑니다.' }
+    case 'next7':
+      return { title: '다음 7일에 예정된 할 일이 없습니다', description: '추가하는 할 일은 오늘 예정으로 들어갑니다. 예정일은 상세 패널에서 바꾸세요.' }
+    case 'deadlines':
+      return { title: '진행 중인 업무가 없습니다', description: addProject }
+    case 'inbox':
+      return { title: '기본함이 비어 있습니다', description: '업무에 넣지 않을 할 일을 추가하세요.' }
+    case 'area':
+      return { title: '이 리스트에 진행 중인 업무가 없습니다', description: addProject }
+    case 'unclassified':
+      return { title: '미분류 업무가 없습니다', description: '리스트에 넣지 않을 업무를 마감과 함께 추가하세요.' }
+    case 'project':
+      return canAdd
+        ? { title: '이 업무에 할 일이 없습니다', description: '이 업무의 할 일을 추가하세요.' }
+        : { title: '이 업무에 할 일이 없습니다', description: '완료한 업무입니다. 할 일을 넣으려면 업무를 먼저 되돌리세요.' }
+    case 'tag':
+      return { title: '이 태그를 붙인 진행 중인 할 일이 없습니다', description: '추가하는 할 일에는 이 태그가 붙습니다.' }
+    case 'completed':
+      return { title: '완료한 일이 없습니다', description: '체크한 업무와 할 일이 여기 모입니다.' }
+    case 'trash':
+      return { title: '휴지통이 비어 있습니다', description: '삭제한 업무와 할 일이 여기 모입니다.' }
+  }
+}
+
 /** 영구 삭제·휴지통 비우기 확인창(spec-v2 사용자 이야기 53)의 실행 취소 안내. 이력은 앱을 켜 둔 동안만 있다(사용자 이야기 60) */
-const UNDO_WHILE_OPEN_TEXT = '앱을 켜 둔 동안에는 ⌘Z로 실행 취소할 수 있습니다.'
+const UNDO_WHILE_OPEN_TEXT = '앱을 끄기 전까지는 ⌘Z로 실행 취소할 수 있습니다.'
 /** 30일 정리 안내(사용자 이야기 54). 휴지통 머리글에 둔다 */
 const TRASH_KEEP_TEXT = `휴지통에 들어간 지 ${TRASH_KEEP_DAYS}일이 지나면 저절로 영구 삭제됩니다.`
 
@@ -134,13 +160,14 @@ function trashActions(row: Row): { restore: Command; purge: Command; purgeTitle:
         restore: { type: 'project.restore', id: row.id },
         purge: { type: 'project.purge', id: row.id },
         purgeTitle: '업무를 영구 삭제할까요?',
-        purgeDescription: '업무와 함께 지운 할 일도 휴지통에서 완전히 없어집니다.',
+        purgeDescription: '함께 지운 할 일도 영구 삭제합니다.',
       }
     : {
         restore: { type: 'task.restore', id: row.id },
         purge: { type: 'task.purge', id: row.id },
         purgeTitle: '할 일을 영구 삭제할까요?',
-        purgeDescription: '휴지통에서 완전히 없어집니다.',
+        // 제목이 이미 "영구 삭제할까요?"라 실행 취소 안내만 남긴다
+        purgeDescription: '',
       }
 }
 
@@ -228,7 +255,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
           onClick={() =>
             confirm.ask({
               title: '휴지통을 비울까요?',
-              description: `휴지통의 모든 업무와 할 일이 완전히 없어집니다. ${UNDO_WHILE_OPEN_TEXT}`,
+              description: `휴지통의 모든 업무와 할 일을 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
               actionLabel: '비우기',
               onConfirm: () => dispatch({ type: 'trash.empty' }),
             })
@@ -247,7 +274,9 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
       <VStack gap={1}>
         <Heading level={3}>{title}</Heading>
         <Text size="sm" color="secondary">
-          {row.area?.name ?? UNCLASSIFIED_LABEL} · {row.done ? '완료됨' : remainingText(row.remaining)} · 진행 {progressText(row.progress)}
+          {/* 업무 머리글은 "공휴일 정보 없음"을 글자로 붙이는 곳이다(줄·사이드바·막대는 툴팁, spec-v2 2026-12-10 사용자 결정) */}
+          {row.area?.name ?? UNCLASSIFIED_LABEL} · {row.done ? '완료됨' : remainingText(row.remaining, { withReason: true })} · 진행률{' '}
+          {progressText(row.progress)}
         </Text>
       </VStack>
     )

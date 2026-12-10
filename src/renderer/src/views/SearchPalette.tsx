@@ -43,8 +43,8 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
       onOpenChange={onOpenChange}
       searchSource={source}
       input={<CommandPaletteInput placeholder="업무·할 일 찾기" label="업무·할 일 찾기" />}
-      emptySearchText="찾는 항목이 없습니다"
-      emptyBootstrapText="업무와 할 일의 제목·메모, 할 일의 태그 이름에서 찾습니다"
+      emptySearchText="맞는 업무나 할 일이 없습니다. 휴지통은 찾지 않습니다"
+      emptyBootstrapText="업무와 할 일의 이름·메모, 할 일의 태그 이름에서 찾습니다"
       onValueChange={(value) => {
         const [kind, id] = value.split(':') as ['project' | 'task', string]
         onPick({ kind, id })

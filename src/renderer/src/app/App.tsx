@@ -6,6 +6,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
+import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ListChecks, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -38,6 +39,15 @@ function initialUi(): UiState {
   } catch {
     return base
   }
+}
+
+/** 저장·불러오기 실패의 원인(시스템이 준 원문). 고치는 법 아래에 작게 둔다. 배너 안에서는 배너 글자색을 물려받는다 */
+function CauseText({ message, color = 'secondary' }: { message: string; color?: 'secondary' | 'inherit' }) {
+  return (
+    <Text size="xsm" color={color}>
+      원인: {message}
+    </Text>
+  )
 }
 
 export function App() {
@@ -138,11 +148,15 @@ export function App() {
     return (
       <VStack height="100vh" hAlign="center" vAlign="center">
         {problem?.kind === 'load' ? (
-          <EmptyState
-            title="데이터를 불러오지 못했습니다"
-            description={problem.message}
-            actions={<Button label="다시 시도" variant="primary" onClick={() => location.reload()} />}
-          />
+          // 제목은 무엇이 잘못됐는지, 설명은 고치는 법(버튼 이름과 맞춘다), 시스템이 준 원인은 맨 아래 작게
+          <VStack gap={2} hAlign="center">
+            <EmptyState
+              title="데이터 파일을 읽지 못했습니다"
+              description="data.json과 그 폴더의 읽기 권한을 확인하고 [다시 시도]를 누르세요."
+              actions={<Button label="다시 시도" variant="primary" onClick={() => location.reload()} />}
+            />
+            <CauseText message={problem.message} />
+          </VStack>
         ) : (
           <Spinner label="불러오는 중" />
         )}
@@ -169,8 +183,14 @@ export function App() {
         <Banner
           status="error"
           container="section"
-          title="저장하지 못했습니다. 지금 바꾼 내용은 앱을 닫으면 사라질 수 있습니다."
-          description={problem.message}
+          title="저장하지 못했습니다"
+          description={
+            <VStack gap={1}>
+              {/* 고치는 법과 버튼 이름을 맞춘다. 저장 전에 닫으면 바꾼 내용이 사라진다는 것도 함께 알린다 */}
+              <Text color="inherit">디스크 공간과 폴더 권한을 확인한 뒤, 앱을 닫기 전에 [다시 저장]을 누르세요.</Text>
+              <CauseText message={problem.message} color="inherit" />
+            </VStack>
+          }
           endContent={<Button label="다시 저장" size="sm" onClick={retrySave} />}
         />
       )}

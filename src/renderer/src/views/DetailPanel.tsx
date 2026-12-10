@@ -241,7 +241,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           <CheckboxInput label="완료" isLabelHidden value={row.done} onChange={() => dispatch({ type: 'task.toggle', id: task.id })} />
           <StackItem size="fill">
             <TextInput
-              label="할 일 제목"
+              label="할 일 이름"
               isLabelHidden
               width="100%"
               value={title.draft}
@@ -266,6 +266,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           label="업무"
           value={task.projectId ?? INBOX}
           hasSearch
+          emptySearchText="그런 이름의 업무가 없습니다"
           options={[
             { value: INBOX, label: `${INBOX_LABEL} (업무 없음)` },
             ...projectOptions.map((p) => ({ value: p.id, label: p.name, description: `${shortDate(p.due)} 마감` })),
@@ -347,9 +348,15 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
   const [intervalKey, setIntervalKey] = useState(0)
   const weekdaysId = useId()
   const recur = (recurrence: RecurrenceInput | null) => setError(dispatch({ type: 'task.recur', id: task.id, recurrence }))
-  // 반복 규칙을 정할 수 없는 이유는 도메인이 판정한다(detail의 recurBlockedBy). 예정일이 없을 때만 할 일을 안내한다
+  // 반복 규칙을 정할 수 없는 이유는 도메인이 판정한다(detail의 recurBlockedBy). 칸 아래에 풀 방법을 안내한다
   const blockedReason =
-    blockedBy === null ? undefined : blockedBy === 'recurrence-needs-date' ? '예정일을 정하면 반복할 수 있습니다.' : errorMessage(blockedBy)
+    blockedBy === null
+      ? undefined
+      : blockedBy === 'recurrence-needs-date'
+        ? '예정일을 정하면 반복할 수 있습니다.'
+        : blockedBy === 'project-completed'
+          ? '완료한 업무의 할 일은 반복할 수 없습니다. 업무를 먼저 되돌리세요.'
+          : errorMessage(blockedBy)
 
   return (
     <VStack gap={3}>

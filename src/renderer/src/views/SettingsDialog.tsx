@@ -116,7 +116,13 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
         d.mark === null ? (
           <Button label="쉬는 날에서 빼기" size="sm" variant="ghost" onClick={() => dispatch({ type: 'dayOff.remove', date: d.date })} />
         ) : (
-          <Button label="취소" size="sm" variant="ghost" onClick={() => dispatch({ type: 'dayOff.cancel', date: d.date })} />
+          // 직접 더하거나 뺀 표시를 지운다. 확인창의 "취소"나 "실행 취소"와 섞이지 않게 일어날 일을 이름으로 쓴다
+          <Button
+            label={d.mark === 'added' ? '쉬는 날에서 빼기' : '다시 쉬는 날로'}
+            size="sm"
+            variant="ghost"
+            onClick={() => dispatch({ type: 'dayOff.cancel', date: d.date })}
+          />
         ),
     },
   ]
@@ -126,7 +132,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
       <VStack gap={1}>
         <Heading level={3}>쉬는 날</Heading>
         <Text size="sm" color="secondary">
-          쉬는 날 = 공휴일 + 직접 더한 날 − 직접 뺀 날. 회사 휴무나 연차는 더하고, 공휴일이지만 출근하는 날은 뺍니다. 평일에 걸린 쉬는 날은 남은 영업일에서 빠집니다.
+          회사 휴무나 연차는 더하고, 공휴일에 출근하는 날은 빼세요. 평일인 쉬는 날만 남은 영업일에서 빠집니다.
         </Text>
       </VStack>
 
@@ -166,7 +172,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
         columns={columns}
         idKey="date"
         density="compact"
-        emptyState={<EmptyState title="쉬는 날이 없습니다" isCompact />}
+        emptyState={<EmptyState title="쉬는 날이 없습니다" description="위에서 날짜를 골라 더하세요." isCompact />}
       />
     </VStack>
   )
