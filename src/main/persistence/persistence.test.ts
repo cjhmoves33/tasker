@@ -70,7 +70,30 @@ describe('깨진 파일 복구', () => {
     const loaded = createPersistence({ dir, now: at('2026-12-09T12:34:56') }).load()
 
     expect(loaded).toEqual(sample('B'))
-    expect(readdirSync(dir).sort()).toEqual(['backups', 'data.corrupt-20261209-123456.json'])
+    expect(readdirSync(dir).sort()).toEqual(['backups', 'data.corrupt-20261209-123456.json', 'data.json'])
+  })
+
+  it('읽어 온 백업은 바로 data.json으로 써 둔다. 저장 없이 꺼도 다음에 같은 데이터로 연다', () => {
+    mkdirSync(join(dir, 'backups'))
+    writeFileSync(join(dir, 'backups', 'data-2026-12-08.json'), JSON.stringify(sample('B')))
+    writeFileSync(join(dir, 'data.json'), 'not json')
+
+    createPersistence({ dir, now: at('2026-12-09T12:00:00') }).load()
+
+    expect(createPersistence({ dir, now: at('2026-12-09T13:00:00') }).load()).toEqual(sample('B'))
+  })
+
+  it('백업을 data.json으로 쓰다 실패해도 data.json이 제자리에 남아, 다음에 열 때 다시 백업을 읽는다', () => {
+    mkdirSync(join(dir, 'backups'))
+    writeFileSync(join(dir, 'backups', 'data-2026-12-08.json'), JSON.stringify(sample('B')))
+    writeFileSync(join(dir, 'data.json'), 'not json')
+    mkdirSync(join(dir, 'data.json.tmp')) // 임시 파일 자리를 폴더로 막아 쓰기를 실패시킨다
+
+    expect(() => createPersistence({ dir, now: at('2026-12-09T12:00:00') }).load()).toThrow()
+    expect(readFileSync(join(dir, 'data.json'), 'utf8')).toBe('not json')
+
+    rmSync(join(dir, 'data.json.tmp'), { recursive: true })
+    expect(createPersistence({ dir, now: at('2026-12-09T13:00:00') }).load()).toEqual(sample('B'))
   })
 
   it('백업도 없으면 빈 데이터로 시작하고 깨진 파일은 남겨 둔다', () => {
@@ -239,8 +262,10 @@ describe('v1 데이터 옮기기', () => {
     const loaded = createPersistence({ dir, now: at('2026-12-09T12:34:56') }).load()
 
     expect(loaded).toEqual(V1_AS_V2)
-    expect(readdirSync(dir).sort()).toEqual(['backups', 'data.corrupt-20261209-123456.json', 'data.v1.json'])
+    expect(readdirSync(dir).sort()).toEqual(['backups', 'data.corrupt-20261209-123456.json', 'data.json', 'data.v1.json'])
     expect(readFileSync(join(dir, 'data.v1.json'), 'utf8')).toBe(v1Text)
+    // 옮긴 데이터가 버전 2 data.json으로 써져 있어, 다시 켜도 그대로 읽는다
+    expect(createPersistence({ dir, now: at('2026-12-09T13:00:00') }).load()).toEqual(V1_AS_V2)
   })
 
   it('사본을 못 남기면 옮기지 않고 불러오기를 실패로 돌린다. 원래 파일은 그대로 둔다', () => {

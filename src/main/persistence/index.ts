@@ -90,11 +90,13 @@ function parseJSON(text: string): unknown {
  * - 저장은 임시 파일에 쓴 뒤 이름을 바꾼다(원자적 쓰기).
  * - 그날 처음 덮어쓸 때 직전 파일을 backups/data-YYYY-MM-DD.json으로 복사하고, 최근 7일치만 남긴다.
  * - 파일이 깨졌으면 data.corrupt-<시각>.json으로 치워 두고 가장 최근의 온전한 백업을 읽는다.
+ *   읽은 백업은 바로 data.json으로 써 둔다. 저장 없이 꺼도 다음에 같은 데이터로 연다.
  * - 버전 1 파일(백업 포함)은 버전 2로 옮겨 돌려준다. 옮기기 전 파일은 data.v1.json으로 복사해 둔다.
- *   사본이 이미 있으면 처음 사본을 그대로 둔다. 파일 자체는 다음 저장 때 버전 2로 바뀐다.
+ *   사본이 이미 있으면 처음 사본을 그대로 둔다. 온전한 버전 1 data.json은 다음 저장 때 버전 2로 바뀐다.
  */
 export function createPersistence({ dir, now }: { dir: string; now: () => Date }): Persistence {
   const file = join(dir, 'data.json')
+  const tmp = `${file}.tmp`
   const backups = join(dir, 'backups')
 
   /** 파일을 읽어 v2 Data로 돌려준다. 버전 1이면 data.v1.json 사본을 남기고 옮긴다. 형식이 틀렸으면 null */
@@ -121,6 +123,12 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
     for (const f of backupNames().slice(0, -KEEP_BACKUPS)) rmSync(join(backups, f))
   }
 
+  /** 임시 파일에 쓴 뒤 이름을 바꿔 data.json을 한 번에 갈아 끼운다. data.json이 비는 순간이 없다 */
+  function writeAtomically(data: Data): void {
+    writeFileSync(tmp, JSON.stringify(data, null, 2))
+    renameSync(tmp, file)
+  }
+
   function latestBackup(): Data | null {
     for (const name of backupNames().reverse()) {
       const data = readAndMigrate(join(backups, name))
@@ -134,9 +142,17 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       if (!existsSync(file)) return emptyData()
       const data = readAndMigrate(file)
       if (data) return data
-      // 백업을 먼저 읽는다. 읽다 실패하면 깨진 파일이 제자리에 남아 다시 열어도 같은 실패가 난다(빈 화면으로 넘어가지 않는다)
-      const recovered = latestBackup() ?? emptyData()
-      renameSync(file, join(dir, `data.corrupt-${format(now(), 'yyyyMMdd-HHmmss')}.json`))
+      // 백업을 먼저 읽는다. 읽다 실패하면 깨진 파일이 제자리에 남아 다시 열어도 같은 실패가 난다
+      const recovered = latestBackup()
+      const corrupt = join(dir, `data.corrupt-${format(now(), 'yyyyMMdd-HHmmss')}.json`)
+      if (!recovered) {
+        renameSync(file, corrupt)
+        return emptyData()
+      }
+      // 깨진 파일은 복사해 두고 그 자리를 백업으로 갈아 끼운다. 도중에 멈춰도 data.json이 없는 순간이 없어서,
+      // 저장 없이 꺼도 다음에 빈 화면으로 넘어가지 않는다
+      copyFileSync(file, corrupt)
+      writeAtomically(recovered)
       return recovered
     },
     save(data) {
@@ -144,9 +160,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       if (!isData(data)) throw new Error('저장할 데이터의 형식이 올바르지 않습니다')
       mkdirSync(dir, { recursive: true })
       backupBeforeOverwrite()
-      const tmp = `${file}.tmp`
-      writeFileSync(tmp, JSON.stringify(data, null, 2))
-      renameSync(tmp, file)
+      writeAtomically(data)
     },
   }
 }
