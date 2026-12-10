@@ -5,9 +5,10 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
@@ -144,18 +145,35 @@ function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope:
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const confirm = useConfirm()
+  const showToast = useToast()
+  // 저장이나 취소로 닫은 뒤 입력칸이 사라지며 오는 blur는 무시한다
+  const closed = useRef(false)
   if (tags.length === 0) return null
 
   const startRename = (tag: TagNav) => {
+    closed.current = false
     setRenaming(tag.id)
     setName(tag.name)
     setError(null)
   }
-  /** Enter나 포커스를 잃을 때 저장한다. 거부되면 입력칸을 남겨 오류를 보여 준다(입력을 조용히 버리지 않는다) */
-  const submitRename = (tag: TagNav) => {
+  /** 이름을 바꾸지 않고 닫는다. 태그는 원래 이름 그대로다 */
+  const close = () => {
+    closed.current = true
+    setRenaming(null)
+    setError(null)
+  }
+  /**
+   * Enter나 포커스를 잃을 때 저장한다. Enter가 거부되면 입력칸을 남겨 오류를 보여 준다.
+   * 포커스를 잃을 때 거부되면 원래 이름으로 닫고, 입력칸에 이미 보인 오류가 아니면 안내로 한 번 보여 준다(입력을 조용히 버리지 않는다).
+   * Esc는 저장하지 않고 닫는다.
+   */
+  const submitRename = (tag: TagNav, by: 'enter' | 'blur') => {
+    if (closed.current) return
     const message = name === tag.name ? null : dispatch({ type: 'tag.rename', id: tag.id, name })
-    setError(message)
-    if (!message) setRenaming(null)
+    if (!message) return close()
+    if (by === 'enter') return setError(message)
+    if (message !== error) showToast({ body: message, type: 'error', uniqueID: 'tag-rename' })
+    close()
   }
 
   return (
@@ -175,8 +193,13 @@ function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope:
                 size="sm"
                 value={name}
                 onChange={setName}
-                onEnter={() => submitRename(tag)}
-                onBlur={() => submitRename(tag)}
+                onEnter={() => submitRename(tag, 'enter')}
+                onBlur={() => submitRename(tag, 'blur')}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  close()
+                }}
                 status={errorStatus(error)}
                 hasAutoFocus
               />

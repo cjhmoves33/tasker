@@ -1211,6 +1211,49 @@ describe('태그', () => {
     })
   })
 
+  it('사이드바 태그의 개수는 태그마다 그 태그 범위가 보여 주는 할 일 수와 같다(완료·휴지통·업무 완료로 끝난 할 일은 세지 않는다)', () => {
+    const c = ctx()
+    const data = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-20' },
+        { type: 'project.create', name: '끝난 업무', areaId: null, start: null, due: '2026-12-20' },
+        { type: 'task.create', title: '리뷰 회의', projectId: 'id1', scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '쿠폰 회의', projectId: 'id2', scheduled: null, time: null },
+        { type: 'task.create', title: '기본함 회의', projectId: null, scheduled: '2026-12-07', time: null },
+        { type: 'task.create', title: '끝난 회의', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '지운 회의', projectId: null, scheduled: null, time: null },
+        { type: 'task.create', title: '끝난 업무의 회의', projectId: 'id3', scheduled: null, time: null },
+        { type: 'task.tag', id: 'id4', name: '회의' },
+        { type: 'task.tag', id: 'id4', name: '검토 요청' },
+        { type: 'task.tag', id: 'id5', name: '회의' },
+        { type: 'task.tag', id: 'id6', name: '회의' },
+        { type: 'task.tag', id: 'id6', name: '대기 중' },
+        { type: 'task.tag', id: 'id7', name: '회의' },
+        { type: 'task.tag', id: 'id8', name: '회의' },
+        { type: 'task.tag', id: 'id8', name: '지운 것만' },
+        { type: 'task.tag', id: 'id9', name: '회의' },
+        { type: 'task.toggle', id: 'id7' },
+        { type: 'task.delete', id: 'id8' },
+        { type: 'project.delete', id: 'id2' },
+        { type: 'project.complete', id: 'id3' },
+      ],
+      c,
+    )
+
+    const tags = sidebar(data, TODAY, NO_HOLIDAYS).tags
+    expect(tags.map((t) => [t.name, t.count])).toEqual([
+      ['검토 요청', 1],
+      ['대기 중', 1],
+      ['지운 것만', 0],
+      ['회의', 2],
+    ])
+    for (const t of tags) {
+      const rows = scopeView(data, { kind: 'tag', tagId: t.id }, TODAY, NO_HOLIDAYS).groups.flatMap((g) => g.rows)
+      expect(t.count).toBe(rows.length)
+    }
+  })
+
   it('태그 범위의 입력창은 그 태그를 붙인 기본함 할 일(예정일 없음)을 만든다', () => {
     const c = ctx()
     const base = run(

@@ -55,8 +55,8 @@ type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
 const INBOX = '__inbox'
 const NO_AREA = '__none'
 
-/** 휴지통으로 보내고 안내를 띄운다(App의 useTrash). 확인창은 띄우지 않는다 */
-type OnDelete = (ref: DetailRef) => void
+/** 휴지통으로 보내고 안내를 띄운다(App의 useTrash). 확인창은 띄우지 않는다. 도메인이 거부하면 오류 문구를 돌려준다 */
+type OnDelete = (ref: DetailRef) => string | null
 
 /** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 휴지통으로 가면 App이 패널을 닫는다. */
 export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
@@ -127,6 +127,7 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
   const [dateError, setDateError] = useState<{ field: 'start' | 'due'; message: string } | null>(null)
   const setDate = (field: 'start' | 'due', message: string | null) => setDateError(message ? { field, message } : null)
   const completion = useProjectCompletion(dispatch)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   return (
     <VStack gap={5}>
@@ -190,8 +191,9 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
       <HStack gap={2} justify="between">
         <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />
         {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
-        <Button label="삭제" variant="destructive" onClick={() => onDelete({ kind: 'project', id: project.id })} />
+        <Button label="삭제" variant="destructive" onClick={() => setDeleteError(onDelete({ kind: 'project', id: project.id }))} />
       </HStack>
+      {deleteError && <StatusText tone="error">{deleteError}</StatusText>}
       {completion.dialog}
     </VStack>
   )
@@ -204,6 +206,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
   const [dateError, setDateError] = useState<string | null>(null)
   const priorityId = useId()
   const [tagError, setTagError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const tagSource = useMemo(() => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))), [tagOptions])
 
   return (
@@ -304,8 +307,9 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
       <Divider />
 
       <HStack justify="end">
-        <Button label="삭제" variant="destructive" onClick={() => onDelete({ kind: 'task', id: task.id })} />
+        <Button label="삭제" variant="destructive" onClick={() => setDeleteError(onDelete({ kind: 'task', id: task.id }))} />
       </HStack>
+      {deleteError && <StatusText tone="error">{deleteError}</StatusText>}
     </VStack>
   )
 }
@@ -319,6 +323,10 @@ const NO_RECURRENCE = 'none'
 function RecurrenceEditor({ task, dispatch }: { task: Task; dispatch: Dispatch }) {
   const rule = task.recurrence
   const [error, setError] = useState<string | null>(null)
+  // 간격 입력칸은 포커스가 빠지거나 Enter일 때 한 번만 보낸다(NumberInput이 그때만 onChange를 부른다).
+  // 빈 값은 NumberInput이 원래 값으로 돌린다. 숫자로 읽을 수 없는 값은 칸을 다시 만들어 원래 값으로 돌리고 오류를 보여 준다
+  const [intervalError, setIntervalError] = useState<string | null>(null)
+  const [intervalKey, setIntervalKey] = useState(0)
   const weekdaysId = useId()
   const recur = (recurrence: RecurrenceInput | null) => setError(dispatch({ type: 'task.recur', id: task.id, recurrence }))
   // 반복 규칙은 예정일이 있는 열린 할 일만 가진다(도메인이 task-completed·recurrence-needs-date로 거부한다)
@@ -348,13 +356,23 @@ function RecurrenceEditor({ task, dispatch }: { task: Task; dispatch: Dispatch }
       {rule && (
         <>
           <NumberInput
+            key={intervalKey}
             label="간격"
             value={rule.interval}
             min={1}
             max={MAX_INTERVAL}
             isIntegerOnly
             units={INTERVAL_UNIT[rule.kind]}
-            onChange={(interval) => recur({ ...rule, interval })}
+            status={errorStatus(intervalError)}
+            onChange={(interval) => {
+              setIntervalError(null)
+              recur({ ...rule, interval })
+            }}
+            onEntryErrorChange={(entry) => {
+              if (!entry) return
+              setIntervalError('간격은 정수로 입력해 주세요.')
+              setIntervalKey((k) => k + 1)
+            }}
           />
           {rule.kind === 'weekly' && (
             <Field label="요일" inputID={weekdaysId} isGroupLabel>

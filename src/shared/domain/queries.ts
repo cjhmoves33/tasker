@@ -42,6 +42,19 @@ function countOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayList
     .reduce((n, g) => n + g.rows.length, 0)
 }
 
+/**
+ * 태그마다 진행 중인 할 일 수. 태그 범위(scopeView의 'tag')와 같은 규칙으로, 휴지통 밖의 진행 중인 할 일을 한 번 훑어 센다.
+ * 태그마다 범위 보기를 통째로 만들지 않으려는 것이다
+ */
+function openTaskCountByTag(data: Data): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const t of indexOf(data).tasks) {
+    if (isDone(t)) continue
+    for (const id of new Set(t.tagIds)) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
+
 export function sidebar(data: Data, today: ISODate, holidays: HolidayList): Sidebar {
   // 리스트 범위의 업무 목록과 같은 규칙(진행 중, 마감 순)으로 만든다
   const navOf = (areaId: string | null): ProjectNav[] =>
@@ -49,6 +62,7 @@ export function sidebar(data: Data, today: ISODate, holidays: HolidayList): Side
       const row = projectRow(data, p, today, holidays)
       return { id: row.id, name: row.title, remaining: row.remaining, progress: row.progress }
     })
+  const tagCounts = openTaskCountByTag(data)
   return {
     counts: {
       today: countOf(data, { kind: 'today' }, today, holidays, ['slipped', 'scheduled']),
@@ -58,7 +72,7 @@ export function sidebar(data: Data, today: ISODate, holidays: HolidayList): Side
     },
     areas: data.areas.map((a) => ({ id: a.id, name: a.name, projects: navOf(a.id) })),
     unclassified: navOf(null),
-    tags: tagsByName(data).map((t) => ({ ...t, count: countOf(data, { kind: 'tag', tagId: t.id }, today, holidays, ['open']) })),
+    tags: tagsByName(data).map((t) => ({ ...t, count: tagCounts.get(t.id) ?? 0 })),
   }
 }
 
