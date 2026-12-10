@@ -6,7 +6,7 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag } from 'lucide-react'
+import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
@@ -123,7 +123,11 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
 
       <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} />
 
-      <List density="compact">{item({ kind: 'completed' }, CheckCircle2)}</List>
+      {/* 맨 아래: 완료 목록 다음에 휴지통 (spec-v2 "범위와 사이드바") */}
+      <List density="compact">
+        {item({ kind: 'completed' }, CheckCircle2)}
+        {item({ kind: 'trash' }, Trash2)}
+      </List>
     </VStack>
   )
 }

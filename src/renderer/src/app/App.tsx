@@ -16,6 +16,7 @@ import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
 import { Sidebar } from '../views/Sidebar'
 import { useTasker } from './useTasker'
+import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
 
 type View = 'checklist' | 'calendar'
@@ -35,7 +36,7 @@ function initialUi(): UiState {
 }
 
 export function App() {
-  const { data, today, dispatch, undo, redo, problem, retrySave } = useTasker()
+  const { data, today, dispatch, undo, redo, current, problem, retrySave } = useTasker()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [searchOpen, setSearchOpen] = useState(false)
   const quickAddRef = useRef<HTMLInputElement | null>(null)
@@ -74,11 +75,13 @@ export function App() {
 
   // ⌘Z·⇧⌘Z, 메뉴 막대 "편집"의 실행 취소·다시 실행
   useUndoRedo(undo, redo)
+  // 업무·할 일 삭제: 휴지통으로 보내고 "삭제함 · [실행 취소]" 안내를 띄운다
+  const moveToTrash = useTrash({ data, dispatch, undo, current })
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today) : null), [data, ui.selected, today])
 
-  // 보고 있던 범위나 상세 대상이 사라지면(삭제, 실행 취소) 오늘 범위로 옮기고 패널을 닫는다(v1 "지운 뒤 화면").
+  // 보고 있던 범위나 상세 대상이 사라지면(휴지통으로 삭제, 실행 취소) 오늘 범위로 옮기고 패널을 닫는다(v1 "지운 뒤 화면").
   // 화면은 아래에서 이미 그렇게 그리지만, 상태까지 옮겨 두어야 다시 실행으로 되살아날 때 떠난 화면으로 튀지 않는다.
   useEffect(() => {
     if (!data) return
@@ -105,7 +108,7 @@ export function App() {
     )
   }
 
-  // 지워진 리스트·업무를 보고 있었다면 오늘 범위로 돌아간다.
+  // 지워진 리스트·업무(휴지통 포함)를 보고 있었다면 오늘 범위로 돌아간다.
   const scope = resolveScope(data, ui.scope)
 
   // 검색에서 고른 항목: 그 항목이 속한 범위로 가서 상세를 연다.
@@ -175,7 +178,7 @@ export function App() {
             end={
               selected ? (
                 <LayoutPanel width={360} hasDivider padding={4} label="상세">
-                  <DetailPanel d={selected} data={data} dispatch={dispatch} />
+                  <DetailPanel d={selected} data={data} dispatch={dispatch} onDelete={moveToTrash} />
                 </LayoutPanel>
               ) : undefined
             }

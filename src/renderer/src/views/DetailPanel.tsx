@@ -23,6 +23,7 @@ import {
   type Command,
   type Data,
   type Detail,
+  type DetailRef,
   MAX_INTERVAL,
   PRIORITIES,
   RECURRENCE_KINDS,
@@ -46,7 +47,7 @@ import {
   shortDate,
 } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
-import { RemainingLabel, StatusText, errorStatus, toneOf, useConfirm, useProjectCompletion } from './common'
+import { RemainingLabel, StatusText, errorStatus, toneOf, useProjectCompletion } from './common'
 
 type ProjectPatch = Extract<Command, { type: 'project.update' }>['patch']
 type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
@@ -54,12 +55,15 @@ type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
 const INBOX = '__inbox'
 const NO_AREA = '__none'
 
-/** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 지워지면 App이 패널을 닫는다. */
-export function DetailPanel({ d, data, dispatch }: { d: Detail; data: Data; dispatch: Dispatch }) {
+/** 휴지통으로 보내고 안내를 띄운다(App의 useTrash). 확인창은 띄우지 않는다 */
+type OnDelete = (ref: DetailRef) => void
+
+/** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 휴지통으로 가면 App이 패널을 닫는다. */
+export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
   return d.kind === 'project' ? (
-    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} />
+    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onDelete={onDelete} />
   ) : (
-    <TaskDetail key={d.task.id} d={d} dispatch={dispatch} />
+    <TaskDetail key={d.task.id} d={d} dispatch={dispatch} onDelete={onDelete} />
   )
 }
 
@@ -116,13 +120,12 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
   )
 }
 
-function ProjectDetail({ d, data, dispatch }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch }) {
+function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
   const { project, row } = d
   const update = (patch: ProjectPatch) => dispatch({ type: 'project.update', id: project.id, patch })
   const name = useDraft(project.name, (v) => update({ name: v }))
   const [dateError, setDateError] = useState<{ field: 'start' | 'due'; message: string } | null>(null)
   const setDate = (field: 'start' | 'due', message: string | null) => setDateError(message ? { field, message } : null)
-  const confirm = useConfirm()
   const completion = useProjectCompletion(dispatch)
 
   return (
@@ -186,30 +189,19 @@ function ProjectDetail({ d, data, dispatch }: { d: Extract<Detail, { kind: 'proj
 
       <HStack gap={2} justify="between">
         <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />
-        <Button
-          label="삭제"
-          variant="destructive"
-          onClick={() =>
-            confirm.ask({
-              title: `'${project.name}' 업무를 삭제할까요?`,
-              description: `이 업무의 할 일 ${row.progress.total}개도 함께 삭제됩니다. ⌘Z로 실행 취소할 수 있습니다.`,
-              onConfirm: () => dispatch({ type: 'project.delete', id: project.id }),
-            })
-          }
-        />
+        {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
+        <Button label="삭제" variant="destructive" onClick={() => onDelete({ kind: 'project', id: project.id })} />
       </HStack>
       {completion.dialog}
-      {confirm.dialog}
     </VStack>
   )
 }
 
-function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch }) {
+function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch; onDelete: OnDelete }) {
   const { task, row, projectOptions, tagOptions } = d
   const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
   const title = useDraft(task.title, (v) => update({ title: v }))
   const [dateError, setDateError] = useState<string | null>(null)
-  const confirm = useConfirm()
   const priorityId = useId()
   const [tagError, setTagError] = useState<string | null>(null)
   const tagSource = useMemo(() => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))), [tagOptions])
@@ -312,19 +304,8 @@ function TaskDetail({ d, dispatch }: { d: Extract<Detail, { kind: 'task' }>; dis
       <Divider />
 
       <HStack justify="end">
-        <Button
-          label="삭제"
-          variant="destructive"
-          onClick={() =>
-            confirm.ask({
-              title: `'${task.title}' 할 일을 삭제할까요?`,
-              description: '⌘Z로 실행 취소할 수 있습니다.',
-              onConfirm: () => dispatch({ type: 'task.delete', id: task.id }),
-            })
-          }
-        />
+        <Button label="삭제" variant="destructive" onClick={() => onDelete({ kind: 'task', id: task.id })} />
       </HStack>
-      {confirm.dialog}
     </VStack>
   )
 }

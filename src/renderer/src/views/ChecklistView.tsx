@@ -14,7 +14,7 @@ import { type Data, type DetailRef, type ISODate, type QuickAddSpec, type Scope,
 import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, remainingText, scopeTitle } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 import { errorStatus, useConfirm, useProjectCompletion } from './common'
-import { ProjectRowItem, TaskRowItem } from './rows'
+import { ProjectRowItem, TaskRowItem, TrashRowItem } from './rows'
 
 type Props = {
   data: Data
@@ -47,7 +47,11 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
           <VStack gap={5}>
             {view.quickAdd && <QuickAdd key={JSON.stringify(scope)} scope={scope} spec={view.quickAdd} dispatch={dispatch} inputRef={quickAddRef} />}
             {view.groups.length === 0 && (
-              <EmptyState title="비어 있습니다" description={view.quickAdd ? '위 입력창으로 추가해 보세요.' : undefined} isCompact />
+              <EmptyState
+                title="비어 있습니다"
+                description={view.quickAdd ? '위 입력창으로 추가해 보세요.' : scope.kind === 'trash' ? '삭제한 업무와 할 일이 여기에 모입니다.' : undefined}
+                isCompact
+              />
             )}
             {view.groups.map((g) => (
               <VStack key={`${g.kind}-${g.date ?? ''}`} gap={1}>
@@ -56,7 +60,14 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
                 </Text>
                 <List density="compact" hasDividers>
                   {g.rows.map((row) =>
-                    row.kind === 'task' ? (
+                    scope.kind === 'trash' ? (
+                      <TrashRowItem
+                        key={row.id}
+                        row={row}
+                        today={today}
+                        onRestore={() => dispatch(row.kind === 'project' ? { type: 'project.restore', id: row.id } : { type: 'task.restore', id: row.id })}
+                      />
+                    ) : row.kind === 'task' ? (
                       <TaskRowItem
                         key={row.id}
                         row={row}
@@ -96,7 +107,6 @@ function ScopeHeader({ data, today, scope, dispatch }: { data: Data; today: ISOD
   const title = scopeTitle(scope, data)
 
   if (scope.kind === 'area') {
-    const count = data.projects.filter((p) => p.areaId === scope.areaId).length
     return (
       <HStack justify="between" align="center" gap={3}>
         {renaming ? (
@@ -134,7 +144,7 @@ function ScopeHeader({ data, today, scope, dispatch }: { data: Data; today: ISOD
             onClick={() =>
               confirm.ask({
                 title: `'${title}' 리스트를 삭제할까요?`,
-                description: `리스트만 삭제됩니다. 이 리스트의 업무 ${count}개는 ${UNCLASSIFIED_LABEL}로 옮겨 갑니다.`,
+                description: `리스트만 삭제됩니다. 이 리스트의 업무는 ${UNCLASSIFIED_LABEL}로 옮겨 갑니다. ⌘Z로 실행 취소할 수 있습니다.`,
                 // 지운 뒤 화면은 App의 resolveScope가 오늘로 돌린다
                 onConfirm: () => dispatch({ type: 'area.delete', id: scope.areaId }),
               })

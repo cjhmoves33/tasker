@@ -1,11 +1,12 @@
+import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { Repeat } from 'lucide-react'
-import type { ISODate, ProjectRow, TaskRow } from '../../../shared/domain'
-import { UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
+import { CornerDownRight, Folder, ListTodo, Repeat } from 'lucide-react'
+import type { ISODate, ProjectRow, Row, TaskRow } from '../../../shared/domain'
+import { INBOX_LABEL, UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
 import { PriorityLabel, RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
@@ -58,8 +59,11 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
 
 type ProjectRowProps = { row: ProjectRow; isSelected: boolean; onSelect: () => void; onToggle: () => void }
 
+/** 3/1 ~ 3/10 마감 */
+const periodText = (row: ProjectRow) => `${row.start ? `${shortDate(row.start)} ~ ` : ''}${shortDate(row.due)} 마감`
+
 export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectRowProps) {
-  const period = `${row.start ? `${shortDate(row.start)} ~ ` : ''}${shortDate(row.due)} 마감`
+  const period = periodText(row)
   return (
     <ListItem
       itemKey={row.id}
@@ -78,6 +82,52 @@ export function ProjectRowItem({ row, isSelected, onSelect, onToggle }: ProjectR
           <Text size="sm" color="secondary" hasTabularNumbers>
             {progressText(row.progress)}
           </Text>
+        </HStack>
+      }
+    />
+  )
+}
+
+/**
+ * 휴지통 범위의 줄 (spec-v2 "범위와 사이드바"). 체크하거나 열 수 없고, 복원만 한다.
+ * 설명에는 복원하면 갈 자리를 쓴다: 업무는 리스트(없으면 미분류), 할 일은 업무(휴지통에 있거나 없으면 기본함).
+ * 업무와 함께 지운 할 일은 바로 위 업무 줄에 묶여 들여 보인다. 그 줄만 복원하면 업무가 휴지통에 있으므로 기본함으로 간다.
+ */
+export function TrashRowItem({ row, today, onRestore }: { row: Row; today: ISODate; onRestore: () => void }) {
+  const bundled = row.kind === 'task' && row.deletedWithProject
+  const description =
+    row.kind === 'project'
+      ? `업무 · ${row.area?.name ?? UNCLASSIFIED_LABEL} · ${periodText(row)}`
+      : [
+          row.scheduled ? relativeDay(row.scheduled, today) : null,
+          row.time,
+          bundled ? null : (row.project?.name ?? INBOX_LABEL),
+          row.tags.length ? tagsText(row.tags) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+  const icon = row.kind === 'project' ? Folder : bundled ? CornerDownRight : ListTodo
+  return (
+    <ListItem
+      itemKey={row.id}
+      startContent={<Icon icon={icon} size="sm" color="tertiary" />}
+      label={
+        <Text weight={row.kind === 'project' ? 'medium' : undefined} hasStrikethrough={row.done} color={row.done ? 'disabled' : 'primary'} maxLines={1}>
+          {row.title}
+        </Text>
+      }
+      description={description || undefined}
+      endContent={
+        <HStack gap={3} align="center">
+          {/* 반복 할 일은 복원하면 반복도 돌아온다 */}
+          {row.kind === 'task' && row.recurring && <Icon icon={Repeat} size="xsm" color="secondary" label="반복 할 일" />}
+          <Button
+            label="복원"
+            variant="secondary"
+            size="sm"
+            tooltip={row.kind === 'project' ? '함께 지운 할 일도 돌아옵니다' : bundled ? `이 할 일만 ${INBOX_LABEL}으로 복원합니다` : undefined}
+            onClick={onRestore}
+          />
         </HStack>
       }
     />

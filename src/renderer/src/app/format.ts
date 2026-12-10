@@ -80,6 +80,8 @@ export function groupTitle(group: Group, today: ISODate): string {
       return '진행 중'
     case 'completedOn':
       return `${dayLabel(group.date!)} 완료`
+    case 'deletedOn':
+      return `${dayLabel(group.date!)} 삭제`
   }
 }
 
@@ -97,6 +99,8 @@ export function scopeTitle(scope: Scope, data: Data): string {
       return UNCLASSIFIED_LABEL
     case 'completed':
       return '완료 목록'
+    case 'trash':
+      return '휴지통'
     case 'area':
       return data.areas.find((a) => a.id === scope.areaId)?.name ?? '리스트'
     case 'project':

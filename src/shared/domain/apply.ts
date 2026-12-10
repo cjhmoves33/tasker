@@ -1,7 +1,7 @@
 import { isValid, parseISO } from 'date-fns'
 import { toISODate } from './dates'
 import { makeRecurrence, nextOccurrence } from './recurrence'
-import { type Scope, isDone, isOpenProject, quickAddSpec } from './scopes'
+import { type Scope, isDone, isOpenProject, isTrashed, isTrashedWith, projectOf, quickAddSpec } from './scopes'
 import {
   type Ctx,
   type Data,
@@ -46,9 +46,15 @@ export type Command =
   | { type: 'area.rename'; id: string; name: string }
   | { type: 'area.delete'; id: string }
   | { type: 'project.update'; id: string; patch: Partial<Pick<Project, 'name' | 'areaId' | 'start' | 'due' | 'memo'>> }
+  /** 휴지통으로 보낸다. 그때 휴지통 밖에 있던 소속 할 일도 함께 간다 */
   | { type: 'project.delete'; id: string }
+  /** 휴지통에서 꺼낸다. 함께 지운 할 일도 돌아온다 */
+  | { type: 'project.restore'; id: string }
   | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo' | 'priority'>> }
+  /** 휴지통으로 보낸다 */
   | { type: 'task.delete'; id: string }
+  /** 휴지통에서 꺼내 원래 업무로 돌린다. 그 업무가 휴지통에 있거나 없으면 기본함으로 간다 */
+  | { type: 'task.restore'; id: string }
   /** 이름으로 태그를 붙인다. 같은 이름(대소문자 무시)의 태그가 없으면 새로 만든다 */
   | { type: 'task.tag'; id: string; name: string }
   | { type: 'task.untag'; id: string; tagId: string }
@@ -124,17 +130,18 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     case 'task.create':
       return createTask(data, command, [], ctx)
     case 'project.complete': {
-      const project = find(data.projects, command.id)
+      const project = findLive(data.projects, command.id)
       return {
         ...replaceProject(data, { ...project, completedAt: ctx.now }),
-        // 반복 할 일도 완료하되 다음 할 일은 만들지 않는다. 규칙은 버려지므로 업무를 되돌려도 반복은 살아나지 않는다
+        // 반복 할 일도 완료하되 다음 할 일은 만들지 않는다. 규칙은 버려지므로 업무를 되돌려도 반복은 살아나지 않는다.
+        // 휴지통의 할 일은 건드리지 않는다. 복원할 때 업무가 완료돼 있으면 그때 완료하고 반복을 버린다(task.restore)
         tasks: data.tasks.map((t) =>
-          t.projectId === project.id && !isDone(t) ? { ...t, completedAt: ctx.now, recurrence: null } : t,
+          t.projectId === project.id && !isDone(t) && !isTrashed(t) ? { ...t, completedAt: ctx.now, recurrence: null } : t,
         ),
       }
     }
     case 'project.reopen': {
-      const project = find(data.projects, command.id)
+      const project = findLive(data.projects, command.id)
       return replaceProject(data, { ...project, completedAt: null })
     }
     case 'area.rename': {
@@ -144,6 +151,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case 'area.delete': {
       const area = find(data.areas, command.id)
+      // 휴지통의 업무도 미분류로 옮긴다. 그래서 리스트가 지워진 업무를 복원하면 미분류로 간다
       return {
         ...data,
         areas: data.areas.filter((a) => a.id !== area.id),
@@ -151,22 +159,33 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       }
     }
     case 'project.update': {
-      const next = { ...find(data.projects, command.id), ...command.patch }
+      const next = { ...findLive(data.projects, command.id), ...command.patch }
       next.name = requireName(next.name)
       requirePeriod(next.start, next.due)
       requireArea(data, next.areaId)
       return replaceProject(data, next)
     }
     case 'project.delete': {
-      const project = find(data.projects, command.id)
+      // 업무와, 그때 휴지통 밖에 있던 소속 할 일을 같은 시각에 휴지통으로 보낸다. 그 전에 따로 지운 할 일은 묶지 않는다
+      const project = findLive(data.projects, command.id)
       return {
-        ...data,
-        projects: data.projects.filter((p) => p.id !== project.id),
-        tasks: data.tasks.filter((t) => t.projectId !== project.id),
+        ...replaceProject(data, { ...project, deletedAt: ctx.now }),
+        tasks: data.tasks.map((t) =>
+          t.projectId === project.id && !isTrashed(t) ? { ...t, deletedAt: ctx.now, deletedWithProject: true } : t,
+        ),
+      }
+    }
+    case 'project.restore': {
+      const project = findTrashed(data.projects, command.id)
+      return {
+        ...replaceProject(data, { ...project, deletedAt: null }),
+        tasks: data.tasks.map((t) =>
+          isTrashedWith(t, project.id) ? { ...t, deletedAt: null, deletedWithProject: false } : t,
+        ),
       }
     }
     case 'task.update': {
-      const current = find(data.tasks, command.id)
+      const current = findLive(data.tasks, command.id)
       const next = { ...current, ...command.patch }
       next.title = requireName(next.title)
       // 이미 완료된 업무 안의 할 일은 고칠 수 있지만, 완료된 업무로 새로 옮길 수는 없다
@@ -180,8 +199,20 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       return replaceTask(data, next)
     }
     case 'task.delete': {
-      const task = find(data.tasks, command.id)
-      return { ...data, tasks: data.tasks.filter((t) => t.id !== task.id) }
+      // 휴지통으로 보낸다. 반복 규칙은 그대로 두어 복원하면 반복도 돌아온다
+      const task = findLive(data.tasks, command.id)
+      return replaceTask(data, { ...task, deletedAt: ctx.now, deletedWithProject: false })
+    }
+    case 'task.restore': {
+      const task = findTrashed(data.tasks, command.id)
+      // 업무가 휴지통에 있거나 없으면 기본함으로 간다
+      const project = projectOf(data, task.projectId)
+      const restored: Task = { ...task, projectId: project?.id ?? null, deletedAt: null, deletedWithProject: false }
+      // 완료된 업무에는 남은 할 일도 반복 할 일도 없다(v1 4.3, 사용자 이야기 11).
+      // 그 업무로 돌아가면 업무 완료가 했을 대로 그 시각에 완료하고 반복을 버린다
+      if (project && !isOpenProject(project))
+        return replaceTask(data, { ...restored, completedAt: task.completedAt ?? project.completedAt, recurrence: null })
+      return replaceTask(data, restored)
     }
     case 'quickAdd': {
       const { scope, title } = command
@@ -198,7 +229,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? null }, ctx)
     }
     case 'task.tag': {
-      const task = find(data.tasks, command.id)
+      const task = findLive(data.tasks, command.id)
       const name = requireTagName(command.name)
       const existing = tagNamed(data, name)
       const tag: Tag = existing ?? { id: ctx.newId(), name }
@@ -207,7 +238,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       return replaceTask({ ...data, tags }, { ...task, tagIds: [...task.tagIds, tag.id] })
     }
     case 'task.untag': {
-      const task = find(data.tasks, command.id)
+      const task = findLive(data.tasks, command.id)
       return replaceTask(data, withoutTag(task, command.tagId))
     }
     case 'tag.rename': {
@@ -225,7 +256,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       }
     }
     case 'task.recur': {
-      const task = find(data.tasks, command.id)
+      const task = findLive(data.tasks, command.id)
       if (command.recurrence === null) return replaceTask(data, { ...task, recurrence: null })
       // 반복 규칙은 열린 할 일만 가진다. 완료하면 다음 할 일로 옮겨 가기 때문이다
       if (isDone(task)) throw new DomainError('task-completed')
@@ -238,7 +269,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       return replaceTask(data, { ...task, recurrence })
     }
     case 'task.toggle': {
-      const task = find(data.tasks, command.id)
+      const task = findLive(data.tasks, command.id)
       if (isDone(task)) return replaceTask(data, { ...task, completedAt: null })
       // 완료, 다음 할 일 만들기, 규칙 옮기기가 명령 하나다. 그래서 실행 취소 한 번에 모두 되돌아간다
       const checked = replaceTask(data, { ...task, completedAt: ctx.now, recurrence: null })
@@ -253,14 +284,28 @@ function find<T extends { id: string }>(items: T[], id: string): T {
   return item
 }
 
+/** 휴지통 밖의 업무·할 일. 휴지통에 있는 것은 없는 것으로 본다: 복원 말고는 바꿀 수 없고, 휴지통의 업무에는 할 일을 넣을 수 없다 */
+function findLive<T extends Task | Project>(items: T[], id: string): T {
+  const item = find(items, id)
+  if (isTrashed(item)) throw new DomainError('not-found')
+  return item
+}
+
+/** 휴지통에 있는 업무·할 일. 복원할 대상이다 */
+function findTrashed<T extends Task | Project>(items: T[], id: string): T {
+  const item = find(items, id)
+  if (!isTrashed(item)) throw new DomainError('not-found')
+  return item
+}
+
 function requireProject(data: Data, projectId: string | null): void {
-  if (projectId !== null) find(data.projects, projectId)
+  if (projectId !== null) findLive(data.projects, projectId)
 }
 
 /** 할 일을 새로 넣을 업무: 있어야 하고, 완료되지 않았어야 한다 */
 function requireOpenProject(data: Data, projectId: string | null): void {
   if (projectId === null) return
-  if (!isOpenProject(find(data.projects, projectId))) throw new DomainError('project-completed')
+  if (!isOpenProject(findLive(data.projects, projectId))) throw new DomainError('project-completed')
 }
 
 /** 태그 이름: 앞뒤 공백과 앞에 붙인 #을 뗀다. 화면이 #회의처럼 보여 주므로 그대로 입력해도 같은 이름이 된다 */

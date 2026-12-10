@@ -126,6 +126,8 @@ export function useTasker() {
   )
   const undo = useCallback(() => moveHistory(undoHistory), [moveHistory])
   const redo = useCallback(() => moveHistory(redoHistory), [moveHistory])
+  /** 지금 데이터. 방금 한 dispatch의 결과를 화면이 다시 그려지기 전에 본다 */
+  const current = useCallback(() => historyRef.current?.data ?? null, [])
 
-  return { data: history?.data ?? null, today, dispatch, undo, redo, problem, retrySave: saveNow }
+  return { data: history?.data ?? null, today, dispatch, undo, redo, current, problem, retrySave: saveNow }
 }

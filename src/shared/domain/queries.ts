@@ -91,8 +91,9 @@ const filterKeyOf = (p: Project | undefined): CalendarFilterKey => (p ? (p.areaI
 
 export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, today: ISODate): CalendarView {
   const visible = (key: CalendarFilterKey) => !filter.hidden.includes(key)
+  const live = indexOf(data)
 
-  const projects = data.projects
+  const projects = live.projects
     .filter((p) => isOpenProject(p) && visible(filterKeyOf(p)))
     .map((p) => ({
       id: p.id,
@@ -103,7 +104,7 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
       filterKey: filterKeyOf(p),
     }))
 
-  const tasks = data.tasks.flatMap((t) => {
+  const tasks = live.tasks.flatMap((t) => {
     const key = filterKeyOf(projectOf(data, t.projectId))
     if (t.scheduled === null || !visible(key)) return []
     return [{ id: t.id, title: t.title, date: t.scheduled, time: t.time, ...taskFlags(data, t, today), filterKey: key }]
@@ -114,15 +115,15 @@ export function calendar(data: Data, filter: { hidden: CalendarFilterKey[] }, to
 
 // ─── 검색 ────────────────────────────────────────────────────
 
-/** 제목과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. */
+/** 제목과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. 휴지통에 있는 것은 찾지 않는다. */
 export function search(data: Data, query: string, today: ISODate): (ProjectRow | TaskRow)[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const { searchText } = indexOf(data)
+  const { searchText, projects, tasks } = indexOf(data)
   const hit = (id: string) => searchText.get(id)?.includes(q) ?? false
   const rows: (ProjectRow | TaskRow)[] = [
-    ...data.projects.filter((p) => hit(p.id)).map((p) => projectRow(data, p, today)),
-    ...data.tasks.filter((t) => hit(t.id)).map((t) => taskRow(data, t, today)),
+    ...projects.filter((p) => hit(p.id)).map((p) => projectRow(data, p, today)),
+    ...tasks.filter((t) => hit(t.id)).map((t) => taskRow(data, t, today)),
   ]
   return rows.sort((a, b) => Number(a.done) - Number(b.done))
 }
@@ -136,7 +137,7 @@ export type Detail =
       kind: 'task'
       task: Task
       row: TaskRow
-      /** 이 할 일을 옮길 수 있는 업무: 진행 중 업무와 지금 소속된 업무 */
+      /** 이 할 일을 옮길 수 있는 업무: 휴지통 밖의 진행 중 업무와 지금 소속된 업무 */
       projectOptions: { id: string; name: string; due: ISODate }[]
       /** 붙일 수 있는 태그: 모든 태그, 이름 순 */
       tagOptions: Tag[]
@@ -147,9 +148,11 @@ export function detail(data: Data, ref: DetailRef, today: ISODate): Detail | nul
     const project = projectOf(data, ref.id)
     return project ? { kind: 'project', project, row: projectRow(data, project, today) } : null
   }
-  const task = data.tasks.find((t) => t.id === ref.id)
+  // 휴지통에 있는 항목은 상세가 없다(패널이 닫힌다)
+  const { tasks, projects } = indexOf(data)
+  const task = tasks.find((t) => t.id === ref.id)
   if (!task) return null
-  const projectOptions = data.projects
+  const projectOptions = projects
     .filter((p) => isOpenProject(p) || p.id === task.projectId)
     .map((p) => ({ id: p.id, name: p.name, due: p.due }))
   return { kind: 'task', task, row: taskRow(data, task, today), projectOptions, tagOptions: tagsByName(data) }

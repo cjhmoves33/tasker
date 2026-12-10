@@ -293,13 +293,15 @@ describe('고치기와 지우기', () => {
 
   it('업무를 지우면 그 업무의 할 일도 함께 지워진다', () => {
     const data = apply(base, { type: 'project.delete', id: 'id2' }, ctx())
-    expect(data.projects).toEqual([])
-    expect(data.tasks.map((t) => t.title)).toEqual(['잡일'])
+    expect(sidebar(data, TODAY).areas[0].projects).toEqual([])
+    expect(outline(data, { kind: 'next7' })).toEqual([])
+    expect(outline(data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
   })
 
   it('할 일을 지울 수 있다', () => {
     const data = apply(base, { type: 'task.delete', id: taskId(base, '잡일') }, ctx())
-    expect(data.tasks.map((t) => t.title)).toEqual(['PG 연동'])
+    expect(outline(data, { kind: 'inbox' })).toEqual([])
+    expect(outline(data, { kind: 'project', projectId: 'id2' })).toEqual([['open', ['PG 연동']]])
   })
 
   it('업무의 마감을 고치면 남은 기간이 바뀌고, 규칙에 어긋난 수정은 거부된다', () => {
@@ -1431,5 +1433,329 @@ describe('반복 할 일', () => {
 
     expect(repeating(deleted, inbox)).toEqual([])
     expect(calendar(deleted, { hidden: [] }, TODAY).tasks).toEqual([])
+  })
+})
+
+describe('휴지통', () => {
+  /** 같은 ID 생성기를 쓰면서 지금 시각만 바꾼다. 지운 시각이 다른 삭제를 만들 때 쓴다. */
+  const at = (c: Ctx, now: string): Ctx => ({ ...c, today: now.slice(0, 10), now })
+  const trashScope = { kind: 'trash' } as const
+  /**
+   * 휴지통 범위를 [지운 날, 줄들]로 줄여서 본다.
+   * 업무 줄은 "업무 이름", 업무와 함께 지운 할 일은 "└ 제목", 따로 지운 할 일은 제목만 쓴다.
+   */
+  function trashed(data: Data) {
+    return scopeView(data, trashScope, TODAY).groups.map((g) => [
+      g.kind === 'deletedOn' ? g.date : g.kind,
+      g.rows.map((r) => (r.kind === 'project' ? `업무 ${r.title}` : r.deletedWithProject ? `└ ${r.title}` : r.title)),
+    ])
+  }
+
+  /** [지운 시각, 명령]을 차례로 적용한다 */
+  const applyAt = (data: Data, c: Ctx, steps: [string, Command][]) => steps.reduce((d, [now, cmd]) => apply(d, cmd, at(c, now)), data)
+
+  it('할 일을 지우면 휴지통으로 가고, 기본함과 오늘 범위에서 빠진다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: '2026-12-09', time: null },
+        { type: 'task.create', title: '메일 답장', projectId: null, scheduled: null, time: null },
+      ],
+      c,
+    )
+
+    const deleted = apply(base, { type: 'task.delete', id: 'id1' }, at(c, '2026-12-09T15:20:00'))
+
+    expect(outline(deleted, { kind: 'inbox' })).toEqual([['open', ['메일 답장']]])
+    expect(outline(deleted, { kind: 'today' })).toEqual([])
+    expect(trashed(deleted)).toEqual([['2026-12-09', ['보고서 쓰기']]])
+  })
+
+  it('업무를 지우면 그때 휴지통 밖에 있던 소속 할 일이 함께 간다. 휴지통은 지운 시각이 최근인 순으로, 업무 아래에 함께 지운 할 일을 묶는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '스키마 확인', projectId: 'id1', scheduled: '2026-12-08', time: null },
+        { type: 'task.create', title: '디자인 검토', projectId: 'id1', scheduled: null, time: null },
+        { type: 'task.toggle', id: 'id4' },
+        { type: 'task.create', title: '잡일', projectId: null, scheduled: null, time: null },
+      ],
+      c,
+    )
+
+    const deleted = applyAt(base, c, [
+      ['2026-12-08T17:00:00', { type: 'task.delete', id: 'id3' }],
+      ['2026-12-09T09:00:00', { type: 'project.delete', id: 'id1' }],
+      ['2026-12-09T15:00:00', { type: 'task.delete', id: 'id5' }],
+    ])
+
+    // 스키마 확인은 업무보다 먼저 따로 지웠으므로 업무에 묶이지 않는다. 완료한 할 일(디자인 검토)도 함께 간다
+    expect(trashed(deleted)).toEqual([
+      ['2026-12-09', ['잡일', '업무 결제 리뉴얼', '└ PG 연동', '└ 디자인 검토']],
+      ['2026-12-08', ['스키마 확인']],
+    ])
+    expect(sidebar(deleted, TODAY).unclassified).toEqual([])
+    expect(outline(deleted, { kind: 'deadlines' })).toEqual([])
+  })
+
+  it('업무를 복원하면 함께 지운 할 일만 돌아오고, 그 전에 따로 지운 할 일은 휴지통에 남는다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'area.create', name: '샵바이' },
+        { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+        { type: 'task.create', title: 'PG 연동', projectId: 'id2', scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '스키마 확인', projectId: 'id2', scheduled: '2026-12-08', time: null },
+      ],
+      c,
+    )
+    const deleted = applyAt(base, c, [
+      ['2026-12-08T17:00:00', { type: 'task.delete', id: 'id4' }],
+      ['2026-12-09T09:00:00', { type: 'project.delete', id: 'id2' }],
+    ])
+
+    const restored = apply(deleted, { type: 'project.restore', id: 'id2' }, c)
+
+    expect(sidebar(restored, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+    expect(outline(restored, { kind: 'project', projectId: 'id2' })).toEqual([['open', ['PG 연동']]])
+    expect(trashed(restored)).toEqual([['2026-12-08', ['스키마 확인']]])
+  })
+
+  it('할 일을 복원하면 원래 업무로 돌아간다. 그 업무가 휴지통에 있으면 기본함으로 간다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+        { type: 'task.create', title: '스키마 확인', projectId: 'id1', scheduled: '2026-12-08', time: null },
+      ],
+      c,
+    )
+    const project = { kind: 'project', projectId: 'id1' } as const
+
+    // 업무가 휴지통 밖이면 원래 업무로 돌아간다
+    const back = applyAt(base, c, [
+      ['2026-12-09T09:00:00', { type: 'task.delete', id: 'id3' }],
+      ['2026-12-09T09:10:00', { type: 'task.restore', id: 'id3' }],
+    ])
+    expect(outline(back, project)).toEqual([['open', ['스키마 확인', 'PG 연동']]])
+    expect(trashed(back)).toEqual([])
+
+    // 업무가 휴지통에 있으면, 따로 지운 할 일도 업무와 함께 지운 할 일도 기본함으로 간다
+    const deleted = applyAt(base, c, [
+      ['2026-12-08T17:00:00', { type: 'task.delete', id: 'id3' }],
+      ['2026-12-09T09:00:00', { type: 'project.delete', id: 'id1' }],
+    ])
+    const restored = applyAt(deleted, c, [
+      ['2026-12-09T10:00:00', { type: 'task.restore', id: 'id3' }],
+      ['2026-12-09T10:00:00', { type: 'task.restore', id: 'id2' }],
+    ])
+    expect(outline(restored, { kind: 'inbox' })).toEqual([['open', ['스키마 확인', 'PG 연동']]])
+    expect(trashed(restored)).toEqual([['2026-12-09', ['업무 결제 리뉴얼']]])
+
+    // 그 뒤 업무를 복원해도 기본함으로 간 할 일은 따라가지 않는다
+    const projectBack = apply(restored, { type: 'project.restore', id: 'id1' }, c)
+    expect(outline(projectBack, project)).toEqual([])
+    expect(outline(projectBack, { kind: 'inbox' })).toEqual([['open', ['스키마 확인', 'PG 연동']]])
+  })
+
+  it('업무를 복원할 때 그 리스트가 지워졌으면 미분류로 간다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'area.create', name: '샵바이' },
+        { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+        { type: 'project.delete', id: 'id2' },
+        { type: 'area.delete', id: 'id1' },
+      ],
+      c,
+    )
+
+    const restored = apply(base, { type: 'project.restore', id: 'id2' }, c)
+
+    expect(sidebar(restored, TODAY).areas).toEqual([])
+    expect(sidebar(restored, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+  })
+
+  it('리스트를 지우면 v1처럼 업무는 미분류로 옮겨 가고, 리스트는 휴지통에 들어가지 않는다', () => {
+    const data = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+      { type: 'area.delete', id: 'id1' },
+    ])
+
+    expect(trashed(data)).toEqual([])
+    expect(sidebar(data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+  })
+
+  it('휴지통에 있는 것은 다른 모든 범위, 사이드바 개수·진행률, 캘린더, 검색, 상세, 옮길 업무 목록에서 빠진다', () => {
+    const c = ctx()
+    const base = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-11' },
+        { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-20' },
+        { type: 'task.create', title: '결제 회의', projectId: 'id1', scheduled: '2026-12-09', time: null },
+        { type: 'task.create', title: '쿠폰 회의', projectId: 'id2', scheduled: '2026-12-08', time: null },
+        { type: 'task.create', title: '쿠폰 문서', projectId: 'id2', scheduled: null, time: null },
+        { type: 'task.toggle', id: 'id5' },
+        { type: 'task.tag', id: 'id3', name: '회의' },
+        { type: 'task.tag', id: 'id4', name: '회의' },
+        { type: 'task.create', title: '기본함 일', projectId: null, scheduled: null, time: null },
+      ],
+      c,
+    )
+    expect(sidebar(base, TODAY).counts).toEqual({ today: 2, next7: 2, deadlines: 1, inbox: 1 })
+
+    const data = applyAt(base, c, [
+      ['2026-12-09T11:00:00', { type: 'project.delete', id: 'id1' }],
+      ['2026-12-09T11:01:00', { type: 'task.delete', id: 'id4' }],
+      ['2026-12-09T11:02:00', { type: 'task.delete', id: 'id5' }],
+    ])
+
+    const nav = sidebar(data, TODAY)
+    expect(nav.counts).toEqual({ today: 0, next7: 0, deadlines: 0, inbox: 1 })
+    expect(nav.unclassified.map((p) => [p.name, p.progress])).toEqual([['쿠폰 연동', { done: 0, total: 0 }]])
+    expect(nav.tags).toEqual([{ id: 'id6', name: '회의', count: 0 }])
+    expect(outline(data, { kind: 'today' })).toEqual([])
+    expect(outline(data, { kind: 'completed' })).toEqual([])
+    expect(outline(data, { kind: 'tag', tagId: 'id6' })).toEqual([])
+    expect(outline(data, { kind: 'project', projectId: 'id2' })).toEqual([])
+
+    const cal = calendar(data, { hidden: [] }, TODAY)
+    expect([cal.projects.map((p) => p.name), cal.tasks]).toEqual([['쿠폰 연동'], []])
+    expect(search(data, '회의', TODAY)).toEqual([])
+    expect(search(data, '쿠폰', TODAY).map((r) => r.title)).toEqual(['쿠폰 연동'])
+
+    // 지운 항목의 상세는 없고(패널이 닫힌다), 보고 있던 지운 업무 범위는 오늘로 돌아간다
+    expect(detail(data, { kind: 'task', id: 'id4' }, TODAY)).toBeNull()
+    expect(detail(data, { kind: 'project', id: 'id1' }, TODAY)).toBeNull()
+    expect(resolveScope(data, { kind: 'project', projectId: 'id1' })).toEqual({ kind: 'today' })
+    const inboxTask = detail(data, { kind: 'task', id: 'id7' }, TODAY)
+    expect(inboxTask?.kind === 'task' && inboxTask.projectOptions.map((p) => p.name)).toEqual(['쿠폰 연동'])
+  })
+
+  it('휴지통에 있는 업무에는 할 일을 넣을 수 없고, 휴지통에 있는 항목은 복원 말고는 바꿀 수 없다. 휴지통 범위에는 입력창이 없다', () => {
+    const data = run([
+      { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+      { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '잡일', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '지운 일', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-20' },
+      { type: 'project.delete', id: 'id1' },
+      { type: 'task.delete', id: 'id4' },
+    ])
+    const codeOf = (cmd: Command) => {
+      try {
+        apply(data, cmd, ctx())
+      } catch (e) {
+        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+      }
+      return 'no-error'
+    }
+
+    expect(codeOf({ type: 'task.create', title: '새 일', projectId: 'id1', scheduled: null, time: null })).toBe('not-found')
+    expect(codeOf({ type: 'task.update', id: 'id3', patch: { projectId: 'id1' } })).toBe('not-found')
+    expect(codeOf({ type: 'quickAdd', scope: { kind: 'project', projectId: 'id1' }, title: '새 일' })).toBe('not-found')
+
+    expect(codeOf({ type: 'task.toggle', id: 'id4' })).toBe('not-found')
+    expect(codeOf({ type: 'task.update', id: 'id4', patch: { title: '고친 일' } })).toBe('not-found')
+    expect(codeOf({ type: 'task.tag', id: 'id4', name: '회의' })).toBe('not-found')
+    expect(codeOf({ type: 'task.recur', id: 'id4', recurrence: { kind: 'daily', interval: 1, until: null } })).toBe('not-found')
+    expect(codeOf({ type: 'task.delete', id: 'id4' })).toBe('not-found')
+    expect(codeOf({ type: 'project.update', id: 'id1', patch: { name: '고친 업무' } })).toBe('not-found')
+    expect(codeOf({ type: 'project.complete', id: 'id1' })).toBe('not-found')
+    expect(codeOf({ type: 'project.delete', id: 'id1' })).toBe('not-found')
+
+    expect(codeOf({ type: 'task.restore', id: 'id3' })).toBe('not-found')
+    expect(codeOf({ type: 'project.restore', id: 'id5' })).toBe('not-found')
+
+    expect(scopeView(data, trashScope, TODAY).quickAdd).toBeNull()
+    expect(codeOf({ type: 'quickAdd', scope: trashScope, title: '새 일' })).toBe('not-allowed')
+  })
+
+  describe('반복 할 일', () => {
+    const weeklyOnMonday: RecurrenceInput = { kind: 'weekly', interval: 1, weekdays: [1], until: null }
+    /** 범위를 [그룹 종류, "제목 예정일 반복"들]로 줄여서 본다. 반복 규칙이 없으면 "반복"을 붙이지 않는다. */
+    const repeating = (data: Data, scope: Scope) =>
+      scopeView(data, scope, TODAY).groups.map((g) => [
+        g.kind,
+        g.rows.map((r) => (r.kind === 'task' ? [r.title, r.scheduled, r.recurring ? '반복' : ''].filter(Boolean).join(' ') : r.title)),
+      ])
+
+    it('반복 할 일을 지우면 반복도 멈추고, 복원하면 반복도 돌아온다', () => {
+      const c = ctx()
+      const deleted = run(
+        [
+          { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-14', time: null },
+          { type: 'task.recur', id: 'id1', recurrence: weeklyOnMonday },
+          { type: 'task.delete', id: 'id1' },
+        ],
+        c,
+      )
+      expect(repeating(deleted, { kind: 'inbox' })).toEqual([])
+
+      const restored = apply(deleted, { type: 'task.restore', id: 'id1' }, c)
+
+      expect(repeating(restored, { kind: 'inbox' })).toEqual([['open', ['주간 보고 2026-12-14 반복']]])
+      // 완료하면 다음 주 월요일(12/21)에 다음 할 일이 생긴다
+      expect(repeating(apply(restored, { type: 'task.toggle', id: 'id1' }, c), { kind: 'inbox' })).toEqual([
+        ['open', ['주간 보고 2026-12-21 반복']],
+        ['done', ['주간 보고 2026-12-14']],
+      ])
+    })
+
+    it('업무 완료는 휴지통의 할 일을 건드리지 않는다. 완료된 업무로 복원하면 업무 완료가 했을 대로 완료·반복 없이 돌아오고, 업무를 되돌린 뒤 복원하면 반복도 돌아온다', () => {
+      const c = ctx()
+      const base = run(
+        [
+          { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+          { type: 'task.create', title: '진행 공유', projectId: 'id1', scheduled: '2026-12-14', time: null },
+          { type: 'task.recur', id: 'id2', recurrence: weeklyOnMonday },
+          { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+          { type: 'task.delete', id: 'id2' },
+          { type: 'project.complete', id: 'id1' },
+        ],
+        c,
+      )
+      const project = { kind: 'project', projectId: 'id1' } as const
+      expect(repeating(base, project)).toEqual([['done', ['PG 연동 2026-12-10']]])
+
+      // 완료된 업무에는 남은 할 일도 반복 할 일도 없다(v1 4.3, 사용자 이야기 11). 진행 중으로 돌아오면 다음 7일에 끝난 업무의 할 일이 남는다
+      const intoCompleted = apply(base, { type: 'task.restore', id: 'id2' }, at(c, '2026-12-09T15:00:00'))
+      expect(repeating(intoCompleted, project)).toEqual([['done', ['진행 공유 2026-12-14', 'PG 연동 2026-12-10']]])
+      expect(outline(intoCompleted, { kind: 'next7' })).toEqual([['done', ['진행 공유', 'PG 연동']]])
+
+      const intoReopened = apply(apply(base, { type: 'project.reopen', id: 'id1' }, c), { type: 'task.restore', id: 'id2' }, c)
+      expect(repeating(intoReopened, project)).toEqual([
+        ['open', ['진행 공유 2026-12-14 반복']],
+        ['done', ['PG 연동 2026-12-10']],
+      ])
+    })
+  })
+
+  it('삭제와 복원은 각각 실행 취소 한 단계다', () => {
+    const c = ctx()
+    const loaded = run(
+      [
+        { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+        { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: '2026-12-10', time: null },
+      ],
+      c,
+    )
+    const changed = [
+      { type: 'project.delete', id: 'id1' },
+      { type: 'task.restore', id: 'id2' },
+    ].reduce((h, cmd) => record(h, cmd as Command, c), startHistory(loaded))
+    expect(outline(changed.data, { kind: 'inbox' })).toEqual([['open', ['PG 연동']]])
+
+    const once = undo(changed)
+    expect(trashed(once.data)).toEqual([['2026-12-09', ['업무 결제 리뉴얼', '└ PG 연동']]])
+    const twice = undo(once)
+    expect(trashed(twice.data)).toEqual([])
+    expect(outline(twice.data, { kind: 'project', projectId: 'id1' })).toEqual([['open', ['PG 연동']]])
+
+    expect(outline(redo(redo(twice)).data, { kind: 'inbox' })).toEqual([['open', ['PG 연동']]])
   })
 })
