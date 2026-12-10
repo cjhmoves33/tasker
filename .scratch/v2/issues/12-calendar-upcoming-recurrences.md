@@ -17,3 +17,9 @@
 ## Comments
 
 - 2026-12-10 (티켓 06에서 넘김) 휴지통의 할 일은 반복 규칙(`recurrence`)을 그대로 갖고 있다(복원하면 반복이 돌아오게). 그래서 앞으로의 반복 일정은 `data.tasks`가 아니라 휴지통 밖 목록 `indexOf(data).tasks`에서 열린 반복 할 일을 골라야 한다. 지금 `calendar()`도 이 목록을 쓴다.
+- 2026-12-10 (티켓 11에서 넘김) 앞으로의 반복 일정이 끌리지 않게 하는 방법
+  - 일정에 `editable: false`를 준다. 완료한 할 일과 같은 방식이다(`CalendarView`의 events).
+  - `CalendarView`의 `Item`에 새 종류(예: `'upcoming'`)를 더하면 `dropCommand`의 switch와 `eventClick`의 `onSelect({ kind: entry.kind, … })`가 타입 검사에서 걸린다. `dropCommand`에는 null(원래 자리로)을 돌려주는 case를 두고, `eventClick`은 열린 반복 할 일(`{ kind: 'task', id: 열린 할 일 id }`)을 열게 한다. `resizeCommand`와 `eventAllow`는 업무만 보므로 그대로 둬도 된다.
+  - 일정 id는 업무·할 일 id와 겹치면 안 된다. FullCalendar가 events를 다시 읽을 때 공개 id로 내부 일정을 찾는다(조사 3.8). 예: `<할 일 id>@<날짜>`.
+  - 흐린 일정에 체크박스를 그리지 않으면 `.tk-check`의 mousedown 처리는 필요 없다.
+
