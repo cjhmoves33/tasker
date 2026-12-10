@@ -90,10 +90,11 @@ const startOf = ({ date, time }: { date: ISODate; time: string | null }) => ({ s
  * 업무 막대: 마감을 막대의 새 마지막 날로 옮기고, 시작일을 같은 날수만큼 옮기는 것(시작일이 없으면 마감만)은 도메인이 한다.
  *   시간 칸으로는 eventAllow가 막는다. 막대가 시각 일정이 되면 end가 없어(allDayMaintainDuration 기본값) null이다.
  * 할 일: 예정일은 놓은 날, 시각은 놓은 자리다. 월 뷰에서는 FullCalendar가 원래 시각을 그대로 두고, 종일 줄이면 시각이 없다.
+ *   FullCalendar는 원래 시각에서 30분씩 옮기므로(09:15 → 09:45), 주·일 뷰에서는 시간 칸에 놓았다고 알리고 칸의 시작에 맞추는 것은 도메인이 한다.
  * 앞으로의 반복 일정은 끌 수 없다(editable: false). 끌렸더라도 원래 자리로 돌린다.
  * null이면 원래 자리로 돌린다.
  */
-function dropCommand(event: EventApi): Command | null {
+function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
   const entry = entryOf(event)
   const start = event.start
   if (!start) return null
@@ -103,7 +104,12 @@ function dropCommand(event: EventApi): Command | null {
       return due ? { type: 'project.move', id: entry.item.id, due } : null
     }
     case 'task':
-      return { type: 'task.move', id: entry.item.id, scheduled: toISODate(start), time: event.allDay ? null : format(start, 'HH:mm') }
+      return {
+        type: 'task.move',
+        id: entry.item.id,
+        scheduled: toISODate(start),
+        ...(event.allDay ? { time: null } : { time: format(start, 'HH:mm'), inTimeSlot: isTimeGrid }),
+      }
     case 'upcoming':
       return null
   }
@@ -256,6 +262,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         }}
         nowIndicator
         scrollTime="08:00:00"
+        // 시간 칸 30분은 도메인이 끌어 놓은 시각을 맞추는 칸 길이와 같다(apply.ts TIME_SLOT_MINUTES)
+        slotDuration="00:30:00"
         defaultTimedEventDuration="00:30:00"
         dayMaxEvents={5}
         eventDisplay="block"
@@ -268,7 +276,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         editable
         // 업무는 시간 칸에 놓을 수 없다(여러 날 기간이 1시간 일정이 된다)
         eventAllow={(span, moving) => !moving || entryOf(moving).kind !== 'project' || span.allDay}
-        eventDrop={(info) => applyOrRevert(info, dropCommand(info.event))}
+        eventDrop={(info) => applyOrRevert(info, dropCommand(info.event, info.view.type === FC_VIEW.week || info.view.type === FC_VIEW.day))}
         eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
         // 칸 안 체크박스가 이 팝오버 안에 있는지 알아보려고 붙인다
         popoverClass="tk-popover"

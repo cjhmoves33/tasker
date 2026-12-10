@@ -66,9 +66,10 @@ export type Command =
   | { type: 'task.update'; id: string; patch: Partial<Pick<Task, 'title' | 'projectId' | 'scheduled' | 'time' | 'memo' | 'priority'>> }
   /**
    * 캘린더에서 할 일을 끌어 옮긴다. 예정일을 scheduled로, 시각을 time으로 바꾼다(null이면 지운다).
-   * 시각은 놓은 자리를 따른다: 월 뷰는 원래 시각, 주·일 뷰의 시간 칸은 놓은 시각, 종일 줄은 null
+   * 시각은 놓은 자리를 따른다: 월 뷰는 원래 시각, 주·일 뷰의 시간 칸은 놓은 시각, 종일 줄은 null.
+   * inTimeSlot: 주·일 뷰의 시간 칸에 놓았다. 시각을 그 시각이 든 30분 칸의 시작으로 맞춘다(09:45 → 09:30)
    */
-  | { type: 'task.move'; id: string; scheduled: ISODate; time: string | null }
+  | { type: 'task.move'; id: string; scheduled: ISODate; time: string | null; inTimeSlot?: boolean }
   /** 휴지통으로 보낸다 */
   | { type: 'task.delete'; id: string }
   /** 휴지통에서 꺼내 원래 업무로 돌린다. 그 업무가 휴지통에 있거나 없으면 기본함으로 간다 */
@@ -241,7 +242,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const task = findLive(data.tasks, command.id)
       if (!isMovableTask(task)) throw new DomainError('not-movable')
       requireDate(command.scheduled)
-      return replaceTask(data, { ...task, scheduled: command.scheduled, time: command.time })
+      const time = command.inTimeSlot && command.time !== null ? timeSlotStart(command.time) : command.time
+      return replaceTask(data, { ...task, scheduled: command.scheduled, time })
     }
     case 'task.delete': {
       // 휴지통으로 보낸다. 반복 규칙은 그대로 두어 복원하면 반복도 돌아온다
@@ -391,6 +393,16 @@ export function recurBlockedBy(data: Data, task: Task): DomainErrorCode | null {
   if (isDone(task)) return 'task-completed'
   if (task.scheduled === null) return 'recurrence-needs-date'
   return openProjectBlockedBy(data, task.projectId)
+}
+
+/** 캘린더 주·일 뷰의 시간 칸 길이(분). 끌어 놓은 할 일의 시각은 이 칸의 시작에 맞춘다(docs/spec-v2.md "캘린더") */
+const TIME_SLOT_MINUTES = 30
+
+/** 'HH:mm' 시각이 든 시간 칸의 시작. 09:45 → 09:30, 10:10 → 10:00 */
+function timeSlotStart(time: string): string {
+  const [hours, minutes] = time.split(':')
+  const start = Math.floor(Number(minutes) / TIME_SLOT_MINUTES) * TIME_SLOT_MINUTES
+  return `${hours}:${String(start).padStart(2, '0')}`
 }
 
 /** 태그 이름: 앞뒤 공백과 앞에 붙인 #을 뗀다. 화면이 #회의처럼 보여 주므로 그대로 입력해도 같은 이름이 된다 */

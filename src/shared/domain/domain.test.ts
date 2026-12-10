@@ -519,6 +519,48 @@ describe('캘린더에서 끌어서 일정 바꾸기', () => {
     ])
   })
 
+  it('주·일 뷰의 시간 칸에 놓으면 놓은 시각이 든 30분 칸의 시작으로 맞추고, 월 뷰에서는 시각을 그대로 둔다', () => {
+    const data = run([
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:15' },
+      { type: 'task.create', title: '점심 약속', projectId: null, scheduled: '2026-12-09', time: '09:40' },
+      { type: 'task.create', title: '메일 답장', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '같은 칸', projectId: null, scheduled: '2026-12-09', time: '09:15' },
+      { type: 'task.create', title: '월 뷰', projectId: null, scheduled: '2026-12-09', time: '09:15' },
+    ])
+    const c = ctx()
+    const moves: Command[] = [
+      // 09:15 할 일을 30분 아래로 끌면 09:45가 든 칸의 시작 09:30
+      { type: 'task.move', id: taskId(data, '스탠드업'), scheduled: '2026-12-09', time: '09:45', inTimeSlot: true },
+      { type: 'task.move', id: taskId(data, '점심 약속'), scheduled: '2026-12-10', time: '10:10', inTimeSlot: true },
+      // 종일 줄 → 시간 칸: 이미 칸의 시작이다
+      { type: 'task.move', id: taskId(data, '메일 답장'), scheduled: '2026-12-10', time: '13:30', inTimeSlot: true },
+      // 다른 날의 같은 칸에 놓으면 그 칸의 시작
+      { type: 'task.move', id: taskId(data, '같은 칸'), scheduled: '2026-12-11', time: '09:15', inTimeSlot: true },
+      // 월 뷰는 시각을 그대로 둔다
+      { type: 'task.move', id: taskId(data, '월 뷰'), scheduled: '2026-12-11', time: '09:15' },
+    ]
+    const moved = moves.reduce((d, cmd) => apply(d, cmd, c), data)
+
+    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.time])).toEqual([
+      ['스탠드업', '2026-12-09', '09:30'],
+      ['점심 약속', '2026-12-10', '10:00'],
+      ['메일 답장', '2026-12-10', '13:30'],
+      ['같은 칸', '2026-12-11', '09:00'],
+      ['월 뷰', '2026-12-11', '09:15'],
+    ])
+  })
+
+  it('시간 칸에 맞춘 끌기도 실행 취소 한 단계다', () => {
+    const data = run([{ type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:15' }])
+    const times = (d: Data) => calendar(d, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => t.time)
+
+    const moved = record(startHistory(data), { type: 'task.move', id: 'id1', scheduled: '2026-12-09', time: '09:45', inTimeSlot: true }, ctx())
+
+    expect(times(moved.data)).toEqual(['09:30'])
+    expect(times(undo(moved).data)).toEqual(['09:15'])
+    expect(times(redo(undo(moved)).data)).toEqual(['09:30'])
+  })
+
   it('완료한 할 일과 업무는 끌어 옮길 수 없다', () => {
     const data = run([
       { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
