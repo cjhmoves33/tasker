@@ -4,6 +4,7 @@ import {
   type Ctx,
   type Data,
   DomainError,
+  type HolidayList,
   type Priority,
   type RecurrenceInput,
   type Scope,
@@ -26,6 +27,9 @@ import {
 // 2026-12-09는 수요일이다. 테스트는 모두 이 날을 오늘로 둔다.
 const TODAY = '2026-12-09'
 
+// 공휴일 목록은 테스트가 넣는다. 쉬는 날을 보지 않는 테스트는 공휴일이 하나도 없는 목록으로 돈다(남은 영업일은 주말만 뺀 값).
+const NO_HOLIDAYS: HolidayList = { years: [2026, 2027], holidays: [] }
+
 function ctx(today = TODAY): Ctx {
   let n = 0
   return { today, now: `${today}T10:00:00`, newId: () => `id${++n}` }
@@ -41,7 +45,7 @@ const projectId = (data: Data, name: string) => data.projects.find((p) => p.name
 
 /** 범위를 [그룹 종류, 줄 제목들]로 줄여서 본다. */
 function outline(data: Data, scope: Scope, today = TODAY) {
-  return scopeView(data, scope, today).groups.map((g) => [g.kind, g.rows.map((r) => r.title)])
+  return scopeView(data, scope, today, NO_HOLIDAYS).groups.map((g) => [g.kind, g.rows.map((r) => r.title)])
 }
 
 describe('사이드바', () => {
@@ -51,7 +55,7 @@ describe('사이드바', () => {
       { type: 'project.create', name: '결제 페이지 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18' },
     ])
 
-    const nav = sidebar(data, TODAY)
+    const nav = sidebar(data, TODAY, NO_HOLIDAYS)
 
     expect(nav.areas).toHaveLength(1)
     expect(nav.areas[0].name).toBe('샵바이')
@@ -69,13 +73,13 @@ describe('사이드바', () => {
       { type: 'project.create', name: '지난 마감', areaId: null, start: null, due: '2026-12-07' },
     ])
 
-    const rows = sidebar(data, TODAY).unclassified.map((p) => [p.name, p.remaining])
+    const rows = sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => [p.name, p.remaining])
 
     expect(rows).toEqual([
-      ['지난 마감', { days: -2, label: 'D+2', businessDays: 0, state: 'overdue' }],
-      ['오늘 마감', { days: 0, label: 'D-Day', businessDays: 0, state: 'soon' }],
-      ['토요일 마감', { days: 3, label: 'D-3', businessDays: 2, state: 'soon' }],
-      ['일요일 마감', { days: 4, label: 'D-4', businessDays: 2, state: 'normal' }],
+      ['지난 마감', { days: -2, label: 'D+2', businessDays: 0, state: 'overdue', noHolidayInfo: false }],
+      ['오늘 마감', { days: 0, label: 'D-Day', businessDays: 0, state: 'soon', noHolidayInfo: false }],
+      ['토요일 마감', { days: 3, label: 'D-3', businessDays: 2, state: 'soon', noHolidayInfo: false }],
+      ['일요일 마감', { days: 4, label: 'D-4', businessDays: 2, state: 'normal', noHolidayInfo: false }],
     ])
   })
 })
@@ -133,9 +137,9 @@ describe('오늘 범위', () => {
   })
 
   it('할 일 줄에 소속 업무 이름과 남은 기간이 붙는다', () => {
-    const row = scopeView(data, { kind: 'today' }, TODAY).groups[1].rows[0]
+    const row = scopeView(data, { kind: 'today' }, TODAY, NO_HOLIDAYS).groups[1].rows[0]
     expect(row).toMatchObject({ kind: 'task', title: 'API 연동', project: { name: '결제 페이지 리뉴얼', remaining: { label: 'D-9' } } })
-    const inboxRow = scopeView(data, { kind: 'today' }, TODAY).groups[1].rows[1]
+    const inboxRow = scopeView(data, { kind: 'today' }, TODAY, NO_HOLIDAYS).groups[1].rows[1]
     expect(inboxRow).toMatchObject({ title: '스탠드업', time: '09:30', project: null })
   })
 
@@ -155,7 +159,7 @@ describe('다음 7일 범위', () => {
       { type: 'task.create', title: '어제 못 한 일', projectId: null, scheduled: '2026-12-08', time: null },
     ])
 
-    const view = scopeView(data, { kind: 'next7' }, TODAY)
+    const view = scopeView(data, { kind: 'next7' }, TODAY, NO_HOLIDAYS)
 
     expect(view.groups.map((g) => [g.kind, g.date ?? null, g.rows.map((r) => r.title)])).toEqual([
       ['slipped', null, ['어제 못 한 일']],
@@ -193,7 +197,7 @@ describe('마감 임박 범위', () => {
       { type: 'task.toggle', id: 'id3' },
     ])
 
-    expect(scopeView(data, { kind: 'deadlines' }, TODAY).groups[0].rows[0]).toMatchObject({
+    expect(scopeView(data, { kind: 'deadlines' }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({
       kind: 'project',
       title: '쿠폰 API 연동',
       area: { name: '고도몰' },
@@ -215,13 +219,13 @@ describe('업무 완료', () => {
   const completed = apply(yesterday, { type: 'project.complete', id: projectId(base, '주문 목록 개선') }, ctx())
 
   it('업무를 완료하면 남은 할 일도 함께 완료된다', () => {
-    expect(scopeView(completed, { kind: 'project', projectId: 'id2' }, TODAY).groups).toMatchObject([
+    expect(scopeView(completed, { kind: 'project', projectId: 'id2' }, TODAY, NO_HOLIDAYS).groups).toMatchObject([
       { kind: 'done', rows: [{ title: '필터 QA', done: true }, { title: '정렬 수정', done: true }] },
     ])
   })
 
   it('완료된 업무는 사이드바와 마감 임박에서 빠진다', () => {
-    expect(sidebar(completed, TODAY).areas[0].projects).toEqual([])
+    expect(sidebar(completed, TODAY, NO_HOLIDAYS).areas[0].projects).toEqual([])
     expect(outline(completed, { kind: 'deadlines' })).toEqual([])
   })
 
@@ -230,12 +234,12 @@ describe('업무 완료', () => {
       ['completedOn', ['정렬 수정', '주문 목록 개선', '필터 QA'].sort()],
       ['completedOn', ['어제 끝낸 일']],
     ])
-    expect(scopeView(completed, { kind: 'completed' }, TODAY).groups.map((g) => g.date)).toEqual(['2026-12-09', '2026-12-08'])
+    expect(scopeView(completed, { kind: 'completed' }, TODAY, NO_HOLIDAYS).groups.map((g) => g.date)).toEqual(['2026-12-09', '2026-12-08'])
   })
 
   it('업무를 되돌려도 할 일은 완료 상태로 남는다', () => {
     const reopened = apply(completed, { type: 'project.reopen', id: 'id2' }, ctx())
-    expect(sidebar(reopened, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['주문 목록 개선'])
+    expect(sidebar(reopened, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => p.name)).toEqual(['주문 목록 개선'])
     expect(outline(reopened, { kind: 'project', projectId: 'id2' })).toEqual([['done', ['필터 QA', '정렬 수정']]])
   })
 })
@@ -283,18 +287,18 @@ describe('고치기와 지우기', () => {
 
   it('리스트를 지우면 그 리스트의 업무는 미분류로 옮겨 간다', () => {
     const data = apply(base, { type: 'area.delete', id: 'id1' }, ctx())
-    expect(sidebar(data, TODAY).areas).toEqual([])
-    expect(sidebar(data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).areas).toEqual([])
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
   })
 
   it('리스트 이름을 바꿀 수 있다', () => {
     const data = apply(base, { type: 'area.rename', id: 'id1', name: '샵바이 FE' }, ctx())
-    expect(sidebar(data, TODAY).areas[0].name).toBe('샵바이 FE')
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0].name).toBe('샵바이 FE')
   })
 
   it('업무를 지우면 그 업무의 할 일도 함께 지워진다', () => {
     const data = apply(base, { type: 'project.delete', id: 'id2' }, ctx())
-    expect(sidebar(data, TODAY).areas[0].projects).toEqual([])
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0].projects).toEqual([])
     expect(outline(data, { kind: 'next7' })).toEqual([])
     expect(outline(data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
   })
@@ -307,7 +311,7 @@ describe('고치기와 지우기', () => {
 
   it('업무의 마감을 고치면 남은 기간이 바뀌고, 규칙에 어긋난 수정은 거부된다', () => {
     const data = apply(base, { type: 'project.update', id: 'id2', patch: { due: '2026-12-11', name: ' 결제 리뉴얼 1차 ' } }, ctx())
-    expect(sidebar(data, TODAY).areas[0].projects[0]).toMatchObject({ name: '결제 리뉴얼 1차', remaining: { label: 'D-2' } })
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0].projects[0]).toMatchObject({ name: '결제 리뉴얼 1차', remaining: { label: 'D-2' } })
     expect(() => apply(base, { type: 'project.update', id: 'id2', patch: { start: '2026-12-20' } }, ctx())).toThrow(DomainError)
     expect(() => apply(base, { type: 'project.update', id: 'id2', patch: { areaId: 'nope' } }, ctx())).toThrow(DomainError)
   })
@@ -321,8 +325,8 @@ describe('고치기와 지우기', () => {
   it('예정일이 소속 업무 마감보다 늦으면 경고 표시가 붙는다', () => {
     const id = taskId(base, 'PG 연동')
     const data = apply(base, { type: 'task.update', id, patch: { scheduled: '2026-12-19' } }, ctx())
-    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY).groups[0].rows[0]).toMatchObject({ afterDue: true })
-    expect(scopeView(base, { kind: 'project', projectId: 'id2' }, TODAY).groups[0].rows[0]).toMatchObject({ afterDue: false })
+    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({ afterDue: true })
+    expect(scopeView(base, { kind: 'project', projectId: 'id2' }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({ afterDue: false })
   })
 
   it('할 일을 다른 업무나 기본함으로 옮길 수 있다', () => {
@@ -369,7 +373,7 @@ describe('빠른 추가', () => {
   })
 
   it('범위 보기는 입력창이 무엇을 만드는지 알려준다', () => {
-    const spec = (scope: Scope) => scopeView(base, scope, TODAY).quickAdd
+    const spec = (scope: Scope) => scopeView(base, scope, TODAY, NO_HOLIDAYS).quickAdd
     expect(spec({ kind: 'today' })).toEqual({ creates: 'task', needsDue: false })
     expect(spec({ kind: 'area', areaId: 'id1' })).toEqual({ creates: 'project', needsDue: true })
     expect(spec({ kind: 'completed' })).toBeNull()
@@ -388,7 +392,7 @@ describe('사이드바 개수와 진행률', () => {
     ])
     const data = apply(d, { type: 'task.toggle', id: taskId(d, '오늘 일') }, ctx())
 
-    const nav = sidebar(data, TODAY)
+    const nav = sidebar(data, TODAY, NO_HOLIDAYS)
 
     expect(nav.counts).toEqual({ today: 1, next7: 2, deadlines: 1, inbox: 2 })
     expect(nav.unclassified[0]).toMatchObject({ name: '급한 업무', progress: { done: 1, total: 2 } })
@@ -408,7 +412,7 @@ describe('캘린더', () => {
   const data = apply(base, { type: 'project.complete', id: 'id4' }, ctx())
 
   it('완료되지 않은 업무는 시작일(없으면 마감)부터 마감까지, 할 일은 예정일에 놓인다', () => {
-    const cal = calendar(data, { hidden: [] }, TODAY)
+    const cal = calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS)
     expect(cal.projects.map((p) => [p.name, p.start, p.due, p.filterKey])).toEqual([
       ['결제 리뉴얼', '2026-12-01', '2026-12-18', 'id1'],
       ['쿠폰 연동', '2026-12-11', '2026-12-11', 'unclassified'],
@@ -420,7 +424,7 @@ describe('캘린더', () => {
   })
 
   it('리스트·미분류·기본함 단위로 숨길 수 있다', () => {
-    const cal = calendar(data, { hidden: ['id1', 'inbox'] }, TODAY)
+    const cal = calendar(data, { hidden: ['id1', 'inbox'] }, TODAY, NO_HOLIDAYS)
     expect(cal.projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
     expect(cal.tasks).toEqual([])
   })
@@ -436,7 +440,7 @@ describe('검색', () => {
   const data = apply(base, { type: 'task.toggle', id: taskId(base, '끝난 PG 작업') }, ctx())
 
   it('제목과 메모를 대소문자 없이 찾고, 완료된 것은 뒤에 둔다', () => {
-    expect(search(data, ' Pg ', TODAY).map((r) => [r.kind, r.title, r.done])).toEqual([
+    expect(search(data, ' Pg ', TODAY, NO_HOLIDAYS).map((r) => [r.kind, r.title, r.done])).toEqual([
       ['project', '결제 페이지', false],
       ['task', 'pg 연동 테스트', false],
       ['task', '회의', false],
@@ -445,7 +449,7 @@ describe('검색', () => {
   })
 
   it('빈 검색어는 아무것도 찾지 않는다', () => {
-    expect(search(data, '  ', TODAY)).toEqual([])
+    expect(search(data, '  ', TODAY, NO_HOLIDAYS)).toEqual([])
   })
 })
 
@@ -457,7 +461,7 @@ describe('상세', () => {
   ])
 
   it('업무 상세는 고칠 수 있는 값과 남은 기간·진행률을 함께 준다', () => {
-    expect(detail(data, { kind: 'project', id: 'id2' }, TODAY)).toMatchObject({
+    expect(detail(data, { kind: 'project', id: 'id2' }, TODAY, NO_HOLIDAYS)).toMatchObject({
       kind: 'project',
       project: { name: '결제 리뉴얼', areaId: 'id1', due: '2026-12-18', memo: '# 배경' },
       row: { remaining: { label: 'D-9' }, progress: { done: 0, total: 1 } },
@@ -465,7 +469,7 @@ describe('상세', () => {
   })
 
   it('할 일 상세는 업무 마감 뒤 경고를 함께 준다', () => {
-    expect(detail(data, { kind: 'task', id: 'id3' }, TODAY)).toMatchObject({
+    expect(detail(data, { kind: 'task', id: 'id3' }, TODAY, NO_HOLIDAYS)).toMatchObject({
       kind: 'task',
       task: { title: 'QA 대응', scheduled: '2026-12-19' },
       row: { afterDue: true, project: { name: '결제 리뉴얼' } },
@@ -484,12 +488,12 @@ describe('상세', () => {
       { type: 'project.complete', id: 'id3' },
     ].reduce((acc, cmd) => apply(acc, cmd as Command, ctx()), d)
 
-    const result = detail(data, { kind: 'task', id: 'id4' }, TODAY)
+    const result = detail(data, { kind: 'task', id: 'id4' }, TODAY, NO_HOLIDAYS)
     expect(result?.kind === 'task' && result.projectOptions.map((p) => p.name)).toEqual(['진행 중 업무', '끝난 업무'])
   })
 
   it('없는 항목이면 null을 준다', () => {
-    expect(detail(data, { kind: 'task', id: 'nope' }, TODAY)).toBeNull()
+    expect(detail(data, { kind: 'task', id: 'nope' }, TODAY, NO_HOLIDAYS)).toBeNull()
   })
 })
 
@@ -516,8 +520,8 @@ describe('리뷰 반영: 완료된 업무와 날짜 검증', () => {
   })
 
   it('완료된 업무 범위에는 빠른 추가 입력창이 없다', () => {
-    expect(scopeView(data, { kind: 'project', projectId: 'id1' }, TODAY).quickAdd).toBeNull()
-    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY).quickAdd).toEqual({ creates: 'task', needsDue: false })
+    expect(scopeView(data, { kind: 'project', projectId: 'id1' }, TODAY, NO_HOLIDAYS).quickAdd).toBeNull()
+    expect(scopeView(data, { kind: 'project', projectId: 'id2' }, TODAY, NO_HOLIDAYS).quickAdd).toEqual({ creates: 'task', needsDue: false })
   })
 
   it('달력에 없는 날짜는 마감·시작일·예정일로 쓸 수 없다', () => {
@@ -667,22 +671,22 @@ describe('실행 취소와 다시 실행', () => {
 
     it('업무를 지운 것을 실행 취소하면 업무와 그 할 일이 돌아온다', () => {
       const undone = undo(fromLoaded([{ type: 'project.delete', id: 'id2' }]))
-      expect(sidebar(undone.data, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+      expect(sidebar(undone.data, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
       expect(outline(undone.data, project)).toEqual([['open', ['PG 연동']]])
     })
 
     it('리스트를 지운 것을 실행 취소하면 리스트와 그 업무가 돌아온다', () => {
       const deleted = fromLoaded([{ type: 'area.delete', id: 'id1' }])
-      expect(sidebar(deleted.data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+      expect(sidebar(deleted.data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
 
-      const nav = sidebar(undo(deleted).data, TODAY)
+      const nav = sidebar(undo(deleted).data, TODAY, NO_HOLIDAYS)
       expect(nav.areas.map((a) => [a.name, a.projects.map((p) => p.name)])).toEqual([['샵바이', ['결제 리뉴얼']]])
       expect(nav.unclassified).toEqual([])
     })
 
     it('업무 완료는 한 단계다. 실행 취소하면 함께 완료된 할 일도 진행 중으로 돌아온다', () => {
       const undone = undo(fromLoaded([{ type: 'project.complete', id: 'id2' }]))
-      expect(sidebar(undone.data, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+      expect(sidebar(undone.data, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
       expect(outline(undone.data, project)).toEqual([['open', ['PG 연동']]])
     })
 
@@ -691,7 +695,7 @@ describe('실행 취소와 다시 실행', () => {
       const madeId = projectId(made.data, '새 업무')
 
       expect(resolveScope(undo(made).data, { kind: 'project', projectId: madeId })).toEqual({ kind: 'today' })
-      expect(detail(undo(made).data, { kind: 'project', id: madeId }, TODAY)).toBeNull()
+      expect(detail(undo(made).data, { kind: 'project', id: madeId }, TODAY, NO_HOLIDAYS)).toBeNull()
     })
   })
 })
@@ -699,7 +703,7 @@ describe('실행 취소와 다시 실행', () => {
 describe('우선순위', () => {
   /** 범위를 [그룹 종류, "제목(우선순위)"들]로 줄여서 본다. 우선순위 없음은 제목만 쓴다. */
   function prioritized(data: Data, scope: Scope) {
-    return scopeView(data, scope, TODAY).groups.map((g) => [
+    return scopeView(data, scope, TODAY, NO_HOLIDAYS).groups.map((g) => [
       g.kind,
       g.rows.map((r) => (r.kind === 'task' && r.priority !== 'none' ? `${r.title}(${r.priority})` : r.title)),
     ])
@@ -708,7 +712,7 @@ describe('우선순위', () => {
   it('새 할 일은 우선순위 없음이고, 높음·보통·낮음·없음으로 바꿀 수 있다', () => {
     const made = run([{ type: 'task.create', title: '보고서 쓰기', projectId: null, scheduled: null, time: null }])
     const priorityOf = (data: Data) => {
-      const d = detail(data, { kind: 'task', id: 'id1' }, TODAY)
+      const d = detail(data, { kind: 'task', id: 'id1' }, TODAY, NO_HOLIDAYS)
       return d?.kind === 'task' ? d.row.priority : undefined
     }
     expect(priorityOf(made)).toBe('none')
@@ -843,12 +847,12 @@ describe('우선순위', () => {
 
 describe('태그', () => {
   /** 사이드바 태그 구역의 이름들 */
-  const tagNames = (data: Data) => sidebar(data, TODAY).tags.map((t) => t.name)
-  const tagIdOf = (data: Data, name: string) => sidebar(data, TODAY).tags.find((t) => t.name === name)!.id
+  const tagNames = (data: Data) => sidebar(data, TODAY, NO_HOLIDAYS).tags.map((t) => t.name)
+  const tagIdOf = (data: Data, name: string) => sidebar(data, TODAY, NO_HOLIDAYS).tags.find((t) => t.name === name)!.id
 
   /** 범위를 [그룹 종류, "제목 #태그…"들]로 줄여서 본다. */
   function tagged(data: Data, scope: Scope) {
-    return scopeView(data, scope, TODAY).groups.map((g) => [
+    return scopeView(data, scope, TODAY, NO_HOLIDAYS).groups.map((g) => [
       g.kind,
       g.rows.map((r) => (r.kind === 'task' ? [r.title, ...r.tags.map((t) => `#${t.name}`)].join(' ') : r.title)),
     ])
@@ -893,8 +897,8 @@ describe('태그', () => {
     expect(tagged(base, scope)).toEqual([
       ['open', ['지난주 회고 #회의', '내일 스탠드업 #회의', '킥오프 #회의', '리뷰 회의 #회의', '날짜 없는 회의 메모 #회의']],
     ])
-    expect(sidebar(base, TODAY).tags.map((t) => [t.name, t.count])).toEqual([['회의', 5]])
-    const row = scopeView(base, scope, TODAY).groups[0].rows[3]
+    expect(sidebar(base, TODAY, NO_HOLIDAYS).tags.map((t) => [t.name, t.count])).toEqual([['회의', 5]])
+    const row = scopeView(base, scope, TODAY, NO_HOLIDAYS).groups[0].rows[3]
     expect(row).toMatchObject({
       title: '리뷰 회의',
       project: { name: '결제 리뉴얼' },
@@ -911,7 +915,7 @@ describe('태그', () => {
       c,
     )
     const scope: Scope = { kind: 'tag', tagId: tagIdOf(base, '보고') }
-    expect(scopeView(base, scope, TODAY).quickAdd).toEqual({ creates: 'task', needsDue: false })
+    expect(scopeView(base, scope, TODAY, NO_HOLIDAYS).quickAdd).toEqual({ creates: 'task', needsDue: false })
 
     const data = apply(base, { type: 'quickAdd', scope, title: '월간 보고' }, c)
 
@@ -988,7 +992,7 @@ describe('태그', () => {
       ],
       c,
     )
-    const titles = (data: Data, q: string) => search(data, q, TODAY).map((r) => r.title)
+    const titles = (data: Data, q: string) => search(data, q, TODAY, NO_HOLIDAYS).map((r) => r.title)
 
     expect(titles(base, '대기')).toEqual(['디자인 리뷰', '보고서 초안'])
 
@@ -1032,7 +1036,7 @@ describe('태그', () => {
       { type: 'task.tag', id: 'id2', name: '대기 중' },
       { type: 'task.tag', id: 'id1', name: '검토' },
     ])
-    const d = detail(data, { kind: 'task', id: 'id1' }, TODAY)
+    const d = detail(data, { kind: 'task', id: 'id1' }, TODAY, NO_HOLIDAYS)
     expect(d?.kind === 'task' && d.row.tags.map((t) => t.name)).toEqual(['회의', '검토'])
     expect(d?.kind === 'task' && d.tagOptions.map((t) => t.name)).toEqual(['검토', '대기 중', '회의'])
   })
@@ -1072,14 +1076,14 @@ describe('태그', () => {
     expect(tagged(data, { kind: 'inbox' })).toEqual([['open', ['디자인 리뷰 #회의', '배포 #회의']]])
     expect(tagNames(apply(data, { type: 'tag.rename', id: tagIdOf(data, '회의'), name: ' #검토' }, c))).toEqual(['검토'])
     expect(() => apply(data, { type: 'task.tag', id: 'id1', name: '#' }, c)).toThrow(new DomainError('name-required'))
-    expect(search(data, '#회의', TODAY).map((r) => r.title)).toEqual(['디자인 리뷰', '배포'])
+    expect(search(data, '#회의', TODAY, NO_HOLIDAYS).map((r) => r.title)).toEqual(['디자인 리뷰', '배포'])
   })
 })
 
 describe('반복 할 일', () => {
   /** 범위를 [그룹 종류, "제목 예정일 반복"들]로 줄여서 본다. 반복 규칙이 없는 할 일은 "반복"을 붙이지 않는다. */
   function repeating(data: Data, scope: Scope, today = TODAY) {
-    return scopeView(data, scope, today).groups.map((g) => [
+    return scopeView(data, scope, today, NO_HOLIDAYS).groups.map((g) => [
       g.kind,
       g.rows.map((r) => (r.kind === 'task' ? [r.title, r.scheduled ?? '날짜 없음', r.recurring ? '반복' : ''].filter(Boolean).join(' ') : r.title)),
     ])
@@ -1090,7 +1094,7 @@ describe('반복 할 일', () => {
   /** 기본함의 열린 할 일을 차례로 완료하며, 처음과 그때마다 열린 할 일의 예정일을 모은다. 열린 할 일이 없으면 '없음'. */
   function scheduledInTurn(data: Data, completions: number, c: Ctx): string[] {
     const openTask = (d: Data) => {
-      const row = scopeView(d, inbox, c.today).groups.find((g) => g.kind === 'open')?.rows[0]
+      const row = scopeView(d, inbox, c.today, NO_HOLIDAYS).groups.find((g) => g.kind === 'open')?.rows[0]
       return row?.kind === 'task' ? row : undefined
     }
     const dates = [openTask(data)?.scheduled ?? '없음']
@@ -1122,10 +1126,10 @@ describe('반복 할 일', () => {
       ['open', ['주간 보고 2026-12-14 반복']],
       ['done', ['주간 보고 2026-12-07']],
     ])
-    const next = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY).groups[0].rows[0]
+    const next = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY, NO_HOLIDAYS).groups[0].rows[0]
     expect(next).toMatchObject({ time: '09:30', priority: 'high', project: { name: '운영' }, recurring: true })
     expect(next.kind === 'task' && next.tags.map((t) => t.name)).toEqual(['보고'])
-    const d = detail(done, { kind: 'task', id: next.id }, TODAY)
+    const d = detail(done, { kind: 'task', id: next.id }, TODAY, NO_HOLIDAYS)
     expect(d?.kind === 'task' && d.task.memo).toBe('지난주 한 일')
     // 규칙도 옮겨 갔다: 새 할 일을 완료하면 그다음 월요일(12/21)에 또 생긴다
     expect(repeating(apply(done, { type: 'task.toggle', id: next.id }, c), { kind: 'project', projectId: 'id1' })).toEqual([
@@ -1251,7 +1255,7 @@ describe('반복 할 일', () => {
 
     const done = apply(base, { type: 'task.toggle', id: 'id2' }, c)
 
-    const open = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY).groups[0]
+    const open = scopeView(done, { kind: 'project', projectId: 'id1' }, TODAY, NO_HOLIDAYS).groups[0]
     expect(open.rows).toMatchObject([{ title: '진행 공유', scheduled: '2026-12-14', afterDue: true }])
   })
 
@@ -1284,7 +1288,7 @@ describe('반복 할 일', () => {
       ],
       c,
     )
-    const openId = scopeView(base, inbox, TODAY).groups[0].rows[0].id
+    const openId = scopeView(base, inbox, TODAY, NO_HOLIDAYS).groups[0].rows[0].id
 
     const daily = apply(base, { type: 'task.recur', id: openId, recurrence: { kind: 'daily', interval: 3, until: null } }, c)
     expect(scheduledInTurn(daily, 1, c)).toEqual(['2026-12-14', '2026-12-17'])
@@ -1325,7 +1329,7 @@ describe('반복 할 일', () => {
       ],
       c,
     )
-    const openId = scopeView(base, inbox, TODAY).groups[0].rows[0].id
+    const openId = scopeView(base, inbox, TODAY, NO_HOLIDAYS).groups[0].rows[0].id
     const recur = (data: Data, recurrence: RecurrenceInput) => apply(data, { type: 'task.recur', id: openId, recurrence }, c)
 
     // 2/28 할 일을 2개월마다로 고치면 31일을 그대로 기억한다 → 4/30
@@ -1433,7 +1437,7 @@ describe('반복 할 일', () => {
     const deleted = apply(base, { type: 'task.delete', id: 'id1' }, c)
 
     expect(repeating(deleted, inbox)).toEqual([])
-    expect(calendar(deleted, { hidden: [] }, TODAY).tasks).toEqual([])
+    expect(calendar(deleted, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks).toEqual([])
   })
 })
 
@@ -1446,7 +1450,7 @@ describe('휴지통', () => {
    * 업무 줄은 "업무 이름", 업무와 함께 지운 할 일은 "└ 제목", 따로 지운 할 일은 제목만 쓴다.
    */
   function trashed(data: Data) {
-    return scopeView(data, trashScope, TODAY).groups.map((g) => [
+    return scopeView(data, trashScope, TODAY, NO_HOLIDAYS).groups.map((g) => [
       g.kind === 'deletedOn' ? g.date : g.kind,
       g.rows.map((r) => (r.kind === 'project' ? `업무 ${r.title}` : r.deletedWithProject ? `└ ${r.title}` : r.title)),
     ])
@@ -1497,7 +1501,7 @@ describe('휴지통', () => {
       ['2026-12-09', ['잡일', '업무 결제 리뉴얼', '└ PG 연동', '└ 디자인 검토']],
       ['2026-12-08', ['스키마 확인']],
     ])
-    expect(sidebar(deleted, TODAY).unclassified).toEqual([])
+    expect(sidebar(deleted, TODAY, NO_HOLIDAYS).unclassified).toEqual([])
     expect(outline(deleted, { kind: 'deadlines' })).toEqual([])
   })
 
@@ -1519,7 +1523,7 @@ describe('휴지통', () => {
 
     const restored = apply(deleted, { type: 'project.restore', id: 'id2' }, c)
 
-    expect(sidebar(restored, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+    expect(sidebar(restored, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => p.name)).toEqual(['결제 리뉴얼'])
     expect(outline(restored, { kind: 'project', projectId: 'id2' })).toEqual([['open', ['PG 연동']]])
     expect(trashed(restored)).toEqual([['2026-12-08', ['스키마 확인']]])
   })
@@ -1576,8 +1580,8 @@ describe('휴지통', () => {
 
     const restored = apply(base, { type: 'project.restore', id: 'id2' }, c)
 
-    expect(sidebar(restored, TODAY).areas).toEqual([])
-    expect(sidebar(restored, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+    expect(sidebar(restored, TODAY, NO_HOLIDAYS).areas).toEqual([])
+    expect(sidebar(restored, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
   })
 
   it('리스트를 지우면 v1처럼 업무는 미분류로 옮겨 가고, 리스트는 휴지통에 들어가지 않는다', () => {
@@ -1588,7 +1592,7 @@ describe('휴지통', () => {
     ])
 
     expect(trashed(data)).toEqual([])
-    expect(sidebar(data, TODAY).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
+    expect(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(['결제 리뉴얼'])
   })
 
   it('휴지통에 있는 것은 다른 모든 범위, 사이드바 개수·진행률, 캘린더, 검색, 상세, 옮길 업무 목록에서 빠진다', () => {
@@ -1607,7 +1611,7 @@ describe('휴지통', () => {
       ],
       c,
     )
-    expect(sidebar(base, TODAY).counts).toEqual({ today: 2, next7: 2, deadlines: 1, inbox: 1 })
+    expect(sidebar(base, TODAY, NO_HOLIDAYS).counts).toEqual({ today: 2, next7: 2, deadlines: 1, inbox: 1 })
 
     const data = applyAt(base, c, [
       ['2026-12-09T11:00:00', { type: 'project.delete', id: 'id1' }],
@@ -1615,7 +1619,7 @@ describe('휴지통', () => {
       ['2026-12-09T11:02:00', { type: 'task.delete', id: 'id5' }],
     ])
 
-    const nav = sidebar(data, TODAY)
+    const nav = sidebar(data, TODAY, NO_HOLIDAYS)
     expect(nav.counts).toEqual({ today: 0, next7: 0, deadlines: 0, inbox: 1 })
     expect(nav.unclassified.map((p) => [p.name, p.progress])).toEqual([['쿠폰 연동', { done: 0, total: 0 }]])
     expect(nav.tags).toEqual([{ id: 'id6', name: '회의', count: 0 }])
@@ -1624,16 +1628,16 @@ describe('휴지통', () => {
     expect(outline(data, { kind: 'tag', tagId: 'id6' })).toEqual([])
     expect(outline(data, { kind: 'project', projectId: 'id2' })).toEqual([])
 
-    const cal = calendar(data, { hidden: [] }, TODAY)
+    const cal = calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS)
     expect([cal.projects.map((p) => p.name), cal.tasks]).toEqual([['쿠폰 연동'], []])
-    expect(search(data, '회의', TODAY)).toEqual([])
-    expect(search(data, '쿠폰', TODAY).map((r) => r.title)).toEqual(['쿠폰 연동'])
+    expect(search(data, '회의', TODAY, NO_HOLIDAYS)).toEqual([])
+    expect(search(data, '쿠폰', TODAY, NO_HOLIDAYS).map((r) => r.title)).toEqual(['쿠폰 연동'])
 
     // 지운 항목의 상세는 없고(패널이 닫힌다), 보고 있던 지운 업무 범위는 오늘로 돌아간다
-    expect(detail(data, { kind: 'task', id: 'id4' }, TODAY)).toBeNull()
-    expect(detail(data, { kind: 'project', id: 'id1' }, TODAY)).toBeNull()
+    expect(detail(data, { kind: 'task', id: 'id4' }, TODAY, NO_HOLIDAYS)).toBeNull()
+    expect(detail(data, { kind: 'project', id: 'id1' }, TODAY, NO_HOLIDAYS)).toBeNull()
     expect(resolveScope(data, { kind: 'project', projectId: 'id1' })).toEqual({ kind: 'today' })
-    const inboxTask = detail(data, { kind: 'task', id: 'id7' }, TODAY)
+    const inboxTask = detail(data, { kind: 'task', id: 'id7' }, TODAY, NO_HOLIDAYS)
     expect(inboxTask?.kind === 'task' && inboxTask.projectOptions.map((p) => p.name)).toEqual(['쿠폰 연동'])
   })
 
@@ -1672,7 +1676,7 @@ describe('휴지통', () => {
     expect(codeOf({ type: 'task.restore', id: 'id3' })).toBe('not-found')
     expect(codeOf({ type: 'project.restore', id: 'id5' })).toBe('not-found')
 
-    expect(scopeView(data, trashScope, TODAY).quickAdd).toBeNull()
+    expect(scopeView(data, trashScope, TODAY, NO_HOLIDAYS).quickAdd).toBeNull()
     expect(codeOf({ type: 'quickAdd', scope: trashScope, title: '새 일' })).toBe('not-allowed')
   })
 
@@ -1680,7 +1684,7 @@ describe('휴지통', () => {
     const weeklyOnMonday: RecurrenceInput = { kind: 'weekly', interval: 1, weekdays: [1], until: null }
     /** 범위를 [그룹 종류, "제목 예정일 반복"들]로 줄여서 본다. 반복 규칙이 없으면 "반복"을 붙이지 않는다. */
     const repeating = (data: Data, scope: Scope) =>
-      scopeView(data, scope, TODAY).groups.map((g) => [
+      scopeView(data, scope, TODAY, NO_HOLIDAYS).groups.map((g) => [
         g.kind,
         g.rows.map((r) => (r.kind === 'task' ? [r.title, r.scheduled, r.recurring ? '반복' : ''].filter(Boolean).join(' ') : r.title)),
       ])
@@ -1810,7 +1814,7 @@ describe('휴지통', () => {
       const purged = apply(deleted, { type: 'project.purge', id: 'id2' }, c)
 
       expect(trashed(purged)).toEqual([['2026-12-08', ['스키마 확인']]])
-      expect(sidebar(purged, TODAY).areas[0].projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
+      expect(sidebar(purged, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => p.name)).toEqual(['쿠폰 연동'])
       expect(() => apply(purged, { type: 'project.restore', id: 'id2' }, c)).toThrow(DomainError)
       expect(() => apply(purged, { type: 'project.purge', id: 'id5' }, c)).toThrow(DomainError)
 
@@ -1848,7 +1852,7 @@ describe('휴지통', () => {
 
       expect(trashed(emptied)).toEqual([])
       expect(outline(emptied, { kind: 'inbox' })).toEqual([['open', ['메일 답장']]])
-      expect(sidebar(emptied, TODAY).unclassified).toEqual([])
+      expect(sidebar(emptied, TODAY, NO_HOLIDAYS).unclassified).toEqual([])
     })
 
     it('영구 삭제와 휴지통 비우기는 각각 실행 취소 한 단계다', () => {
@@ -1972,7 +1976,7 @@ describe('휴지통', () => {
       // 실행 취소를 끝까지: 업무 복원을 실행 취소하면 업무는 휴지통으로 돌아가는 대신 정리된 채로 없다. 정리한 할 일도 돌아오지 않는다
       const back = undo(undo(redone))
       expect(trashed(back.data)).toEqual([['2026-12-01', ['이번 달 메모']]])
-      expect(sidebar(back.data, '2026-12-11').unclassified).toEqual([])
+      expect(sidebar(back.data, '2026-12-11', NO_HOLIDAYS).unclassified).toEqual([])
       expect(outline(back.data, { kind: 'inbox' })).toEqual([['open', ['잡일']]])
     })
 
@@ -1993,5 +1997,124 @@ describe('휴지통', () => {
         ['2026-11-10', ['업무 결제 리뉴얼', '└ PG 연동']],
       ])
     })
+  })
+})
+
+describe('쉬는 날을 뺀 남은 영업일', () => {
+  // 테스트가 넣는 공휴일 목록. 12/19(토)는 주말에 걸린 공휴일을 보려고 넣은 날이다.
+  const HOLIDAYS: HolidayList = {
+    years: [2026, 2027],
+    holidays: [
+      { date: '2026-12-19', name: '토요일 공휴일' },
+      { date: '2026-12-25', name: '기독탄신일' },
+      { date: '2027-01-01', name: '1월 1일' },
+    ],
+  }
+  const ONLY_2026: HolidayList = { years: [2026], holidays: [{ date: '2026-12-25', name: '기독탄신일' }] }
+
+  // 직접 더하고 빼는 명령은 티켓 09에서 생긴다. 그때까지는 데이터에 바로 넣는다.
+  const withDaysOff = (data: Data, added: string[], removed: string[]): Data => ({ ...data, daysOff: { added, removed } })
+
+  const christmas = () =>
+    run([
+      { type: 'project.create', name: '성탄절 전 마감', areaId: null, start: null, due: '2026-12-24' },
+      { type: 'project.create', name: '성탄절 마감', areaId: null, start: null, due: '2026-12-25' },
+      { type: 'project.create', name: '성탄절 뒤 마감', areaId: null, start: null, due: '2026-12-28' },
+    ])
+  const businessDays = (data: Data, holidays: HolidayList) =>
+    sidebar(data, TODAY, holidays).unclassified.map((p) => [p.name, p.remaining.businessDays])
+
+  it('평일에 걸린 공휴일은 빼고, 주말에 걸린 공휴일은 남은 영업일에 영향이 없다', () => {
+    const data = christmas()
+
+    // 12/10~12/28의 평일은 13일이다. 12/25(금)가 빠지고, 12/19(토)는 원래 영업일이 아니다
+    expect(businessDays(data, HOLIDAYS)).toEqual([
+      ['성탄절 전 마감', 11],
+      ['성탄절 마감', 11],
+      ['성탄절 뒤 마감', 12],
+    ])
+    expect(businessDays(data, NO_HOLIDAYS)).toEqual([
+      ['성탄절 전 마감', 11],
+      ['성탄절 마감', 12],
+      ['성탄절 뒤 마감', 13],
+    ])
+  })
+
+  it('남은 영업일을 보여 주는 모든 질의가 같은 쉬는 날을 뺀다', () => {
+    const data = run([
+      { type: 'project.create', name: '성탄절 뒤 마감', areaId: null, start: null, due: '2026-12-28' },
+      { type: 'task.create', title: '배포', projectId: 'id1', scheduled: TODAY, time: null },
+    ])
+    const expected = { days: 19, label: 'D-19', businessDays: 12, state: 'normal', noHolidayInfo: false }
+
+    expect(scopeView(data, { kind: 'deadlines' }, TODAY, HOLIDAYS).groups[0].rows[0]).toMatchObject({ remaining: expected })
+    expect(scopeView(data, { kind: 'today' }, TODAY, HOLIDAYS).groups[0].rows[0]).toMatchObject({ project: { remaining: expected } })
+    expect(calendar(data, { hidden: [] }, TODAY, HOLIDAYS).projects[0].remaining).toEqual(expected)
+    expect(search(data, '성탄절', TODAY, HOLIDAYS)[0]).toMatchObject({ remaining: expected })
+    expect(detail(data, { kind: 'project', id: 'id1' }, TODAY, HOLIDAYS)!.row).toMatchObject({ remaining: expected })
+  })
+
+  it('목록에 없는 해에 마감이 있으면 주말만 빼고 "공휴일 정보 없음"을 표시한다', () => {
+    const data = run([
+      { type: 'project.create', name: '작년 마감', areaId: null, start: null, due: '2025-12-31' },
+      { type: 'project.create', name: '올해 마감', areaId: null, start: null, due: '2026-12-31' },
+      { type: 'project.create', name: '내년 마감', areaId: null, start: null, due: '2027-01-05' },
+    ])
+
+    // 12/10~1/5의 평일은 19일이다. 2027년 목록이 없으면 1/1(금)은 빼지 않는다
+    expect(sidebar(data, TODAY, ONLY_2026).unclassified.map((p) => [p.name, p.remaining])).toMatchObject([
+      ['작년 마감', { label: 'D+343', businessDays: 0, noHolidayInfo: false }],
+      ['올해 마감', { label: 'D-22', businessDays: 15, noHolidayInfo: false }],
+      ['내년 마감', { label: 'D-27', businessDays: 18, noHolidayInfo: true }],
+    ])
+    expect(sidebar(data, TODAY, HOLIDAYS).unclassified[2].remaining).toMatchObject({ businessDays: 17, noHolidayInfo: false })
+  })
+
+  it('쉬는 날은 공휴일에 직접 더한 날을 합치고 직접 뺀 날을 제외한 것이다', () => {
+    // 12/14(월)·12/15(화) 연차, 12/20(일) 회사 행사, 12/25는 출근
+    const data = withDaysOff(christmas(), ['2026-12-14', '2026-12-15', '2026-12-20'], ['2026-12-25'])
+
+    expect(businessDays(data, HOLIDAYS)).toEqual([
+      ['성탄절 전 마감', 9],
+      ['성탄절 마감', 10],
+      ['성탄절 뒤 마감', 11],
+    ])
+  })
+
+  it('캘린더는 쉬는 날과 공휴일 이름을 날짜별로 준다', () => {
+    // 12/16은 더했다가 뺀 날이라 쉬는 날이 아니다
+    const data = withDaysOff(emptyData(), ['2026-12-14', '2026-12-16'], ['2026-12-16', '2026-12-25'])
+
+    expect(calendar(emptyData(), { hidden: [] }, TODAY, HOLIDAYS).days).toEqual([
+      { date: '2026-12-19', dayOff: true, holiday: '토요일 공휴일' },
+      { date: '2026-12-25', dayOff: true, holiday: '기독탄신일' },
+      { date: '2027-01-01', dayOff: true, holiday: '1월 1일' },
+    ])
+    // 직접 뺀 공휴일은 이름만 남고 쉬는 날이 아니다
+    expect(calendar(data, { hidden: [] }, TODAY, HOLIDAYS).days).toEqual([
+      { date: '2026-12-14', dayOff: true, holiday: null },
+      { date: '2026-12-19', dayOff: true, holiday: '토요일 공휴일' },
+      { date: '2026-12-25', dayOff: false, holiday: '기독탄신일' },
+      { date: '2027-01-01', dayOff: true, holiday: '1월 1일' },
+    ])
+  })
+
+  it('같은 날 공휴일이 겹치면 이름을 함께 적고, 남은 영업일에서는 한 번만 뺀다', () => {
+    const overlap: HolidayList = {
+      years: [2026],
+      holidays: [
+        { date: '2026-12-25', name: '기독탄신일' },
+        { date: '2026-12-25', name: '겹친 공휴일' },
+      ],
+    }
+
+    expect(calendar(emptyData(), { hidden: [] }, TODAY, overlap).days).toEqual([
+      { date: '2026-12-25', dayOff: true, holiday: '기독탄신일, 겹친 공휴일' },
+    ])
+    expect(businessDays(christmas(), overlap)).toEqual([
+      ['성탄절 전 마감', 11],
+      ['성탄절 마감', 11],
+      ['성탄절 뒤 마감', 12],
+    ])
   })
 })

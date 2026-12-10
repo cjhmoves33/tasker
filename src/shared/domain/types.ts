@@ -90,6 +90,15 @@ export const emptyData = (): Data => ({
   daysOff: { added: [], removed: [] },
 })
 
+/** 공휴일 하나 */
+export type Holiday = { date: ISODate; name: string }
+
+/**
+ * 앱에 넣은 공휴일 목록. 시계처럼 도메인 바깥에서 넣는다(docs/spec-v2.md "모듈과 경계").
+ * years는 목록이 있는 해다. 그 밖의 해는 공휴일 없이 주말만 빼고 "공휴일 정보 없음"으로 알린다.
+ */
+export type HolidayList = { years: number[]; holidays: Holiday[] }
+
 /** 시계와 ID 생성기. 바깥에서 넣는다. */
 export type Ctx = { today: ISODate; now: LocalDateTime; newId: () => string }
 
@@ -98,6 +107,8 @@ export type Remaining = {
   label: string
   businessDays: number
   state: 'overdue' | 'soon' | 'normal'
+  /** 마감이 남았는데 마감이 있는 해의 공휴일 목록이 없다. 그 해는 공휴일 없이 주말과 직접 더한 쉬는 날만 뺀다 */
+  noHolidayInfo: boolean
 }
 
 export type Progress = { done: number; total: number }

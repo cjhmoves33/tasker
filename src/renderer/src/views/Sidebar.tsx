@@ -10,6 +10,7 @@ import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Tras
 import { useMemo, useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
+import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
 import { RemainingLabel, errorStatus, useConfirm } from './common'
 
@@ -32,7 +33,7 @@ function Count({ n }: { n: number }) {
 }
 
 export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
-  const nav = useMemo(() => sidebar(data, today), [data, today])
+  const nav = useMemo(() => sidebar(data, today, KOREAN_HOLIDAYS), [data, today])
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)

@@ -55,9 +55,10 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
 /** 3/10 */
 export const progressText = (p: Progress) => `${p.done}/${p.total}`
 
-/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만) */
+/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만). 마감이 있는 해의 공휴일 목록이 없으면 뒤에 알린다 */
 export function remainingText(r: Remaining): string {
-  return r.days > 0 ? `${r.label} · 영업일 ${r.businessDays}` : r.label
+  if (r.days <= 0) return r.label
+  return `${r.label} · 영업일 ${r.businessDays}${r.noHolidayInfo ? ' · 공휴일 정보 없음' : ''}`
 }
 
 export function groupTitle(group: Group, today: ISODate): string {

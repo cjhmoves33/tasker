@@ -15,6 +15,7 @@ import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
 import { Sidebar } from '../views/Sidebar'
+import { KOREAN_HOLIDAYS } from './holidays'
 import { useTasker } from './useTasker'
 import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
@@ -79,7 +80,7 @@ export function App() {
   const moveToTrash = useTrash({ data, dispatch, undo, current })
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
-  const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today) : null), [data, ui.selected, today])
+  const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])
 
   // 보고 있던 범위나 상세 대상이 사라지면(휴지통으로 삭제, 실행 취소) 오늘 범위로 옮기고 패널을 닫는다(v1 "지운 뒤 화면").
   // 화면은 아래에서 이미 그렇게 그리지만, 상태까지 옮겨 두어야 다시 실행으로 되살아날 때 떠난 화면으로 튀지 않는다.
@@ -87,7 +88,7 @@ export function App() {
     if (!data) return
     setUi((u) => {
       const scope = resolveScope(data, u.scope)
-      const kept = u.selected && detail(data, u.selected, today) ? u.selected : null
+      const kept = u.selected && detail(data, u.selected, today, KOREAN_HOLIDAYS) ? u.selected : null
       return scope === u.scope && kept === u.selected ? u : { ...u, scope, selected: kept }
     })
   }, [data, today])

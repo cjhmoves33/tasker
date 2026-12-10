@@ -13,6 +13,7 @@ import '@fullcalendar/react/themes/classic/theme.css'
 import type { CSSProperties } from 'react'
 import { useMemo } from 'react'
 import {
+  type CalendarDay,
   type CalendarFilterKey,
   type CalendarProject,
   type CalendarTask,
@@ -23,8 +24,10 @@ import {
   type ISODate,
   addISODays,
   calendar,
+  toISODate,
 } from '../../../shared/domain'
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, hueOf, remainingText } from '../app/format'
+import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
 import './calendar.css'
 
@@ -70,9 +73,11 @@ type Props = {
 
 export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props) {
   // FullCalendar는 events 원소가 바뀌었는지를 객체 동일성으로 본다. 데이터가 그대로면 같은 배열을 넘긴다.
-  const events = useMemo(() => {
-    const cal = calendar(data, { hidden }, today)
-    return [
+  const { events, days } = useMemo(() => {
+    const cal = calendar(data, { hidden }, today, KOREAN_HOLIDAYS)
+    // 쉬는 날·공휴일 표시는 날짜로 찾는다
+    const days = new Map<ISODate, CalendarDay>(cal.days.map((d) => [d.date, d]))
+    const events = [
       ...cal.projects.map((p) => ({
         id: p.id,
         title: p.name,
@@ -91,6 +96,7 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
         entry: { kind: 'task', item: t } satisfies Item,
       })),
     ]
+    return { events, days }
   }, [data, hidden, today])
 
   return (
@@ -110,7 +116,21 @@ export function CalendarView({ data, today, hidden, onSelect, dispatch }: Props)
         eventOrder={['order', 'start']}
         eventOrderStrict
         events={events}
-        dayCellTopContent={(arg) => arg.dayNumberText.replace(/일$/, '')}
+        dayCellTopContent={(arg) => {
+          const number = arg.dayNumberText.replace(/일$/, '')
+          const holiday = days.get(toISODate(arg.date))?.holiday
+          if (!holiday) return number
+          // 공휴일 이름은 날짜 숫자 앞에 작게 붙인다. 좁으면 말줄임하고 툴팁으로 전체를 보인다
+          return (
+            <HStack gap={1} align="center" justify="end" style={{ minWidth: 0 }}>
+              <Text size="2xs" color="inherit" maxLines={1}>
+                {holiday}
+              </Text>
+              <Text color="inherit">{number}</Text>
+            </HStack>
+          )
+        }}
+        dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? 'tk-day-off' : '')}
         dayCellClass={(arg) => (arg.dow === 0 || arg.dow === 6 ? 'tk-weekend' : '')}
         eventClick={(info) => {
           // FullCalendar는 클릭을 자체 리스너로 받으므로, 칸 안 체크박스를 누른 경우는 여기서 걸러낸다

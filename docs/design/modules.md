@@ -32,11 +32,11 @@
 | 함수 | 하는 일 |
 |---|---|
 | `apply(data, command, ctx)` | 명령 하나를 적용한 **새** `Data`를 돌려준다. 모든 변경은 이 함수 하나로만 한다 |
-| `scopeView(data, scope, today)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일, 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다 |
-| `sidebar(data, today)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
-| `calendar(data, filter, today)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목 |
-| `search(data, query, today)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
-| `detail(data, ref, today)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순)도 준다 |
+| `scopeView(data, scope, today, holidays)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일(`noHolidayInfo`: 마감이 있는 해의 공휴일 목록이 없음), 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다 |
+| `sidebar(data, today, holidays)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
+| `calendar(data, filter, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목, 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해) |
+| `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
+| `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순)도 준다 |
 | `resolveScope(data, scope)` | 지워진(휴지통에 있는 업무 포함) 리스트·업무·태그를 가리키는 범위를 오늘로 돌린다 |
 | `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |
 | `startHistory(data)` | 실행 취소할 것이 없는 이력(`UndoHistory`)으로 시작한다. 앱을 켜서 불러온 데이터가 여기서 시작한다 |
@@ -50,6 +50,8 @@
 - 사람의 조작이 아닌 변경은 이력에 넣지 않는다. v1 데이터 옮기기는 불러오기 전에 끝나서 이력과 만나지 않는다. 30일 지난 휴지통 정리는 `apply`를 거치지 않는 유일한 변경이다(`purgeExpiredTrash`). 이력이 통째 사본이라 지금 데이터에만 하면 실행 취소 한 번에 정리한 항목이 되살아나므로, 사본마다 30일 지난 휴지통 항목을 없애고 지금 데이터에서 정리한 항목은 사본에서 휴지통 밖에 있어도 없앤다. 정리로 내용이 같아진 단계는 뺀다.
 
 - `ctx = { today, newId, now }`: 시계와 ID 생성기를 바깥에서 받는다. 그래서 테스트에서 시간을 고정할 수 있다.
+- 공휴일 목록(`HolidayList = { years, holidays }`)도 질의의 `holidays` 인자로 바깥에서 받는다. 앱은 `src/renderer/src/app/holidays.ts`의 `KOREAN_HOLIDAYS`(`@hyunbinseo/holidays-kr`를 옮긴 것, 인터넷 연결 없음)를 넘기고, 테스트는 날짜를 적은 목록을 넘긴다. 쉬는 날(공휴일 + `daysOff.added` − `daysOff.removed`) 계산은 내부 모듈 `daysOff.ts`(`daysOffOf(data, holidays)`)에 모여 있고, 남은 영업일과 캘린더가 함께 쓴다. 설정 화면의 연도별 질의(티켓 09)도 이 색인을 쓰면 된다. 색인은 공휴일 목록과 `data.daysOff` 객체를 키로 기억한다.
+- 남은 영업일 = 오늘 다음 날부터 마감까지의 평일 − 그 사이 평일에 걸린 쉬는 날. 마감이 있는 해가 `years`에 없으면 주말만 빼고 `noHolidayInfo`를 켠다(마감이 오늘이거나 지났으면 끈다).
 - 잘못된 명령은 `DomainError`(코드 포함)를 던진다. 예: 마감 없는 업무, 없는 ID.
 - 명령 종류: 리스트·업무·할 일의 생성/수정/삭제(업무·할 일은 휴지통으로), 업무·할 일 복원(`project.restore`, `task.restore`), 업무 완료/되돌리기, 할 일 체크, 빠른 추가(`quickAdd`: 범위에 따라 무엇을 만들지 도메인이 정한다), 태그 붙이기(`task.tag`: 이름으로, 없으면 새로 만든다)/떼기(`task.untag`), 태그 이름 바꾸기/지우기(`tag.rename`, `tag.delete`), 반복 규칙 정하기/없애기(`task.recur`), 영구 삭제(`task.purge`, `project.purge`: 휴지통에 있는 것만), 휴지통 비우기(`trash.empty`). 영구 삭제와 휴지통 비우기는 사람의 조작이라 보통 명령처럼 실행 취소 한 단계다. 태그 이름은 대소문자 없이 견준다.
 - 휴지통: 업무·할 일 삭제는 데이터에서 빼지 않고 `deletedAt`(업무와 함께면 `deletedWithProject`도)을 붙인다. 질의는 색인의 휴지통 밖 목록(`indexOf(data).tasks`·`.projects`, `projectOf`)만 보고, 휴지통 범위만 `data`를 그대로 본다. 새 질의(캘린더의 앞으로의 반복 일정 등)도 이 목록에서 시작한다. 명령은 휴지통의 항목을 없는 것으로 본다(`not-found`): 복원 말고는 바꿀 수 없고, 휴지통의 업무에는 할 일을 넣을 수 없다. 복원은 지금 데이터에 맞춰 자리를 정한다(업무가 휴지통에 있거나 없으면 기본함, 완료된 업무로 돌아가는 할 일은 업무 완료가 했을 대로 완료하고 반복 규칙을 버린다). 업무 완료는 휴지통의 할 일을 건드리지 않는다. 업무를 영구 삭제하면 함께 지운 할 일도 없어지고, 그 전에 따로 지운 할 일은 남아 업무가 비워진다(`projectId: null`, 복원하면 기본함).

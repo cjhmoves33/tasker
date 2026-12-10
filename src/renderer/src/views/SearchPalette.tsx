@@ -4,6 +4,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { useMemo } from 'react'
 import { type Data, type DetailRef, type ISODate, search } from '../../../shared/domain'
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, remainingText, shortDate, tagsText } from '../app/format'
+import { KOREAN_HOLIDAYS } from '../app/holidays'
 
 type Item = { id: string; label: string; auxiliaryData: { meta: string; done: boolean } }
 
@@ -19,7 +20,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
   const source = useMemo(
     () => ({
       search: (query: string): Item[] =>
-        search(data, query, today).map((r) => ({
+        search(data, query, today, KOREAN_HOLIDAYS).map((r) => ({
           id: `${r.kind}:${r.id}`,
           label: r.title,
           auxiliaryData: {

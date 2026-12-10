@@ -29,6 +29,7 @@
     "@astryxdesign/core": "0.7.21",
     "@astryxdesign/theme-neutral": "0.7.21",
     "@fullcalendar/react": "^7.1.5",
+    "@hyunbinseo/holidays-kr": "5.2027.2",
     "@stylexjs/stylex": "^0.19.2",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.89.0",

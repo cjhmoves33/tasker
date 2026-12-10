@@ -1,6 +1,7 @@
 import { addISODays } from './dates'
+import { daysOffOf } from './daysOff'
 import { remaining } from './remaining'
-import { type Data, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Tag, type Task } from './types'
+import { type Data, type HolidayList, type ISODate, PRIORITIES, type Priority, type Progress, type Project, type Remaining, type Tag, type Task } from './types'
 
 export type Scope =
   | { kind: 'today' }
@@ -168,7 +169,7 @@ export const openProjectsOf = (data: Data, areaId: string | null) =>
 
 // ─── 줄 만들기 ───────────────────────────────────────────────
 
-export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
+export function taskRow(data: Data, t: Task, today: ISODate, holidays: HolidayList): TaskRow {
   const project = projectOf(data, t.projectId)
   return {
     kind: 'task',
@@ -183,7 +184,7 @@ export function taskRow(data: Data, t: Task, today: ISODate): TaskRow {
     deletedWithProject: t.deletedWithProject,
     slipped: isSlipped(t, today),
     afterDue: isAfterDue(t, project),
-    project: project ? { id: project.id, name: project.name, remaining: remaining(project.due, today) } : null,
+    project: project ? { id: project.id, name: project.name, remaining: remaining(project.due, today, daysOffOf(data, holidays)) } : null,
   }
 }
 
@@ -194,7 +195,7 @@ export const taskFlags = (data: Data, t: Task, today: ISODate) => ({
   afterDue: isAfterDue(t, projectOf(data, t.projectId)),
 })
 
-export function projectRow(data: Data, p: Project, today: ISODate): ProjectRow {
+export function projectRow(data: Data, p: Project, today: ISODate, holidays: HolidayList): ProjectRow {
   const area = data.areas.find((a) => a.id === p.areaId)
   return {
     kind: 'project',
@@ -204,7 +205,7 @@ export function projectRow(data: Data, p: Project, today: ISODate): ProjectRow {
     area: area ? { id: area.id, name: area.name } : null,
     start: p.start,
     due: p.due,
-    remaining: remaining(p.due, today),
+    remaining: remaining(p.due, today, daysOffOf(data, holidays)),
     progress: progressOf(data, p.id),
   }
 }
@@ -215,11 +216,12 @@ function group(kind: GroupKind, rows: Row[], date?: ISODate): Group[] {
   return rows.length ? [{ kind, rows, ...(date ? { date } : {}) }] : []
 }
 
-export function scopeView(data: Data, scope: Scope, today: ISODate): ScopeView {
+/** holidays: 앱에 넣은 공휴일 목록. 남은 영업일에서 쉬는 날을 뺄 때 쓴다 */
+export function scopeView(data: Data, scope: Scope, today: ISODate, holidays: HolidayList): ScopeView {
   // 완료된 업무에는 할 일을 새로 넣을 수 없으므로 입력창을 두지 않는다
   const project = scope.kind === 'project' ? projectOf(data, scope.projectId) : undefined
   const closed = project !== undefined && !isOpenProject(project)
-  return { groups: groupsOf(data, scope, today), quickAdd: closed ? null : quickAddSpec(scope) }
+  return { groups: groupsOf(data, scope, today, holidays), quickAdd: closed ? null : quickAddSpec(scope) }
 }
 
 /** 지워진 리스트·업무·태그를 가리키는 범위는 오늘로 돌린다. 나머지는 그대로 둔다. */
@@ -230,11 +232,11 @@ export function resolveScope(data: Data, scope: Scope): Scope {
   return scope
 }
 
-function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {
+function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayList): Group[] {
   // 휴지통 범위 말고는 휴지통 밖의 것만 본다
   const { tasks, projects } = indexOf(data)
-  const rowsOf = (tasks: Task[]) => tasks.map((t) => taskRow(data, t, today))
-  const projectRows = (projects: Project[]) => projects.map((p) => projectRow(data, p, today))
+  const rowsOf = (tasks: Task[]) => tasks.map((t) => taskRow(data, t, today, holidays))
+  const projectRows = (projects: Project[]) => projects.map((p) => projectRow(data, p, today, holidays))
   // 오늘·다음 7일이 함께 쓰는 그룹
   const slipped = () => group('slipped', rowsOf(tasks.filter((t) => isSlipped(t, today)).sort(bySchedule)))
   const openOn = (day: ISODate) => rowsOf(tasks.filter((t) => !isDone(t) && t.scheduled === day).sort(byTime))
@@ -281,8 +283,8 @@ function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {
   /** 완료한 날짜별로, 최근 것부터. 이미 시각 순으로 정렬돼 있으니 한 번 훑으며 붙어 있는 것끼리 묶는다. */
   function completedGroups(): Group[] {
     const done = [
-      ...projects.filter((p) => !isOpenProject(p)).map((p) => ({ at: p.completedAt!, rows: [projectRow(data, p, today) as Row] })),
-      ...tasks.filter(isDone).map((t) => ({ at: t.completedAt!, rows: [taskRow(data, t, today) as Row] })),
+      ...projects.filter((p) => !isOpenProject(p)).map((p) => ({ at: p.completedAt!, rows: [projectRow(data, p, today, holidays) as Row] })),
+      ...tasks.filter(isDone).map((t) => ({ at: t.completedAt!, rows: [taskRow(data, t, today, holidays) as Row] })),
     ].sort(byAtDesc)
     return byDay('completedOn', done)
   }
@@ -293,11 +295,11 @@ function groupsOf(data: Data, scope: Scope, today: ISODate): Group[] {
     const projectEntries = data.projects.filter(isTrashed).map((p) => {
       const bundle = data.tasks.filter((t) => isTrashedWith(t, p.id))
       bundle.forEach((t) => bundled.add(t.id))
-      return { at: p.deletedAt!, rows: [projectRow(data, p, today), ...taskList(bundle).flatMap((g) => g.rows)] }
+      return { at: p.deletedAt!, rows: [projectRow(data, p, today, holidays), ...taskList(bundle).flatMap((g) => g.rows)] }
     })
     const taskEntries = data.tasks
       .filter((t) => isTrashed(t) && !bundled.has(t.id))
-      .map((t) => ({ at: t.deletedAt!, rows: [taskRow(data, t, today) as Row] }))
+      .map((t) => ({ at: t.deletedAt!, rows: [taskRow(data, t, today, holidays) as Row] }))
     return byDay('deletedOn', [...projectEntries, ...taskEntries].sort(byAtDesc))
   }
 }

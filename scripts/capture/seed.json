@@ -83,6 +83,17 @@
    "completedAt": null,
    "createdAt": "2026-12-01T09:00:00",
    "deletedAt": null
+  },
+  {
+   "id": "p7",
+   "name": "2028 연간 계획",
+   "areaId": null,
+   "start": null,
+   "due": "2028-01-14",
+   "memo": "",
+   "completedAt": null,
+   "createdAt": "2026-12-01T09:00:00",
+   "deletedAt": null
   }
  ],
  "tasks": [

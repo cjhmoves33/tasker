@@ -23,6 +23,7 @@ import {
   scopeView,
 } from '../../../shared/domain'
 import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, remainingText, scopeTitle } from '../app/format'
+import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
 import { errorStatus, useConfirm, useProjectCompletion } from './common'
 import { ProjectRowItem, TaskRowItem, TrashRowItem } from './rows'
@@ -39,7 +40,7 @@ type Props = {
 }
 
 export function ChecklistView({ data, today, scope, selected, onSelect, onScope, dispatch, quickAddRef }: Props) {
-  const view = useMemo(() => scopeView(data, scope, today), [data, scope, today])
+  const view = useMemo(() => scopeView(data, scope, today, KOREAN_HOLIDAYS), [data, scope, today])
   const isSel = (ref: DetailRef) => selected?.kind === ref.kind && selected.id === ref.id
   const dateGrouped = scope.kind === 'next7'
   const completion = useProjectCompletion(dispatch)
@@ -238,7 +239,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
   }
 
   if (scope.kind === 'project') {
-    const d = detail(data, { kind: 'project', id: scope.projectId }, today)
+    const d = detail(data, { kind: 'project', id: scope.projectId }, today, KOREAN_HOLIDAYS)
     if (d?.kind !== 'project') return <Heading level={3}>{title}</Heading>
     const { row } = d
     return (
