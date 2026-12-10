@@ -111,7 +111,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
 - 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(질의 결과의 `movable`이 false인 것, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
-- 앞으로의 반복 일정(`views/CalendarView`): FullCalendar `datesSet`이 알려 준 보이는 기간을 화면 상태로 두고 `calendar`에 넘긴다. 같은 날 안에서 할 일 뒤에 놓고, 흐리게(`tk-upcoming`) 체크박스 없이 그린다. 누르면 `taskId`의 상세 패널을 연다.
+- 앞으로의 반복 일정(`views/CalendarView`): FullCalendar `datesSet`이 알려 준 보이는 기간을 화면 상태로 두고 `calendar`에 넘긴다. 일정은 두 묶음(`eventSources`)으로 넘긴다: 업무·할 일은 데이터·걸러 보기·오늘이 그대로면 같은 배열로 남고, 날짜를 옮길 때는 앞으로의 반복 일정 묶음만 새로 만든다(FullCalendar는 바뀐 묶음만 다시 읽는다). 같은 날 안에서 할 일 뒤에 놓고, 흐리게(`tk-upcoming`) 체크박스 없이 그린다. 누르면 `taskId`의 상세 패널을 연다.
 - 화면 설정(`app/uiPrefs`): 마지막에 본 캘린더의 월·주·일 뷰. 앱 데이터(`Data`)가 아니라서 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다. 화면의 `localStorage`(Electron userData 폴더 안)에 둔다.
 
 ## 5. 개발·캡처용 장치

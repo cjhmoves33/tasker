@@ -84,11 +84,15 @@ export function useTasker() {
     return () => window.removeEventListener('beforeunload', flush)
   }, [])
 
-  /** 바뀐 이력을 화면에 반영하고 저장을 미룬다. 실행 취소·다시 실행한 결과도 같은 길로 저장한다. */
+  /**
+   * 바뀐 이력을 화면에 반영하고 저장을 미룬다. 실행 취소·다시 실행한 결과도 같은 길로 저장한다.
+   * save가 false면 화면에만 반영한다(지금 데이터는 그대로고 이력의 사본만 바뀌었을 때).
+   */
   const commit = useCallback(
-    (next: UndoHistory) => {
+    (next: UndoHistory, save = true) => {
       historyRef.current = next
       setHistory(next)
+      if (!save) return
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => {
         timer.current = null
@@ -106,12 +110,8 @@ export function useTasker() {
     const current = historyRef.current
     if (!current) return
     const next = purgeExpiredTrash(current, today)
-    if (next === current) return
     // 이력의 사본만 바뀌었으면 저장할 것이 없다
-    if (next.data === current.data) {
-      historyRef.current = next
-      setHistory(next)
-    } else commit(next)
+    if (next !== current) commit(next, next.data !== current.data)
   }, [today, loaded, commit])
 
   const dispatch: Dispatch = useCallback(

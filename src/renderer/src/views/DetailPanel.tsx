@@ -18,7 +18,7 @@ import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { VStack } from '@astryxdesign/core/VStack'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import {
   type Command,
   type Data,
@@ -121,6 +121,23 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
   )
 }
 
+/**
+ * 패널 맨 아래의 삭제 버튼 줄. 왼쪽에 다른 버튼(start)을 함께 둘 수 있다.
+ * 도메인이 삭제를 거부하면 줄 아래에 오류를 보여 준다. 패널은 항목마다 key로 새로 만들어서 오류도 항목마다 새로 시작한다
+ */
+function DeleteRow({ target, onDelete, start }: { target: DetailRef; onDelete: OnDelete; start?: ReactNode }) {
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <HStack gap={2} justify={start ? 'between' : 'end'}>
+        {start}
+        <Button label="삭제" variant="destructive" onClick={() => setError(onDelete(target))} />
+      </HStack>
+      {error && <StatusText tone="error">{error}</StatusText>}
+    </>
+  )
+}
+
 function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
   const { project, row } = d
   const update = (patch: ProjectPatch) => dispatch({ type: 'project.update', id: project.id, patch })
@@ -128,7 +145,6 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
   const [dateError, setDateError] = useState<{ field: 'start' | 'due'; message: string } | null>(null)
   const setDate = (field: 'start' | 'due', message: string | null) => setDateError(message ? { field, message } : null)
   const completion = useProjectCompletion(dispatch)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   return (
     <VStack gap={5}>
@@ -189,12 +205,12 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
       <MemoEditor memo={project.memo} onCommit={(memo) => update({ memo })} />
       <Divider />
 
-      <HStack gap={2} justify="between">
-        <Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />
-        {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
-        <Button label="삭제" variant="destructive" onClick={() => setDeleteError(onDelete({ kind: 'project', id: project.id }))} />
-      </HStack>
-      {deleteError && <StatusText tone="error">{deleteError}</StatusText>}
+      {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
+      <DeleteRow
+        target={{ kind: 'project', id: project.id }}
+        onDelete={onDelete}
+        start={<Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />}
+      />
       {completion.dialog}
     </VStack>
   )
@@ -207,7 +223,6 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
   const [dateError, setDateError] = useState<string | null>(null)
   const priorityId = useId()
   const [tagError, setTagError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const tagSource = useMemo(() => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))), [tagOptions])
 
   return (
@@ -307,10 +322,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
       <MemoEditor memo={task.memo} onCommit={(memo) => update({ memo })} />
       <Divider />
 
-      <HStack justify="end">
-        <Button label="삭제" variant="destructive" onClick={() => setDeleteError(onDelete({ kind: 'task', id: task.id }))} />
-      </HStack>
-      {deleteError && <StatusText tone="error">{deleteError}</StatusText>}
+      <DeleteRow target={{ kind: 'task', id: task.id }} onDelete={onDelete} />
     </VStack>
   )
 }

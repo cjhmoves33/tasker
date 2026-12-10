@@ -111,17 +111,15 @@ export function App() {
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])
+  // 지워진 리스트·업무(휴지통 포함)를 보고 있었다면 오늘 범위로 돌아간다.
+  const scope = data ? resolveScope(data, ui.scope) : ui.scope
 
   // 보고 있던 범위나 상세 대상이 사라지면(휴지통으로 삭제, 실행 취소) 오늘 범위로 옮기고 패널을 닫는다(v1 "지운 뒤 화면").
-  // 화면은 아래에서 이미 그렇게 그리지만, 상태까지 옮겨 두어야 다시 실행으로 되살아날 때 떠난 화면으로 튀지 않는다.
-  useEffect(() => {
-    if (!data) return
-    setUi((u) => {
-      const scope = resolveScope(data, u.scope)
-      const kept = u.selected && detail(data, u.selected, today, KOREAN_HOLIDAYS) ? u.selected : null
-      return scope === u.scope && kept === u.selected ? u : { ...u, scope, selected: kept }
-    })
-  }, [data, today])
+  // 위에서 계산한 대로 그리기만 하지 않고 화면 상태까지 옮겨 두어야, 다시 실행으로 되살아날 때 떠난 화면으로 튀지 않는다.
+  // 렌더 중에 맞춘다: React가 이 렌더를 버리고 바뀐 상태로 바로 다시 그려서, 첫 화면부터 옮긴 상태로 그려진다.
+  // 다시 그릴 때는 scope가 오늘 범위 그 객체이고(resolveScope가 그대로 돌려준다) selected가 null이라 한 번에 멈춘다.
+  const kept = selected ? ui.selected : null
+  if (data && (scope !== ui.scope || kept !== ui.selected)) setUi({ ...ui, scope, selected: kept })
 
   if (!data) {
     return (
@@ -138,9 +136,6 @@ export function App() {
       </VStack>
     )
   }
-
-  // 지워진 리스트·업무(휴지통 포함)를 보고 있었다면 오늘 범위로 돌아간다.
-  const scope = resolveScope(data, ui.scope)
 
   // 검색에서 고른 항목: 그 항목이 속한 범위로 가서 상세를 연다.
   const pick = (ref: DetailRef) => setUi((u) => ({ ...u, view: 'checklist', scope: homeScopeOf(data, ref), selected: ref }))

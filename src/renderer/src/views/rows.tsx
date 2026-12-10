@@ -4,10 +4,10 @@ import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
-import { CornerDownRight, Folder, ListTodo, Repeat } from 'lucide-react'
+import { CornerDownRight, Folder, ListTodo } from 'lucide-react'
 import type { ISODate, ProjectRow, RestorePlace, Row, TaskRow } from '../../../shared/domain'
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
-import { PriorityLabel, RemainingLabel, StatusText } from './common'
+import { PriorityLabel, RecurringMark, RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
   row: TaskRow
@@ -21,14 +21,22 @@ type TaskRowProps = {
   onToggle: () => void
 }
 
-export function TaskRowItem({ row, today, showDate, showProjectName, isSelected, onSelect, onToggle }: TaskRowProps) {
+/**
+ * 할 일 줄의 설명: 날짜 · 시각 · 자리(업무 이름, 휴지통에서는 복원하면 갈 자리) · 태그. 쓸 것이 없으면 undefined.
+ * 날짜별로 묶인 범위에서는 날짜를(showDate), 업무 범위 안에서는 업무 이름을 다시 쓰지 않는다(place가 null).
+ */
+function taskMeta(row: TaskRow, today: ISODate, { showDate, place }: { showDate: boolean; place: string | null | undefined }) {
   const meta = [
     showDate && row.scheduled ? relativeDay(row.scheduled, today) : null,
     row.time,
-    showProjectName ? row.project?.name : null,
+    place,
     // 붙은 태그 이름 (spec-v2 "화면에 보이는 것")
     row.tags.length ? tagsText(row.tags) : null,
   ].filter(Boolean)
+  return meta.length ? meta.join(' · ') : undefined
+}
+
+export function TaskRowItem({ row, today, showDate, showProjectName, isSelected, onSelect, onToggle }: TaskRowProps) {
   return (
     <ListItem
       itemKey={row.id}
@@ -40,13 +48,13 @@ export function TaskRowItem({ row, today, showDate, showProjectName, isSelected,
           {row.title}
         </Text>
       }
-      description={meta.length ? meta.join(' · ') : undefined}
+      description={taskMeta(row, today, { showDate, place: showProjectName ? row.project?.name : null })}
       endContent={
         <HStack gap={3} align="center">
-          {/* 반복 표시 (spec-v2 "화면에 보이는 것"). 완료한 할 일은 반복 규칙을 다음 할 일로 넘겨서 붙지 않는다 */}
-          {row.recurring && <Icon icon={Repeat} size="xsm" color="secondary" label="반복 할 일" />}
+          {/* 완료한 할 일은 반복 규칙을 다음 할 일로 넘겨서 반복 표시가 붙지 않는다 */}
+          {row.recurring && <RecurringMark />}
           {/* 완료한 할 일 줄에는 D-n처럼 우선순위도 붙이지 않는다 */}
-          {!row.done && <PriorityLabel priority={row.priority} size="xsm" />}
+          {!row.done && <PriorityLabel priority={row.priority} />}
           {row.slipped && row.scheduled && <StatusText tone="error">{`밀림 · ${shortDate(row.scheduled)}`}</StatusText>}
           {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
           {/* 명세 2장: D-n은 업무에 속한 할 일 줄에도 붙는다 */}
@@ -101,16 +109,7 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
   const bundled = row.kind === 'task' && row.deletedWithProject
   const place = row.restoreTo ? placeName(row.restoreTo) : null
   const description =
-    row.kind === 'project'
-      ? `업무 · ${place} · ${periodText(row)}`
-      : [
-          row.scheduled ? relativeDay(row.scheduled, today) : null,
-          row.time,
-          bundled ? null : place,
-          row.tags.length ? tagsText(row.tags) : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+    row.kind === 'project' ? `업무 · ${place} · ${periodText(row)}` : taskMeta(row, today, { showDate: true, place: bundled ? null : place })
   const icon = row.kind === 'project' ? Folder : bundled ? CornerDownRight : ListTodo
   return (
     <ListItem
@@ -121,11 +120,11 @@ export function TrashRowItem({ row, today, onRestore, onPurge }: { row: Row; tod
           {row.title}
         </Text>
       }
-      description={description || undefined}
+      description={description}
       endContent={
         <HStack gap={3} align="center">
           {/* 반복 할 일은 복원하면 반복도 돌아온다 */}
-          {row.kind === 'task' && row.recurring && <Icon icon={Repeat} size="xsm" color="secondary" label="반복 할 일" />}
+          {row.kind === 'task' && row.recurring && <RecurringMark />}
           <Button
             label="복원"
             variant="secondary"

@@ -16,7 +16,7 @@ import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from '
 import { dayLabel } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
-import { errorStatus } from './common'
+import { ToneText, errorStatus } from './common'
 
 type Props = {
   data: Data
@@ -81,11 +81,11 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
       width: pixel(140),
       renderCell: (d: DayOffEntry) => (
         // 쉬는 날은 캘린더처럼 빨갛게 보인다(calendar.css의 tk-day-off와 같은 토큰)
-        <HStack style={{ color: d.dayOff ? 'var(--color-text-error)' : 'var(--color-text-secondary)' }}>
+        <ToneText tone={d.dayOff ? 'error' : 'neutral'}>
           <Text size="sm" color="inherit" hasTabularNumbers textWrap="nowrap">
             {dayLabel(d.date)}
           </Text>
-        </HStack>
+        </ToneText>
       ),
     },
     {

@@ -1,7 +1,9 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
+import { Repeat } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Priority, ProjectRow, Remaining } from '../../../shared/domain'
 import { PRIORITY_LABEL, remainingText } from '../app/format'
@@ -19,29 +21,46 @@ const TONE_COLOR: Record<Tone, string> = {
 /** 남은 기간의 색: 마감 초과는 빨강, D-3 이내는 노랑, 그 밖은 색 없음 */
 export const toneOf = (r: Remaining): Tone | null => (r.state === 'overdue' ? 'error' : r.state === 'soon' ? 'warning' : null)
 
+/**
+ * 안에 둔 글자를 상태 색으로 칠한다. Text의 color에는 상태 색(오류·경고·성공)이 없어서,
+ * 색을 정한 HStack으로 감싸고 안의 Text는 color="inherit"로 물려받는다.
+ */
+export function ToneText({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <HStack gap={1} align="center" style={{ color: TONE_COLOR[tone] }}>
+      {children}
+    </HStack>
+  )
+}
+
 /** 상태 하나를 점과 글자로 보여준다. Badge는 개수 전용이라 상태 표시에 쓰지 않는다(AGENTS.md). */
 export function StatusText({ tone, children, size = 'sm' }: { tone: Tone; children: string; size?: 'sm' | 'xsm' }) {
   return (
-    <HStack gap={1} align="center" style={{ color: TONE_COLOR[tone] }}>
+    <ToneText tone={tone}>
       <StatusDot variant={tone} label={children} />
       <Text size={size} color="inherit" weight="medium" textWrap="nowrap">
         {children}
       </Text>
-    </HStack>
+    </ToneText>
   )
 }
 
 /** 우선순위의 색: 높음은 빨강, 보통은 노랑, 낮음은 회색. 없음은 표시하지 않는다 */
 const PRIORITY_TONE: Record<Exclude<Priority, 'none'>, Tone> = { high: 'error', medium: 'warning', low: 'neutral' }
 
-/** 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 없음이면 아무것도 그리지 않는다 */
-export function PriorityLabel({ priority, size = 'sm' }: { priority: Priority; size?: 'sm' | 'xsm' }) {
+/** 할 일 줄의 우선순위 (spec-v2 "화면에 보이는 것"). 줄 끝에 작게 붙는다. 없음이면 아무것도 그리지 않는다 */
+export function PriorityLabel({ priority }: { priority: Priority }) {
   if (priority === 'none') return null
   return (
-    <StatusText tone={PRIORITY_TONE[priority]} size={size}>
+    <StatusText tone={PRIORITY_TONE[priority]} size="xsm">
       {PRIORITY_LABEL[priority]}
     </StatusText>
   )
+}
+
+/** 반복 표시 (spec-v2 "화면에 보이는 것"): 반복 할 일의 줄과 캘린더의 앞으로의 반복 일정 */
+export function RecurringMark({ label = '반복 할 일' }: { label?: string }) {
+  return <Icon icon={Repeat} size="xsm" color="secondary" label={label} />
 }
 
 /** 남은 기간 (명세 2장) */
