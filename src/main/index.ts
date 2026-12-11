@@ -3,9 +3,10 @@ import { join } from 'node:path'
 import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, Menu, app, ipcMain, nativeTheme, shell } from 'electron'
 import type { Data } from '../shared/domain'
 import { type EditAction, IPC, type IpcResult } from '../shared/ipc'
+import { LOGIN_ITEMS_SETTINGS_URL, createLoginItem } from './loginItem'
 import { createMenuBarIcon } from './menuBarIcon'
 import { createPersistence } from './persistence'
-import { type AppLocation, externalUrl, isAppUrl, menuBarViewFrom } from './security'
+import { type AppLocation, externalUrl, isAppUrl, menuBarViewFrom, openAtLoginFrom } from './security'
 
 // 개발·캡처용 환경 변수는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
@@ -238,6 +239,27 @@ ipcMain.on(IPC.menuBar, (e, value: unknown) => {
     menuBarIcon?.update(view)
   })
 })
+
+// ─── 맥 켤 때 자동 실행: 상태는 macOS 로그인 항목에 있다(앱 데이터 아님, spec-v3 "맥 켤 때 자동 실행") ──────
+// 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다(TASKER_LOGIN_ITEM, docs/design/modules.md 5장).
+// 자동 실행으로 켜져도 보통 실행과 같이 창과 메뉴 막대 아이콘을 띄운다(whenReady). 자동 실행인지 구분하지 않는다.
+const loginItem = createLoginItem({ isPackaged: app.isPackaged, devValue: devEnv('TASKER_LOGIN_ITEM') })
+
+ipcMain.handle(IPC.loginItemGet, (e) => fromApp(e, () => loginItem.read()))
+ipcMain.handle(IPC.loginItemSet, (e, value: unknown) =>
+  fromApp(e, () => {
+    const on = openAtLoginFrom(value)
+    if (on === null) throw new Error('형식이 맞지 않는 자동 실행 켜기·끄기를 받아 쓰지 않았습니다')
+    return loginItem.set(on)
+  }),
+)
+ipcMain.handle(IPC.loginItemsSettingsOpen, (e) =>
+  fromApp(e, () => {
+    // 캡처 중에는 시스템 설정을 열지 않고 로그만 남긴다
+    if (shotPath) console.log('[login-items-settings]', LOGIN_ITEMS_SETTINGS_URL)
+    else void shell.openExternal(LOGIN_ITEMS_SETTINGS_URL).catch((err: unknown) => console.error('[login-items-settings]', err))
+  }),
+)
 
 app.whenReady().then(() => {
   // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { externalUrl, isAppUrl, menuBarViewFrom } from './security'
+import { externalUrl, isAppUrl, loginItemStatusFrom, menuBarViewFrom, openAtLoginFrom } from './security'
 
 const packaged = { indexFile: '/Applications/Tasker.app/Contents/Resources/app.asar/out/renderer/index.html' }
 const dev = { indexFile: '/repo/out/renderer/index.html', devUrl: 'http://localhost:5173' }
@@ -97,5 +97,18 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
     expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(10) }], more: 2, total: 12 })).not.toBeNull()
     expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(11) }], more: 1, total: 12 })).toBeNull()
     expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(9) }], more: 1, total: 10 })).toBeNull()
+  })
+})
+
+describe('맥 켤 때 자동 실행', () => {
+  it('화면이 보낸 켜기·끄기는 참·거짓만 받는다', () => {
+    expect(openAtLoginFrom(true)).toBe(true)
+    expect(openAtLoginFrom(false)).toBe(false)
+    for (const v of [undefined, null, 1, 'true', {}, []]) expect(openAtLoginFrom(v)).toBeNull()
+  })
+
+  it('로그인 항목 상태는 OS가 주는 네 가지만 읽는다', () => {
+    for (const v of ['enabled', 'not-registered', 'requires-approval', 'not-found']) expect(loginItemStatusFrom(v)).toBe(v)
+    for (const v of [undefined, '', 'Enabled', 'on', true]) expect(loginItemStatusFrom(v)).toBeNull()
   })
 })

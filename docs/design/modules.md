@@ -84,7 +84,7 @@
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void, sendMenuBar(view): void, onMenuBarCheck(listener): () => void, onMenuBarOpen(listener): () => void }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void, sendMenuBar(view): void, onMenuBarCheck(listener): () => void, onMenuBarOpen(listener): () => void, getLoginItem(): Promise<IpcResult<LoginItemStatus>>, setLoginItem(on): Promise<IpcResult<LoginItemStatus>>, openLoginItemsSettings(): Promise<IpcResult> }`
 
 `IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
@@ -107,10 +107,18 @@
 - 체크 항목을 누르면 Electron이 체크 표시를 켜는데, main은 그것을 다시 끄고 화면에 id만 알린다. 화면이 체크를 적용하면 새 내용이 와서 그 항목이 빠진다.
 - "Tasker 열기"는 `showWindow()`다. Electron의 `show()`는 앱을 앞으로 가져오기(`activateIgnoringOtherApps:`)까지 부르지만 macOS 14부터 앱 활성화는 시스템이 허락할 때만 된다. 개발 실행에서 inspector로 항목을 누르게 했을 때는 창은 늘 보였고 앞으로 오는 것은 몇 번에 한 번이었다(실제 클릭은 사람 확인).
 
+맥 켤 때 자동 실행(티켓 08, `src/main/loginItem.ts`)은 세 가지로 잇는다. 상태는 macOS 로그인 항목(`SMAppService.mainApp`)에 있고 앱 데이터가 아니다. 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다.
+- `getLoginItem()`: OS에서 읽은 `LoginItemStatus`(`'enabled' | 'not-registered' | 'requires-approval' | 'not-found'`, Electron `getLoginItemSettings().status`). 켜져 있는 것은 `enabled`뿐이다. 모르는 값이면 실패로 돌려준다.
+- `setLoginItem(on)`: `setLoginItemSettings({ openAtLogin: on })`로 등록·해제하고 곧바로 다시 읽은 상태를 돌려준다. Electron은 등록 실패를 JS로 알리지 않고 로그(`Unable to set login item`)만 남기므로(조사 문서 3.1), 켜졌는지는 돌려받은 상태로만 판단한다. main은 보낸 쪽(`fromApp`)과 형식(`openAtLoginFrom`, 참·거짓만)을 확인한다.
+- `openLoginItemsSettings()`: 시스템 설정의 로그인 항목 화면을 연다(`shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension')`). Apple `SMAppService.openSystemSettingsLoginItems()`에 해당하는 API가 Electron에 없어서다. 주소의 근거: 시스템 설정 앱이 `x-apple.systempreferences` 스킴을 받고(Info.plist `CFBundleURLTypes`), 뒤의 이름은 `LoginItems.appex`의 번들 ID이며, macOS 시스템 라이브러리(dyld 공유 캐시)에도 같은 주소 글자가 있다. 화면이 주소를 정하지 않는다. 캡처 중에는 열지 않고 `[login-items-settings]` 로그만 남긴다.
+- 개발 실행(`app.isPackaged`가 false)은 OS 로그인 항목을 읽지도 바꾸지도 않고 흉내 낸다(5장 `TASKER_LOGIN_ITEM`). 개발용 Electron.app(번들 ID `com.github.Electron`)을 등록하면 다른 Electron 프로젝트와 섞이기 때문이다.
+- 자동 실행으로 켜질 때도 보통 실행과 같다(`whenReady`에서 창과 메뉴 막대 아이콘). 자동 실행인지 구분하지 않는다(`wasOpenedAtLogin`을 읽지 않는다).
+
 **보안 경계** (`src/main/security.ts`)
 - preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
 - 새 창은 만들지 않는다. 창은 하나이고, 닫으면 숨기며 다시 보일 때도 그 창을 쓴다(아래 "창 하나와 종료"). http·https 링크만 기본 브라우저로 연다(`setWindowOpenHandler` → `shell.openExternal`). 메모의 링크도 이 길로 간다.
 - IPC 핸들러는 보낸 쪽(`senderFrame.url`)이 앱 화면인지 확인하고, 저장 모듈은 형식이 틀린 데이터를 쓰지 않는다(`isData`). 메뉴 막대 내용은 `menuBarViewFrom`이 아는 칸만 담아 새로 만들고, 묶음 순서(밀린 할 일 → 오늘, 한 번씩, 빈 묶음 없음), 시각 형식(`HH:mm` 또는 null), 개수(보이는 할 일 10개까지, 10개가 안 되면 남은 수 0, 보이는 수 + 남은 수 = 전체 수)가 질의 결과와 맞지 않으면 버린다(`security.test.ts`).
+- 자동 실행 켜기·끄기는 `openAtLoginFrom`이 참·거짓만 받고, 로그인 항목 상태는 `loginItemStatusFrom`이 네 가지 값만 읽는다(OS가 준 값과 `TASKER_LOGIN_ITEM` 모두, `security.test.ts`).
 - 화면은 불러오기·저장 실패를 알림으로 보여 준다. 저장 실패는 다음 저장이 성공하면 사라진다.
 
 **창 하나와 종료** (`src/main/index.ts`, [ADR 0006](../adr/0006-closing-window-hides-instead-of-quitting.md))
@@ -137,7 +145,10 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
   - 메뉴에서 온 체크(`onMenuBarCheck`)는 마지막으로 보낸 메뉴에 그 id가 있을 때만 `task.toggle`로 적용한다. 체크 명령은 켜고 끄는 것이라, 그사이 창에서 이미 끝낸 할 일이면 다시 열린 할 일로 되돌리게 되기 때문이다. 적용은 App의 `dispatchAndFollow`라 체크리스트에서 체크한 것과 같다: 실행 취소 한 단계, 반복 할 일이면 다음 할 일, 상세 패널이 그 할 일을 열고 있었으면 다음 할 일로 옮긴다.
   - "n개 더 보기"·"빠른 추가…"(`onMenuBarOpen`): 검색·설정 대화상자를 닫고 사이드바에서 오늘을 누른 것처럼(`setScope({ kind: 'today' })`: 체크리스트 뷰, 오늘 범위, 상세 패널 닫힘) 옮긴다. 지금 보던 범위와 상관없다. "빠른 추가…"는 이어서 빠른 추가 입력칸에 포커스를 둔다.
   - 빠른 추가 입력칸 포커스(`focusQuickAdd`): ⌘N과 "빠른 추가…"가 함께 쓴다. 요청 수를 상태로 두고 그려진 뒤의 effect에서 `quickAddRef`에 포커스를 준다. 범위가 바뀌면 입력칸이 새로 생기므로(`QuickAdd`의 `key`) 그려진 뒤에 줘야 새 입력칸에 간다.
-- 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
+- 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 구역은 위에서부터 "자동 실행", 구분선, "쉬는 날"이다. 열 때마다 구역을 새로 그린다. 쉬는 날 구역은 `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다(자동 실행 켜기 칸은 앱 데이터가 아니라서 ⌘Z와 상관없다).
+  - 자동 실행 구역(`LoginItemSettings`, 티켓 08): "맥 켤 때 자동 실행" 켜기 칸(Astryx `Switch`) 하나와, 필요할 때 그 아래 안내(`Banner` + "로그인 항목 설정 열기" 버튼 → `openLoginItemsSettings`). 그려질 때(설정 화면을 열 때마다)와 창이 다시 포커스를 받을 때(시스템 설정에 다녀왔을 때) `getLoginItem`으로 읽는다. 누르면 칸을 누른 쪽으로 보이며 돌아가는 표시를 띄우고 `setLoginItem`이 돌려준 상태로 바꾼다(실패면 다시 읽는다). 읽는 중에는 칸을 누를 수 없다.
+  - 무엇을 보일지는 `app/loginItem`의 순수 함수 `loginItemView(읽은 상태, 마지막으로 누른 것)`가 정한다(`loginItem.test.ts`). 칸은 `enabled`일 때만 켠다. 안내: 켰는데 켜지지 않음(`failedOn`, 직접 추가하는 법) / 승인 대기(`approve`, 누르지 않았어도 늘) / 껐는데 여전히 켜짐(`failedOff`, 직접 빼는 법) / 읽지 못함(`unreadable`). 경로 글자는 macOS 26 한국어 화면 이름("시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램", "로그인 시 열기")을 따른다.
+  - 같은 파일의 `CAN_REGISTER_LOGIN_ITEM`(지금 `true`)이 "앱이 등록할 수 있는가" 분기 한 군데다. 설치본 실측에서 ad-hoc 서명으로 등록이 아예 안 되면 `false`로 바꾼다. 그러면 켜기 칸 없이 직접 추가하는 안내(`manual`, 승인 대기면 `approve`)만 남는다.
 - 빠른 추가(`views/ChecklistView`의 `QuickAdd`): 입력하는 동안 `parseQuickAdd`로 읽어, 알아들은 것이 있으면 입력칸 바로 아래에 한 줄(`format.ts`의 `quickAddPreviewText`: "12월 14일 (월) 15:00 · 매주 월 · 제목: 리뷰", 업무는 "마감 12월 18일 (금) · 제목: 기획서")과 ✕를 보인다. ✕를 누르면 그 입력을 추가하거나 입력칸이 빌 때까지 읽지 않고 쓴 글자 그대로 보낸다(v2 명령). Enter·추가는 해석 결과를 빠른 추가 명령으로 넘기고, 업무의 마감은 문장 쪽이 마감 칸보다 앞선다. 미리보기는 한글 조합 중에는 바꾸지 않고(`compositionend`나 조합 아닌 입력에서 다시 읽음), 조합 중 Enter는 TextInput이 넘기지 않는다. 한 입력에서 줄이 한 번 보이면 입력칸이 빌 때까지(또는 ✕까지) 줄 자리(`--size-element-sm` 높이)를 지켜, 말을 이어 쓰는 동안 줄이 사라져도 목록이 흔들리지 않는다. 상세 패널의 제목 고치기는 해석하지 않는다(`task.update` 그대로).
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
 - 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 주·일 뷰에서 할 일을 시간 칸에 놓으면 `task.move`에 `inTimeSlot`을 붙이고, 30분 칸에 맞추는 것은 도메인이 한다(FullCalendar는 원래 시각에서 30분씩 옮긴다). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(질의 결과의 `movable`이 false인 것, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
@@ -168,6 +179,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다(`app.quit()`이라 창을 숨기지 않고 실제로 닫는다). 찍는 동안 Dock 아이콘을 눌러도 창을 보이지 않는다. 메뉴 막대 아이콘은 만들지 않는다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용) |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
+| `TASKER_LOGIN_ITEM` | 개발 실행의 자동 실행 흉내에서, 켰을 때 OS가 돌려줄 상태: `enabled`(켜짐) · `requires-approval`(승인 필요) · `not-registered`(실패: 그대로 꺼짐) · `not-found`(실패). 없거나 모르는 값이면 `enabled`. 처음과 끈 뒤는 늘 `not-registered`이고 상태는 그 실행 동안만 기억한다. 개발 실행은 이 값과 상관없이 OS 로그인 항목을 건드리지 않는다 |
 | `ELECTRON_RENDERER_URL` | electron-vite 개발 서버 주소. 이것도 패키지 앱에서는 읽지 않는다 |
 
 캡처 중(`TASKER_SHOT`)에는 외부 브라우저를 열지 않고 막은 주소를 로그로만 남기고, `TASKER_SCRIPT`의 반환값을 `[script-result]` 로그로 남긴다.

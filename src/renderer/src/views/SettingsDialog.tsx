@@ -3,19 +3,22 @@ import { Button } from '@astryxdesign/core/Button'
 import type { ISODateString } from '@astryxdesign/core/Calendar'
 import { DateInput } from '@astryxdesign/core/DateInput'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { Divider } from '@astryxdesign/core/Divider'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
+import { Switch } from '@astryxdesign/core/Switch'
 import { type TableColumn, Table, pixel } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from '../../../shared/domain'
 import { dayLabel } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
+import { type LoginItemGuide, type LoginItemRead, type LoginItemTry, loginItemView } from '../app/loginItem'
 import type { Dispatch } from '../app/useTasker'
 import { ToneText, errorStatus } from './common'
 
@@ -36,7 +39,7 @@ const MARK_LABEL: Record<NonNullable<DayOffEntry['mark']> | 'holiday', string> =
 
 /**
  * 설정 화면(⌘,, 앱 메뉴 "설정…"). 새 창을 만들지 않고 앱 화면 안에 띄운다(docs/spec-v2.md 모듈과 경계).
- * 지금 설정은 "쉬는 날" 하나다. 바꾼 것은 명령이라 실행 취소 한 단계이고, 남은 영업일과 캘린더에 바로 반영된다.
+ * 구역은 "자동 실행"(macOS 로그인 항목, 앱 데이터 아님)과 "쉬는 날"(앱 데이터, 명령이라 실행 취소 한 단계) 둘이다.
  */
 export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: Props) {
   return (
@@ -51,9 +54,120 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
       {/* 머리글과 본문을 Layout으로 나눠 둘이 같은 여백을 쓴다(제목과 본문의 왼쪽 끝이 맞는다). 본문만 스크롤된다 */}
       <Layout
         header={<DialogHeader title="설정" onOpenChange={onOpenChange} />}
-        content={<LayoutContent>{isOpen && <DaysOffSettings data={data} today={today} dispatch={dispatch} />}</LayoutContent>}
+        content={
+          <LayoutContent>
+            {/* 열 때마다 구역을 새로 그린다. 자동 실행 구역은 그때 OS에서 상태를 다시 읽는다 */}
+            {isOpen && (
+              <VStack gap={6}>
+                <LoginItemSettings />
+                <Divider />
+                <DaysOffSettings data={data} today={today} dispatch={dispatch} />
+              </VStack>
+            )}
+          </LayoutContent>
+        }
       />
     </Dialog>
+  )
+}
+
+/** 시스템 설정의 로그인 항목 화면 경로. macOS 26 한국어 화면의 이름을 따른다(LoginItems.appex 문구) */
+const LOGIN_ITEMS_PATH = '시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램'
+
+/** 자동 실행 구역의 안내 문구. 모두 시스템 설정에서 직접 하는 방법과 그 화면을 여는 버튼을 함께 둔다 */
+const GUIDE_TEXT: Record<LoginItemGuide, { status: 'info' | 'warning'; title: string; description: string }> = {
+  failedOn: {
+    status: 'warning',
+    title: '자동 실행을 켜지 못했습니다',
+    description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 직접 추가하세요.`,
+  },
+  approve: {
+    status: 'warning',
+    title: 'macOS의 승인이 필요합니다',
+    description: `${LOGIN_ITEMS_PATH}에서 Tasker를 허용하세요. 허용한 뒤 이 화면으로 돌아오면 다시 읽습니다.`,
+  },
+  failedOff: {
+    status: 'warning',
+    title: '자동 실행을 끄지 못했습니다',
+    description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록에서 Tasker를 고르고 − 단추를 눌러 직접 빼세요.`,
+  },
+  unreadable: {
+    status: 'warning',
+    title: '자동 실행 상태를 읽지 못했습니다',
+    description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록에서 Tasker가 있는지 확인하세요.`,
+  },
+  manual: {
+    status: 'info',
+    title: '시스템 설정에서 직접 추가하세요',
+    description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 추가하세요.`,
+  },
+}
+
+/**
+ * 설정 "자동 실행": 맥 켤 때 자동 실행을 켜고 끈다(사용자 이야기 45~48).
+ * 상태는 macOS 로그인 항목에 있고 앱 데이터가 아니다. 실행 취소 대상이 아니고 data.json에 들어가지 않는다.
+ * 그려질 때(설정 화면을 열 때마다)와 창이 다시 포커스를 받을 때(시스템 설정에 다녀왔을 때) OS에서 읽는다.
+ * 켜고 끌 때도 main이 등록·해제한 뒤 곧바로 다시 읽은 상태를 그대로 보인다. 무엇을 보일지는 app/loginItem의 loginItemView가 정한다.
+ */
+function LoginItemSettings() {
+  // null: 아직 읽는 중
+  const [status, setStatus] = useState<LoginItemRead | null>(null)
+  const [lastTry, setLastTry] = useState<LoginItemTry>(null)
+  // 켜거나 끄는 중이면 누른 값. 그동안 칸은 누른 쪽으로 보이고 돌아가는 표시를 띄운다
+  const [pending, setPending] = useState<boolean | null>(null)
+
+  const read = useCallback(async () => {
+    const result = await window.tasker.getLoginItem()
+    setStatus(result.ok ? result.value : 'unreadable')
+  }, [])
+
+  useEffect(() => {
+    void read()
+    const onFocus = () => void read()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [read])
+
+  const change = async (on: boolean) => {
+    setPending(on)
+    setLastTry(on ? 'on' : 'off')
+    const result = await window.tasker.setLoginItem(on)
+    if (result.ok) setStatus(result.value)
+    else await read()
+    setPending(null)
+  }
+
+  const view = status === null ? null : loginItemView(status, lastTry)
+  const guide = view?.guide ? GUIDE_TEXT[view.guide] : null
+
+  return (
+    <VStack gap={4}>
+      <VStack gap={1}>
+        <Heading level={3}>자동 실행</Heading>
+        <Text size="sm" color="secondary">
+          맥에 로그인할 때 Tasker 창과 메뉴 막대 아이콘을 함께 엽니다. 이 설정은 macOS 로그인 항목에 있어서 실행 취소되지 않습니다.
+        </Text>
+      </VStack>
+
+      {(view === null || view.hasSwitch) && (
+        <Switch
+          label="맥 켤 때 자동 실행"
+          value={pending ?? view?.isOn ?? false}
+          onChange={(on) => void change(on)}
+          isLoading={pending !== null}
+          isDisabled={view === null || pending !== null}
+        />
+      )}
+
+      {guide && (
+        <Banner
+          status={guide.status}
+          title={guide.title}
+          description={guide.description}
+          endContent={<Button label="로그인 항목 설정 열기" size="sm" onClick={() => void window.tasker.openLoginItemsSettings()} />}
+        />
+      )}
+    </VStack>
   )
 }
 

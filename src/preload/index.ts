@@ -23,6 +23,9 @@ const api: TaskerApi = {
   sendMenuBar: (view: MenuBarView) => ipcRenderer.send(IPC.menuBar, view),
   onMenuBarCheck: (listener) => listen(IPC.menuBarCheck, (taskId) => listener(taskId as string)),
   onMenuBarOpen: (listener) => listen(IPC.menuBarOpen, (target) => listener(target as MenuBarOpenTarget)),
+  getLoginItem: () => ipcRenderer.invoke(IPC.loginItemGet),
+  setLoginItem: (on: boolean) => ipcRenderer.invoke(IPC.loginItemSet, on),
+  openLoginItemsSettings: () => ipcRenderer.invoke(IPC.loginItemsSettingsOpen),
 }
 
 contextBridge.exposeInMainWorld('tasker', api)

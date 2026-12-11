@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { MENU_BAR_LIMIT, type MenuBarGroup, type MenuBarTask, type MenuBarView } from '../shared/domain'
+import { LOGIN_ITEM_STATUSES, type LoginItemStatus } from '../shared/ipc'
 
 /** 앱 화면이 어디서 오는지: 패키지 앱은 번들의 index.html, 개발 중에는 개발 서버 */
 export type AppLocation = { indexFile: string; devUrl?: string }
@@ -65,4 +66,16 @@ export function menuBarViewFrom(value: unknown): MenuBarView | null {
   const shown = groups.reduce((n, g) => n + g.tasks.length, 0)
   if (shown > MENU_BAR_LIMIT || (shown < MENU_BAR_LIMIT && value.more > 0) || shown + value.more !== value.total) return null
   return { groups, more: value.more, total: value.total }
+}
+
+// ─── 맥 켤 때 자동 실행 ──────────────────────────────────
+
+/** 화면이 보낸 자동 실행 켜기·끄기. 참·거짓이 아니면 null(등록도 해제도 하지 않는다) */
+export function openAtLoginFrom(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null
+}
+
+/** 로그인 항목 상태로 읽을 수 있는 값인지. OS(Electron)가 준 값과 개발용 장치 TASKER_LOGIN_ITEM 값을 거른다 */
+export function loginItemStatusFrom(value: unknown): LoginItemStatus | null {
+  return LOGIN_ITEM_STATUSES.find((s) => s === value) ?? null
 }
