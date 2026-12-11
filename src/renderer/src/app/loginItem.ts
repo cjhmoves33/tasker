@@ -41,3 +41,16 @@ export function loginItemView(status: LoginItemRead, lastTry: LoginItemTry, canR
   if (status === 'requires-approval') return { hasSwitch: true, isOn, guide: 'approve' }
   return { hasSwitch: true, isOn, guide: lastTry === 'on' ? 'failedOn' : null }
 }
+
+/**
+ * OS에서 상태를 다시 읽은 뒤의 "마지막으로 누른 것". 읽은 상태가 누른 것과 맞으면(OS가 확인했으면) 지운다.
+ * - 켜기: enabled, 또는 requires-approval(등록은 받았고 승인을 기다린다. 허용 안내는 lastTry 없이도 늘 뜬다)
+ * - 끄기: not-registered·not-found
+ * 남겨 두면 나중에 시스템 설정에서 바꾸고 돌아와 다시 읽을 때(포커스) 거짓 실패 안내(failedOn·failedOff)가 뜬다.
+ * 맞지 않거나 읽지 못했으면 그대로 두어 실패 안내가 남는다. 시스템 설정에서 직접 고치고 돌아오면 그때 지운다.
+ */
+export function lastTryAfterRead(lastTry: LoginItemTry, status: LoginItemRead): LoginItemTry {
+  if (lastTry === 'on' && (status === 'enabled' || status === 'requires-approval')) return null
+  if (lastTry === 'off' && (status === 'not-registered' || status === 'not-found')) return null
+  return lastTry
+}

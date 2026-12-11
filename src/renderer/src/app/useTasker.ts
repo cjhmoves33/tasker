@@ -28,6 +28,9 @@ function makeCtx(): Ctx {
 /** 명령을 적용한다. 규칙에 어긋나면 데이터를 바꾸지 않고, 화면에 보여 줄 문구를 돌려준다. */
 export type Dispatch = (command: Command) => string | null
 
+/** 가져오는 동안(main의 답을 기다리는 동안) 온 명령에 돌려주는 문구. 기존 오류 안내 길로 보인다 */
+const IMPORTING_MESSAGE = '가져오는 중입니다. 끝난 뒤 다시 해 주세요.'
+
 /** 불러오기·저장 실패. 화면에 알려서 사용자가 모르는 사이에 작업이 사라지지 않게 한다. */
 type Problem = { kind: 'load' | 'save'; message: string }
 
@@ -125,6 +128,8 @@ export function useTasker() {
     (command) => {
       const current = historyRef.current
       if (!current) return null
+      // 가져오는 동안의 변경은 곧 통째로 바뀔 옛 데이터의 것이라 적용하지 않는다(commit도 버린다). 성공처럼 보이지 않게 문구를 돌려준다
+      if (replacing.current) return IMPORTING_MESSAGE
       let next: UndoHistory
       try {
         next = record(current, command, makeCtx())
@@ -138,11 +143,14 @@ export function useTasker() {
     [commit],
   )
 
-  /** 이력을 한 단계 옮긴다(실행 취소·다시 실행). 옮길 것이 없으면 아무것도 하지 않는다. */
+  /**
+   * 이력을 한 단계 옮긴다(실행 취소·다시 실행). 옮길 것이 없으면 아무것도 하지 않는다.
+   * 가져오는 동안에도 아무것도 하지 않는다. 가져오기가 끝나면 이력을 새로 시작하므로 옛 이력을 옮길 까닭이 없다
+   */
   const moveHistory = useCallback(
     (move: (h: UndoHistory) => UndoHistory) => {
       const current = historyRef.current
-      if (!current) return
+      if (!current || replacing.current) return
       const next = move(current)
       if (next !== current) commit(next)
     },
@@ -161,7 +169,8 @@ export function useTasker() {
    * 300ms 묶음 저장과 순서가 꼬이지 않게 한다.
    * - 기다리던 저장은 보내지 않는다. 그 변경은 지금 데이터에 들어 있어 사본에 남는다. 실패하면 그때 보낸다.
    * - 이미 보낸 저장은 main이 받은 순서대로 이 요청보다 먼저 끝낸다(같은 창의 IPC는 순서대로 오고, 저장은 기다리지 않고 끝난다).
-   * - 바꾸는 동안 오는 변경(메뉴 막대 아이콘의 체크 등)은 버린다(commit). 늦게 저장된 옛 데이터가 가져온 데이터를 덮지 않는다.
+   * - 바꾸는 동안 오는 변경(메뉴 막대 아이콘의 체크 등)은 버린다. 늦게 저장된 옛 데이터가 가져온 데이터를 덮지 않는다.
+   *   dispatch는 IMPORTING_MESSAGE를 돌려주고, 실행 취소·다시 실행은 아무것도 하지 않고, 사람의 조작이 아닌 변경(휴지통 정리)은 commit이 버린다.
    */
   const importData = useCallback(
     async (incoming: Data): Promise<string | null> => {
@@ -174,6 +183,9 @@ export function useTasker() {
       let result: IpcResult
       try {
         result = await window.tasker.importData(before.data, incoming)
+      } catch (e) {
+        // IPC가 예외로 끝나도 실패와 같이 다룬다: 기다리던 저장을 다시 보내고 이유를 돌려준다
+        result = { ok: false, reason: e instanceof Error ? e.message : String(e) }
       } finally {
         replacing.current = false
       }

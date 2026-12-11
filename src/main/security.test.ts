@@ -59,9 +59,20 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
     expect(menuBarViewFrom(extra)).toEqual({ groups: [{ kind: 'slipped', tasks: [{ id: 't1', title: '스키마 확인', time: null }] }], more: 0, total: 1 })
   })
 
+  // 할 일 하나짜리 맞는 메뉴에서 한 칸만 바꾼다
+  const task = (patch: object) => ({ groups: [{ kind: 'scheduled', tasks: [{ id: 't2', title: '스탠드업', time: '09:30', ...patch }] }], more: 0, total: 1 })
+
+  it('할 일의 시각이 HH:MM이 아니면 메뉴 전체를 버리지 않고 그 시각만 비워 받는다', () => {
+    for (const time of ['9:30', '09:30:00', undefined, 930, '']) {
+      expect(menuBarViewFrom(task({ time })), String(time)).toEqual({
+        groups: [{ kind: 'scheduled', tasks: [{ id: 't2', title: '스탠드업', time: null }] }],
+        more: 0,
+        total: 1,
+      })
+    }
+  })
+
   it('형식이 틀리면 null이다', () => {
-    // 할 일 하나짜리 맞는 메뉴에서 한 칸만 틀리게 바꾼다
-    const task = (patch: object) => ({ groups: [{ kind: 'scheduled', tasks: [{ id: 't2', title: '스탠드업', time: '09:30', ...patch }] }], more: 0, total: 1 })
     expect(menuBarViewFrom(task({}))).not.toBeNull()
     for (const bad of [
       null,
@@ -74,9 +85,6 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
       task({ id: '' }),
       task({ id: 3 }),
       task({ title: null }),
-      task({ time: '9:30' }),
-      task({ time: '09:30:00' }),
-      task({ time: undefined }),
       { groups: [], more: -1, total: -1 },
       { groups: [], more: 0, total: 0.5 },
       { ...view, total: '2' },

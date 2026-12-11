@@ -57,13 +57,20 @@ export function useExportImport({ current, importData, onImported }: Options): R
   })
   useEffect(() => window.tasker.onFileMenu((action) => onFileMenu(action)), [])
 
-  // 바꾸는 동안에는 확인 창을 열어 둔 채 단추에 돌아가는 표시를 띄운다(화면을 누를 수 없다)
+  // 바꾸는 동안에는 확인 창을 열어 둔 채 단추에 돌아가는 표시를 띄운다(화면을 누를 수 없다).
+  // 끝나면 성공·실패·예외 어느 쪽이든 돌아가는 표시를 끄고 확인 창을 닫는다(finally). 예외도 실패 안내로 보인다
   async function confirmImport(): Promise<void> {
     if (!offer || isImporting) return
     setImporting(true)
-    const reason = await importData(offer.data)
-    setImporting(false)
-    setOffer(null)
+    let reason: string | null
+    try {
+      reason = await importData(offer.data)
+    } catch (e) {
+      reason = e instanceof Error ? e.message : String(e)
+    } finally {
+      setImporting(false)
+      setOffer(null)
+    }
     if (reason) {
       showToast({ body: failedText(reason), type: 'error', uniqueID: 'backup-file' })
       return

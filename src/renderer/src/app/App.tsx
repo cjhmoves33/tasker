@@ -8,6 +8,7 @@ import { Layout, LayoutPanel } from '@astryxdesign/core/Layout'
 import { ResizeHandle } from '@astryxdesign/core/Resizable'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
+import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -164,8 +165,13 @@ export function App() {
   // 체크는 체크리스트에서 체크한 것과 같은 명령이라 실행 취소 한 단계로 남고, 반복 할 일이면 다음 할 일이 생긴다.
   // "n개 더 보기"·"빠른 추가…"는 지금 보던 범위와 상관없이 체크리스트 뷰의 오늘 범위로 간다(사이드바에서 오늘을 누른 것과 같다).
   // 검색·설정 대화상자가 떠 있으면 닫아 오늘 범위가 보이게 한다
+  // 체크가 거부되면(가져오는 중 등) 오류 안내를 띄운다. 메뉴 막대에서 한 일이라 화면에 다른 표시가 없다
+  const showToast = useToast()
   useMenuBar(data, today, {
-    onCheck: (id) => dispatchAndFollow({ type: 'task.toggle', id }),
+    onCheck: (id) => {
+      const message = dispatchAndFollow({ type: 'task.toggle', id })
+      if (message) showToast({ body: message, type: 'error', uniqueID: 'menu-bar-check' })
+    },
     onOpen: (target: MenuBarOpenTarget) => {
       setSearchOpen(false)
       setSettingsOpen(false)

@@ -109,9 +109,12 @@ function sendEdit(action: EditAction): void {
   else contents.send(IPC.edit, action)
 }
 
-// 앱 메뉴의 "설정…"(⌘,): 새 창을 만들지 않고 포커스된 창의 앱 화면에 설정 화면을 띄우라고 알린다(docs/spec-v2.md 모듈과 경계).
+// 앱 메뉴의 "설정…"(⌘,): 새 창을 만들지 않고 앱 화면에 설정 화면을 띄우라고 알린다(docs/spec-v2.md 모듈과 경계).
+// 창이 숨어 있으면 포커스된 창이 없으므로 파일 메뉴처럼 먼저 창을 보이고 앱 화면 창에 보낸다(숨긴 창에도 보낸다).
+// 실행 취소(sendEdit)는 창이 없으면 아무것도 하지 않는 지금 동작을 둔다.
 function openSettings(): void {
-  BrowserWindow.getFocusedWindow()?.webContents.send(IPC.openSettings)
+  if (!shotPath) showWindow() // 캡처 창은 숨긴 채로 찍는다
+  sendToApp(IPC.openSettings, undefined)
 }
 
 function setAppMenu(): void {

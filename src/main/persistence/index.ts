@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join } from 'node:path'
 import { format } from 'date-fns'
 import { type Data, type ISODate, type LocalDateTime, emptyData, toISODate } from '../../shared/domain'
+import { importProblem } from './importCheck'
 
 export type Persistence = {
   load(): Data
@@ -10,12 +11,14 @@ export type Persistence = {
   exportTo(path: string, data: Data): void
   /**
    * 가져올 파일(맥 열기 창에서 고른 것)을 불러오기와 같은 규칙으로 읽는다: 버전 2는 그대로, 버전 1은 옮긴다.
+   * 그다음 항목 단위로 형식을 깊게 확인한다(importCheck.ts, 버전 1은 옮긴 결과를 본다).
    * 고른 파일은 건드리지 않는다(깨진 파일 치우기, data.v1.json 사본 없음). 못 읽으면 이유를 담은 오류를 던진다
    */
   readImport(path: string): Data
   /**
    * 가져오기: 지금 데이터(화면의 것)를 데이터 폴더에 data.before-import-<날짜-시각>.json 사본으로 남기고,
    * 가져온 데이터로 바꿔 저장한다. 사본을 못 만들면 바꾸지 않는다. 사본 경로를 돌려준다(main의 로그용)
+   * 가져온 데이터는 readImport와 같은 깊은 확인을 한 번 더 한다(화면이 되돌려 보낸 것이라서)
    */
   importData(current: Data, incoming: Data): string
 }
@@ -111,6 +114,12 @@ function errorCode(e: unknown): string {
 function dataFrom(value: unknown): Data | null {
   if (isData(value)) return value
   return isV1Data(value) ? fromV1(value) : null
+}
+
+/** 가져올 데이터가 깊은 확인을 통과하지 못하면 이유를 담아 던진다. 이유에 경로나 항목 내용은 없다 */
+function requireImportable(data: Data): void {
+  const problem = importProblem(data)
+  if (problem) throw new Error(`Tasker 백업 파일이 아닙니다(${problem})`)
 }
 
 function parseJSON(text: string): unknown {
@@ -224,11 +233,13 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       }
       const data = dataFrom(value)
       if (!data) throw new Error('Tasker 백업 파일이 아닙니다')
+      requireImportable(data)
       return data
     },
     importData(current, incoming) {
       // 지금 데이터가 틀렸으면 사본이 안전망이 되지 못하고, 가져올 데이터가 틀렸으면 저장이 거부된다. 둘 다 사본을 만들기 전에 본다
       if (!isData(current) || !isData(incoming)) throw new Error('가져올 데이터의 형식이 올바르지 않습니다')
+      requireImportable(incoming)
       mkdirSync(dir, { recursive: true })
       const copy = join(dir, `data.before-import-${format(now(), 'yyyyMMdd-HHmmss')}.json`)
       try {

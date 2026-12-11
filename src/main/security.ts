@@ -37,17 +37,20 @@ const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number
 /** 묶음 순서: 오늘 범위처럼 밀린 할 일 → 오늘 */
 const GROUP_ORDER: MenuBarGroup['kind'][] = ['slipped', 'scheduled']
 
+/**
+ * 할 일 한 줄. id·제목이 틀리면 null(메뉴 전체를 버린다).
+ * 시각이 HH:mm이 아니면 그 시각만 null로 받는다. 할 일 하나의 시각 때문에 메뉴 전체가 멈추지 않게 한다
+ */
 function taskFrom(v: unknown): MenuBarTask | null {
   if (!isRecord(v)) return null
   const { id, title, time } = v
   if (typeof id !== 'string' || !id || typeof title !== 'string') return null
-  if (time !== null && !(typeof time === 'string' && /^\d{2}:\d{2}$/.test(time))) return null
-  return { id, title, time }
+  return { id, title, time: typeof time === 'string' && /^\d{2}:\d{2}$/.test(time) ? time : null }
 }
 
 /**
  * 화면이 보낸 메뉴 막대 내용(도메인 menuBar 질의 결과)을 확인한다. 형식이 맞으면 아는 칸만 담은 새 값을, 틀리면 null을 돌려준다.
- * 메뉴 항목을 만들기 전에 거른다: 묶음은 밀린 할 일 → 오늘 순서로 한 번씩, 빈 묶음 없음,
+ * 메뉴 항목을 만들기 전에 거른다: 묶음은 밀린 할 일 → 오늘 순서로 한 번씩, 빈 묶음 없음, 할 일의 id·제목(시각은 HH:mm이 아니면 null로 받음),
  * 보이는 할 일은 MENU_BAR_LIMIT개까지(그보다 적으면 남은 수 없음), 보이는 수 + 남은 수 = 전체 수.
  */
 export function menuBarViewFrom(value: unknown): MenuBarView | null {

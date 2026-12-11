@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from '../../../shared/domain'
 import { dayLabel } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
-import { type LoginItemGuide, type LoginItemRead, type LoginItemTry, loginItemView } from '../app/loginItem'
+import { type LoginItemGuide, type LoginItemRead, type LoginItemTry, lastTryAfterRead, loginItemView } from '../app/loginItem'
 import type { Dispatch } from '../app/useTasker'
 import { ToneText, errorStatus } from './common'
 
@@ -116,10 +116,16 @@ function LoginItemSettings() {
   // 켜거나 끄는 중이면 누른 값. 그동안 칸은 누른 쪽으로 보이고 돌아가는 표시를 띄운다
   const [pending, setPending] = useState<boolean | null>(null)
 
+  // 읽은 상태를 보이고, 마지막으로 누른 것과 맞으면 그것을 지운다(lastTryAfterRead). 시스템 설정에서 바꾸고 돌아와도 거짓 실패 안내가 뜨지 않는다
+  const show = useCallback((next: LoginItemRead) => {
+    setStatus(next)
+    setLastTry((t) => lastTryAfterRead(t, next))
+  }, [])
+
   const read = useCallback(async () => {
     const result = await window.tasker.getLoginItem()
-    setStatus(result.ok ? result.value : 'unreadable')
-  }, [])
+    show(result.ok ? result.value : 'unreadable')
+  }, [show])
 
   useEffect(() => {
     void read()
@@ -132,7 +138,7 @@ function LoginItemSettings() {
     setPending(on)
     setLastTry(on ? 'on' : 'off')
     const result = await window.tasker.setLoginItem(on)
-    if (result.ok) setStatus(result.value)
+    if (result.ok) show(result.value)
     else await read()
     setPending(null)
   }

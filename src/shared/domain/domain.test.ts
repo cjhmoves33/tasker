@@ -3317,7 +3317,20 @@ describe('빠른 추가 문장 해석', () => {
     expect(task('보고서 금요일까지는 제출')).toMatchObject({ title: '보고서 제출', scheduled: '2026-12-11' })
     expect(task('리뷰 3시에 내일')).toMatchObject({ title: '리뷰', scheduled: '2026-12-12', time: '15:00' })
     // 구두점 앞에서도 말이 끝난다
-    expect(task('배포 확인 내일!')).toMatchObject({ title: '배포 확인 !', scheduled: '2026-12-12' })
+    expect(task('배포 확인 내일!')).toMatchObject({ title: '배포 확인', scheduled: '2026-12-12' })
+  })
+
+  it('알아들은 말 바로 뒤에 붙은 구두점은 말과 함께 제목에서 빠지고, 제목 가운데 문장부호는 그대로다', () => {
+    expect(task('회의 내일.')).toMatchObject({ title: '회의', scheduled: '2026-12-12' })
+    expect(task('회의 내일?!')).toMatchObject({ title: '회의', scheduled: '2026-12-12' })
+    expect(task('내일. 회의록 정리')).toMatchObject({ title: '회의록 정리', scheduled: '2026-12-12' })
+    expect(task('회의 내일, 정리')).toMatchObject({ title: '회의 정리', scheduled: '2026-12-12' })
+    expect(task('정말? 리뷰 오후 3시! 꼭.')).toMatchObject({ title: '정말? 리뷰 꼭.', time: '15:00' })
+    expect(task('v2.1 배포 내일')).toMatchObject({ title: 'v2.1 배포', scheduled: '2026-12-12' })
+    // 알아들은 위치는 말과 붙은 조사뿐이다. 구두점은 넣지 않는다
+    expect(parseQuickAdd('회의 내일.', TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 3, end: 5 }])
+    // 구두점까지 빼니 제목이 비면 쓴 글자 그대로다
+    expect(parseQuickAdd('내일!', TODAY_SCOPE, FRI)).toMatchObject({ title: '내일!', scheduled: null, matched: [] })
   })
 
   it('말을 빼고 제목 앞뒤에 남은 쉼표는 지우고, 제목 가운데의 쉼표는 그대로 둔다', () => {
@@ -3331,7 +3344,7 @@ describe('빠른 추가 문장 해석', () => {
   })
 
   it('달력에 없는 날짜와 시각은 읽지 않는다', () => {
-    for (const title of ['2/30 정리', '13/1 정리', '0월 5일 정리', '매월 32일 정산', '매월 0일 정산', '25시 정리', '오후 13시 정리', '3시 60분 정리', '24:00 정리']) {
+    for (const title of ['2/30 정리', '13/1 정리', '0월 5일 정리', '매월 32일 정산', '매월 0일 정산', '25시 정리', '오후 13시 정리', '3시 60분 정리', '24:00 정리', '오후 13:00 정리', '오전 0:30 정리']) {
       expect(task(title)).toEqual({ title, scheduled: null, time: null, recurrence: null })
     }
   })
@@ -3404,6 +3417,14 @@ describe('빠른 추가 문장 해석', () => {
       expect(time('9:05 스탠드업')).toBe('09:05')
     })
 
+    it('HH:MM 앞에 오전·오후를 쓰면 H시처럼 1~12시만 받아 함께 읽는다', () => {
+      expect(task('오후 3:30 회의')).toEqual({ title: '회의', scheduled: FRI, time: '15:30', recurrence: null })
+      expect(task('오전 9:05 스탠드업').time).toBe('09:05')
+      expect(task('오후 12:30 점심').time).toBe('12:30')
+      expect(task('오전 12:10 배치').time).toBe('00:10')
+      expect(task('내일 오후3:30 리뷰')).toMatchObject({ title: '리뷰', scheduled: '2026-12-12', time: '15:30' })
+    })
+
     it('4. 연도 없이 쓴 날짜가 오늘보다 앞이면 내년이다', () => {
       expect(scheduled('12/24 송년회', FRI)).toBe('2026-12-24')
       expect(scheduled('12월 24일 송년회', FRI)).toBe('2026-12-24')
@@ -3458,6 +3479,15 @@ describe('빠른 추가 문장 해석', () => {
       expect(first('매주 월요일, 수요일 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3) })
       expect(first('매주 월 수 금 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3, 5) })
       expect(task('매주 월, 수 운동').title).toBe('운동')
+      expect(first('매주 월수금 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3, 5) })
+      expect(first('매주 월요일 수요일 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3) })
+    })
+
+    it('앞 요일에 "요일"이 붙었으면 공백만 띄운 다음 홑글자는 요일로 읽지 않고 제목에 남긴다', () => {
+      expect(task('매주 월요일 일 정리')).toEqual({ title: '일 정리', scheduled: '2026-12-14', time: null, recurrence: weekly(1) })
+      expect(task('매주 월, 수요일 금 시세 확인', SUN)).toEqual({ title: '금 시세 확인', scheduled: '2026-12-14', time: null, recurrence: weekly(1, 3) })
+      // 쉼표로 구분했으면 홑글자도 요일이다
+      expect(first('매주 월요일, 일 운동', SUN)).toEqual({ scheduled: '2026-12-13', recurrence: weekly(1, 7) })
     })
 
     it('매월·매달 D일은 오늘을 포함해 처음 오는 D일부터이고, 그 날짜가 없는 달은 말일이다', () => {

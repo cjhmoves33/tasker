@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Data, emptyData } from '../../shared/domain'
 import { createPersistence } from './index'
@@ -453,5 +454,170 @@ describe('리뷰 반영: 잘못된 데이터 저장 거부', () => {
     expect(() => store.save(V1 as unknown as Data)).toThrow()
     expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] } as unknown as Data)).toThrow()
     expect(createPersistence({ dir, now: at('2026-12-09T11:00:00') }).load()).toEqual(sample('원래 데이터'))
+  })
+})
+
+describe('가져오기의 형식 확인', () => {
+  // 맥 열기 창에서 고른 폴더
+  let picked: string
+  beforeEach(() => {
+    picked = mkdtempSync(join(tmpdir(), 'tasker-picked-'))
+  })
+  afterEach(() => {
+    rmSync(picked, { recursive: true, force: true })
+  })
+
+  /** 리스트·업무·할 일·태그·쉬는 날과 반복 규칙 네 종류를 모두 담은 맞는 데이터 */
+  const full = (): Data => ({
+    version: 2,
+    areas: [{ id: 'a1', name: '샵바이', createdAt: '2026-12-01T09:00:00' }],
+    projects: [
+      { ...V1_AS_V2.projects[0] },
+      { id: 'p2', name: '미분류 업무', areaId: null, start: null, due: '2026-12-31', memo: '', completedAt: '2026-12-10T18:00:00', createdAt: '2026-12-01T09:00:00', deletedAt: '2026-12-10T19:00:00' },
+    ],
+    tasks: [
+      { ...V1_AS_V2.tasks[0], priority: 'high', tagIds: ['g1'], recurrence: { kind: 'weekly', interval: 2, weekdays: [1, 3], until: '2027-03-31' } },
+      { ...V1_AS_V2.tasks[1], projectId: 'p2', deletedAt: '2026-12-10T19:00:00', deletedWithProject: true },
+      { ...V1_AS_V2.tasks[0], id: 't3', time: null, recurrence: { kind: 'daily', interval: 1, until: null } },
+      { ...V1_AS_V2.tasks[0], id: 't4', time: '00:00', recurrence: { kind: 'monthly', interval: 1, until: null, monthDay: 31 } },
+      { ...V1_AS_V2.tasks[0], id: 't5', time: '23:59', priority: 'low', recurrence: { kind: 'yearly', interval: 999, until: null, month: 2, monthDay: 29 } },
+    ],
+    tags: [{ id: 'g1', name: '회의' }],
+    daysOff: { added: ['2026-12-24'], removed: ['2026-12-25'] },
+  })
+
+  /** value를 고른 폴더에 JSON 파일로 쓰고 가져와 본다. 거부한 이유, 받았으면 null */
+  function reasonOf(value: unknown): string | null {
+    const file = join(picked, '백업.json')
+    writeFileSync(file, JSON.stringify(value))
+    try {
+      createPersistence({ dir, now: at('2026-12-11T10:00:00') }).readImport(file)
+      return null
+    } catch (e) {
+      return (e as Error).message
+    }
+  }
+
+  /** 맞는 데이터에서 항목 하나만 바꾼다 */
+  const withTask = (patch: object, at = 0) => {
+    const data = full()
+    return { ...data, tasks: data.tasks.map((t, i) => (i === at ? { ...t, ...patch } : t)) }
+  }
+  const withProject = (patch: object) => {
+    const data = full()
+    return { ...data, projects: [{ ...data.projects[0], ...patch }, data.projects[1]] }
+  }
+  const without = <T extends object>(item: T, key: keyof T) => Object.fromEntries(Object.entries(item).filter(([k]) => k !== key))
+
+  it('표본 데이터와 모든 칸을 담은 데이터, 내보낸 파일은 그대로 가져온다', () => {
+    for (const name of ['seed.json', 'seed-timeline.json', 'seed-nav.json']) {
+      const file = fileURLToPath(new URL(`../../../scripts/capture/${name}`, import.meta.url))
+      expect(createPersistence({ dir, now: at('2026-12-11T10:00:00') }).readImport(file), name).toEqual(JSON.parse(readFileSync(file, 'utf8')))
+    }
+    expect(reasonOf(full())).toBeNull()
+
+    const store = createPersistence({ dir, now: at('2026-12-11T10:00:00') })
+    const exported = join(picked, '내보낸 파일.json')
+    store.exportTo(exported, full())
+    expect(store.readImport(exported)).toEqual(full())
+  })
+
+  it('겉모양만 맞고 항목의 필수 칸이 빠졌거나 타입이 틀리면 거부한다', () => {
+    const bad: [string, unknown][] = [
+      ['휴지통 시각 없는 할 일', { ...full(), tasks: [without(full().tasks[0], 'deletedAt')] }],
+      ['제목이 숫자인 할 일', withTask({ title: 3 })],
+      ['메모 없는 할 일', { ...full(), tasks: [without(full().tasks[0], 'memo')] }],
+      ['태그 목록이 아닌 할 일', withTask({ tagIds: 'g1' })],
+      ['업무와 함께 지움 표시가 참·거짓이 아님', withTask({ deletedWithProject: 'no' })],
+      ['할 일 자리에 null', { ...full(), tasks: [null] }],
+      ['id가 빈 할 일', withTask({ id: '' })],
+      ['이름 없는 리스트', { ...full(), areas: [{ id: 'a1', createdAt: '2026-12-01T09:00:00' }] }],
+      ['이름이 null인 태그', { ...full(), tags: [{ id: 'g1', name: null }] }],
+      ['마감 없는 업무', withProject({ due: null })],
+      ['메모가 null인 업무', withProject({ memo: null })],
+    ]
+    for (const [label, value] of bad) expect(reasonOf(value), label).toContain('Tasker 백업 파일이 아닙니다')
+  })
+
+  it('날짜는 달력에 있는 yyyy-MM-dd, 시각은 HH:mm, 기록 시각은 yyyy-MM-ddTHH:mm:ss만 받는다', () => {
+    const bad: [string, unknown][] = [
+      ['예정일 2/30', withTask({ scheduled: '2026-02-30' })],
+      ['예정일 빗금', withTask({ scheduled: '2026/12/09' })],
+      ['마감 숫자', withProject({ due: 20261218 })],
+      ['시작일 형식', withProject({ start: '12/01' })],
+      ['시각 한 자리', withTask({ time: '9:30' })],
+      ['시각 24시', withTask({ time: '24:00' })],
+      ['시각 초까지', withTask({ time: '14:00:00' })],
+      ['완료 시각이 날짜', withTask({ completedAt: '2026-12-08' })],
+      ['만든 시각 UTC 표기', withTask({ createdAt: '2026-12-01T00:00:00.000Z' })],
+      ['쉬는 날이 날짜가 아님', { ...full(), daysOff: { added: ['12/24'], removed: [] } }],
+    ]
+    for (const [label, value] of bad) expect(reasonOf(value), label).toContain('Tasker 백업 파일이 아닙니다')
+  })
+
+  it('우선순위와 반복 규칙은 앱이 쓰는 값만 받고, 반복 할 일에는 예정일이 있어야 한다', () => {
+    const recur = (recurrence: object) => withTask({ recurrence })
+    const bad: [string, unknown][] = [
+      ['우선순위', withTask({ priority: 'urgent' })],
+      ['반복 종류', recur({ kind: 'hourly', interval: 1, until: null })],
+      ['반복 간격 0', recur({ kind: 'daily', interval: 0, until: null })],
+      ['반복 간격 소수', recur({ kind: 'daily', interval: 1.5, until: null })],
+      ['반복 끝나는 날 형식', recur({ kind: 'daily', interval: 1, until: '2027-13-01' })],
+      ['끝나는 날 칸 없음', recur({ kind: 'daily', interval: 1 })],
+      ['매주 요일 없음', recur({ kind: 'weekly', interval: 1, until: null, weekdays: [] })],
+      ['매주 요일 8', recur({ kind: 'weekly', interval: 1, until: null, weekdays: [8] })],
+      ['매월 날짜 32', recur({ kind: 'monthly', interval: 1, until: null, monthDay: 32 })],
+      ['매년 월 없음', recur({ kind: 'yearly', interval: 1, until: null, monthDay: 1 })],
+      ['예정일 없는 반복 할 일', withTask({ scheduled: null, time: null })],
+    ]
+    for (const [label, value] of bad) expect(reasonOf(value), label).toContain('Tasker 백업 파일이 아닙니다')
+  })
+
+  it('id가 겹치거나 없는 리스트·업무·태그를 가리키면 거부한다', () => {
+    const data = full()
+    const bad: [string, unknown][] = [
+      ['할 일 id 겹침', { ...data, tasks: [...data.tasks, { ...data.tasks[2] }] }],
+      ['업무 id 겹침', { ...data, projects: [data.projects[0], { ...data.projects[1], id: 'p1' }] }],
+      ['리스트 id 겹침', { ...data, areas: [...data.areas, { ...data.areas[0], name: '다른 이름' }] }],
+      ['태그 id 겹침', { ...data, tags: [...data.tags, { id: 'g1', name: '다른 태그' }] }],
+      ['없는 리스트', withProject({ areaId: 'a9' })],
+      ['없는 업무', withTask({ projectId: 'p9' })],
+      ['없는 태그', withTask({ tagIds: ['g1', 'g9'] })],
+    ]
+    for (const [label, value] of bad) expect(reasonOf(value), label).toContain('Tasker 백업 파일이 아닙니다')
+  })
+
+  it('거부 이유는 무엇이 틀렸는지 경로와 내용 없이 알린다', () => {
+    expect(reasonOf({ ...full(), tasks: [without(full().tasks[0], 'deletedAt')] })).toBe('Tasker 백업 파일이 아닙니다(할 일의 휴지통에 넣은 시각 형식이 맞지 않습니다)')
+    expect(reasonOf(withTask({ time: '3:30' }))).toBe('Tasker 백업 파일이 아닙니다(할 일의 시각 형식이 맞지 않습니다)')
+    expect(reasonOf(withTask({ projectId: 'p9' }))).toBe('Tasker 백업 파일이 아닙니다(할 일이 가리키는 업무가 없습니다)')
+    expect(reasonOf({ ...full(), tasks: [...full().tasks, full().tasks[0]] })).toBe('Tasker 백업 파일이 아닙니다(할 일의 id가 겹칩니다)')
+    expect(reasonOf(withTask({ scheduled: null }))).toBe('Tasker 백업 파일이 아닙니다(반복 할 일에 예정일이 없습니다)')
+    expect(reasonOf(withTask({ title: '/Users/someone/비밀 경로' , time: 'x' }))).not.toContain('/Users/')
+  })
+
+  it('버전 1 파일은 옮긴 결과를 같은 규칙으로 본다', () => {
+    expect(reasonOf(V1)).toBeNull()
+    expect(reasonOf({ ...V1, tasks: [{ ...V1.tasks[0], projectId: 'p9' }] })).toBe('Tasker 백업 파일이 아닙니다(할 일이 가리키는 업무가 없습니다)')
+    expect(reasonOf({ ...V1, tasks: [without(V1.tasks[0], 'title')] })).toContain('Tasker 백업 파일이 아닙니다')
+    expect(reasonOf({ ...V1, projects: [{ ...V1.projects[0], due: '2026-12-32' }] })).toContain('Tasker 백업 파일이 아닙니다')
+  })
+
+  it('거부하면 데이터 폴더와 고른 파일을 건드리지 않는다. 가져오기(바꾸기)도 같은 확인으로 거부한다', () => {
+    const store = createPersistence({ dir, now: at('2026-12-11T14:30:05') })
+    store.save(sample('지금 데이터'))
+    const before = readFileSync(join(dir, 'data.json'), 'utf8')
+    const value = withTask({ deletedAt: undefined })
+    const text = JSON.stringify(value)
+    const file = join(picked, '백업.json')
+    writeFileSync(file, text)
+
+    expect(() => store.readImport(file)).toThrow('Tasker 백업 파일이 아닙니다')
+    expect(() => store.importData(sample('화면의 데이터'), value as unknown as Data)).toThrow('Tasker 백업 파일이 아닙니다')
+
+    expect(readFileSync(file, 'utf8')).toBe(text)
+    expect(readdirSync(picked)).toEqual(['백업.json'])
+    expect(readdirSync(dir)).toEqual(['data.json'])
+    expect(readFileSync(join(dir, 'data.json'), 'utf8')).toBe(before)
   })
 })

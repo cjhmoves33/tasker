@@ -18,7 +18,7 @@ export type QuickAddRecurrence =
 
 /**
  * 빠른 추가 문장을 해석한 결과(docs/spec-v3.md "도메인: 빠른 추가 문장 해석"). 범위가 무엇을 만드는지(creates)에 따라 모양이 다르다.
- * matched는 알아들은 말(붙은 조사 포함)의 위치이고, 문장 순서다. title은 문장에서 이 부분을 빼고 공백을 정리한 것이다.
+ * matched는 알아들은 말(붙은 조사 포함)의 위치이고, 문장 순서다. title은 문장에서 이 부분과 바로 뒤에 붙은 구두점을 빼고 공백을 정리한 것이다.
  */
 export type ParsedQuickAdd =
   | {
@@ -61,7 +61,7 @@ function dateReading(today: ISODate, month: number, day: number): Reading | null
 }
 
 /**
- * "H시"의 시(0~23). 오전·오후를 쓰면 1~12시만 받는다(오전 12시는 0시, 오후 12시는 낮 12시).
+ * "H시"의 시(0~23). 오전·오후를 쓰면 1~12시만 받는다(오전 12시는 0시, 오후 12시는 낮 12시). 오전·오후를 쓴 HH:MM도 같다.
  * 오전·오후가 없으면 1~6시는 오후, 7~11시는 오전, 12시는 낮 12시이고, 0시와 13~23시는 24시간으로 읽는다.
  */
 function hourOf(meridiem: string | undefined, hour: number): number | null {
@@ -85,7 +85,9 @@ const WEEK_OFFSET: Record<string, number> = { 이번: 0, 다음: 1, 다다음: 2
 
 const RULES: Rule[] = [
   rule('매일', (_, today) => ({ kind: 'recurrence', recurrence: { kind: 'daily', interval: 1, until: null }, first: today })),
-  rule(`매주\\s*(${WEEKDAY}(?:요일)?(?:\\s*,?\\s*${WEEKDAY}(?:요일)?)*)`, (m, today) => {
+  // 둘째 요일부터는 쉼표로 구분했거나("월, 수") 붙여 썼거나("월수금") "요일"이 붙었거나("월요일 수요일"),
+  // 앞 요일도 홑글자일 때("월 수 금")만 읽는다. 앞에 "요일"이 붙었으면 공백만 띄운 홑글자("월요일 일 정리"의 일)는 제목에 남긴다
+  rule(`매주\\s*(${WEEKDAY}(?:요일)?(?:\\s*,\\s*${WEEKDAY}(?:요일)?|${WEEKDAY}(?:요일)?|\\s+${WEEKDAY}요일|(?<!요일)\\s+${WEEKDAY})*)`, (m, today) => {
     const weekdays = [...new Set([...m[1].replaceAll('요일', '').replace(/[\s,]/g, '')].map(weekdayNumber))].sort((a, b) => a - b)
     const first = weekdays.map((d) => nextWeekday(today, d)).sort()[0]
     return { kind: 'recurrence', recurrence: { kind: 'weekly', interval: 1, until: null, weekdays }, first }
@@ -110,8 +112,11 @@ const RULES: Rule[] = [
     const minute = m[3] ? 30 : Number(m[4] ?? 0)
     return hour === null || minute > 59 ? null : { kind: 'time', time: `${pad(hour)}:${pad(minute)}` }
   }),
-  // HH:MM은 24시간이다
-  rule('([01]?\\d|2[0-3]):([0-5]\\d)', (m) => ({ kind: 'time', time: `${pad(Number(m[1]))}:${m[2]}` })),
+  // HH:MM은 24시간이다. 앞에 오전·오후를 쓰면 H시처럼 1~12시만 받는다(오후 3:30은 15:30, 오전 12:10은 00:10, 오후 13:00은 읽지 않음)
+  rule('(?:(오전|오후)\\s*)?([01]?\\d|2[0-3]):([0-5]\\d)', (m) => {
+    const hour = m[1] ? hourOf(m[1], Number(m[2])) : Number(m[2])
+    return hour === null ? null : { kind: 'time', time: `${pad(hour)}:${m[3]}` }
+  }),
 ]
 
 /**
@@ -151,8 +156,10 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate): Parse
     readings.push(reading)
     matched.push({ start: hit.start, end: hit.end })
   }
+  // 말 바로 뒤에 붙은 구두점(경계가 허용한 쉼표·마침표·느낌표·물음표)은 말과 함께 뺀다("회의 내일." → "회의").
+  // 알아들은 위치(matched)에는 넣지 않는다
   const title = matched
-    .reduceRight((rest, span) => rest.slice(0, span.start) + rest.slice(span.end), text)
+    .reduceRight((rest, span) => rest.slice(0, span.start) + rest.slice(span.end).replace(/^[,.!?]+/, ''), text)
     .replace(/\s+/g, ' ')
     // 말을 빼고 앞뒤에 남은 쉼표도 그 공백과 함께 지운다("내일, 회의록 정리" → "회의록 정리"). 가운데 쉼표는 그대로다
     .replace(/^[\s,]+|[\s,]+$/g, '')
