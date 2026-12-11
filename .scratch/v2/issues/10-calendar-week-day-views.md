@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** done
 
 **권장 effort:** high · **참고:** `docs/spec-v2.md` 구현 결정 → 캘린더, docs/research/fullcalendar-week-day-drag.md
 
@@ -14,7 +14,7 @@
 - [x] 현재 시각 선이 실제 시각에 그려지고, 주·일 뷰가 정한 시각부터 보인다(v1의 현재 시각·높이 설정을 고친다)
 - [x] 캘린더 칸 안 체크박스를 Space 키로 체크할 수 있다(v1 버그). 클릭 체크는 그대로 된다
 - [x] 도메인 테스트(주·일 뷰에 놓일 항목)와 캡처(월·주·일, 다크 모드 한 장)
-- [ ] 사람 확인: 캘린더 체크박스의 Space
+- [x] 사람 확인: 캘린더 체크박스의 Space
 
 ## Comments
 
@@ -47,3 +47,4 @@
   - 조사 4.2의 `onMouseDownCapture` stopPropagation은 넣지 않았다. interaction 플러그인이 없는 지금은 mousedown이 막히지 않는다(클릭 뒤 체크박스가 포커스를 받는다). 끌기를 켜면 "체크박스를 누른 채 끌기"를 막으려고 필요하다. 대가로 `document`의 mousedown 리스너(팝오버 바깥 클릭으로 닫기 등)에 닿지 않으니 함께 본다.
   - 시간 칸의 할 일은 30분 블록이고 높이가 작다. 끌 때 잡을 곳이 좁은지 본다.
 - 남은 것(사람 확인): 실제 키보드로 캘린더 체크박스의 Space(Tab으로 포커스, 클릭 뒤 Space).
+- 2026-12-11 사용자가 사람 확인(`.scratch/v2/human-review.md` "직접 해 볼 것")을 모두 마쳤다. done으로 닫음.

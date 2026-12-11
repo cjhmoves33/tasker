@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** done
 
 **권장 effort:** high · **참고:** `docs/spec-v2.md` 구현 결정 → 공휴일과 쉬는 날, ADR 0004
 
@@ -42,3 +42,4 @@
   - 10: 주·일 뷰도 `calendar(...).days`로 날짜 → 표시 Map을 만든다. `CalendarView.tsx`의 `dayCellTopContent`·`dayCellTopClass`(`tk-day-off`)를 그대로 쓰면 된다. 주·일 뷰의 머리글은 `dayHeaderContent`/`dayHeaderClass` 쪽일 수 있으니 확인한다.
 - 남은 것(사람 확인)
   - 실제 앱에서 2026·2027년 마감 업무의 남은 영업일이 공휴일(노동절·제헌절 포함)을 빼고 맞는지.
+- 2026-12-11 사용자가 사람 확인(`.scratch/v2/human-review.md` "직접 해 볼 것")을 모두 마쳤다. done으로 닫음.
