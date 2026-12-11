@@ -15,6 +15,7 @@ import {
   emptyData,
   homeScopeOf,
   nextTaskOf,
+  parseQuickAdd,
   purgeExpiredTrash,
   record,
   redo,
@@ -2758,5 +2759,244 @@ describe('설정 화면의 쉬는 날', () => {
     expect(calendar(loaded, { hidden: [] }, TODAY, HOLIDAYS).days.filter((d) => d.date.startsWith('2026-12'))).toEqual([
       { date: '2026-12-25', dayOff: false, holiday: '기독탄신일' },
     ])
+  })
+})
+
+describe('빠른 추가 문장 해석', () => {
+  // 조사 문서(docs/research/korean-natural-date-input.md) 2장의 기준일. 2026-12-11은 금요일이다.
+  const FRI = '2026-12-11'
+  const TODAY_SCOPE: Scope = { kind: 'today' }
+
+  /** 할 일을 만드는 범위의 해석 결과에서 알아들은 값과 제목만 본다 */
+  function task(text: string, today = FRI, scope: Scope = TODAY_SCOPE) {
+    const parsed = parseQuickAdd(text, scope, today)
+    if (parsed?.creates !== 'task') throw new Error('할 일을 만드는 범위가 아니다')
+    const { title, scheduled, time, recurrence } = parsed
+    return { title, scheduled, time, recurrence }
+  }
+
+  it('조사 문서 2장의 예시 8문장을 읽는다', () => {
+    expect(task('내일 회의록 정리')).toEqual({ title: '회의록 정리', scheduled: '2026-12-12', time: null, recurrence: null })
+    expect(task('모레 오후 3시 리뷰')).toEqual({ title: '리뷰', scheduled: '2026-12-13', time: '15:00', recurrence: null })
+    expect(task('다음 주 월요일 배포')).toEqual({ title: '배포', scheduled: '2026-12-14', time: null, recurrence: null })
+    expect(task('12/24 송년회')).toEqual({ title: '송년회', scheduled: '2026-12-24', time: null, recurrence: null })
+    expect(task('3일 뒤 확인')).toEqual({ title: '확인', scheduled: '2026-12-14', time: null, recurrence: null })
+    expect(task('금요일까지 보고서')).toEqual({ title: '보고서', scheduled: '2026-12-11', time: null, recurrence: null })
+    expect(task('매주 월요일 주간 보고')).toEqual({
+      title: '주간 보고',
+      scheduled: '2026-12-14',
+      time: null,
+      recurrence: { kind: 'weekly', interval: 1, until: null, weekdays: [1] },
+    })
+    // 오늘 범위의 기본 날짜(오늘)
+    expect(task('오후 2시 반 스탠드업')).toEqual({ title: '스탠드업', scheduled: '2026-12-11', time: '14:30', recurrence: null })
+  })
+
+  it('알아들은 말은 붙은 조사와 함께 제목에서 빠지고, 그 위치를 문장 순서로 준다', () => {
+    expect(parseQuickAdd('모레 오후 3시 리뷰', TODAY_SCOPE, FRI)?.matched).toEqual([
+      { start: 0, end: 2 },
+      { start: 3, end: 8 },
+    ])
+    expect(parseQuickAdd('회의록 내일까지 정리', TODAY_SCOPE, FRI)).toMatchObject({ title: '회의록 정리', matched: [{ start: 4, end: 8 }] })
+    expect(task('내일은 휴가 신청')).toMatchObject({ title: '휴가 신청', scheduled: '2026-12-12' })
+    expect(task('모레는 출장')).toMatchObject({ title: '출장', scheduled: '2026-12-13' })
+    expect(task('12/24부터 휴가')).toMatchObject({ title: '휴가', scheduled: '2026-12-24' })
+    expect(task('월요일엔 보고')).toMatchObject({ title: '보고', scheduled: '2026-12-14' })
+    expect(task('월요일에는 보고')).toMatchObject({ title: '보고', scheduled: '2026-12-14' })
+    expect(task('보고서 금요일까지는 제출')).toMatchObject({ title: '보고서 제출', scheduled: '2026-12-11' })
+    expect(task('리뷰 3시에 내일')).toMatchObject({ title: '리뷰', scheduled: '2026-12-12', time: '15:00' })
+    // 구두점 앞에서도 말이 끝난다
+    expect(task('배포 확인 내일!')).toMatchObject({ title: '배포 확인 !', scheduled: '2026-12-12' })
+  })
+
+  it('달력에 없는 날짜와 시각은 읽지 않는다', () => {
+    for (const title of ['2/30 정리', '13/1 정리', '0월 5일 정리', '매월 32일 정산', '매월 0일 정산', '25시 정리', '오후 13시 정리', '3시 60분 정리', '24:00 정리']) {
+      expect(task(title)).toEqual({ title, scheduled: null, time: null, recurrence: null })
+    }
+  })
+
+  it('날짜로 읽을 말이 없으면 쓴 글자 그대로가 제목이다(v2와 같다)', () => {
+    const title = ' 회의록  정리 '
+    expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual({ creates: 'task', title, scheduled: null, time: null, recurrence: null, matched: [] })
+  })
+
+  it('날짜처럼 보여도 단어의 일부면 읽지 않는다(조사 문서 2.1장)', () => {
+    const titles = [
+      '일정 공유',
+      '주간 보고서 작성',
+      '월간 회의 준비',
+      '3시간짜리 교육 듣기',
+      '1/4분기 실적 정리',
+      'v2.1 배포',
+      '오늘의집 미팅',
+      '1일 1커밋',
+      '다음 주 일정 정리',
+      '12.24 송년회',
+    ]
+    for (const title of titles) {
+      expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual({ creates: 'task', title, scheduled: null, time: null, recurrence: null, matched: [] })
+    }
+  })
+
+  it('숫자/숫자는 날짜로 읽는다(조사 문서 2.1장의 피할 수 없는 오탐)', () => {
+    expect(task('2/3 진행 작업 마무리')).toMatchObject({ title: '진행 작업 마무리', scheduled: '2027-02-03' })
+  })
+
+  describe('애매한 말의 규칙', () => {
+    const SUN = '2026-12-13'
+    const scheduled = (text: string, today: string) => task(text, today).scheduled
+
+    it('1. 요일만 쓰면 오늘을 포함해 처음 오는 그 요일이다', () => {
+      expect(scheduled('금요일 보고', FRI)).toBe('2026-12-11')
+      expect(scheduled('토요일 보고', FRI)).toBe('2026-12-12')
+      expect(scheduled('목요일 보고', FRI)).toBe('2026-12-17')
+      expect(scheduled('일요일 보고', SUN)).toBe('2026-12-13')
+      expect(scheduled('금요일 보고', SUN)).toBe('2026-12-18')
+    })
+
+    it('2. 이번 주·다음 주·다다음 주는 월요일에 시작하는 달력 주다', () => {
+      expect(scheduled('다음 주 월요일 배포', SUN)).toBe('2026-12-14')
+      expect(scheduled('이번 주 월요일 배포', SUN)).toBe('2026-12-07')
+      expect(scheduled('다다음 주 월요일 배포', SUN)).toBe('2026-12-21')
+      expect(scheduled('이번주 일요일 배포', FRI)).toBe('2026-12-13')
+      expect(scheduled('다음주 금요일 배포', FRI)).toBe('2026-12-18')
+    })
+
+    it('3. 오전·오후 없이 쓴 1~6시는 오후, 7~11시는 오전, 12시는 낮 12시다', () => {
+      const time = (text: string) => task(text).time
+      expect(time('1시 미팅')).toBe('13:00')
+      expect(time('2시 미팅')).toBe('14:00')
+      expect(time('6시 미팅')).toBe('18:00')
+      expect(time('7시 미팅')).toBe('07:00')
+      expect(time('11시 미팅')).toBe('11:00')
+      expect(time('12시 미팅')).toBe('12:00')
+      expect(time('3시 반 스탠드업')).toBe('15:30')
+      expect(time('2시 15분 통화')).toBe('14:15')
+      // 오전·오후를 쓰면 그대로다
+      expect(time('오전 2시 배치 확인')).toBe('02:00')
+      expect(time('오후 9시 배포')).toBe('21:00')
+      expect(time('오후 12시 점심')).toBe('12:00')
+      expect(time('오전 12시 배치')).toBe('00:00')
+      // 13시부터와 HH:MM은 24시간이다
+      expect(time('15시 회의')).toBe('15:00')
+      expect(time('14:30 스탠드업')).toBe('14:30')
+      expect(time('9:05 스탠드업')).toBe('09:05')
+    })
+
+    it('4. 연도 없이 쓴 날짜가 오늘보다 앞이면 내년이다', () => {
+      expect(scheduled('12/24 송년회', FRI)).toBe('2026-12-24')
+      expect(scheduled('12월 24일 송년회', FRI)).toBe('2026-12-24')
+      expect(scheduled('12/11 송년회', FRI)).toBe('2026-12-11')
+      expect(scheduled('12/10 송년회', FRI)).toBe('2027-12-10')
+      expect(scheduled('1월 5일 시무식', FRI)).toBe('2027-01-05')
+      expect(scheduled('3월1일 휴무 확인', FRI)).toBe('2027-03-01')
+    })
+
+    it('5. 문장 속 날짜가 범위의 기본 날짜보다 앞선다', () => {
+      expect(task('모레 리뷰', FRI, { kind: 'today' }).scheduled).toBe('2026-12-13')
+      expect(task('모레 리뷰', FRI, { kind: 'next7' }).scheduled).toBe('2026-12-13')
+      // 날짜 말이 없으면 예정일을 비워 두고, 빠른 추가 명령이 범위의 기본값을 쓴다
+      expect(task('리뷰', FRI, { kind: 'today' }).scheduled).toBeNull()
+    })
+
+    it('6. 시각만 있으면 범위의 기본 날짜이고, 기본 날짜가 없는 범위에서는 오늘이다. 지난 시각도 내일로 넘기지 않는다', () => {
+      const scopes: Scope[] = [
+        { kind: 'today' },
+        { kind: 'next7' },
+        { kind: 'inbox' },
+        { kind: 'project', projectId: 'p1' },
+        { kind: 'tag', tagId: 't1' },
+      ]
+      for (const scope of scopes) {
+        expect(task('오후 2시 반 스탠드업', SUN, scope)).toEqual({ title: '스탠드업', scheduled: SUN, time: '14:30', recurrence: null })
+        expect(task('7:00 운동', SUN, scope)).toMatchObject({ scheduled: SUN, time: '07:00' })
+      }
+    })
+  })
+
+  describe('반복과 첫 예정일', () => {
+    const SUN = '2026-12-13'
+    const first = (text: string, today = FRI) => {
+      const { scheduled, recurrence } = task(text, today)
+      return { scheduled, recurrence }
+    }
+    const daily = { kind: 'daily', interval: 1, until: null }
+    const weekly = (...weekdays: number[]) => ({ kind: 'weekly', interval: 1, until: null, weekdays })
+    const monthly = (monthDay: number) => ({ kind: 'monthly', interval: 1, until: null, monthDay })
+
+    it('매일은 오늘부터다', () => {
+      expect(task('매일 운동')).toEqual({ title: '운동', scheduled: FRI, time: null, recurrence: daily })
+      expect(task('매일 오전 9시 스탠드업')).toEqual({ title: '스탠드업', scheduled: FRI, time: '09:00', recurrence: daily })
+    })
+
+    it('매주는 오늘을 포함해 처음 오는 그 요일부터다. 요일은 쉼표나 공백으로 여러 개 쓴다', () => {
+      expect(first('매주 금요일 회고')).toEqual({ scheduled: '2026-12-11', recurrence: weekly(5) })
+      expect(first('매주 금요일 회고', SUN)).toEqual({ scheduled: '2026-12-18', recurrence: weekly(5) })
+      expect(first('매주 화, 목 운동')).toEqual({ scheduled: '2026-12-15', recurrence: weekly(2, 4) })
+      expect(first('매주 금, 월 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 5) })
+      expect(first('매주 월요일, 수요일 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3) })
+      expect(first('매주 월 수 금 운동', SUN)).toEqual({ scheduled: '2026-12-14', recurrence: weekly(1, 3, 5) })
+      expect(task('매주 월, 수 운동').title).toBe('운동')
+    })
+
+    it('매월·매달 D일은 오늘을 포함해 처음 오는 D일부터이고, 그 날짜가 없는 달은 말일이다', () => {
+      expect(first('매월 25일 정산')).toEqual({ scheduled: '2026-12-25', recurrence: monthly(25) })
+      expect(first('매월 11일 정산')).toEqual({ scheduled: '2026-12-11', recurrence: monthly(11) })
+      expect(first('매달 5일 정산')).toEqual({ scheduled: '2027-01-05', recurrence: monthly(5) })
+      // 반복의 기준 날짜는 문장에 쓴 날짜 그대로다
+      expect(first('매월 31일 정산', '2026-11-10')).toEqual({ scheduled: '2026-11-30', recurrence: monthly(31) })
+      expect(first('매월 30일 정산', '2027-02-10')).toEqual({ scheduled: '2027-02-28', recurrence: monthly(30) })
+    })
+
+    it('같은 문장에 날짜 말이 있으면 그 날이 첫 예정일이다', () => {
+      expect(first('내일부터 매일 운동')).toEqual({ scheduled: '2026-12-12', recurrence: daily })
+      expect(first('매주 금요일 회고 12/16부터')).toEqual({ scheduled: '2026-12-16', recurrence: weekly(5) })
+      expect(first('12/14 매월 25일 정산')).toEqual({ scheduled: '2026-12-14', recurrence: monthly(25) })
+    })
+  })
+
+  it('같은 종류의 말이 두 번 나오면 처음 것만 읽고 나머지는 제목에 남긴다', () => {
+    expect(task('내일 회의 금요일 발표')).toEqual({ title: '회의 금요일 발표', scheduled: '2026-12-12', time: null, recurrence: null })
+    expect(task('오후 3시 회의 5시 정리')).toEqual({ title: '회의 5시 정리', scheduled: FRI, time: '15:00', recurrence: null })
+    // 남는 반복 말 속의 요일도 날짜로 읽지 않는다
+    expect(task('매일 매주 월요일 점검')).toEqual({
+      title: '매주 월요일 점검',
+      scheduled: FRI,
+      time: null,
+      recurrence: { kind: 'daily', interval: 1, until: null },
+    })
+  })
+
+  it('알아들은 말을 빼니 제목이 비면 날짜로 읽지 않고 쓴 글자 전체가 제목이다', () => {
+    for (const title of ['내일', '금요일까지', '매일', '오늘 오후 3시', ' 매주 월, 수 ']) {
+      expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual({ creates: 'task', title, scheduled: null, time: null, recurrence: null, matched: [] })
+    }
+  })
+
+  describe('업무를 만드는 범위', () => {
+    // 오늘(TODAY)은 2026-12-09 수요일이다
+    const AREA: Scope = { kind: 'area', areaId: 'a1' }
+    const project = (text: string, scope: Scope = AREA) => parseQuickAdd(text, scope, TODAY)
+
+    it('날짜 말을 마감으로 읽는다', () => {
+      expect(project('금요일까지 기획서')).toEqual({ creates: 'project', title: '기획서', due: '2026-12-11', matched: [{ start: 0, end: 5 }] })
+      expect(project('12/24 송년회 준비', { kind: 'deadlines' })).toMatchObject({ title: '송년회 준비', due: '2026-12-24' })
+      expect(project('배포 다음 주 월요일까지', { kind: 'unclassified' })).toMatchObject({ title: '배포', due: '2026-12-14' })
+    })
+
+    it('시각과 반복을 뜻하는 말은 읽지 않고 제목에 남긴다', () => {
+      expect(project('내일 오후 3시 리뷰')).toEqual({ creates: 'project', title: '오후 3시 리뷰', due: '2026-12-10', matched: [{ start: 0, end: 2 }] })
+      expect(project('매주 월요일 주간 보고')).toEqual({ creates: 'project', title: '매주 월요일 주간 보고', due: null, matched: [] })
+      expect(project('매일 14:30 점검')).toEqual({ creates: 'project', title: '매일 14:30 점검', due: null, matched: [] })
+    })
+
+    it('말을 빼니 제목이 비면 마감으로 읽지 않는다', () => {
+      expect(project('금요일까지')).toEqual({ creates: 'project', title: '금요일까지', due: null, matched: [] })
+    })
+  })
+
+  it('입력창이 없는 범위(완료·휴지통)에서는 해석하지 않는다', () => {
+    expect(parseQuickAdd('내일 회의록 정리', { kind: 'completed' }, FRI)).toBeNull()
+    expect(parseQuickAdd('내일 회의록 정리', { kind: 'trash' }, FRI)).toBeNull()
   })
 })

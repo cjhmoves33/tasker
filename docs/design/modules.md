@@ -38,6 +38,7 @@
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순. 태그가 바뀌지 않으면 같은 배열), 반복 규칙을 정할 수 없는 이유(`recurBlockedBy`: `task.recur`가 거부할 오류 코드, 정할 수 있으면 null)도 준다 |
 | `nextTaskOf(before, after, id)` | 반복 할 일 `id`를 체크해(`task.toggle`) 새로 생긴 다음 할 일의 id. `after`는 `before`에 그 체크 하나를 적용한 결과다. 다음 할 일이 생기지 않았으면(반복이 없음, 끝나는 날을 넘음, 체크를 풂) null. 데이터에 둘을 잇는 칸이 없어 체크 전후를 견준다 |
+| `parseQuickAdd(text, scope, today)` | 빠른 추가 문장 해석(spec-v3 "도메인: 빠른 추가 문장 해석"). 범위가 할 일을 만들면 `{ creates: 'task', title, scheduled, time, recurrence, matched }`, 업무를 만들면 `{ creates: 'project', title, due, matched }`이고, 입력창이 없는 범위는 null이다. 업무 범위는 날짜 말만 마감으로 읽고 시각·반복 말은 제목에 남긴다. `matched`는 알아들은 말(붙은 조사 포함)의 문장 속 위치, `title`은 그 부분을 빼고 공백을 정리한 것이다. 읽은 말이 없거나 빼니 제목이 비면 쓴 글자 그대로가 제목이고 값은 모두 null이다. 매월 반복은 문장에 쓴 날짜(`monthDay`)를 함께 준다(첫 예정일이 그 날짜가 아닐 수 있다). 규칙은 내부 모듈 `quickAddSentence.ts`의 정규식 목록이고, 날짜 계산은 date-fns로 한다 |
 | `daysOffYear(data, year, holidays)` | 설정 화면 "쉬는 날"의 한 해: 공휴일 목록이 없는 해인지(`noHolidayInfo`), 그 해의 공휴일(이름)과 직접 더하거나 뺀 날을 날짜 순으로. 줄마다 쉬는 날인지(`dayOff`)와 직접 입력(`mark`: `'added'` 직접 더한 날·`'removed'` 쉬는 날에서 뺀 날·null 공휴일 그대로. 공휴일을 더한 것은 null로 본다) |
 | `resolveScope(data, scope)` | 지워진(휴지통에 있는 업무 포함) 리스트·업무·태그를 가리키는 범위를 오늘로 돌린다 |
 | `homeScopeOf(data, ref)` | 항목이 속한 범위(업무 → 그 업무, 할 일 → 소속 업무 또는 기본함) |

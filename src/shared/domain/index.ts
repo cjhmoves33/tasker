@@ -36,3 +36,4 @@ export {
   type ProjectNav,
   type Sidebar,
 } from './queries'
+export { parseQuickAdd, type ParsedQuickAdd, type QuickAddRecurrence, type TextSpan } from './quickAddSentence'
