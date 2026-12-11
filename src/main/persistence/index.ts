@@ -173,11 +173,6 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
     for (const f of backupNames().slice(0, -KEEP_BACKUPS)) rmSync(join(backups, f))
   }
 
-  /** 임시 파일에 쓴 뒤 이름을 바꿔 data.json을 한 번에 갈아 끼운다. data.json이 비는 순간이 없다 */
-  function writeAtomically(data: Data): void {
-    writeJsonAtomically(file, data)
-  }
-
   function latestBackup(): Data | null {
     for (const name of backupNames().reverse()) {
       const data = readAndMigrate(join(backups, name))
@@ -191,7 +186,8 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
     if (!isData(data)) throw new Error('저장할 데이터의 형식이 올바르지 않습니다')
     mkdirSync(dir, { recursive: true })
     backupBeforeOverwrite()
-    writeAtomically(data)
+    // data.json이 비는 순간이 없다
+    writeJsonAtomically(file, data)
   }
 
   return {
@@ -209,7 +205,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       // 깨진 파일은 복사해 두고 그 자리를 백업으로 갈아 끼운다. 도중에 멈춰도 data.json이 없는 순간이 없어서,
       // 저장 없이 꺼도 다음에 빈 화면으로 넘어가지 않는다
       copyFileSync(file, corrupt)
-      writeAtomically(recovered)
+      writeJsonAtomically(file, recovered)
       return recovered
     },
     save,

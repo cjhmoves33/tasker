@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { Menu, type MenuItem, type MenuItemConstructorOptions, Tray, app, nativeImage } from 'electron'
-import type { MenuBarGroup, MenuBarTask, MenuBarView } from '../shared/domain'
+import type { MenuBarTask, MenuBarView } from '../shared/domain'
 import type { MenuBarOpenTarget } from '../shared/ipc'
+import { TODAY_GROUP_LABEL } from '../shared/labels'
 
 // ─── 메뉴 막대 아이콘(spec-v3 "메뉴 막대 아이콘", 티켓 07) ─────────────────
 // main은 OS 기능만 맡는다. 메뉴 내용은 화면이 도메인 menuBar 질의로 계산해 보내고(형식 확인은 security.ts menuBarViewFrom),
@@ -13,8 +14,6 @@ const ICON_PATH = join(__dirname, '../../resources/trayTemplate.png')
 const GUID = '28D843A8-797D-4EC8-A97F-AD5C5DF05FDE'
 /** 메뉴 항목에 적는 제목의 최대 글자 수. 넘으면 줄이고 전체 제목은 툴팁으로 보인다 */
 const TITLE_MAX = 40
-
-const GROUP_LABEL: Record<MenuBarGroup['kind'], string> = { slipped: '밀린 할 일', scheduled: '오늘' }
 
 export type MenuBarActions = {
   /** 할 일을 체크했다: 화면에 알린다 */
@@ -39,32 +38,37 @@ function itemLabel(task: MenuBarTask): { label: string; toolTip?: string } {
   return cut ? { label, toolTip: task.title } : { label }
 }
 
-/** 메뉴 구성(위에서부터): 묶음 머리와 할 일 체크 항목, "n개 더 보기" 또는 "오늘 할 일 없음" → 구분선, "빠른 추가…", "Tasker 열기" → 구분선, "종료" */
-function template(view: MenuBarView | null, actions: MenuBarActions): MenuItemConstructorOptions[] {
+/** 할 일 체크 항목 하나 */
+function checkItem(task: MenuBarTask, actions: MenuBarActions): MenuItemConstructorOptions {
+  return {
+    type: 'checkbox',
+    checked: false,
+    ...itemLabel(task),
+    click: (item: MenuItem) => {
+      // Electron이 누르기 전에 체크 표시를 켠다. 화면이 체크를 적용하면 새 내용으로 메뉴를 다시 만들지만,
+      // 적용하지 않았을 때(이미 바뀐 할 일) 체크 표시만 남지 않게 되돌려 둔다
+      item.checked = false
+      actions.check(task.id)
+    },
+  }
+}
+
+/** 할 일 구역: 묶음 머리와 할 일 체크 항목, "n개 더 보기" 또는 "오늘 할 일 없음" */
+function taskItems(view: MenuBarView | null, actions: MenuBarActions): MenuItemConstructorOptions[] {
   // 화면이 아직 내용을 보내지 않았으면(불러오는 중·불러오기 실패) 할 일 구역을 두지 않는다. "오늘 할 일 없음"이 틀린 말이 되지 않게
-  const tasks: MenuItemConstructorOptions[] = !view
-    ? []
-    : view.total === 0
-      ? [{ label: '오늘 할 일 없음', enabled: false }]
-      : [
-          ...view.groups.flatMap((g): MenuItemConstructorOptions[] => [
-            { type: 'header', label: GROUP_LABEL[g.kind] },
-            ...g.tasks.map(
-              (t): MenuItemConstructorOptions => ({
-                type: 'checkbox',
-                checked: false,
-                ...itemLabel(t),
-                click: (item: MenuItem) => {
-                  // Electron이 누르기 전에 체크 표시를 켠다. 화면이 체크를 적용하면 새 내용으로 메뉴를 다시 만들지만,
-                  // 적용하지 않았을 때(이미 바뀐 할 일) 체크 표시만 남지 않게 되돌려 둔다
-                  item.checked = false
-                  actions.check(t.id)
-                },
-              }),
-            ),
-          ]),
-          ...(view.more > 0 ? [{ label: `${view.more}개 더 보기`, click: () => actions.open('today') }] : []),
-        ]
+  if (!view) return []
+  if (view.total === 0) return [{ label: '오늘 할 일 없음', enabled: false }]
+  const items = view.groups.flatMap((g): MenuItemConstructorOptions[] => [
+    { type: 'header', label: TODAY_GROUP_LABEL[g.kind] },
+    ...g.tasks.map((t) => checkItem(t, actions)),
+  ])
+  if (view.more > 0) items.push({ label: `${view.more}개 더 보기`, click: () => actions.open('today') })
+  return items
+}
+
+/** 메뉴 구성(위에서부터): 할 일 구역 → 구분선, "빠른 추가…", "Tasker 열기" → 구분선, "종료" */
+function template(view: MenuBarView | null, actions: MenuBarActions): MenuItemConstructorOptions[] {
+  const tasks = taskItems(view, actions)
   return [
     ...tasks,
     ...(tasks.length ? [{ type: 'separator' } as const] : []),

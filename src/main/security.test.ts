@@ -62,18 +62,9 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
   // 할 일 하나짜리 맞는 메뉴에서 한 칸만 바꾼다
   const task = (patch: object) => ({ groups: [{ kind: 'scheduled', tasks: [{ id: 't2', title: '스탠드업', time: '09:30', ...patch }] }], more: 0, total: 1 })
 
-  it('할 일의 시각이 HH:MM이 아니면 메뉴 전체를 버리지 않고 그 시각만 비워 받는다', () => {
-    for (const time of ['9:30', '09:30:00', undefined, 930, '']) {
-      expect(menuBarViewFrom(task({ time })), String(time)).toEqual({
-        groups: [{ kind: 'scheduled', tasks: [{ id: 't2', title: '스탠드업', time: null }] }],
-        more: 0,
-        total: 1,
-      })
-    }
-  })
-
-  it('형식이 틀리면 null이다', () => {
+  it('형식이 틀리면 null이다: 묶음 배열, 아는 묶음 종류, 할 일의 id·제목은 문자열, 시각은 문자열 또는 null, 개수는 0 이상 정수', () => {
     expect(menuBarViewFrom(task({}))).not.toBeNull()
+    expect(menuBarViewFrom(task({ time: null }))).not.toBeNull()
     for (const bad of [
       null,
       'menu',
@@ -82,9 +73,11 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
       { ...view, groups: 'x' },
       { groups: [{ kind: 'done', tasks: [{ id: 't1', title: 'a', time: null }] }], more: 0, total: 1 },
       { groups: [{ kind: 'slipped', tasks: 'x' }], more: 0, total: 0 },
-      task({ id: '' }),
+      { groups: [null], more: 0, total: 0 },
       task({ id: 3 }),
       task({ title: null }),
+      task({ time: undefined }),
+      task({ time: 930 }),
       { groups: [], more: -1, total: -1 },
       { groups: [], more: 0, total: 0.5 },
       { ...view, total: '2' },
@@ -93,18 +86,15 @@ describe('화면이 보낸 메뉴 막대 내용', () => {
     }
   })
 
-  it('묶음 순서(밀린 할 일 → 오늘)나 개수가 질의 결과와 맞지 않으면 null이다', () => {
-    const tasks = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `t${from + i}`, title: `할 일 ${from + i}`, time: null }))
-    // 묶음 순서가 바뀜, 같은 묶음이 두 번, 빈 묶음
-    expect(menuBarViewFrom({ groups: [...view.groups].reverse(), more: 0, total: 2 })).toBeNull()
-    expect(menuBarViewFrom({ groups: [view.groups[0], view.groups[0]], more: 0, total: 2 })).toBeNull()
-    expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: [] }], more: 0, total: 0 })).toBeNull()
-    // 보이는 할 일 + 남은 수 = 전체 수
-    expect(menuBarViewFrom({ ...view, total: 3 })).toBeNull()
-    // 10개까지만 보이고, 10개가 안 되면 남은 수가 없다
-    expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(10) }], more: 2, total: 12 })).not.toBeNull()
-    expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(11) }], more: 1, total: 12 })).toBeNull()
-    expect(menuBarViewFrom({ groups: [{ kind: 'slipped', tasks: tasks(9) }], more: 1, total: 10 })).toBeNull()
+  it('질의 결과의 속(묶음 순서, 빈 묶음, 개수 산술, 시각 형식)은 다시 확인하지 않고 받은 그대로 메뉴를 만든다', () => {
+    // 질의가 바뀌어도 메뉴가 조용히 멈추지 않게 한다. 시각은 메뉴 글자일 뿐이다
+    const loose = {
+      groups: [view.groups[1], { kind: 'slipped', tasks: [] }, view.groups[0]],
+      more: 3,
+      total: 1,
+    }
+    expect(menuBarViewFrom(loose)).toEqual(loose)
+    expect(menuBarViewFrom(task({ time: '9:30' }))?.groups[0].tasks[0].time).toBe('9:30')
   })
 })
 

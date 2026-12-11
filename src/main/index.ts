@@ -109,14 +109,6 @@ function sendEdit(action: EditAction): void {
   else contents.send(IPC.edit, action)
 }
 
-// 앱 메뉴의 "설정…"(⌘,): 새 창을 만들지 않고 앱 화면에 설정 화면을 띄우라고 알린다(docs/spec-v2.md 모듈과 경계).
-// 창이 숨어 있으면 포커스된 창이 없으므로 파일 메뉴처럼 먼저 창을 보이고 앱 화면 창에 보낸다(숨긴 창에도 보낸다).
-// 실행 취소(sendEdit)는 창이 없으면 아무것도 하지 않는 지금 동작을 둔다.
-function openSettings(): void {
-  if (!shotPath) showWindow() // 캡처 창은 숨긴 채로 찍는다
-  sendToApp(IPC.openSettings, undefined)
-}
-
 function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -126,7 +118,10 @@ function setAppMenu(): void {
         submenu: [
           { role: 'about', label: `${app.name}에 관하여` },
           { type: 'separator' },
-          { label: '설정…', accelerator: 'CmdOrCtrl+,', click: openSettings },
+          // 새 창을 만들지 않고 앱 화면에 설정 화면을 띄우라고 알린다(docs/spec-v2.md 모듈과 경계).
+          // 창이 숨어 있으면 포커스된 창이 없으므로 파일 메뉴처럼 먼저 창을 보이고 앱 화면 창에 보낸다.
+          // 실행 취소(sendEdit)는 창이 없으면 아무것도 하지 않는 지금 동작을 둔다
+          { label: '설정…', accelerator: 'CmdOrCtrl+,', click: () => showAndSend(IPC.openSettings, undefined) },
           { type: 'separator' },
           { role: 'services', label: '서비스' },
           { type: 'separator' },
@@ -141,8 +136,9 @@ function setAppMenu(): void {
       {
         label: '파일',
         submenu: [
-          { label: '내보내기…', click: () => fileMenu('export') },
-          { label: '가져오기…', click: () => fileMenu('import') },
+          // 흐름은 화면이 잇는다(아래 "내보내기와 가져오기"). 숨긴 창이면 먼저 보인다
+          { label: '내보내기…', click: () => showAndSend(IPC.fileMenu, 'export' satisfies FileMenuAction) },
+          { label: '가져오기…', click: () => showAndSend(IPC.fileMenu, 'import' satisfies FileMenuAction) },
           { type: 'separator' },
           { role: 'close', label: '윈도우 닫기' },
         ],
@@ -196,11 +192,25 @@ let mainWindow: BrowserWindow | null = null
 // 이때부터 오는 close는 막지 않는다. 창이 실제로 닫히며 화면의 beforeunload가 남은 저장을 끝낸다(saveSync).
 let quitting = false
 
-/** 숨긴 창을 다시 보이고 앞으로 가져온다. 메뉴 막대 아이콘의 "Tasker 열기"도 이 길로 온다(티켓 07). */
+/**
+ * 숨긴 창을 다시 보이고 앞으로 가져온다. 메뉴 막대 아이콘의 "Tasker 열기"도 이 길로 온다(티켓 07).
+ * 캡처 창(TASKER_SHOT)은 숨긴 채로 찍으므로 보이지 않는다(Dock 아이콘·메뉴로 불려도).
+ */
 function showWindow(): void {
-  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (shotPath || !mainWindow || mainWindow.isDestroyed()) return
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
+}
+
+/** 숨겨 둔 창이어도 그 화면에 알린다(포커스된 창이 아니라 앱 화면 창 하나에) */
+function sendToApp(channel: string, value: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, value)
+}
+
+/** 창을 보인 뒤 앱 화면에 알린다: 앱 메뉴 "설정…", 파일 메뉴, 메뉴 막대 아이콘의 "n개 더 보기"·"빠른 추가…" */
+function showAndSend(channel: string, value: unknown): void {
+  showWindow()
+  sendToApp(channel, value)
 }
 
 /** 닫기(빨간 단추, ⌘W, 파일 > 윈도우 닫기)를 숨기기로 바꾼다. */
@@ -285,11 +295,6 @@ function createWindow(): void {
 // ─── 메뉴 막대 아이콘: 내용은 화면이 보내고, 체크와 창 열기는 화면에 알린다(spec-v3 "메뉴 막대 아이콘") ──────
 let menuBarIcon: ReturnType<typeof createMenuBarIcon> | null = null
 
-/** 숨겨 둔 창이어도 그 화면에 알린다(포커스된 창이 아니라 앱 화면 창 하나에) */
-function sendToApp(channel: string, value: unknown): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, value)
-}
-
 // 화면이 데이터나 오늘이 바뀔 때마다 menuBar 질의 결과를 보낸다. 형식이 틀리면 쓰지 않고 지금 메뉴를 그대로 둔다
 ipcMain.on(IPC.menuBar, (e, value: unknown) => {
   fromApp(e, () => {
@@ -323,12 +328,6 @@ ipcMain.handle(IPC.loginItemsSettingsOpen, (e) =>
 // ─── 내보내기와 가져오기(spec-v3 "내보내기와 가져오기") ──────────────────
 // 앱 화면이 데이터의 주인이라 흐름은 화면이 잇는다. main은 맥 저장·열기 창과 저장 모듈만 맡는다.
 // 고른 경로는 main과 저장 모듈 밖으로 나가지 않는다. 화면에는 데이터와 결과(실패 이유는 경로 없이)만 돌려준다.
-
-/** 파일 메뉴의 "내보내기…"·"가져오기…": 숨긴 창이면 먼저 보이고 화면에 알린다(숨긴 창에도 보낸다) */
-function fileMenu(action: FileMenuAction): void {
-  if (!shotPath) showWindow() // 캡처 창은 숨긴 채로 찍는다
-  sendToApp(IPC.fileMenu, action)
-}
 
 const BACKUP_FILTERS = [{ name: 'Tasker 백업(JSON)', extensions: ['json'] }]
 
@@ -396,10 +395,7 @@ app.whenReady().then(() => {
   if (!shotPath) {
     menuBarIcon = createMenuBarIcon({
       check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
-      open: (target) => {
-        showWindow()
-        sendToApp(IPC.menuBarOpen, target)
-      },
+      open: (target) => showAndSend(IPC.menuBarOpen, target),
       show: showWindow,
     })
   }
@@ -412,7 +408,6 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {})
 // Dock 아이콘을 누를 때, 그리고 이미 실행 중인 Tasker를 Finder·Spotlight·open으로 다시 실행할 때 온다.
 app.on('activate', () => {
-  if (shotPath) return // 캡처 창은 숨긴 채로 찍는다
   if (mainWindow) showWindow()
   else createWindow() // 창이 없을 때만(보통은 없을 일이 없다). 숨긴 창이 있으면 새로 만들지 않는다
 })

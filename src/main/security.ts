@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
-import { MENU_BAR_LIMIT, type MenuBarGroup, type MenuBarTask, type MenuBarView } from '../shared/domain'
+import type { MenuBarGroup, MenuBarTask, MenuBarView } from '../shared/domain'
 import { LOGIN_ITEM_STATUSES, type LoginItemStatus } from '../shared/ipc'
+import { isRecord } from '../shared/isRecord'
 
 /** 앱 화면이 어디서 오는지: 패키지 앱은 번들의 index.html, 개발 중에는 개발 서버 */
 export type AppLocation = { indexFile: string; devUrl?: string }
@@ -32,42 +33,34 @@ export function externalUrl(url: string): string | null {
 
 // ─── 화면이 보낸 메뉴 막대 내용 ──────────────────────────────────
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
-/** 묶음 순서: 오늘 범위처럼 밀린 할 일 → 오늘 */
-const GROUP_ORDER: MenuBarGroup['kind'][] = ['slipped', 'scheduled']
+/** 메뉴가 머리 글자를 아는 묶음 종류 */
+const GROUP_KINDS: readonly MenuBarGroup['kind'][] = ['slipped', 'scheduled']
 
-/**
- * 할 일 한 줄. id·제목이 틀리면 null(메뉴 전체를 버린다).
- * 시각이 HH:mm이 아니면 그 시각만 null로 받는다. 할 일 하나의 시각 때문에 메뉴 전체가 멈추지 않게 한다
- */
+/** 할 일 한 줄: id·제목은 문자열, 시각은 문자열 또는 null. 틀리면 null(메뉴 전체를 버린다) */
 function taskFrom(v: unknown): MenuBarTask | null {
   if (!isRecord(v)) return null
   const { id, title, time } = v
-  if (typeof id !== 'string' || !id || typeof title !== 'string') return null
-  return { id, title, time: typeof time === 'string' && /^\d{2}:\d{2}$/.test(time) ? time : null }
+  if (typeof id !== 'string' || typeof title !== 'string' || (time !== null && typeof time !== 'string')) return null
+  return { id, title, time }
 }
 
 /**
  * 화면이 보낸 메뉴 막대 내용(도메인 menuBar 질의 결과)을 확인한다. 형식이 맞으면 아는 칸만 담은 새 값을, 틀리면 null을 돌려준다.
- * 메뉴 항목을 만들기 전에 거른다: 묶음은 밀린 할 일 → 오늘 순서로 한 번씩, 빈 묶음 없음, 할 일의 id·제목(시각은 HH:mm이 아니면 null로 받음),
- * 보이는 할 일은 MENU_BAR_LIMIT개까지(그보다 적으면 남은 수 없음), 보이는 수 + 남은 수 = 전체 수.
+ * 메뉴 항목을 안전하게 만드는 데 필요한 것만 본다: 묶음 배열, 묶음 종류는 아는 값, 할 일의 id·제목은 문자열, 시각은 문자열 또는 null,
+ * 개수(more·total)는 0 이상 정수. 묶음 순서·개수 산술·시각 형식 같은 질의 결과의 속은 다시 확인하지 않는다.
+ * 질의가 바뀌었을 때 메뉴가 조용히 멈추지 않게 하려는 것이다. 시각은 메뉴 글자일 뿐이라 받은 글자 그대로 쓴다
  */
 export function menuBarViewFrom(value: unknown): MenuBarView | null {
   if (!isRecord(value) || !Array.isArray(value.groups) || !isCount(value.more) || !isCount(value.total)) return null
   const groups: MenuBarGroup[] = []
-  let order = 0
   for (const g of value.groups) {
-    if (!isRecord(g) || !Array.isArray(g.tasks) || g.tasks.length === 0) return null
-    const at = GROUP_ORDER.indexOf(g.kind as MenuBarGroup['kind'])
-    if (at < order) return null
-    order = at + 1
+    if (!isRecord(g) || !Array.isArray(g.tasks)) return null
+    const kind = GROUP_KINDS.find((k) => k === g.kind)
     const tasks = g.tasks.map(taskFrom)
-    if (tasks.some((t) => t === null)) return null
-    groups.push({ kind: GROUP_ORDER[at], tasks: tasks as MenuBarTask[] })
+    if (!kind || tasks.some((t) => t === null)) return null
+    groups.push({ kind, tasks: tasks as MenuBarTask[] })
   }
-  const shown = groups.reduce((n, g) => n + g.tasks.length, 0)
-  if (shown > MENU_BAR_LIMIT || (shown < MENU_BAR_LIMIT && value.more > 0) || shown + value.more !== value.total) return null
   return { groups, more: value.more, total: value.total }
 }
 
