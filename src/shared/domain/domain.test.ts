@@ -24,6 +24,7 @@ import {
   search,
   sidebar,
   startHistory,
+  timeline,
   undo,
 } from './index'
 
@@ -938,6 +939,169 @@ describe('캘린더의 앞으로의 반복 일정', () => {
     expect(cal.upcoming.map((u) => [u.id, u.taskId, u.filterKey])).toEqual([['id1@2026-12-21', 'id1', 'inbox']])
     // 보이는 기간을 주지 않으면 계산하지 않는다
     expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).upcoming).toEqual([])
+  })
+})
+
+describe('타임라인', () => {
+  /** 묶음을 [리스트 이름(미분류는 null), 줄 이름들]로 줄여서 본다 */
+  const lanes = (data: Data, today = TODAY) => timeline(data, today, NO_HOLIDAYS).groups.map((g) => [g.area?.name ?? null, g.rows.map((r) => r.name)])
+
+  it('리스트마다 묶고 순서는 사이드바와 같다. 미분류는 맨 아래, 묶음 안은 마감 순(같으면 이름 순)이다', () => {
+    const data = run([
+      { type: 'area.create', name: '샵바이' },
+      { type: 'area.create', name: '고도몰' },
+      { type: 'project.create', name: '미분류 업무', areaId: null, start: null, due: '2026-12-10' },
+      { type: 'project.create', name: '쿠폰 연동', areaId: 'id2', start: '2026-12-01', due: '2026-12-20' },
+      { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18' },
+      { type: 'project.create', name: '주문 목록', areaId: 'id1', start: null, due: '2026-12-11' },
+      { type: 'project.create', name: '가격 정책', areaId: 'id1', start: null, due: '2026-12-18' },
+    ])
+
+    expect(lanes(data)).toEqual([
+      ['샵바이', ['주문 목록', '가격 정책', '결제 리뉴얼']],
+      ['고도몰', ['쿠폰 연동']],
+      [null, ['미분류 업무']],
+    ])
+  })
+
+  it('완료한 업무와 휴지통의 업무는 빠지고, 진행 중인 업무가 없는 리스트·미분류는 머리줄도 없다', () => {
+    const base = run([
+      { type: 'area.create', name: '빈 리스트' },
+      { type: 'area.create', name: '끝낸 리스트' },
+      { type: 'area.create', name: '샵바이' },
+      { type: 'project.create', name: '끝낸 업무', areaId: 'id2', start: null, due: '2026-12-10' },
+      { type: 'project.create', name: '지운 업무', areaId: 'id3', start: null, due: '2026-12-10' },
+      { type: 'project.create', name: '결제 리뉴얼', areaId: 'id3', start: null, due: '2026-12-18' },
+      { type: 'project.create', name: '지운 미분류 업무', areaId: null, start: null, due: '2026-12-10' },
+    ])
+    const data = [
+      { type: 'project.complete', id: projectId(base, '끝낸 업무') },
+      { type: 'project.delete', id: projectId(base, '지운 업무') },
+      { type: 'project.delete', id: projectId(base, '지운 미분류 업무') },
+    ].reduce((d, cmd) => apply(d, cmd as Command, ctx()), base)
+
+    expect(lanes(data)).toEqual([['샵바이', ['결제 리뉴얼']]])
+    // 진행 중인 업무가 하나도 없으면 묶음이 없다(화면은 안내 문구를 보여 준다)
+    expect(lanes(apply(data, { type: 'project.complete', id: projectId(base, '결제 리뉴얼') }, ctx()))).toEqual([])
+  })
+
+  it('줄마다 시작일(없으면 null), 마감, 진행률, 다른 질의와 같은 남은 기간, 마감 초과, 끌 수 있는지를 준다', () => {
+    const base = run([
+      { type: 'project.create', name: '결제 리뉴얼', areaId: null, start: '2026-12-01', due: '2026-12-18' },
+      { type: 'project.create', name: '쿠폰 연동', areaId: null, start: null, due: '2026-12-11' },
+      { type: 'project.create', name: '주문 목록', areaId: null, start: '2026-11-24', due: '2026-12-08' },
+      { type: 'task.create', title: 'PG 연동', projectId: 'id1', scheduled: null, time: null },
+      { type: 'task.create', title: '결제 수단 UI', projectId: 'id1', scheduled: null, time: null },
+      { type: 'task.create', title: 'QA', projectId: 'id1', scheduled: null, time: null },
+      { type: 'task.create', title: '지운 할 일', projectId: 'id1', scheduled: null, time: null },
+    ])
+    const data = [
+      { type: 'task.toggle', id: taskId(base, 'PG 연동') },
+      { type: 'task.delete', id: taskId(base, '지운 할 일') },
+    ].reduce((d, cmd) => apply(d, cmd as Command, ctx()), base)
+
+    const rows = timeline(data, TODAY, NO_HOLIDAYS).groups[0].rows
+
+    expect(rows).toEqual([
+      {
+        id: 'id3',
+        name: '주문 목록',
+        start: '2026-11-24',
+        due: '2026-12-08',
+        progress: { done: 0, total: 0 },
+        remaining: { days: -1, label: 'D+1', businessDays: 0, state: 'overdue', noHolidayInfo: false },
+        overdue: true,
+        movable: true,
+      },
+      {
+        id: 'id2',
+        name: '쿠폰 연동',
+        start: null,
+        due: '2026-12-11',
+        progress: { done: 0, total: 0 },
+        remaining: { days: 2, label: 'D-2', businessDays: 2, state: 'soon', noHolidayInfo: false },
+        overdue: false,
+        movable: true,
+      },
+      {
+        id: 'id1',
+        name: '결제 리뉴얼',
+        start: '2026-12-01',
+        due: '2026-12-18',
+        progress: { done: 1, total: 3 },
+        remaining: { days: 9, label: 'D-9', businessDays: 7, state: 'normal', noHolidayInfo: false },
+        overdue: false,
+        movable: true,
+      },
+    ])
+    // 남은 기간은 사이드바·캘린더와 같은 값이다
+    expect(rows.map((r) => r.remaining)).toEqual(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.remaining))
+  })
+
+  describe('보이는 기간은 표시할 업무의 날짜와 오늘을 모두 담고 앞뒤로 2주 여유를 둔다', () => {
+    it('가장 이른 시작일부터 가장 늦은 마감까지', () => {
+      const data = run([
+        { type: 'project.create', name: '지난달 시작', areaId: null, start: '2026-11-20', due: '2026-12-15' },
+        { type: 'project.create', name: '내년 마감', areaId: null, start: null, due: '2027-01-08' },
+      ])
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: '2026-11-06', to: '2027-01-22' })
+    })
+
+    it('오늘이 업무 날짜 밖에 있어도 담는다. 시작일 없는 업무는 마감만 본다', () => {
+      const data = run([
+        { type: 'project.create', name: '다음 달 업무', areaId: null, start: '2027-01-04', due: '2027-01-15' },
+        { type: 'project.create', name: '시작일 없음', areaId: null, start: null, due: '2027-01-06' },
+      ])
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: '2026-11-25', to: '2027-01-29' })
+      // 지난 업무만 있으면 오늘이 오른쪽 끝을 정한다
+      const past = run([{ type: 'project.create', name: '지난 업무', areaId: null, start: '2026-11-02', due: '2026-11-30' }])
+      expect(timeline(past, TODAY, NO_HOLIDAYS).range).toEqual({ from: '2026-10-19', to: '2026-12-23' })
+    })
+
+    it('완료한 업무와 휴지통의 업무 날짜는 보지 않는다. 업무가 없으면 오늘 앞뒤 2주다', () => {
+      const base = run([
+        { type: 'project.create', name: '끝낸 업무', areaId: null, start: '2026-10-01', due: '2026-10-31' },
+        { type: 'project.create', name: '지운 업무', areaId: null, start: null, due: '2027-03-01' },
+      ])
+      const data = [
+        { type: 'project.complete', id: projectId(base, '끝낸 업무') },
+        { type: 'project.delete', id: projectId(base, '지운 업무') },
+      ].reduce((d, cmd) => apply(d, cmd as Command, ctx()), base)
+
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: '2026-11-25', to: '2026-12-23' })
+      expect(timeline(emptyData(), TODAY, NO_HOLIDAYS).range).toEqual({ from: '2026-11-25', to: '2026-12-23' })
+    })
+  })
+
+  it('보이는 기간 안의 쉬는 날을 캘린더와 같은 모양(쉬는 날인지, 공휴일 이름)으로 준다', () => {
+    const HOLIDAYS: HolidayList = {
+      years: [2026, 2027],
+      holidays: [
+        { date: '2026-11-20', name: '기간 앞 공휴일' },
+        { date: '2026-12-19', name: '토요일 공휴일' },
+        { date: '2026-12-25', name: '기독탄신일' },
+        { date: '2027-01-01', name: '1월 1일' },
+      ],
+    }
+    // 보이는 기간: 11/25 ~ 12/31(12/17 마감 + 2주). 12/14(월)는 연차, 12/25는 출근(쉬는 날에서 뺌)
+    const data = [
+      { type: 'dayOff.add', date: '2026-12-14' },
+      { type: 'dayOff.remove', date: '2026-12-25' },
+    ].reduce(
+      (d, cmd) => apply(d, cmd as Command, ctx()),
+      run([{ type: 'project.create', name: '결제 리뉴얼', areaId: null, start: null, due: '2026-12-17' }]),
+    )
+
+    const view = timeline(data, TODAY, HOLIDAYS)
+
+    expect(view.range).toEqual({ from: '2026-11-25', to: '2026-12-31' })
+    expect(view.days).toEqual([
+      { date: '2026-12-14', dayOff: true, holiday: null },
+      { date: '2026-12-19', dayOff: true, holiday: '토요일 공휴일' },
+      { date: '2026-12-25', dayOff: false, holiday: '기독탄신일' },
+    ])
+    // 캘린더 질의의 같은 날과 같은 값이다
+    expect(view.days).toEqual(calendar(data, { hidden: [] }, TODAY, HOLIDAYS).days.filter((d) => d.date >= '2026-11-25' && d.date <= '2026-12-31'))
   })
 })
 

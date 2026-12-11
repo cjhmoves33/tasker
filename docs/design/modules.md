@@ -14,7 +14,8 @@
       │ import                      ▲ window.tasker.load/save (IPC)
 ┌─────▼──────── shared/domain (순수 함수, I/O 없음) ──┐  ┌── preload ──┐
 │  apply(data, command, ctx) → data                    │  │ 브리지만    │
-│  scopeView / sidebar / calendar / search / detail    │  └──────┬──────┘
+│  scopeView / sidebar / calendar / timeline           │  │             │
+│  search / detail                                     │  └──────┬──────┘
 └──────────────────────────────────────────────────────┘         │
                                                        ┌─────────▼─────────┐
                                                        │ main/persistence  │
@@ -35,6 +36,7 @@
 | `scopeView(data, scope, today, holidays)` | 체크리스트 뷰의 범위 하나를 그룹과 줄로 계산한다. 줄마다 D-n, 영업일(`noHolidayInfo`: 마감이 있는 해의 공휴일 목록이 없음), 진행률, 경고, 할 일의 우선순위, 반복 할 일인지(`recurring`) 같은 값이 들어 있다. 할 일은 같은 날 안에서 시각 없는 것(우선순위 순, 같으면 만든 순서) 먼저, 그다음 시각 순이다. 예정일 없는 할 일끼리도 우선순위 순이다. 휴지통 범위는 지운 날별로 최근 것부터, 업무 줄 바로 아래에 함께 지운 할 일(`deletedWithProject`)을 둔다. 휴지통 범위의 줄에만 복원하면 갈 자리(`restoreTo`: 업무는 리스트·미분류, 할 일은 휴지통 밖의 원래 업무·기본함)가 있고, `project.restore`·`task.restore`와 같은 도우미로 정한다 |
 | `sidebar(data, today, holidays)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
 | `calendar(data, { hidden, range }, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목(끌어 옮길 수 있는지 `movable`: `project.move`·`task.move`와 같은 판정), 앞으로의 반복 일정(`upcoming`), 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다. 앞으로의 반복 일정은 저장하지 않고 보이는 기간(`range`: 첫날·마지막 날, 없으면 계산하지 않음) 안에서 휴지통 밖의 열린 반복 할 일로 계산한다. 오늘 완료하면 생길 날짜부터 끝나는 날까지이고, id는 `<할 일 id>@<날짜>`, `taskId`는 누르면 열 지금 열린 반복 할 일이다. 같은 순서 규칙으로 따로 주고, 화면은 같은 날 안에서 할 일 뒤에 놓는다 |
+| `timeline(data, today, holidays)` | 타임라인 뷰에 그릴 것(spec-v3 "도메인: 새 질의"). 묶음(`groups`)은 리스트마다 하나(사이드바 순서, `area: { id, name }`)와 맨 아래 미분류(`area: null`)이고, 진행 중인 업무가 없는 묶음은 빠진다. 줄은 리스트 범위·사이드바와 같은 업무 목록(`openProjectsOf`: 휴지통 밖, 완료하지 않음, 마감 순·같으면 이름 순)이고, 줄마다 시작일(`start`, 없으면 null), 마감, 진행률, 다른 질의와 같은 남은 기간(`remaining`), 마감 초과(`overdue`: `remaining.state`가 `'overdue'`), 끌 수 있는지(`movable`: `project.move`와 같은 판정)가 있다. 보이는 기간(`range`: 캘린더와 같은 `{ from, to }`)은 표시할 업무의 시작일·마감과 오늘을 모두 담고 앞뒤로 14일 여유를 둔다(업무가 없으면 오늘 앞뒤 14일). 쉬는 날 표시(`days`)는 캘린더 질의의 `days`와 같은 모양에서 보이는 기간 안의 날만 준다. 주말은 화면이 날짜로 정한다 |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순. 태그가 바뀌지 않으면 같은 배열), 반복 규칙을 정할 수 없는 이유(`recurBlockedBy`: `task.recur`가 거부할 오류 코드, 정할 수 있으면 null)도 준다 |
 | `nextTaskOf(before, after, id)` | 반복 할 일 `id`를 체크해(`task.toggle`) 새로 생긴 다음 할 일의 id. `after`는 `before`에 그 체크 하나를 적용한 결과다. 다음 할 일이 생기지 않았으면(반복이 없음, 끝나는 날을 넘음, 체크를 풂) null. 데이터에 둘을 잇는 칸이 없어 체크 전후를 견준다 |
@@ -116,7 +118,15 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - 캘린더 끌기(`views/CalendarView`): FullCalendar `eventDrop`·`eventResize`가 놓인 새 자리를 그대로 읽어 `project.move`·`task.move`·`project.update` 명령 하나로 보낸다(끌기 한 번 = 실행 취소 한 단계). 주·일 뷰에서 할 일을 시간 칸에 놓으면 `task.move`에 `inTimeSlot`을 붙이고, 30분 칸에 맞추는 것은 도메인이 한다(FullCalendar는 원래 시각에서 30분씩 옮긴다). 도메인이 거부하면 `info.revert()`로 원래 자리에 돌리고 안내를 띄운다. 끌 수 없는 일정(질의 결과의 `movable`이 false인 것, 앞으로의 반복 일정)은 일정의 `editable: false`, 업무를 시간 칸에 놓는 것은 `eventAllow`로 막는다. 칸 안 체크박스는 `onMouseDownCapture`로 끌기의 시작점에서 빼고, 막힌 mousedown은 `body`에서 다시 보내 "+n개 더보기" 팝오버(`tk-popover`)가 바깥 클릭으로 닫히게 한다.
 - 앞으로의 반복 일정(`views/CalendarView`): FullCalendar `datesSet`이 알려 준 보이는 기간을 화면 상태로 두고 `calendar`에 넘긴다. 일정은 두 묶음(`eventSources`)으로 넘긴다: 업무·할 일은 데이터·걸러 보기·오늘이 그대로면 같은 배열로 남고, 날짜를 옮길 때는 앞으로의 반복 일정 묶음만 새로 만든다(FullCalendar는 바뀐 묶음만 다시 읽는다). 같은 날 안에서 할 일 뒤에 놓고, 흐리게(`tk-upcoming`) 체크박스 없이 그린다. 누르면 `taskId`의 상세 패널을 연다.
 - 화면 설정(`app/uiPrefs`): 마지막에 본 캘린더의 월·주·일 뷰. 앱 데이터(`Data`)가 아니라서 실행 취소 대상이 아니고 `data.json`에 들어가지 않는다. 화면의 `localStorage`(Electron userData 폴더 안)에 둔다.
-- 사이드바·상세 패널 폭(`app/usePanels`): 끌어서 바꾼 폭은 Astryx `useResizable`의 `autoSaveId`가 같은 `localStorage`에 둔다(`astryx-resizable:tasker.sidebar`·`astryx-resizable:tasker.detailPanel`). 사이드바를 접었는지는 `tasker.sidebarCollapsed`(uiPrefs). 좁은 창에서 가운데 칸 최소 폭(체크리스트 440, 캘린더 732)을 지키려고 사이드바를 잠시 숨기거나 상세 패널을 줄여 그리는 것(`app/panelLayout`)은 기억하지 않는다. ⌘L(입력칸 밖)은 체크리스트 첫 줄로 포커스를 옮긴다.
+- 사이드바·상세 패널 폭(`app/usePanels`): 끌어서 바꾼 폭은 Astryx `useResizable`의 `autoSaveId`가 같은 `localStorage`에 둔다(`astryx-resizable:tasker.sidebar`·`astryx-resizable:tasker.detailPanel`). 사이드바를 접었는지는 `tasker.sidebarCollapsed`(uiPrefs). 좁은 창에서 가운데 칸 최소 폭(체크리스트 440, 캘린더 732, 타임라인 688)을 지키려고 사이드바를 잠시 숨기거나 상세 패널을 줄여 그리는 것(`app/panelLayout`)은 기억하지 않는다. 타임라인은 사이드바가 없어(`hasSidebar`) 상세 패널만 최소 폭(300)까지 줄인다. 왼쪽 막대의 사이드바 버튼도 타임라인에서는 없다. ⌘L(입력칸 밖)은 체크리스트 첫 줄로 포커스를 옮긴다.
+- 타임라인 뷰(`views/TimelineView`, `views/timeline.css`, ADR 0005): `timeline` 질의 결과를 Astryx Stack·Text·Tooltip·ScrollableArea와 토큰으로 그린다(FullCalendar 없음). 왼쪽 막대에서 체크리스트·캘린더 다음, 검색 앞의 버튼으로 간다. 걸러 보기 사이드바는 없다.
+  - 배치: 한 `ScrollableArea`(가로·세로) 안에 날짜 머리줄(달·날짜)과 줄들을 둔다. 머리줄은 위에, 왼쪽 업무 이름 칸(리스트 머리줄 포함, 240px)은 왼쪽에 `position: sticky`로 남는다. 이름 칸의 바탕은 앱 화면과 같은 `Canvas`다(앱은 배경을 칠하지 않는다). 하루 칸은 `--spacing-8`(32px)이고 확대·축소는 없다.
+  - 날짜 ↔ 가로 위치는 `views/timelineScale`에만 있다: `timelineScale(range)`(칸 번호 `indexOf`·`dateAt`, 칸 수 `days`), `barCells`(시작 칸과 칸 수, 시작일이 없으면 마감 칸 하나), `cellOffset`·`cellSpan`(칸 번호 → CSS `calc(var(--tk-tl-day) * n)`), `offsetPx`(칸 번호 → px, 그려진 하루 칸 폭을 재서 넘김). 티켓 05의 끌기는 px → 날짜(하루 단위로 붙이기)를 이 파일에 더한다.
+  - 처음 열 때(빈 안내에서 업무가 생길 때도) 오늘 앞 3일이 보이게 가로 스크롤한다. `ScrollableArea`는 크기를 잰 뒤에야 가로 스크롤을 켜서, 자리가 잡힐 때까지 몇 프레임 다시 해 본다. 머리글의 [오늘]도 같은 자리로 간다. 데이터가 바뀌어 보이는 기간의 첫날이 바뀌면 보던 날짜가 그 자리에 남게 스크롤을 옮긴다. 사용자가 스크롤한 자리는 그 밖에는 건드리지 않고, 기억하지도 않는다.
+  - 칠하기: 주말·쉬는 날 칸은 흐리게(`--color-overlay-hover`, 캘린더 주말과 같다), 쉬는 날 숫자는 빨갛게, 공휴일 이름은 날짜 칸의 툴팁(그 칸은 키보드 포커스를 받고 이름을 `aria-label`로 붙인다). 오늘은 머리줄 숫자를 `--color-error` 동그라미에 넣고 같은 색 세로선을 오늘 칸 가운데에 긋는다. 달 경계에 세로선. 쌓임: 칠하기 → 막대 → 오늘 선 → 이름 칸 → 머리줄.
+  - 막대: 리스트 색(`common.tsx` `hueVars`, 캘린더 막대와 같은 바탕·왼쪽 띠), 마감 쪽 끝에 진행률(n/m)과 D-n(D-3 이내 노랑, 마감 초과 빨강 — 캘린더 막대와 같다), 아래쪽 가는 선으로 완료 비율. 4칸보다 짧으면 글자를 막대 바로 오른쪽 바깥에 쓴다. 시작일 없는 업무는 마감 칸 가운데에 마름모 하나와 바깥 글자. 마감 초과 업무는 이름 칸 끝에도 빨간 D+n을 붙인다(오늘 앞 3일만 보이게 열어 그 막대가 왼쪽 밖에 있을 때가 많다). 막대에 마우스를 올리면 이름·기간·진행률·남은 기간 전체가 툴팁으로 보인다.
+  - 업무 이름이나 막대를 누르면 업무 상세 패널(캘린더와 같은 패널)이 열리고, 그 줄의 이름 칸은 고른 줄 색, 막대는 강조 테두리로 표시한다. 키보드는 이름 칸 단추로 간다(막대는 `tabIndex=-1`, 줄마다 Tab이 한 번).
+  - 진행 중인 업무가 없으면 빈 안내("진행 중인 업무가 없습니다")를 보이고 [오늘]은 없다.
 
 ## 5. 개발·캡처용 장치
 
@@ -125,7 +135,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | 환경 변수 | 하는 일 |
 |---|---|
 | `TASKER_DATA_DIR` | 데이터 폴더를 바꾼다(실제 데이터를 건드리지 않고 테스트할 때). Chromium 저장소(`localStorage`의 화면 설정 등)도 그 안 `chromium/`으로 옮긴다 |
-| `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다 |
+| `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다. 예: `{"view":"timeline"}`(타임라인 뷰), `{"view":"calendar"}` |
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용) |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |

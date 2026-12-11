@@ -24,6 +24,7 @@ export {
   nextTaskOf,
   search,
   sidebar,
+  timeline,
   FILTER_INBOX,
   FILTER_UNCLASSIFIED,
   type CalendarFilterKey,
@@ -35,5 +36,8 @@ export {
   type DetailRef,
   type ProjectNav,
   type Sidebar,
+  type TimelineGroup,
+  type TimelineRow,
+  type TimelineView,
 } from './queries'
 export { parseQuickAdd, type ParsedQuickAdd, type QuickAddRecurrence, type TextSpan } from './quickAddSentence'

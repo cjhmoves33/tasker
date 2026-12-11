@@ -33,10 +33,10 @@ import {
   calendar,
   toISODate,
 } from '../../../shared/domain'
-import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, hueOf, remainingText } from '../app/format'
+import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, remainingText } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
-import { RecurringMark } from './common'
+import { RecurringMark, hueVars } from './common'
 import './calendar.css'
 
 /** 캘린더 화면의 사이드바: 범위 대신 리스트로 걸러 본다(명세 3.2). */
@@ -57,17 +57,6 @@ export function CalendarFilters({ data, hidden, onHidden }: { data: Data; hidden
       ))}
     </VStack>
   )
-}
-
-/** 리스트 색을 calendar.css의 변수로 넘긴다 */
-function hueVars(data: Data, filterKey: CalendarFilterKey): CSSProperties {
-  const hue = hueOf(data, filterKey)
-  return {
-    '--tk-hue-bg': `var(--color-background-${hue})`,
-    // 회색(미분류·기본함)의 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 막대 왼쪽 띠가 사라진다. 컨트롤 테두리 토큰(칸과 3:1 이상)을 쓴다
-    '--tk-hue-edge': hue === 'gray' ? 'var(--color-border-control)' : `var(--color-border-${hue})`,
-    '--tk-hue-dot': `var(--color-icon-${hue})`,
-  } as CSSProperties
 }
 
 /** 주말 칸은 옅게 칠하고, 오늘 칸은 테두리로 표시한다(calendar.css) */

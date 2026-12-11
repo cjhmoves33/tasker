@@ -9,7 +9,7 @@ import { ResizeHandle } from '@astryxdesign/core/Resizable'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarDays, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, nextTaskOf, resolveScope } from '../../../shared/domain'
 import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
@@ -18,14 +18,17 @@ import { DetailPanel } from '../views/DetailPanel'
 import { SearchPalette } from '../views/SearchPalette'
 import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
+import { TimelineView } from '../views/TimelineView'
 import { KOREAN_HOLIDAYS } from './holidays'
 import { type Dispatch, useTasker } from './useTasker'
+import { hasSidebar } from './panelLayout'
 import { loadCalendarPeriod, saveCalendarPeriod } from './uiPrefs'
 import { usePanels } from './usePanels'
 import { useTrash } from './useTrash'
 import { useUndoRedo } from './useUndoRedo'
 
-type View = 'checklist' | 'calendar'
+/** 가운데 칸의 뷰. 첫 화면 상태(TASKER_STATE)로도 고를 수 있다: {"view":"timeline"} */
+type View = 'checklist' | 'calendar' | 'timeline'
 type UiState = { view: View; scope: Scope; selected: DetailRef | null; hidden: CalendarFilterKey[]; calendarPeriod: CalendarPeriod }
 
 const DEFAULT_UI: Omit<UiState, 'calendarPeriod'> = { view: 'checklist', scope: { kind: 'today' }, selected: null, hidden: [] }
@@ -184,6 +187,9 @@ export function App() {
   // 검색에서 고른 항목: 그 항목이 속한 범위로 가서 상세를 연다.
   const pick = (ref: DetailRef) => setUi((u) => ({ ...u, view: 'checklist', scope: homeScopeOf(data, ref), selected: ref }))
 
+  // 타임라인 뷰에는 걸러 보기 사이드바가 없다(spec-v3 "타임라인 뷰 화면")
+  const isSidebarView = hasSidebar(ui.view)
+
   const railButton = (view: View, label: string, icon: React.ComponentType) => (
     <IconButton
       label={label}
@@ -210,7 +216,7 @@ export function App() {
           <CauseText message={problem.message} />
         </Banner>
       )}
-      {/* 명세 3장: 왼쪽 세로 막대에서 체크리스트 뷰 · 캘린더 뷰 · 검색을 오간다 */}
+      {/* 명세 3장: 왼쪽 세로 막대에서 체크리스트 뷰 · 캘린더 뷰 · 타임라인 뷰(spec-v3) · 검색을 오간다 */}
       <Layout
         height="fill"
         start={
@@ -218,16 +224,20 @@ export function App() {
             <VStack gap={2} hAlign="center">
               {railButton('checklist', '체크리스트', ListChecks)}
               {railButton('calendar', '캘린더', CalendarDays)}
+              {railButton('timeline', '타임라인', ChartNoAxesGantt)}
               <IconButton label="검색 (⌘K)" tooltip="검색 (⌘K)" icon={<Icon icon="search" />} variant="ghost" onClick={openSearch} />
               <IconButton label="설정 (⌘,)" tooltip="설정 (⌘,)" icon={<Icon icon={Settings} />} variant="ghost" onClick={openSettings} />
-              {/* 접었거나 좁아서 숨긴 사이드바를 다시 연다. 끌어서 접고 펼 수도 있다(사이드바 오른쪽 가장자리) */}
-              <IconButton
-                label={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
-                tooltip={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
-                icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
-                variant="ghost"
-                onClick={panels.toggleSidebar}
-              />
+              {/* 접었거나 좁아서 숨긴 사이드바를 다시 연다. 끌어서 접고 펼 수도 있다(사이드바 오른쪽 가장자리).
+                  타임라인 뷰는 사이드바가 없어(리스트별로 묶여 있음) 버튼도 두지 않는다 */}
+              {isSidebarView && (
+                <IconButton
+                  label={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
+                  tooltip={panels.isSidebarShown ? '사이드바 숨기기' : '사이드바 보이기'}
+                  icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
+                  variant="ghost"
+                  onClick={panels.toggleSidebar}
+                />
+              )}
             </VStack>
           </LayoutPanel>
         }
@@ -236,17 +246,19 @@ export function App() {
             ref={panels.layoutRef}
             height="fill"
             start={
-              <>
-                <LayoutPanel resizable={panels.sidebar} padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
-                  {ui.view === 'checklist' ? (
-                    <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
-                  ) : (
-                    <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
-                  )}
-                </LayoutPanel>
-                {/* 구분선은 손잡이가 그린다. 끝까지 왼쪽으로 끌면 사이드바를 접는다 */}
-                <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
-              </>
+              isSidebarView ? (
+                <>
+                  <LayoutPanel resizable={panels.sidebar} padding={3} label={ui.view === 'checklist' ? '범위' : '걸러 보기'}>
+                    {ui.view === 'checklist' ? (
+                      <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
+                    ) : (
+                      <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
+                    )}
+                  </LayoutPanel>
+                  {/* 구분선은 손잡이가 그린다. 끝까지 왼쪽으로 끌면 사이드바를 접는다 */}
+                  <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
+                </>
+              ) : undefined
             }
             content={
               ui.view === 'checklist' ? (
@@ -262,6 +274,8 @@ export function App() {
                   listRef={listRef}
                   isCompactRows={panels.isCompactRows}
                 />
+              ) : ui.view === 'timeline' ? (
+                <TimelineView data={data} today={today} selected={ui.selected} onSelect={select} />
               ) : (
                 <CalendarView
                   data={data}

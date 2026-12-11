@@ -5,9 +5,9 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { ChevronDown, ChevronsUp, Equal, Repeat } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import type { Priority, ProjectRow, Remaining } from '../../../shared/domain'
-import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, remainingText } from '../app/format'
+import { type CSSProperties, type ReactNode, useState } from 'react'
+import type { Data, Priority, ProjectRow, Remaining } from '../../../shared/domain'
+import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, hueOf, remainingText } from '../app/format'
 import type { Dispatch } from '../app/useTasker'
 
 type Tone = 'error' | 'warning' | 'success' | 'neutral'
@@ -109,6 +109,20 @@ export function RemainingLabel({ remaining, size = 'sm', isShort = false }: { re
     .join(' · ')
   if (!hint) return label
   return <Tooltip content={hint}>{label}</Tooltip>
+}
+
+/**
+ * 리스트 색을 CSS 변수(--tk-hue-bg·--tk-hue-edge·--tk-hue-dot)로 넘긴다. 캘린더(calendar.css)와 타임라인(timeline.css)의 막대·점이 쓴다.
+ * areaId가 리스트가 아니면(미분류·기본함) 회색이다
+ */
+export function hueVars(data: Data, areaId: string | null): CSSProperties {
+  const hue = hueOf(data, areaId)
+  return {
+    '--tk-hue-bg': `var(--color-background-${hue})`,
+    // 회색(미분류·기본함)의 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 막대 왼쪽 띠가 사라진다. 컨트롤 테두리 토큰(칸과 3:1 이상)을 쓴다
+    '--tk-hue-edge': hue === 'gray' ? 'var(--color-border-control)' : `var(--color-border-${hue})`,
+    '--tk-hue-dot': `var(--color-icon-${hue})`,
+  } as CSSProperties
 }
 
 /** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */

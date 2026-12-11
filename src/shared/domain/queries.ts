@@ -16,6 +16,7 @@ import {
   isMovableTask,
   isOpenProject,
   openProjectsOf,
+  progressOf,
   projectOf,
   projectRow,
   scopeView,
@@ -217,6 +218,73 @@ function upcomingIn(repeating: { task: RepeatingTask; key: CalendarFilterKey }[]
   return found
     .sort((a, b) => bySchedule(asScheduled(a), asScheduled(b)))
     .map(({ task, date, key }) => ({ id: `${task.id}@${date}`, taskId: task.id, title: task.title, date, time: task.time, filterKey: key }))
+}
+
+// ─── 타임라인 ────────────────────────────────────────────────
+
+/** 타임라인의 줄 하나: 진행 중인 업무 */
+export type TimelineRow = {
+  id: string
+  name: string
+  /** 막대의 왼쪽 끝. 없으면 막대 없이 마감 칸에만 표시한다 */
+  start: ISODate | null
+  /** 막대의 오른쪽 끝 */
+  due: ISODate
+  progress: Progress
+  /** 다른 질의와 같은 남은 기간(D-n) */
+  remaining: Remaining
+  /** 마감 초과: 마감이 지났는데 완료하지 않았다(remaining.state가 'overdue'인 것과 같다) */
+  overdue: boolean
+  /** 끌어 옮길 수 있다(project.move와 같은 판정) */
+  movable: boolean
+}
+
+/** 리스트 하나의 묶음. area가 null이면 미분류다 */
+export type TimelineGroup = { area: { id: string; name: string } | null; rows: TimelineRow[] }
+
+/** 타임라인의 보이는 기간 앞뒤에 두는 여유(날 수) */
+const TIMELINE_MARGIN_DAYS = 14
+
+export type TimelineView = {
+  /** 리스트(사이드바 순서)마다 하나, 미분류는 맨 아래. 진행 중인 업무가 없는 묶음은 없다 */
+  groups: TimelineGroup[]
+  /** 보이는 기간: 표시할 업무의 날짜(시작일·마감)와 오늘을 모두 담고 앞뒤로 2주 여유를 둔다 */
+  range: CalendarRange
+  /**
+   * 보이는 기간 안의 공휴일이거나 쉬는 날인 날, 날짜 순. 캘린더 질의의 days와 같은 모양이다.
+   * 쉬는 날은 날짜 숫자를 빨갛게, 칸을 흐리게 칠한다. 주말 칠하기는 화면이 날짜로 정한다
+   */
+  days: CalendarDay[]
+}
+
+/** 타임라인 뷰에 그릴 것(docs/spec-v3.md "도메인: 새 질의") */
+export function timeline(data: Data, today: ISODate, holidays: HolidayList): TimelineView {
+  const off = daysOffOf(data, holidays)
+  // 리스트 범위·사이드바와 같은 업무 목록(휴지통 밖, 진행 중, 마감 순)이다
+  const rowsOf = (areaId: string | null): TimelineRow[] =>
+    openProjectsOf(data, areaId).map((p) => {
+      const left = remaining(p.due, today, off)
+      return {
+        id: p.id,
+        name: p.name,
+        start: p.start,
+        due: p.due,
+        progress: progressOf(data, p.id),
+        remaining: left,
+        overdue: left.state === 'overdue',
+        movable: isMovableProject(p),
+      }
+    })
+  const groups: TimelineGroup[] = [
+    ...data.areas.map((a) => ({ area: { id: a.id, name: a.name }, rows: rowsOf(a.id) })),
+    { area: null, rows: rowsOf(null) },
+  ].filter((g) => g.rows.length > 0)
+
+  // 'yyyy-MM-dd'는 글자 순서가 날짜 순서다
+  const dates = [today, ...groups.flatMap((g) => g.rows.flatMap((r) => (r.start ? [r.start, r.due] : [r.due])))].sort()
+  const range = { from: addISODays(dates[0], -TIMELINE_MARGIN_DAYS), to: addISODays(dates[dates.length - 1], TIMELINE_MARGIN_DAYS) }
+  const days = off.days.filter((d) => d.date >= range.from && d.date <= range.to)
+  return { groups, range, days }
 }
 
 // ─── 검색 ────────────────────────────────────────────────────

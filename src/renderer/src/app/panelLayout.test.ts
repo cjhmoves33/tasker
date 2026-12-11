@@ -34,6 +34,16 @@ describe('좁은 창의 틀 (fitPanels)', () => {
     expect(fitPanels({ ...base, available: 904, isSidebarKept: true })).toEqual({ isSqueezed: true, isSidebarHidden: false, detailWidth: 300, center: 332 })
   })
 
+  it('타임라인은 사이드바가 없다. 업무 이름 칸과 2주(가운데 칸 688)를 지키려고 상세 패널만 최소 폭까지 줄인다', () => {
+    // 1320px: 1264 − 360 = 904라 그대로 둔다
+    expect(fitPanels({ ...base, view: 'timeline', available: 1264 })).toEqual({ isSqueezed: false, isSidebarHidden: false, detailWidth: 360, center: 904 })
+    // 960px: 904 − 360 = 544 < 688 → 상세 패널을 최소 폭(300)으로, 가운데 칸 604
+    expect(fitPanels({ ...base, view: 'timeline', available: 904 })).toEqual({ isSqueezed: false, isSidebarHidden: false, detailWidth: 300, center: 604 })
+    // 상세 패널이 닫혀 있으면 가운데 칸이 전부다. 사용자가 사이드바를 접었는지는 보지 않는다
+    expect(fitPanels({ ...base, view: 'timeline', available: 904, detail: null })).toEqual({ isSqueezed: false, isSidebarHidden: false, detailWidth: 0, center: 904 })
+    expect(fitPanels({ ...base, view: 'timeline', available: 904, isSidebarCollapsed: true })).toEqual({ isSqueezed: false, isSidebarHidden: false, detailWidth: 300, center: 604 })
+  })
+
   it('사용자가 접은 사이드바는 좁아서 숨긴 것으로 치지 않는다', () => {
     expect(fitPanels({ ...base, available: 904, isSidebarCollapsed: true })).toEqual({ isSqueezed: false, isSidebarHidden: false, detailWidth: 360, center: 544 })
   })
