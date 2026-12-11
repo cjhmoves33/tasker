@@ -11,19 +11,26 @@ import {
   apply,
   calendar,
   dataCounts,
+  dateParts,
+  dataProblem,
   daysOffYear,
   detail,
   emptyData,
   homeScopeOf,
+  isISODate,
+  isTime,
+  isWeekend,
   menuBar,
   nextTaskOf,
   parseQuickAdd,
+  periodProblem,
   purgeExpiredTrash,
   record,
   redo,
   resolveScope,
   scopeView,
   search,
+  shiftedPeriod,
   sidebar,
   startHistory,
   timeline,
@@ -3549,5 +3556,141 @@ describe('빠른 추가 문장 해석', () => {
   it('입력창이 없는 범위(완료·휴지통)에서는 해석하지 않는다', () => {
     expect(parseQuickAdd('내일 회의록 정리', { kind: 'completed' }, FRI)).toBeNull()
     expect(parseQuickAdd('내일 회의록 정리', { kind: 'trash' }, FRI)).toBeNull()
+  })
+})
+
+describe('날짜·시각 술어', () => {
+  it('날짜는 달력에 있는 yyyy-MM-dd만, 시각은 00:00~23:59의 HH:mm만 받는다', () => {
+    for (const v of ['2026-12-09', '2028-02-29', '2027-01-31']) expect(isISODate(v), v).toBe(true)
+    for (const v of ['2026-02-29', '2026-02-30', '2026-13-01', '2026/12/09', '2026-12-9', '2026-12-09T10:00:00', 20261209, null]) {
+      expect(isISODate(v), String(v)).toBe(false)
+    }
+    for (const v of ['00:00', '09:30', '23:59']) expect(isTime(v), v).toBe(true)
+    for (const v of ['24:00', '9:30', '14:00:00', '12:60', 930, null]) expect(isTime(v), String(v)).toBe(false)
+  })
+
+  it('주말과 날짜의 연·월·일', () => {
+    // 2026-12-12는 토요일, 12-13은 일요일이다
+    expect(['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'].map(isWeekend)).toEqual([false, true, true, false])
+    expect(dateParts('2027-01-05')).toEqual({ year: 2027, month: 1, day: 5 })
+  })
+})
+
+describe('업무 기간(업무 명령과 타임라인 끌기 미리보기가 함께 쓰는 규칙)', () => {
+  it('통째로 옮기면 시작일을 마감과 같은 날수만큼 옮긴다. 시작일이 없으면 마감만 옮긴다', () => {
+    expect(shiftedPeriod({ start: '2026-12-21', due: '2026-12-31' }, '2027-01-03')).toEqual({ start: '2026-12-24', due: '2027-01-03' })
+    expect(shiftedPeriod({ start: '2026-12-01', due: '2026-12-18' }, '2026-12-15')).toEqual({ start: '2026-11-28', due: '2026-12-15' })
+    expect(shiftedPeriod({ start: null, due: '2026-12-11' }, '2026-12-09')).toEqual({ start: null, due: '2026-12-09' })
+  })
+
+  it('기간이 규칙에 맞지 않는 이유: 마감 없음, 달력에 없는 날짜, 시작일이 마감보다 늦음. 맞으면 null', () => {
+    expect(periodProblem('2026-12-14', '2026-12-16')).toBeNull()
+    expect(periodProblem('2026-12-16', '2026-12-16')).toBeNull()
+    expect(periodProblem(null, '2026-12-16')).toBeNull()
+    expect(periodProblem('2026-12-18', '2026-12-16')).toBe('start-after-due')
+    expect(periodProblem(null, null)).toBe('due-required')
+    expect(periodProblem('2026-02-30', '2026-03-01')).toBe('invalid-date')
+  })
+})
+
+describe('메뉴 막대 아이콘의 체크(task.toggle의 done)', () => {
+  const COMMANDS: Command[] = [
+    { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+    { type: 'task.create', title: '주간 보고', projectId: null, scheduled: '2026-12-07', time: null },
+    { type: 'task.recur', id: 'id2', recurrence: { kind: 'weekly', interval: 1, weekdays: [1], until: null } },
+  ]
+
+  it('done을 주면 그 상태로 맞춘다. 이미 그 상태면 데이터를 그대로 돌려주고 실행 취소 단계로 남지 않는다', () => {
+    const c = ctx()
+    const data = run(COMMANDS, c)
+    const checked = apply(data, { type: 'task.toggle', id: 'id1', done: true }, c)
+    expect(checked.tasks.find((t) => t.id === 'id1')?.completedAt).toBe('2026-12-09T10:00:00')
+
+    // 이미 완료한 할 일에 done: true, 열린 할 일에 done: false
+    expect(apply(checked, { type: 'task.toggle', id: 'id1', done: true }, c)).toBe(checked)
+    expect(apply(data, { type: 'task.toggle', id: 'id1', done: false }, c)).toBe(data)
+    const history = record(startHistory(data), { type: 'task.toggle', id: 'id1', done: true }, c)
+    expect(record(history, { type: 'task.toggle', id: 'id1', done: true }, c)).toBe(history)
+    expect(undo(history).data).toBe(data)
+
+    // 완료한 할 일에 done: false는 체크를 푼다
+    expect(apply(checked, { type: 'task.toggle', id: 'id1', done: false }, c).tasks.find((t) => t.id === 'id1')?.completedAt).toBeNull()
+  })
+
+  it('반복 할 일에 done: true는 지금의 체크와 같다: 완료하고 다음 할 일을 만든다', () => {
+    const withDone = ctx()
+    const plain = ctx()
+    const a = apply(run(COMMANDS, withDone), { type: 'task.toggle', id: 'id2', done: true }, withDone)
+    const b = apply(run(COMMANDS, plain), { type: 'task.toggle', id: 'id2' }, plain)
+    expect(a).toEqual(b)
+    expect(a.tasks.filter((t) => t.title === '주간 보고').map((t) => [t.scheduled, t.completedAt !== null, t.recurrence !== null])).toEqual([
+      ['2026-12-07', true, false],
+      ['2026-12-14', false, true],
+    ])
+  })
+
+  it('휴지통에 간 할 일은 찾을 수 없다(not-found)', () => {
+    const c = ctx()
+    const data = apply(run(COMMANDS, c), { type: 'task.delete', id: 'id1' }, c)
+    expect(() => apply(data, { type: 'task.toggle', id: 'id1', done: true }, c)).toThrow(new DomainError('not-found'))
+  })
+})
+
+describe('데이터 확인(dataProblem, 가져오기)', () => {
+  it('명령으로 만든 데이터는 반복·태그·완료·휴지통·쉬는 날이 있어도 맞는 데이터다', () => {
+    const c = ctx()
+    let data = run(
+      [
+        { type: 'area.create', name: '샵바이' },
+        { type: 'project.create', name: '결제 페이지 리뉴얼', areaId: 'id1', start: '2026-12-01', due: '2026-12-18', memo: '기획서 링크' },
+        { type: 'project.create', name: '지울 업무', areaId: null, start: null, due: '2026-12-31' },
+        { type: 'task.create', title: '스탠드업', projectId: 'id2', scheduled: '2026-12-09', time: '09:30' },
+        { type: 'task.recur', id: 'id4', recurrence: { kind: 'daily', interval: 1, until: '2027-03-31' } },
+        { type: 'task.tag', id: 'id4', name: '회의' },
+        { type: 'task.toggle', id: 'id4' },
+        { type: 'quickAdd', scope: { kind: 'inbox' }, title: '월세', scheduled: '2026-12-25', recurrence: { kind: 'monthly', interval: 1, until: null, monthDay: 25 } },
+        { type: 'quickAdd', scope: { kind: 'inbox' }, title: '주간 보고', scheduled: '2026-12-14', recurrence: { kind: 'weekly', interval: 2, until: null, weekdays: [1, 3] } },
+        { type: 'task.create', title: '생일', projectId: null, scheduled: '2027-02-28', time: null },
+        { type: 'task.create', title: '지울 업무의 할 일', projectId: 'id3', scheduled: null, time: null },
+        { type: 'task.create', title: '따로 지운 할 일', projectId: null, scheduled: null, time: null },
+        { type: 'dayOff.add', date: '2026-12-24' },
+        { type: 'dayOff.remove', date: '2026-12-25' },
+      ],
+      c,
+    )
+    for (const command of [
+      { type: 'task.recur', id: taskId(data, '생일'), recurrence: { kind: 'yearly', interval: 1, until: null } },
+      { type: 'task.update', id: taskId(data, '생일'), patch: { priority: 'high' } },
+      { type: 'task.tag', id: taskId(data, '월세'), name: '#회의' },
+      { type: 'project.delete', id: projectId(data, '지울 업무') },
+      { type: 'task.delete', id: taskId(data, '따로 지운 할 일') },
+      { type: 'project.complete', id: projectId(data, '결제 페이지 리뉴얼') },
+    ] satisfies Command[]) {
+      data = apply(data, command, c)
+    }
+    // 이 테스트가 보려는 것이 데이터에 다 들어 있다
+    expect(new Set(data.tasks.flatMap((t) => (t.recurrence ? [t.recurrence.kind] : [])))).toEqual(new Set(['monthly', 'weekly', 'yearly']))
+    expect(data.tags).toHaveLength(1)
+    expect(data.tasks.filter((t) => t.deletedAt !== null).map((t) => [t.title, t.deletedWithProject])).toEqual([
+      ['지울 업무의 할 일', true],
+      ['따로 지운 할 일', false],
+    ])
+    expect(data.projects.map((p) => [p.name, p.completedAt !== null, p.deletedAt !== null])).toEqual([
+      ['결제 페이지 리뉴얼', true, false],
+      ['지울 업무', false, true],
+    ])
+    expect(data.daysOff).toEqual({ added: ['2026-12-24'], removed: ['2026-12-25'] })
+
+    expect(dataProblem(data)).toBeNull()
+    expect(dataProblem(emptyData())).toBeNull()
+  })
+
+  it('칸의 타입이나 참조가 틀리면 무엇이 틀렸는지 알린다', () => {
+    const data = run([{ type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' }])
+    const withTask = (patch: object) => ({ ...data, tasks: [{ ...data.tasks[0], ...patch }] }) as Data
+    expect(dataProblem(withTask({ time: '9:30' }))).toBe('할 일의 시각 형식이 맞지 않습니다')
+    expect(dataProblem(withTask({ projectId: 'p9' }))).toBe('할 일이 가리키는 업무가 없습니다')
+    expect(dataProblem(withTask({ recurrence: { kind: 'monthly', interval: 1, until: null, monthDay: 32 } }))).toBe('할 일의 반복 규칙 형식이 맞지 않습니다')
+    expect(dataProblem(withTask({ recurrence: { kind: 'daily', interval: 1, until: null }, scheduled: null, time: null }))).toBe('반복 할 일에 예정일이 없습니다')
   })
 })

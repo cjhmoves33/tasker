@@ -1,5 +1,5 @@
-import { differenceInCalendarDays, isValid, parseISO } from 'date-fns'
-import { addISODays, dateOf, toISODate } from './dates'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { addISODays, dateOf, isISODate } from './dates'
 import { makeRecurrence, nextScheduled } from './recurrence'
 import {
   type Scope,
@@ -51,7 +51,8 @@ export type Command =
   | { type: 'area.create'; name: string }
   | { type: 'project.create'; name: string; areaId: string | null; start: ISODate | null; due: ISODate | null; memo?: string }
   | { type: 'task.create'; title: string; projectId: string | null; scheduled: ISODate | null; time: string | null; memo?: string }
-  | { type: 'task.toggle'; id: string }
+  /** 할 일 체크를 켜고 끈다. done을 주면 그 상태로 맞추고, 이미 그 상태면 데이터를 그대로 돌려준다(메뉴 막대 아이콘의 체크) */
+  | { type: 'task.toggle'; id: string; done?: boolean }
   | { type: 'project.complete'; id: string }
   | { type: 'project.reopen'; id: string }
   | { type: 'area.rename'; id: string; name: string }
@@ -113,8 +114,6 @@ export type Command =
 
 type TaskCreate = Extract<Command, { type: 'task.create' }>
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
 function requireName(name: string): string {
   const trimmed = name.trim()
   if (!trimmed) throw new DomainError('name-required')
@@ -123,15 +122,34 @@ function requireName(name: string): string {
 
 /** 'yyyy-MM-dd' 형식이고 달력에 있는 날짜인지 본다. 2026-02-31 같은 날짜는 거부한다. */
 function requireDate(iso: string): void {
-  const date = parseISO(iso)
-  if (!ISO_DATE.test(iso) || !isValid(date) || toISODate(date) !== iso) throw new DomainError('invalid-date')
+  if (!isISODate(iso)) throw new DomainError('invalid-date')
+}
+
+/** 업무의 기간: 시작일(없을 수 있다)과 마감 */
+export type Period = Pick<Project, 'start' | 'due'>
+
+/**
+ * 업무 기간이 규칙에 맞지 않는 이유. 맞으면 null이다: 마감이 있어야 하고, 날짜는 달력에 있어야 하고, 시작일은 마감보다 늦을 수 없다.
+ * 업무 만들기·고치기(requirePeriod)와 타임라인 끌기 미리보기(놓으면 거부될 기간을 미리 보인다)가 함께 쓴다
+ */
+export function periodProblem(start: ISODate | null, due: ISODate | null): DomainErrorCode | null {
+  if (!due) return 'due-required'
+  if (!isISODate(due) || (start !== null && !isISODate(start))) return 'invalid-date'
+  return start !== null && start > due ? 'start-after-due' : null
 }
 
 function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due is ISODate {
-  if (!due) throw new DomainError('due-required')
-  requireDate(due)
-  if (start !== null) requireDate(start)
-  if (start !== null && start > due) throw new DomainError('start-after-due')
+  const problem = periodProblem(start, due)
+  if (problem) throw new DomainError(problem)
+}
+
+/**
+ * 기간을 마감이 due가 되게 통째로 옮긴다. 시작일이 있으면 같은 날수만큼 옮긴다(없으면 마감만).
+ * 업무 옮기기(project.move)와 타임라인 끌기 미리보기가 함께 쓴다
+ */
+export function shiftedPeriod(period: Period, due: ISODate): Period {
+  const days = differenceInCalendarDays(parseISO(due), parseISO(period.due))
+  return { start: period.start === null ? null : addISODays(period.start, days), due }
 }
 
 function requirePriority(priority: Priority): void {
@@ -214,9 +232,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       // 날짜를 고치려면 상세 패널에서 한다
       if (!isMovableProject(project)) throw new DomainError('not-movable')
       requireDate(command.due)
-      const days = differenceInCalendarDays(parseISO(command.due), parseISO(project.due))
-      const start = project.start === null ? null : addISODays(project.start, days)
-      return replaceProject(data, { ...project, start, due: command.due })
+      return replaceProject(data, { ...project, ...shiftedPeriod(project, command.due) })
     }
     case 'project.delete': {
       // 업무와, 그때 휴지통 밖에 있던 소속 할 일을 같은 시각에 휴지통으로 보낸다. 그 전에 따로 지운 할 일은 묶지 않는다
@@ -357,6 +373,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case 'task.toggle': {
       const task = findLive(data.tasks, command.id)
+      // 이미 바라는 상태면 바꾸지 않는다. 같은 데이터라 실행 취소 단계로도 남지 않는다(record)
+      if (command.done === isDone(task)) return data
       if (isDone(task)) return replaceTask(data, { ...task, completedAt: null })
       // 완료, 다음 할 일 만들기, 규칙 옮기기가 명령 하나다. 그래서 실행 취소 한 번에 모두 되돌아간다
       const checked = replaceTask(data, { ...task, completedAt: ctx.now, recurrence: null })

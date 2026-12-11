@@ -1,8 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'date-fns'
-import { type Data, type ISODate, type LocalDateTime, emptyData, toISODate } from '../../shared/domain'
-import { importProblem } from './importCheck'
+import { type Data, type ISODate, type LocalDateTime, dataProblem, emptyData, toISODate } from '../../shared/domain'
 
 export type Persistence = {
   load(): Data
@@ -11,7 +10,7 @@ export type Persistence = {
   exportTo(path: string, data: Data): void
   /**
    * 가져올 파일(맥 열기 창에서 고른 것)을 불러오기와 같은 규칙으로 읽는다: 버전 2는 그대로, 버전 1은 옮긴다.
-   * 그다음 항목 단위로 형식을 깊게 확인한다(importCheck.ts, 버전 1은 옮긴 결과를 본다).
+   * 그다음 항목 단위로 형식을 깊게 확인한다(도메인 dataProblem, 버전 1은 옮긴 결과를 본다).
    * 고른 파일은 건드리지 않는다(깨진 파일 치우기, data.v1.json 사본 없음). 못 읽으면 이유를 담은 오류를 던진다
    */
   readImport(path: string): Data
@@ -116,9 +115,13 @@ function dataFrom(value: unknown): Data | null {
   return isV1Data(value) ? fromV1(value) : null
 }
 
-/** 가져올 데이터가 깊은 확인을 통과하지 못하면 이유를 담아 던진다. 이유에 경로나 항목 내용은 없다 */
+/**
+ * 가져올 데이터가 깊은 확인(도메인 dataProblem)을 통과하지 못하면 이유를 담아 던진다. 이유에 경로나 항목 내용은 없다.
+ * isData는 버전과 맨 위 배열만 본다. 겉모양만 맞는 파일(예: deletedAt 없는 할 일)을 가져오면 data.json에 저장된 뒤
+ * 화면에서 터지고 켤 때마다 같은 데이터를 읽어 멈추므로, 가져오기는 그 전에 거부한다. load()는 이 확인을 쓰지 않는다
+ */
 function requireImportable(data: Data): void {
-  const problem = importProblem(data)
+  const problem = dataProblem(data)
   if (problem) throw new Error(`Tasker 백업 파일이 아닙니다(${problem})`)
 }
 

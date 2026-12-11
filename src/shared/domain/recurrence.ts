@@ -1,9 +1,18 @@
 import { addDays, differenceInCalendarDays, getDaysInMonth, getISODay, parseISO, startOfISOWeek } from 'date-fns'
-import { addISODays, toISODate, yearOf } from './dates'
+import { isRecord } from '../isRecord'
+import { addISODays, dateParts, isISODate, toISODate } from './dates'
 import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput } from './types'
 
 /** 반복 간격의 최댓값. 999년마다처럼 큰 값도 날짜 계산이 달력 범위를 벗어나지 않는다 */
 export const MAX_INTERVAL = 999
+
+const isIntIn = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
+/** 간격: 1~MAX_INTERVAL 정수 */
+const isInterval = (v: unknown) => isIntIn(v, 1, MAX_INTERVAL)
+/** 매주의 요일: 1(월)~7(일) 정수가 하나 이상 */
+const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((d) => isIntIn(d, 1, 7))
+/** 매월·매년의 날짜: 1~31 정수 */
+const isMonthDay = (v: unknown) => isIntIn(v, 1, 31)
 
 /**
  * 반복 규칙을 정한다. 기준 날짜(매월의 날짜, 매년의 월·일)는 지금 예정일(scheduled)에서 정한다.
@@ -15,21 +24,42 @@ export const MAX_INTERVAL = 999
 export function makeRecurrence(input: RecurrenceInput, scheduled: ISODate, current: Recurrence | null): Recurrence | null {
   const { interval, until } = input
   if (!RECURRENCE_KINDS.includes(input.kind)) return null
-  if (!Number.isInteger(interval) || interval < 1 || interval > MAX_INTERVAL) return null
+  if (!isInterval(interval)) return null
   if (input.kind === 'daily') return { kind: 'daily', interval, until }
   if (input.kind === 'weekly') {
     const weekdays = input.weekdays ?? [getISODay(parseISO(scheduled))]
-    if (weekdays.length === 0 || !weekdays.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)) return null
+    if (!isWeekdays(weekdays)) return null
     return { kind: 'weekly', interval, until, weekdays: [...new Set(weekdays)].sort((a, b) => a - b) }
   }
   const { month, day } = dateParts(scheduled)
   if (input.kind === 'monthly') {
-    if (input.monthDay !== undefined && !(Number.isInteger(input.monthDay) && input.monthDay >= 1 && input.monthDay <= 31)) return null
+    if (input.monthDay !== undefined && !isMonthDay(input.monthDay)) return null
     const monthDay = input.monthDay ?? (current?.kind === 'monthly' ? current.monthDay : day)
     return { kind: 'monthly', interval, until, monthDay }
   }
   const anchor = current?.kind === 'yearly' ? current : { month, monthDay: day }
   return { kind: 'yearly', interval, until, month: anchor.month, monthDay: anchor.monthDay }
+}
+
+/**
+ * 저장된 반복 규칙의 모양인지(types.ts Recurrence). makeRecurrence가 만드는 값의 규칙과 같다:
+ * 간격은 1~MAX_INTERVAL 정수, 끝나는 날은 달력에 있는 날짜나 null, 매주의 요일은 1~7, 매월·매년의 날짜는 1~31, 매년의 월은 1~12.
+ * 가져올 데이터의 확인(dataProblem)이 쓴다
+ */
+export function isRecurrence(v: unknown): v is Recurrence {
+  if (!isRecord(v) || !isInterval(v.interval) || !('until' in v) || !(v.until === null || isISODate(v.until))) return false
+  switch (v.kind) {
+    case 'daily':
+      return true
+    case 'weekly':
+      return isWeekdays(v.weekdays)
+    case 'monthly':
+      return isMonthDay(v.monthDay)
+    case 'yearly':
+      return isIntIn(v.month, 1, 12) && isMonthDay(v.monthDay)
+    default:
+      return false
+  }
 }
 
 /**
@@ -83,7 +113,6 @@ function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate {
   }
 }
 
-const dateParts = (iso: ISODate) => ({ year: yearOf(iso), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) })
 const monthNumber = (iso: ISODate) => dateParts(iso).year * 12 + dateParts(iso).month - 1
 
 /** year년 month월(1~12)의 day일. 그달에 그 날짜가 없으면 말일이다 */

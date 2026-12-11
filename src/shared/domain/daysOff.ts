@@ -24,7 +24,8 @@ export type DaysOffIndex = {
   removed: ReadonlySet<ISODate>
 }
 
-const isWeekend = (date: ISODate) => {
+/** 토요일·일요일인지. 쉬는 날 계산과 타임라인 날짜 머리줄의 칸 칠하기가 쓴다 */
+export const isWeekend = (date: ISODate) => {
   const dow = getDay(parseISO(date))
   return dow === 0 || dow === 6
 }

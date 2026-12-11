@@ -1,5 +1,6 @@
-import { addDays, addMonths, getDaysInMonth, getISODay, parseISO, setDate, startOfISOWeek, startOfMonth } from 'date-fns'
-import { addISODays, toISODate, yearOf } from './dates'
+import { addDays, getISODay, parseISO, startOfISOWeek } from 'date-fns'
+import { addISODays, isISODate, toISODate, yearOf } from './dates'
+import { nextOccurrence } from './recurrence'
 import { type Scope, quickAddSpec } from './scopes'
 import type { ISODate, RecurrenceInput } from './types'
 
@@ -53,11 +54,10 @@ function nextWeekday(today: ISODate, weekday: number): ISODate {
 
 /** 연도 없이 쓴 M월 D일. 오늘보다 앞이면 내년이다. 달력에 없는 날짜면 읽지 않는다 */
 function dateReading(today: ISODate, month: number, day: number): Reading | null {
-  const thisYear = `${yearOf(today)}-${pad(month)}-${pad(day)}`
-  const year = thisYear < today ? yearOf(today) + 1 : yearOf(today)
-  const date = new Date(year, month - 1, day)
-  if (date.getMonth() !== month - 1 || date.getDate() !== day) return null
-  return { kind: 'date', date: toISODate(date) }
+  const inYear = (year: number) => `${year}-${pad(month)}-${pad(day)}`
+  const thisYear = inYear(yearOf(today))
+  const date = thisYear < today ? inYear(yearOf(today) + 1) : thisYear
+  return isISODate(date) ? { kind: 'date', date } : null
 }
 
 /**
@@ -70,14 +70,12 @@ function hourOf(meridiem: string | undefined, hour: number): number | null {
   return hour >= 1 && hour <= 6 ? hour + 12 : hour
 }
 
-/** 오늘을 포함해 처음 오는 D일. 그 날짜가 없는 달은 말일이다(반복 규칙의 매월과 같다) */
-function nextMonthDay(today: ISODate, monthDay: number): ISODate {
-  const inMonth = (offset: number) => {
-    const month = addMonths(startOfMonth(parseISO(today)), offset)
-    return toISODate(setDate(month, Math.min(monthDay, getDaysInMonth(month))))
-  }
-  const thisMonth = inMonth(0)
-  return thisMonth >= today ? thisMonth : inMonth(1)
+/**
+ * 반복의 첫 예정일: 오늘을 포함해 처음 오는 반복 날짜. 반복 규칙 엔진(nextOccurrence)으로 오늘 하루 전 다음 날짜를 구하므로,
+ * 만든 뒤 완료할 때 이어지는 날짜와 규칙이 같다(그 날짜가 없는 달은 말일). 끝나는 날이 없어 늘 있다
+ */
+function firstOccurrence(recurrence: QuickAddRecurrence, today: ISODate): ISODate {
+  return nextOccurrence(recurrence, today, addISODays(today, -1))!
 }
 
 const RELATIVE_DAYS: Record<string, number> = { 오늘: 0, 내일: 1, 모레: 2, 내일모레: 2 }
@@ -89,13 +87,14 @@ const RULES: Rule[] = [
   // 앞 요일도 홑글자일 때("월 수 금")만 읽는다. 앞에 "요일"이 붙었으면 공백만 띄운 홑글자("월요일 일 정리"의 일)는 제목에 남긴다
   rule(`매주\\s*(${WEEKDAY}(?:요일)?(?:\\s*,\\s*${WEEKDAY}(?:요일)?|${WEEKDAY}(?:요일)?|\\s+${WEEKDAY}요일|(?<!요일)\\s+${WEEKDAY})*)`, (m, today) => {
     const weekdays = [...new Set([...m[1].replaceAll('요일', '').replace(/[\s,]/g, '')].map(weekdayNumber))].sort((a, b) => a - b)
-    const first = weekdays.map((d) => nextWeekday(today, d)).sort()[0]
-    return { kind: 'recurrence', recurrence: { kind: 'weekly', interval: 1, until: null, weekdays }, first }
+    const recurrence: QuickAddRecurrence = { kind: 'weekly', interval: 1, until: null, weekdays }
+    return { kind: 'recurrence', recurrence, first: firstOccurrence(recurrence, today) }
   }),
   rule('매(?:월|달)\\s*(\\d{1,2})\\s*일', (m, today) => {
     const monthDay = Number(m[1])
     if (monthDay < 1 || monthDay > 31) return null
-    return { kind: 'recurrence', recurrence: { kind: 'monthly', interval: 1, until: null, monthDay }, first: nextMonthDay(today, monthDay) }
+    const recurrence: QuickAddRecurrence = { kind: 'monthly', interval: 1, until: null, monthDay }
+    return { kind: 'recurrence', recurrence, first: firstOccurrence(recurrence, today) }
   }),
   rule('(오늘|내일모레|내일|모레)', (m, today) => ({ kind: 'date', date: addISODays(today, RELATIVE_DAYS[m[1]]) })),
   rule('(\\d{1,3})\\s*일\\s*(?:뒤|후)', (m, today) => ({ kind: 'date', date: addISODays(today, Number(m[1])) })),

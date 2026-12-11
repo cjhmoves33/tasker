@@ -1,8 +1,9 @@
 // 도메인 모듈의 공개 인터페이스 (docs/design/modules.md 1장)
 export * from './types'
-export { apply, DomainError, TRASH_KEEP_DAYS, type Command, type DomainErrorCode } from './apply'
-export { addISODays, toISODate, toLocalDateTime, yearOf } from './dates'
-export { daysOffYear, type CalendarDay, type DayOffEntry } from './daysOff'
+export { apply, DomainError, periodProblem, shiftedPeriod, TRASH_KEEP_DAYS, type Command, type DomainErrorCode, type Period } from './apply'
+export { dataProblem } from './dataCheck'
+export { addISODays, dateParts, isISODate, isTime, toISODate, toLocalDateTime, yearOf } from './dates'
+export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from './daysOff'
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from './history'
 export { MAX_INTERVAL } from './recurrence'
 export { SOON_DAYS } from './remaining'
