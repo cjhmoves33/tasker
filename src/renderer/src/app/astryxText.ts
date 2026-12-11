@@ -52,6 +52,9 @@ export const ASTRYX_OVERRIDES: Overrides = {
     '@astryx.tokenizer.selectedCount': '{count, number}개 고름',
     '@astryx.tokenizer.clearSelection': '고른 것 지우기',
 
+    // 켜기 칸이 바꾸는 동안 화면 낭독기가 읽는 말(설정 "맥 켤 때 자동 실행", v3). 문구집에 없어 "Loading"으로 읽혔다
+    '@astryx.switch.loading': '바꾸는 중',
+
     '@astryx.typeahead.selectionCleared': '{label} 지움',
     '@astryx.field.labelTooltip': '{label} 도움말',
     '@astryx.field.errorFallback': '올바르지 않은 값입니다',

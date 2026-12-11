@@ -112,7 +112,7 @@ export function RemainingLabel({ remaining, size = 'sm', isShort = false }: { re
 }
 
 /**
- * 리스트 색을 CSS 변수(--tk-hue-bg·--tk-hue-edge·--tk-hue-dot)로 넘긴다. 캘린더(calendar.css)와 타임라인(timeline.css)의 막대·점이 쓴다.
+ * 리스트 색을 CSS 변수(--tk-hue-bg·--tk-hue-edge·--tk-hue-dot·--tk-hue-text)로 넘긴다. 캘린더(calendar.css)와 타임라인(timeline.css)의 막대·점이 쓴다.
  * areaId가 리스트가 아니면(미분류·기본함) 회색이다
  */
 export function hueVars(data: Data, areaId: string | null): CSSProperties {
@@ -122,6 +122,9 @@ export function hueVars(data: Data, areaId: string | null): CSSProperties {
     // 회색(미분류·기본함)의 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 막대 왼쪽 띠가 사라진다. 컨트롤 테두리 토큰(칸과 3:1 이상)을 쓴다
     '--tk-hue-edge': hue === 'gray' ? 'var(--color-border-control)' : `var(--color-border-${hue})`,
     '--tk-hue-dot': `var(--color-icon-${hue})`,
+    // 막대(--tk-hue-bg) 위 보조 글자(진행률·D-n·영업일). 보조 글자 토큰은 다크 막대 위에서 4.09~4.31:1이라 본문 기준 4.5:1에 못 미친다.
+    // 그 바탕에 맞춘 글자 토큰은 라이트 7.42~13.3, 다크 5.76~8.9:1이다(2026-12-11 v3 UI 점검 A1)
+    '--tk-hue-text': `var(--color-text-${hue})`,
   } as CSSProperties
 }
 

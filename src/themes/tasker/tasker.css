@@ -525,7 +525,7 @@
   }
 
   .astryx-switch {
-    --color-background-gray: var(--color-border-emphasized);
+    --color-background-gray: var(--color-border-control);
   }
 
   .astryx-progress-bar {
@@ -582,6 +582,31 @@
 
   .astryx-section {
     --astryx-section-padding: var(--spacing-3);
+  }
+
+  .astryx-layout {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .astryx-dialog {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .astryx-banner {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .astryx-toast {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  .astryx-tooltip {
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }

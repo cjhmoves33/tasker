@@ -420,7 +420,7 @@ export const taskerTheme = {
     },
     "switch": {
       "base": {
-        "--color-background-gray": "var(--color-border-emphasized)"
+        "--color-background-gray": "var(--color-border-control)"
       }
     },
     "progress-bar": {
@@ -471,6 +471,36 @@ export const taskerTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "layout": {
+      "base": {
+        "wordBreak": "keep-all",
+        "overflowWrap": "break-word"
+      }
+    },
+    "dialog": {
+      "base": {
+        "wordBreak": "keep-all",
+        "overflowWrap": "break-word"
+      }
+    },
+    "banner": {
+      "base": {
+        "wordBreak": "keep-all",
+        "overflowWrap": "break-word"
+      }
+    },
+    "toast": {
+      "base": {
+        "wordBreak": "keep-all",
+        "overflowWrap": "break-word"
+      }
+    },
+    "tooltip": {
+      "base": {
+        "wordBreak": "keep-all",
+        "overflowWrap": "break-word"
       }
     }
   },

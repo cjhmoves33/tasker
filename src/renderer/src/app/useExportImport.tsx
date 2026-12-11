@@ -13,10 +13,13 @@ type Options = {
   onImported: () => void
 }
 
-/** 확인 창 설명(spec-v3 사용자 이야기 74): 통째로 바뀜, 파일에 든 수, ⌘Z로 되돌릴 수 없음, 지금 데이터는 사본으로 남음 */
+/**
+ * 확인 창 설명(spec-v3 사용자 이야기 74): 통째로 바뀜, 파일에 든 수, ⌘Z로 실행 취소할 수 없음, 지금 데이터는 사본으로 남음.
+ * ⌘Z는 용어집의 "실행 취소"로 쓴다. "되돌리기"는 용어집에서 완료한 업무를 다시 진행 중으로 돌리는 말이다(2026-12-11 v3 UI 점검 B)
+ */
 const confirmText = ({ areas, projects, tasks }: DataCounts) =>
   `지금 데이터가 이 파일의 데이터로 통째로 바뀝니다. 파일에는 리스트 ${areas}개, 업무 ${projects}개, 할 일 ${tasks}개가 있습니다. ` +
-  '가져오기는 ⌘Z로 되돌릴 수 없습니다. 지금 데이터는 데이터 폴더에 사본으로 남으니, 되돌리려면 그 사본을 다시 가져오세요.'
+  '가져오기는 ⌘Z로 실행 취소할 수 없습니다. 지금 데이터는 데이터 폴더에 사본으로 남으니, 가져오기 전으로 돌아가려면 그 사본을 다시 가져오세요.'
 
 const failedText = (reason: string) => `가져오지 못했습니다. ${reason}. 지금 데이터는 그대로입니다.`
 
@@ -39,7 +42,7 @@ export function useExportImport({ current, importData, onImported }: Options): R
   async function exportNow(data: Data): Promise<void> {
     const result = await window.tasker.exportData(data)
     if (!result.ok) showToast({ body: `내보내지 못했습니다. ${result.reason}.`, type: 'error', uniqueID: 'backup-file' })
-    else if (result.value === 'saved') showToast({ body: '백업 파일을 저장했습니다', uniqueID: 'backup-file' })
+    else if (result.value === 'saved') showToast({ body: '백업 파일을 저장했습니다.', uniqueID: 'backup-file' })
   }
 
   async function openImport(): Promise<void> {
@@ -77,7 +80,8 @@ export function useExportImport({ current, importData, onImported }: Options): R
       return
     }
     onImported()
-    showToast({ body: '가져왔습니다. 전 데이터는 데이터 폴더에 사본으로 남겼습니다.', uniqueID: 'backup-file' })
+    // "전 데이터"는 "모든 데이터"로도 읽혀 "가져오기 전 데이터"로 쓴다
+    showToast({ body: '가져왔습니다. 가져오기 전 데이터는 데이터 폴더에 사본으로 남겼습니다.', uniqueID: 'backup-file' })
   }
 
   return (

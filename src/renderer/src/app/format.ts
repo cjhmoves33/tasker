@@ -48,11 +48,12 @@ function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
 
 /**
  * 빠른 추가 미리보기 줄(spec-v3 사용자 이야기 54): 알아들은 값과 제목을 한 줄로.
- * 할 일은 "12월 14일 (월) 15:00 · 매주 월 · 제목: 리뷰", 업무는 "마감 12월 18일 (금) · 제목: 기획서".
- * 날짜·시각은 줄과 상세 패널의 표기(dayLabel, HH:mm)를 따른다
+ * 할 일은 "12월 14일 (월) 15:00 · 매주 월 · 이름: 리뷰", 업무는 "마감 12월 18일 (금) · 이름: 기획서".
+ * 날짜·시각은 줄과 상세 패널의 표기(dayLabel, HH:mm)를 따른다. 남는 글자는 상세 패널의 칸 이름("할 일 이름"·"업무 이름",
+ * v2 UI 점검 B에서 "이름"으로 통일)과 같게 "이름:"으로 부른다(2026-12-11 v3 UI 점검 B)
  */
 export function quickAddPreviewText(parsed: ParsedQuickAdd): string {
-  const title = `제목: ${parsed.title}`
+  const title = `이름: ${parsed.title}`
   if (parsed.creates === 'project') return [parsed.due && `마감 ${dayLabel(parsed.due)}`, title].filter(Boolean).join(' · ')
   const when = [parsed.scheduled && dayLabel(parsed.scheduled), parsed.time].filter(Boolean).join(' ')
   return [when, parsed.recurrence && sentenceRecurrenceText(parsed.recurrence), title].filter(Boolean).join(' · ')
