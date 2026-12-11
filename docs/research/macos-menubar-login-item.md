@@ -230,6 +230,22 @@ v2 알림 때처럼 빌드본(`/Applications/Tasker.app`)에 테스트용 실행
 - **C. 사용자가 직접 추가.** 시스템 설정에서 Tasker를 추가한 뒤 `getLoginItemSettings()` 값과, 로그인으로 실행됐을 때 `wasOpenedAtLogin`을 본다.
 - **D. Dock을 숨긴 상태의 단축키.** `accessory`나 `dock.hide()` 상태에서 창에 포커스를 두고 ⌘Z·⇧⌘Z·⌘,·⌘C·⌘V·⌘Q가 동작하는지 본다.
 
+## 7. 실측 결과 (2026-12-11, v3 설치본)
+
+v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.tasker.app`, `TeamIdentifier=not set`)을 `/Applications/Tasker.app`에 설치하고, `--inspect`로 켜서 메인 프로세스에서 Electron API를 직접 불렀다. 이 셸은 손쉬운 사용·화면 기록 권한이 없어 실제 클릭과 화면 캡처는 하지 못했다.
+
+- **A. 메뉴 막대 아이콘:** `Tray` 하나가 만들어지고 `getBounds()`가 `{ width: 32, height: 30 }`(메뉴 막대 안의 자리)였다. 데이터가 비어 있어 `getTitle()`은 `""`(0이면 숫자를 적지 않는 규칙대로)이다. 라이트·다크에서의 모습, 실제 클릭, 시스템 설정 > 메뉴 막대 허용 목록은 사람이 본다.
+- **B. 로그인 항목(ad-hoc):**
+  1. 처음 `getLoginItemSettings().status`는 `not-found`였다.
+  2. `setLoginItemSettings({ openAtLogin: true })` 직후와 2초 뒤 모두 `status: 'enabled'`, `openAtLogin: true`. stderr에 `Unable to set login item`은 없었다.
+  3. `sfltool dumpbtm`(읽기 전용)에 `Name: Tasker`, `Type: app`, `Identifier: 2.local.tasker.app`, `URL: file:///Applications/Tasker.app/`, `Disposition: [enabled, allowed, notified]`로 올라갔다.
+  4. `openAtLogin: false`로 해제하자 `status: 'not-registered'`, dumpbtm의 같은 항목이 `Generation: 2`, `Disposition: [disabled, allowed, notified]`가 됐다. `sfltool resetbtm`은 쓰지 않았다.
+  - **결론:** ad-hoc 서명으로도 `SMAppService.mainApp` 등록이 된다. 그래서 설정 화면은 켜기 칸을 그대로 둔다(`CAN_REGISTER_LOGIN_ITEM = true`).
+  - **남은 확인(사람):** 켜고 로그아웃했다가 로그인하면 실제로 실행되는지, 다시 빌드해 설치(cdhash가 바뀜)한 뒤에도 켜진 상태가 유지되는지, 시스템 설정 목록에 Tasker가 하나만 있는지. 같은 코드를 다시 빌드하면 cdhash가 같을 수 있어 이번에는 하지 않았다.
+- **C. 직접 추가:** 하지 않았다(시스템 설정 화면을 눌러야 함).
+- **D. Dock 숨김 상태의 단축키:** v3는 Dock 아이콘을 숨기지 않으므로(ADR 0006) 볼 필요가 없어졌다.
+- 실제 데이터: 설치본을 켰다 끄는 동안 데이터 폴더에 `data.json`이 생기지 않았다(빈 데이터로 켜져 저장할 변경이 없었음).
+
 ## 확인하지 못한 것
 
 - ad-hoc 서명 앱에서 `SMAppService.mainApp.register()`가 성공하는지, 승인을 요구하는지, 알림이 뜨는지, 다시 빌드한 뒤에도 유지되는지. 데몬을 등록할 때는 "Background Items Added" 알림이 뜨고 시스템이 그 응답을 기억한다는 Apple 직원 글이 있지만 [7-d], mainApp도 그런지는 찾지 못했다.

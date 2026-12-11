@@ -8,7 +8,7 @@
 
 **권장 effort:** high · **참고:** `docs/spec-v3.md` 사용자 이야기 45~48, 구현 결정 → 맥 켤 때 자동 실행, `docs/research/macos-menubar-login-item.md` 3장·6장 B·C
 
-- [ ] 첫 단계로 설치본에서 실측한다(조사 6장 B 1·2·4·5): 등록 직후 상태, 시스템 설정 로그인 항목 목록, 다시 빌드해 설치한 뒤의 상태, 해제 후 목록에서 사라짐. 등록은 확인 뒤 바로 해제한다. `sfltool resetbtm`은 쓰지 않는다. 결과를 조사 문서와 티켓 댓글에 적는다 — **메인 세션이 마지막에 `/Applications`에 설치할 때 한다**(그래서 화면은 아래 두 갈래를 모두 처리하게 만들었다. 절차는 Comments "남은 것")
+- [x] 첫 단계로 설치본에서 실측한다(조사 6장 B 1·2·4·5) — 2026-12-11 메인 세션이 설치 때 함(조사 문서 7장 B, 아래 댓글). 다시 빌드 뒤 유지는 사람 확인으로: 등록 직후 상태, 시스템 설정 로그인 항목 목록, 다시 빌드해 설치한 뒤의 상태, 해제 후 목록에서 사라짐. 등록은 확인 뒤 바로 해제한다. `sfltool resetbtm`은 쓰지 않는다. 결과를 조사 문서와 티켓 댓글에 적는다 — **메인 세션이 마지막에 `/Applications`에 설치할 때 한다**(그래서 화면은 아래 두 갈래를 모두 처리하게 만들었다. 절차는 Comments "남은 것")
 - [x] 되면: 설정 화면 새 구역에 켜기 칸. 열 때마다 OS에서 실제 상태를 읽어 보여 준다. 켰는데 OS가 켜진 상태로 돌려주지 않으면 칸을 끈 상태로 돌리고 안내를 띄운다
 - [x] 안 되면: 켜기 칸 대신 시스템 설정 > 일반 > 로그인 항목에서 Tasker를 직접 추가하는 방법과, 그 화면을 여는 버튼(`app/loginItem.ts`의 `CAN_REGISTER_LOGIN_ITEM`을 `false`로 바꾸면 이 모양이 된다. 실측 결과에 따라 메인 세션이 정한다)
 - [x] 자동 실행 상태는 앱 데이터가 아니다. 실행 취소 대상이 아니고 데이터 파일에 들어가지 않는다
@@ -48,3 +48,4 @@
     8. 2에서 등록이 아예 안 되면(늘 실패 안내) `src/renderer/src/app/loginItem.ts`의 `CAN_REGISTER_LOGIN_ITEM`을 `false`로 바꾸고 `loginItem.test.ts`의 기대값과 `docs/design/modules.md` 4장 문장을 맞춘 뒤 다시 빌드한다. 결과는 조사 문서와 이 댓글에 적는다.
   - 사람 확인: 켜고 로그아웃했다가 로그인하면 창과 메뉴 막대 아이콘이 뜨는지, 끄면 로그인 항목에서 사라지는지(위 4·6). 안내 버튼이 실제로 로그인 항목 화면을 여는지.
   - 09에 넘김: 새 IPC는 `fromApp` + `security.ts` 형식 확인 그대로 했다. main 시작 코드에는 `whenReady` 앞에 자동 실행 IPC 세 개가 더해졌을 뿐 `whenReady` 안은 바꾸지 않았다.
+- 2026-12-11 메인 세션 설치본 실측(조사 문서 7장 B): ad-hoc 설치본에서 `setLoginItemSettings({ openAtLogin: true })` 직후 `status: enabled`, `sfltool dumpbtm`에 Tasker `[enabled, allowed, notified]`. 해제하면 `not-registered`, 같은 항목 `[disabled, allowed, notified]`. 등록이 되므로 `CAN_REGISTER_LOGIN_ITEM`은 `true` 그대로 둔다. 로그아웃·로그인 실행, 다시 빌드 뒤 유지, 안내 버튼이 로그인 항목 화면을 여는지는 사람 확인.
