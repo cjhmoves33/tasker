@@ -89,8 +89,21 @@ export type Command =
   | { type: 'tag.delete'; id: string }
   /** 반복 규칙을 정하거나 고친다. null이면 없앤다 */
   | { type: 'task.recur'; id: string; recurrence: RecurrenceInput | null }
-  /** 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다. */
-  | { type: 'quickAdd'; scope: Scope; title: string; due?: ISODate }
+  /**
+   * 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다.
+   * 할 일을 만드는 범위는 빠른 추가 문장 해석 결과(parseQuickAdd)의 예정일·시각·반복을 함께 받는다(spec-v3 "도메인: 명령").
+   * 받은 예정일이 없으면 범위의 기본값이고, 받은 값이 하나도 없으면(null이거나 없음) v2와 같다.
+   * 업무를 만드는 범위는 due만 쓴다. 업무에는 예정일·시각·반복이 없다.
+   */
+  | {
+      type: 'quickAdd'
+      scope: Scope
+      title: string
+      due?: ISODate | null
+      scheduled?: ISODate | null
+      time?: string | null
+      recurrence?: RecurrenceInput | null
+    }
   /** 날짜를 쉬는 날로 직접 더한다(회사 휴무, 연차). 쉬는 날에서 뺀 날이었으면 그 표시를 지운다 */
   | { type: 'dayOff.add'; date: ISODate }
   /** 날짜를 쉬는 날에서 직접 뺀다(공휴일이지만 출근하는 날). 직접 더한 날이었으면 그 표시를 지운다 */
@@ -276,11 +289,16 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const spec = quickAddSpec(scope)
       if (!spec) throw new DomainError('not-allowed')
       if (spec.creates === 'task') {
-        const scheduled = scope.kind === 'today' || scope.kind === 'next7' ? ctx.today : null
+        // 받은 예정일이 없으면 범위의 기본값: 오늘·다음 7일은 오늘, 그 밖은 없음
+        const scheduled = command.scheduled ?? (scope.kind === 'today' || scope.kind === 'next7' ? ctx.today : null)
         const projectId = scope.kind === 'project' ? scope.projectId : null
         // 태그 범위: 그 태그를 붙인 기본함 할 일
         const tagIds = scope.kind === 'tag' ? [find(data.tags, scope.tagId).id] : []
-        return createTask(data, { title, projectId, scheduled, time: null }, tagIds, ctx)
+        const created = createTask(data, { title, projectId, scheduled, time: command.time ?? null }, tagIds, ctx)
+        if (!command.recurrence) return created
+        // 반복 규칙도 이 명령 안에서 정한다. 그래서 만들기와 반복이 실행 취소 한 단계다.
+        // 규칙 검사(예정일이 있어야 함 등)는 반복 규칙 정하기(task.recur)와 같다
+        return apply(created, { type: 'task.recur', id: created.tasks.at(-1)!.id, recurrence: command.recurrence }, ctx)
       }
       const areaId = scope.kind === 'area' ? scope.areaId : null
       return apply(data, { type: 'project.create', name: title, areaId, start: null, due: command.due ?? null }, ctx)

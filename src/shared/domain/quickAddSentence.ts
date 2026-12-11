@@ -7,8 +7,9 @@ import type { ISODate, RecurrenceInput } from './types'
 export type TextSpan = { start: number; end: number }
 
 /**
- * 문장에서 읽은 반복 규칙. 반복 규칙을 정할 때 넣는 값(RecurrenceInput)으로 그대로 넘길 수 있다.
- * 매월은 문장에 쓴 날짜(monthDay)를 함께 준다. 첫 예정일이 그 날짜가 아닐 수 있어서다(그 날짜가 없는 달의 말일, 함께 쓴 날짜 말).
+ * 문장에서 읽은 반복 규칙. 반복 규칙을 정할 때 넣는 값(RecurrenceInput)이라 빠른 추가 명령에 그대로 넘긴다.
+ * 매월은 문장에 쓴 날짜(monthDay)를 늘 준다. 첫 예정일이 그 날짜가 아닐 수 있어서다(그 날짜가 없는 달의 말일, 함께 쓴 날짜 말).
+ * 반복 규칙은 예정일 대신 이 날짜를 기준 날짜로 삼는다(makeRecurrence).
  */
 export type QuickAddRecurrence =
   | Extract<RecurrenceInput, { kind: 'daily' }>
@@ -153,7 +154,8 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate): Parse
   const title = matched
     .reduceRight((rest, span) => rest.slice(0, span.start) + rest.slice(span.end), text)
     .replace(/\s+/g, ' ')
-    .trim()
+    // 말을 빼고 앞뒤에 남은 쉼표도 그 공백과 함께 지운다("내일, 회의록 정리" → "회의록 정리"). 가운데 쉼표는 그대로다
+    .replace(/^[\s,]+|[\s,]+$/g, '')
   // 읽은 말이 없거나 말을 빼니 제목이 비면 날짜로 읽지 않는다. 쓴 글자 전체가 제목이다(v2와 같다)
   if (matched.length === 0 || title === '') {
     return spec.creates === 'project'

@@ -383,6 +383,154 @@ describe('빠른 추가', () => {
   })
 })
 
+describe('빠른 추가 문장으로 만들기', () => {
+  // 오늘(TODAY)은 2026-12-09 수요일이다
+  const base = run([
+    { type: 'area.create', name: '샵바이' },
+    { type: 'project.create', name: '결제 리뉴얼', areaId: 'id1', start: null, due: '2026-12-18' },
+  ])
+  const inbox: Scope = { kind: 'inbox' }
+
+  /** 화면처럼 문장을 해석해 그 결과를 빠른 추가 명령으로 넘긴다. pickedDue는 업무 범위의 마감 칸에서 고른 날짜다 */
+  function fromSentence(text: string, scope: Scope, today = TODAY, pickedDue?: string): Command {
+    const parsed = parseQuickAdd(text, scope, today)!
+    return parsed.creates === 'task'
+      ? { type: 'quickAdd', scope, title: parsed.title, scheduled: parsed.scheduled, time: parsed.time, recurrence: parsed.recurrence }
+      : { type: 'quickAdd', scope, title: parsed.title, due: parsed.due ?? pickedDue }
+  }
+
+  /** 만든 할 일을 상세(상세 패널이 보는 질의)로 본다 */
+  function madeTask(data: Data, title: string, today = TODAY) {
+    const d = detail(data, { kind: 'task', id: taskId(data, title) }, today, NO_HOLIDAYS)
+    if (d?.kind !== 'task') throw new Error('할 일이 없다')
+    const { scheduled, time, recurrence, projectId } = d.task
+    return { scheduled, time, recurrence, projectId }
+  }
+
+  it('할 일을 만드는 범위에서는 문장의 예정일·시각으로 할 일을 만든다', () => {
+    const data = apply(base, fromSentence('모레 오후 3시 리뷰', { kind: 'today' }), ctx())
+    expect(madeTask(data, '리뷰')).toEqual({ scheduled: '2026-12-11', time: '15:00', recurrence: null, projectId: null })
+  })
+
+  it('반복이 있으면 같은 명령에서 반복 규칙까지 정한다. 실행 취소 한 번에 통째로 사라지고, 다시 실행하면 반복까지 돌아온다', () => {
+    const c = ctx()
+    const added = record(startHistory(base), fromSentence('매주 월요일 주간 보고', inbox), c)
+    const weeklyOnMonday = { kind: 'weekly', interval: 1, until: null, weekdays: [1] }
+    expect(madeTask(added.data, '주간 보고')).toEqual({ scheduled: '2026-12-14', time: null, recurrence: weeklyOnMonday, projectId: null })
+
+    const undone = undo(added)
+    expect(outline(undone.data, inbox)).toEqual([])
+    // 더 실행 취소할 것이 없다: 만들기와 반복 정하기가 한 단계였다
+    expect(undo(undone)).toBe(undone)
+
+    expect(madeTask(redo(undone).data, '주간 보고').recurrence).toEqual(weeklyOnMonday)
+  })
+
+  describe('매월 반복은 문장에 쓴 날짜를 기준 날짜로 쓴다', () => {
+    /** 문장으로 만든 반복 할 일을 그 예정일에 완료했을 때 생기는 다음 할 일의 예정일 */
+    function nextAfterCompleting(data: Data, title: string, c: Ctx): string | null {
+      const id = taskId(data, title)
+      const { scheduled } = madeTask(data, title, c.today)
+      const on = { ...c, today: scheduled!, now: `${scheduled}T10:00:00` }
+      const after = apply(data, { type: 'task.toggle', id }, on)
+      const next = nextTaskOf(data, after, id)
+      const d = next ? detail(after, { kind: 'task', id: next }, on.today, NO_HOLIDAYS) : null
+      return d?.kind === 'task' ? d.task.scheduled : null
+    }
+
+    it('11월에 "매월 31일"이면 첫 예정일은 11/30이고, 다음은 12/31이다', () => {
+      const c = ctx('2026-11-10')
+      const data = apply(base, fromSentence('매월 31일 정산', inbox, c.today), c)
+      expect(madeTask(data, '정산', c.today)).toMatchObject({
+        scheduled: '2026-11-30',
+        recurrence: { kind: 'monthly', interval: 1, until: null, monthDay: 31 },
+      })
+      expect(nextAfterCompleting(data, '정산', c)).toBe('2026-12-31')
+    })
+
+    it('"12/14 매월 25일"이면 첫 예정일은 12/14이고, 다음은 12/25다', () => {
+      const c = ctx()
+      const data = apply(base, fromSentence('12/14 매월 25일 정산', inbox), c)
+      expect(madeTask(data, '정산')).toMatchObject({
+        scheduled: '2026-12-14',
+        recurrence: { kind: 'monthly', interval: 1, until: null, monthDay: 25 },
+      })
+      expect(nextAfterCompleting(data, '정산', c)).toBe('2026-12-25')
+    })
+
+    it('반복 규칙 정하기도 매월의 날짜를 받고, 1~31의 정수가 아니면 거부한다', () => {
+      const made = run([{ type: 'task.create', title: '정산', projectId: null, scheduled: '2026-12-14', time: null }])
+      const recur = (monthDay: number) => apply(made, { type: 'task.recur', id: 'id1', recurrence: { kind: 'monthly', interval: 1, until: null, monthDay } }, ctx())
+      expect(madeTask(recur(31), '정산').recurrence).toEqual({ kind: 'monthly', interval: 1, until: null, monthDay: 31 })
+      for (const monthDay of [0, 32, 1.5]) expect(() => recur(monthDay)).toThrow(new DomainError('invalid-recurrence'))
+    })
+  })
+
+  it('반복 할 일에는 예정일이 있어야 한다는 규칙을 그대로 검사한다. 거부한 명령은 할 일도 만들지 않는다', () => {
+    const h = startHistory(base)
+    const daily = { kind: 'daily', interval: 1, until: null } as const
+    expect(() => record(h, { type: 'quickAdd', scope: inbox, title: '운동', scheduled: null, recurrence: daily }, ctx())).toThrow(
+      new DomainError('recurrence-needs-date'),
+    )
+    expect(outline(h.data, inbox)).toEqual([])
+  })
+
+  it('받은 예정일이 없으면 범위의 기본값을 쓴다', () => {
+    expect(madeTask(apply(base, { type: 'quickAdd', scope: { kind: 'today' }, title: '리뷰', time: '15:00' }, ctx()), '리뷰')).toMatchObject({
+      scheduled: TODAY,
+      time: '15:00',
+    })
+    expect(madeTask(apply(base, { type: 'quickAdd', scope: inbox, title: '리뷰', scheduled: null }, ctx()), '리뷰')).toMatchObject({ scheduled: null })
+  })
+
+  it('받은 값이 하나도 없으면 v2와 똑같이 만든다', () => {
+    const scopes: Scope[] = [{ kind: 'today' }, { kind: 'next7' }, inbox, { kind: 'project', projectId: 'id2' }]
+    for (const scope of scopes) {
+      const v2 = apply(base, { type: 'quickAdd', scope, title: '새 일' }, ctx())
+      expect(apply(base, { type: 'quickAdd', scope, title: '새 일', scheduled: null, time: null, recurrence: null }, ctx())).toEqual(v2)
+      // 날짜로 읽을 말이 없는 문장도 같다
+      expect(apply(base, fromSentence('새 일', scope), ctx())).toEqual(v2)
+    }
+    const area: Scope = { kind: 'area', areaId: 'id1' }
+    expect(apply(base, fromSentence('새 업무', area, TODAY, '2026-12-20'), ctx())).toEqual(
+      apply(base, { type: 'quickAdd', scope: area, title: '새 업무', due: '2026-12-20' }, ctx()),
+    )
+  })
+
+  describe('업무를 만드는 범위', () => {
+    const area: Scope = { kind: 'area', areaId: 'id1' }
+    const madeProject = (data: Data, name: string) => {
+      const d = detail(data, { kind: 'project', id: projectId(data, name) }, TODAY, NO_HOLIDAYS)
+      return d?.kind === 'project' ? { due: d.project.due, areaId: d.project.areaId, start: d.project.start } : null
+    }
+
+    it('문장에서 알아들은 마감으로 업무를 만든다. 마감 칸을 고르지 않아도 된다', () => {
+      expect(madeProject(apply(base, fromSentence('금요일까지 기획서', area), ctx()), '기획서')).toEqual({ due: '2026-12-11', areaId: 'id1', start: null })
+    })
+
+    it('문장에 마감이 없으면 지금처럼 고른 마감을 쓰고, 고른 마감도 없으면 거부한다', () => {
+      expect(madeProject(apply(base, fromSentence('기획서', area, TODAY, '2026-12-20'), ctx()), '기획서')).toMatchObject({ due: '2026-12-20' })
+      expect(() => apply(base, fromSentence('기획서', area), ctx())).toThrow(new DomainError('due-required'))
+      expect(() => apply(base, { type: 'quickAdd', scope: area, title: '기획서', due: null }, ctx())).toThrow(new DomainError('due-required'))
+    })
+  })
+
+  it('업무·태그 범위에서도 소속 업무와 태그는 그대로 두고 문장의 값을 더한다', () => {
+    const c = ctx()
+    const tagged = apply(base, { type: 'task.create', title: '준비', projectId: null, scheduled: null, time: null }, c)
+    const withTag = apply(tagged, { type: 'task.tag', id: taskId(tagged, '준비'), name: '보고' }, c)
+    const tag: Scope = { kind: 'tag', tagId: withTag.tags[0].id }
+
+    const inProject = apply(withTag, fromSentence('내일 10:30 PG 점검', { kind: 'project', projectId: 'id2' }), c)
+    expect(madeTask(inProject, 'PG 점검')).toEqual({ scheduled: '2026-12-10', time: '10:30', recurrence: null, projectId: 'id2' })
+
+    const inTag = apply(withTag, fromSentence('매일 스탠드업', tag), c)
+    expect(madeTask(inTag, '스탠드업').recurrence).toEqual({ kind: 'daily', interval: 1, until: null })
+    // 태그 범위에 함께 보인다: 그 태그가 붙어 있다
+    expect(outline(inTag, tag)).toEqual([['open', ['스탠드업', '준비']]])
+  })
+})
+
 describe('사이드바 개수와 진행률', () => {
   it('범위별 개수와 업무별 진행률을 보여준다', () => {
     const d = run([
@@ -2809,6 +2957,16 @@ describe('빠른 추가 문장 해석', () => {
     expect(task('배포 확인 내일!')).toMatchObject({ title: '배포 확인 !', scheduled: '2026-12-12' })
   })
 
+  it('말을 빼고 제목 앞뒤에 남은 쉼표는 지우고, 제목 가운데의 쉼표는 그대로 둔다', () => {
+    expect(task('내일, 회의록 정리')).toMatchObject({ title: '회의록 정리', scheduled: '2026-12-12' })
+    expect(task('회의록 정리, 내일')).toMatchObject({ title: '회의록 정리', scheduled: '2026-12-12' })
+    expect(task('내일 오후 3시, 리뷰,')).toMatchObject({ title: '리뷰', scheduled: '2026-12-12', time: '15:00' })
+    expect(task('회의록, 내일 정리')).toMatchObject({ title: '회의록, 정리', scheduled: '2026-12-12' })
+    expect(task('기획, 디자인 리뷰 금요일')).toMatchObject({ title: '기획, 디자인 리뷰', scheduled: '2026-12-11' })
+    // 알아들은 위치는 말과 붙은 조사뿐이다. 쉼표는 넣지 않는다
+    expect(parseQuickAdd('내일, 회의록 정리', TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 0, end: 2 }])
+  })
+
   it('달력에 없는 날짜와 시각은 읽지 않는다', () => {
     for (const title of ['2/30 정리', '13/1 정리', '0월 5일 정리', '매월 32일 정산', '매월 0일 정산', '25시 정리', '오후 13시 정리', '3시 60분 정리', '24:00 정리']) {
       expect(task(title)).toEqual({ title, scheduled: null, time: null, recurrence: null })
@@ -2968,7 +3126,7 @@ describe('빠른 추가 문장 해석', () => {
   })
 
   it('알아들은 말을 빼니 제목이 비면 날짜로 읽지 않고 쓴 글자 전체가 제목이다', () => {
-    for (const title of ['내일', '금요일까지', '매일', '오늘 오후 3시', ' 매주 월, 수 ']) {
+    for (const title of ['내일', '금요일까지', '매일', '오늘 오후 3시', ' 매주 월, 수 ', '내일,', '오늘, 3시']) {
       expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual({ creates: 'task', title, scheduled: null, time: null, recurrence: null, matched: [] })
     }
   })

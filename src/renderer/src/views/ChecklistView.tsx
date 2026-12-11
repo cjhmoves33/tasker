@@ -3,26 +3,30 @@ import { DateInput } from '@astryxdesign/core/DateInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { Layout, LayoutContent, LayoutHeader } from '@astryxdesign/core/Layout'
 import { List } from '@astryxdesign/core/List'
 import { StackItem } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { type RefObject, useMemo, useState } from 'react'
+import { type ChangeEvent, type RefObject, useEffect, useMemo, useState } from 'react'
 import {
   type Command,
   type Data,
   type DetailRef,
   type ISODate,
+  type ParsedQuickAdd,
   type QuickAddSpec,
   type Row,
   type Scope,
   TRASH_KEEP_DAYS,
   detail,
+  parseQuickAdd,
   scopeView,
 } from '../../../shared/domain'
-import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, remainingText, scopeTitle } from '../app/format'
+import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, quickAddPreviewText, remainingText, scopeTitle } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
 import type { Dispatch } from '../app/useTasker'
 import { errorStatus, useConfirm, useProjectCompletion } from './common'
@@ -62,7 +66,7 @@ export function ChecklistView({ data, today, scope, selected, onSelect, onScope,
       content={
         <LayoutContent padding={4} ref={listRef}>
           <VStack gap={5}>
-            {view.quickAdd && <QuickAdd key={JSON.stringify(scope)} scope={scope} spec={view.quickAdd} dispatch={dispatch} inputRef={quickAddRef} />}
+            {view.quickAdd && <QuickAdd key={JSON.stringify(scope)} scope={scope} spec={view.quickAdd} today={today} dispatch={dispatch} inputRef={quickAddRef} />}
             {view.groups.length === 0 && <EmptyState {...emptyText(scope, view.quickAdd !== null)} isCompact />}
             {view.groups.map((g) => (
               <VStack key={`${g.kind}-${g.date ?? ''}`} gap={1}>
@@ -294,36 +298,102 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
   return <Heading level={3}>{title}</Heading>
 }
 
-function QuickAdd({ scope, spec, dispatch, inputRef }: { scope: Scope; spec: QuickAddSpec; dispatch: Dispatch; inputRef: RefObject<HTMLInputElement | null> }) {
+/**
+ * 빠른 추가 명령(spec-v3 "도메인: 명령"). 문장 해석 결과가 있으면 그 값을 넘기고, 없으면(✕로 무시) 쓴 글자 그대로 v2와 같다.
+ * 업무의 마감은 문장에서 알아들은 것이 마감 칸에서 고른 것보다 앞선다(spec-v3 "명세를 쓰며 채운 것")
+ */
+function quickAddCommand(scope: Scope, text: string, parsed: ParsedQuickAdd | null, pickedDue: ISODate | undefined): Command {
+  if (!parsed) return { type: 'quickAdd', scope, title: text, due: pickedDue }
+  if (parsed.creates === 'project') return { type: 'quickAdd', scope, title: parsed.title, due: parsed.due ?? pickedDue }
+  const { title, scheduled, time, recurrence } = parsed
+  return { type: 'quickAdd', scope, title, scheduled, time, recurrence }
+}
+
+type QuickAddProps = { scope: Scope; spec: QuickAddSpec; today: ISODate; dispatch: Dispatch; inputRef: RefObject<HTMLInputElement | null> }
+
+function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [title, setTitle] = useState('')
   const [due, setDue] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
+  // ✕를 눌렀다: 이 입력을 추가하거나 입력칸이 빌 때까지 날짜로 읽지 않는다(spec-v3 사용자 이야기 55)
+  const [isIgnored, setIsIgnored] = useState(false)
+  // 미리보기가 읽는 글자. 한글을 조합하는 동안은 바꾸지 않는다. 자모를 칠 때마다 줄이 생겼다 사라지지 않게 하기 위해서다
+  const [settled, setSettled] = useState('')
+  // 이 입력에서 미리보기 줄이 한 번 보였으면 입력칸이 빌 때까지 그 자리를 지킨다.
+  // 말을 이어 쓰는 동안("내일 오후 3시"에서 제목이 잠시 빔, "내일까"처럼 조사를 쓰는 중) 줄이 사라져도 아래 목록이 위아래로 흔들리지 않는다
+  const [keepsLine, setKeepsLine] = useState(false)
   const what = spec.creates === 'task' ? '할 일' : '업무'
+
+  const preview = useMemo(() => {
+    const parsed = isIgnored ? null : parseQuickAdd(settled, scope, today)
+    return parsed && parsed.matched.length > 0 ? parsed : null
+  }, [settled, isIgnored, scope, today])
+  useEffect(() => {
+    if (preview) setKeepsLine(true)
+  }, [preview])
+
+  /** 입력이 끝났다(추가했거나 비웠다). ✕와 줄 자리도 처음으로 돌린다 */
+  const clear = () => {
+    setTitle('')
+    setSettled('')
+    setIsIgnored(false)
+    setKeepsLine(false)
+  }
+
+  const change = (value: string, e: ChangeEvent<HTMLInputElement>) => {
+    if (value === '') return clear()
+    setTitle(value)
+    if (!(e.nativeEvent as InputEvent).isComposing) setSettled(value)
+  }
+
+  const ignore = () => {
+    setIsIgnored(true)
+    setKeepsLine(false)
+    inputRef.current?.focus()
+  }
 
   const submit = () => {
     if (!title.trim()) return
-    const message = dispatch({ type: 'quickAdd', scope, title, due })
+    const message = dispatch(quickAddCommand(scope, title, isIgnored ? null : parseQuickAdd(title, scope, today), due))
     setError(message)
-    if (!message) setTitle('')
+    if (!message) clear()
   }
 
   return (
-    <HStack gap={2} align="start">
-      <StackItem size="fill">
-        <TextInput
-          ref={inputRef}
-          label={`${what} 추가`}
-          isLabelHidden
-          width="100%"
-          placeholder={`${what} 추가 (⌘N)${spec.needsDue ? ' · 마감을 함께 고르세요' : ''}`}
-          value={title}
-          onChange={setTitle}
-          onEnter={submit}
-          status={errorStatus(error)}
-        />
-      </StackItem>
-      {spec.needsDue && <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />}
-      <Button label="추가" variant="secondary" onClick={submit} />
-    </HStack>
+    <VStack gap={1}>
+      <HStack gap={2} align="start">
+        <StackItem size="fill">
+          <TextInput
+            ref={inputRef}
+            label={`${what} 추가`}
+            isLabelHidden
+            width="100%"
+            placeholder={`${what} 추가 (⌘N)${spec.needsDue ? " · 마감을 고르거나 '금요일까지'처럼 쓰세요" : ''}`}
+            value={title}
+            onChange={change}
+            // 조합을 마친 글자로 미리보기를 다시 읽는다. 조합 중 Enter는 TextInput이 onEnter로 넘기지 않는다(조합 확정만)
+            onCompositionEnd={(e) => setSettled((e.target as HTMLInputElement).value)}
+            onEnter={submit}
+            status={errorStatus(error)}
+          />
+        </StackItem>
+        {spec.needsDue && <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />}
+        <Button label="추가" variant="secondary" onClick={submit} />
+      </HStack>
+      {(preview || keepsLine) && (
+        // 알아들은 결과(spec-v3 사용자 이야기 54). 줄이 비어도 자리 높이는 ✕ 단추 높이 그대로다
+        <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
+          {preview && (
+            <>
+              <Icon icon="calendar" size="sm" color="secondary" />
+              <Text size="sm" color="secondary" maxLines={1}>
+                {quickAddPreviewText(preview)}
+              </Text>
+              <IconButton label="날짜로 읽지 않기" tooltip="날짜로 읽지 않기" icon={<Icon icon="close" size="sm" />} variant="ghost" size="sm" onClick={ignore} />
+            </>
+          )}
+        </HStack>
+      )}
+    </VStack>
   )
 }

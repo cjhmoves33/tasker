@@ -50,9 +50,11 @@ export const RECURRENCE_KINDS: readonly Recurrence['kind'][] = ['daily', 'weekly
 /**
  * 반복 규칙을 정할 때 넣는 값. 기준 날짜(매월의 날짜, 매년의 월·일)는 도메인이 예정일에서 정한다.
  * 매주의 요일을 빼면 예정일의 요일 하나다.
+ * 매월의 날짜(monthDay, 1~31)를 주면 예정일 대신 그 날짜를 기준으로 삼는다. 빠른 추가 문장의 "매월 D일"이 쓴다.
+ * 첫 예정일이 그 날짜가 아닐 수 있어서다(11월의 "매월 31일"은 11/30, "12/14 매월 25일"은 12/14).
  */
 export type RecurrenceInput = RecurrenceBase &
-  ({ kind: 'daily' } | { kind: 'weekly'; weekdays?: number[] } | { kind: 'monthly' } | { kind: 'yearly' })
+  ({ kind: 'daily' } | { kind: 'weekly'; weekdays?: number[] } | { kind: 'monthly'; monthDay?: number } | { kind: 'yearly' })
 
 /** 할 일 */
 export type Task = {

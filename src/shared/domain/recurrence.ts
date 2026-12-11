@@ -9,6 +9,7 @@ export const MAX_INTERVAL = 999
  * 반복 규칙을 정한다. 기준 날짜(매월의 날짜, 매년의 월·일)는 지금 예정일(scheduled)에서 정한다.
  * 이미 같은 종류의 규칙이 있으면(current) 간격·요일·끝나는 날만 고친 것으로 보고 기준 날짜를 그대로 둔다.
  * 그래서 1/31에 시작한 매월 반복은 2/28 할 일에서 고쳐도 31일을 기억한다.
+ * 매월의 날짜를 넣었으면(input.monthDay) 그 날짜가 기준이다(빠른 추가 문장의 "매월 D일").
  * 값이 규칙에 맞지 않으면 null을 돌려준다.
  */
 export function makeRecurrence(input: RecurrenceInput, scheduled: ISODate, current: Recurrence | null): Recurrence | null {
@@ -23,7 +24,8 @@ export function makeRecurrence(input: RecurrenceInput, scheduled: ISODate, curre
   }
   const { month, day } = dateParts(scheduled)
   if (input.kind === 'monthly') {
-    const monthDay = current?.kind === 'monthly' ? current.monthDay : day
+    if (input.monthDay !== undefined && !(Number.isInteger(input.monthDay) && input.monthDay >= 1 && input.monthDay <= 31)) return null
+    const monthDay = input.monthDay ?? (current?.kind === 'monthly' ? current.monthDay : day)
     return { kind: 'monthly', interval, until, monthDay }
   }
   const anchor = current?.kind === 'yearly' ? current : { month, monthDay: day }

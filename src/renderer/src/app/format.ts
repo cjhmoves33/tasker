@@ -8,8 +8,10 @@ import {
   type Group,
   type ISODate,
   MAX_INTERVAL,
+  type ParsedQuickAdd,
   type Priority,
   type Progress,
+  type QuickAddRecurrence,
   type Recurrence,
   type Remaining,
   SOON_DAYS,
@@ -33,6 +35,25 @@ export const WEEKDAY_LABEL = ['월', '화', '수', '목', '금', '토', '일'] a
 export function anchorText(rule: Extract<Recurrence, { kind: 'monthly' | 'yearly' }>): string {
   if (rule.kind === 'monthly') return `매월 ${rule.monthDay}일${rule.monthDay > 28 ? ' · 그 날짜가 없는 달은 말일' : ''}`
   return `매년 ${rule.month}월 ${rule.monthDay}일${rule.month === 2 && rule.monthDay === 29 ? ' · 평년에는 2월 28일' : ''}`
+}
+
+/** 빠른 추가 문장에서 읽은 반복: 매일 · 매주 월, 수 · 매월 25일 */
+function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
+  if (rule.kind === 'weekly') return `${RECURRENCE_LABEL.weekly} ${rule.weekdays.map((d) => WEEKDAY_LABEL[d - 1]).join(', ')}`
+  if (rule.kind === 'monthly') return `${RECURRENCE_LABEL.monthly} ${rule.monthDay}일`
+  return RECURRENCE_LABEL.daily
+}
+
+/**
+ * 빠른 추가 미리보기 줄(spec-v3 사용자 이야기 54): 알아들은 값과 제목을 한 줄로.
+ * 할 일은 "12월 14일 (월) 15:00 · 매주 월 · 제목: 리뷰", 업무는 "마감 12월 18일 (금) · 제목: 기획서".
+ * 날짜·시각은 줄과 상세 패널의 표기(dayLabel, HH:mm)를 따른다
+ */
+export function quickAddPreviewText(parsed: ParsedQuickAdd): string {
+  const title = `제목: ${parsed.title}`
+  if (parsed.creates === 'project') return [parsed.due && `마감 ${dayLabel(parsed.due)}`, title].filter(Boolean).join(' · ')
+  const when = [parsed.scheduled && dayLabel(parsed.scheduled), parsed.time].filter(Boolean).join(' ')
+  return [when, parsed.recurrence && sentenceRecurrenceText(parsed.recurrence), title].filter(Boolean).join(' · ')
 }
 
 /** 우선순위 이름 */
