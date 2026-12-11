@@ -1726,6 +1726,44 @@ describe('반복 할 일', () => {
     ])
   })
 
+  it('완료하면 다음 할 일의 메모에서 목록 기호(-·*·+) 뒤의 체크한 상자가 빈 상자가 되고, 완료한 할 일의 메모는 그대로다', () => {
+    const c = ctx()
+    const memo = [
+      '# 출근 체크',
+      '- [x] 메일 확인',
+      '* [X] 일정 확인',
+      '+ [ ] 회의록',
+      '  - [x] 안쪽 목록',
+      '1. [x] 번호 목록은 그대로',
+      '[x] 목록 기호가 없으면 그대로',
+      '- 본문의 [x]는 그대로',
+    ].join('\n')
+    const base = run(
+      [
+        { type: 'task.create', title: '출근 루틴', projectId: null, scheduled: '2026-12-09', time: null, memo },
+        { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+      ],
+      c,
+    )
+
+    const done = apply(base, { type: 'task.toggle', id: 'id1' }, c)
+
+    const memoOf = (title: string, scheduled: string) => done.tasks.find((t) => t.title === title && t.scheduled === scheduled)!.memo
+    expect(memoOf('출근 루틴', '2026-12-10')).toBe(
+      [
+        '# 출근 체크',
+        '- [ ] 메일 확인',
+        '* [ ] 일정 확인',
+        '+ [ ] 회의록',
+        '  - [ ] 안쪽 목록',
+        '1. [x] 번호 목록은 그대로',
+        '[x] 목록 기호가 없으면 그대로',
+        '- 본문의 [x]는 그대로',
+      ].join('\n'),
+    )
+    expect(memoOf('출근 루틴', '2026-12-09')).toBe(memo)
+  })
+
   it('늦게 완료하면 지난 날짜를 건너뛴다: 매일 반복, 12/7 할 일을 12/10에 완료 → 12/11', () => {
     const c = ctx()
     const base = run(

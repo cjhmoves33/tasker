@@ -19,7 +19,7 @@ import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton
 import { Tokenizer } from '@astryxdesign/core/Tokenizer'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { VStack } from '@astryxdesign/core/VStack'
-import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   type Command,
   type Data,
@@ -281,15 +281,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           onChange={(v) => setDateError(update({ scheduled: v ?? null }))}
           status={errorStatus(dateError)}
         />
-        <TimeInput
-          label="시각"
-          placeholder="없음"
-          value={asTime(task.time)}
-          hasClear
-          isDisabled={!task.scheduled}
-          hourFormat="24h"
-          onChange={(v) => update({ time: v ? v.slice(0, 5) : null })}
-        />
+        <TimeField time={task.time} isDisabled={!task.scheduled} onCommit={(time) => update({ time })} />
         <RecurrenceEditor task={task} blockedBy={recurBlockedBy} dispatch={dispatch} />
         <Field label="우선순위" inputID={priorityId} isGroupLabel>
           <SegmentedControl
@@ -331,6 +323,44 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
 
       <DeleteRow target={{ kind: 'task', id: task.id }} onDelete={onDelete} />
     </VStack>
+  )
+}
+
+/**
+ * 할 일의 시각 입력칸(spec-v3 작은 고침). Astryx TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다.
+ * 그 값은 칸의 초안으로만 두고, 칸에서 나가거나 Enter를 누를 때 한 번만 반영한다. 그래서 시각 하나를 고친 것이 실행 취소 한 단계다.
+ * ✕로 지우거나 글자를 지운 것도 같다. 바뀐 값이 없으면 명령을 보내지 않는다.
+ * TimeInput은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음 onBlur·onKeyDown을 같은 이벤트 안에서 부른다.
+ * 그때는 state가 아직 옛 값이라 초안을 ref로도 들고 있다.
+ */
+function TimeField({ time, isDisabled, onCommit }: { time: string | null; isDisabled: boolean; onCommit: (time: string | null) => void }) {
+  const [draft, setDraft] = useState(time)
+  const latest = useRef(time)
+  useEffect(() => {
+    latest.current = time
+    setDraft(time)
+  }, [time])
+  const change = (v: string | undefined) => {
+    latest.current = v ? v.slice(0, 5) : null
+    setDraft(latest.current)
+  }
+  const commit = () => {
+    if (latest.current !== time) onCommit(latest.current)
+  }
+  return (
+    <TimeInput
+      label="시각"
+      placeholder="없음"
+      value={asTime(draft)}
+      hasClear
+      isDisabled={isDisabled}
+      hourFormat="24h"
+      onChange={change}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) commit()
+      }}
+    />
   )
 }
 

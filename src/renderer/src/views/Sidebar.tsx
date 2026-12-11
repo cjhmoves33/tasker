@@ -232,14 +232,16 @@ function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope:
 type TagRowProps = { tag: TagNav; isSelected: boolean; onSelect: () => void; onRename: () => void; onDelete: () => void }
 
 /**
- * 태그 줄. 메뉴("…") 버튼은 줄에 마우스를 올리거나 줄·버튼에 포커스가 있을 때만 보인다(Tab으로도 닿는다).
- * 보이지 않을 때도 자리는 지켜(isLayoutPreserved) 나타날 때 개수가 밀리지 않고, 메뉴가 열린 동안은 계속 보인다.
+ * 태그 줄. 메뉴("…") 버튼은 줄에 마우스를 올리거나 줄·버튼에 포커스가 있을 때만 보이고(Tab으로도 닿는다), 메뉴가 열린 동안은 계속 보인다.
+ * 쉬는 동안의 줄은 범위·리스트 줄과 모양이 같다(아이콘·이름·끝의 개수). 보이지 않는 버튼은 자리를 차지하지 않아 개수가 같은 세로줄에 선다.
+ * 버튼이 보이는 동안은 개수를 감춘다(isRevealInverted). 개수는 자리를 지켜 버튼이 나타날 때 줄의 다른 것이 흔들리지 않는다.
  * 버튼(28px)이 줄을 높이지 않게(다른 줄과 같은 28px) 버튼 칸을 글자 한 줄 높이(spacing-5)로 두고 버튼을 줄의 위아래 여백에 겹쳐 둔다
  */
 function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
   const reveal = useContainerReveal()
   const [menuOpen, setMenuOpen] = useState(false)
-  const menuReveal = reveal.getContentRevealProps({ isLayoutPreserved: true })
+  const menuReveal = reveal.getContentRevealProps()
+  const countConceal = reveal.getContentRevealProps({ isRevealInverted: true })
   return (
     <ListItem
       {...reveal.getContainerProps({ hoverDelay: 150, forceState: menuOpen ? 'active' : undefined })}
@@ -247,7 +249,9 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
       startContent={<Icon icon={Tag} size="sm" color="secondary" />}
       endContent={
         <HStack gap={1} align="center">
-          <Count n={tag.count} />
+          <HStack {...countConceal}>
+            <Count n={tag.count} />
+          </HStack>
           <HStack {...menuReveal} height="var(--spacing-5)" align="center">
             <MoreMenu
               label={`'${tag.name}' 태그 메뉴`}

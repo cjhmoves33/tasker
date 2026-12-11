@@ -478,8 +478,16 @@ function repeatNext(data: Data, task: Task, ctx: Ctx): Data {
   const scheduled = nextScheduled(rule, task.scheduled!, ctx.today)
   if (scheduled === null) return data
   const { title, projectId, time, memo, priority, tagIds } = task
-  const next = newTask(ctx, { title, projectId, scheduled, time, memo, priority, tagIds, recurrence: rule })
+  const next = newTask(ctx, { title, projectId, scheduled, time, memo: uncheckBoxes(memo), priority, tagIds, recurrence: rule })
   return { ...data, tasks: [...data.tasks, next] }
+}
+
+/**
+ * 메모의 체크한 마크다운 상자를 빈 상자로 바꾼다. 반복 할 일의 메모를 매번 쓰는 체크리스트로 쓰기 위해서다(사용자 이야기 79).
+ * 목록 기호(-·*·+) 바로 뒤의 [x]·[X]만 바꾼다. 번호 목록이나 본문 속 [x]는 그대로다
+ */
+function uncheckBoxes(memo: string): string {
+  return memo.replace(/^([ \t]*[-*+][ \t]+)\[[xX]\]/gm, '$1[ ]')
 }
 
 /** 휴지통에 들어간 지 이만큼 다 지나면 저절로 영구 삭제된다(사용자 이야기 54) */
