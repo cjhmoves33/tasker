@@ -70,17 +70,28 @@ export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: 
 }
 
 /**
- * 입력 중에는 로컬 값만 바꾸고, 포커스를 잃거나 Enter를 누를 때 저장한다.
- * 도메인이 거부하면(예: 이름을 비움) 칸을 원래 값으로 되돌리고 그 사실을 알림으로 한 번 알린다.
+ * 입력 중에는 칸의 초안만 바꾸고, 포커스를 잃거나 Enter를 누를 때 한 번 저장한다. 바뀐 값이 없으면 보내지 않는다.
+ * 그래서 칸 하나를 고친 것이 실행 취소 한 단계다.
+ * 도메인이 거부하면(예: 이름을 비움, 가져오는 중) 칸을 원래 값으로 되돌리고 그 사실을 알림으로 한 번 알린다.
  * 칸 아래에 오류를 남기지 않는다. 값은 이미 원래대로라 남은 오류 문구가 틀린 말이 된다.
+ * 초안은 ref에도 든다. 시각 칸(Astryx TimeInput)은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음
+ * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다
  */
-function useDraft(value: string, commit: (v: string) => string | null) {
-  const [draft, setDraft] = useState(value)
+function useDraft<T>(value: T, commit: (v: T) => string | null) {
+  const [draft, setDraftState] = useState(value)
+  const latest = useRef(value)
   const showToast = useToast()
-  useEffect(() => setDraft(value), [value])
+  useEffect(() => {
+    latest.current = value
+    setDraftState(value)
+  }, [value])
+  const setDraft = (v: T) => {
+    latest.current = v
+    setDraftState(v)
+  }
   const save = () => {
-    if (draft === value) return
-    const e = commit(draft)
+    if (latest.current === value) return
+    const e = commit(latest.current)
     if (!e) return
     setDraft(value)
     showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: 'error', uniqueID: 'draft-revert' })
@@ -227,6 +238,9 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
   const { task, row, projectOptions, tagOptions, recurBlockedBy } = d
   const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
   const title = useDraft(task.title, (v) => update({ title: v }))
+  // 시각 칸(spec-v3 작은 고침): TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다. 초안으로만 두고
+  // 나가거나 Enter일 때 한 번 반영한다(✕로 지우거나 글자를 지운 것, 위아래 화살표로 바꾼 것도 같다)
+  const time = useDraft(task.time, (v) => update({ time: v }))
   const [dateError, setDateError] = useState<string | null>(null)
   const priorityId = useId()
   const [tagError, setTagError] = useState<string | null>(null)
@@ -281,7 +295,19 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           onChange={(v) => setDateError(update({ scheduled: v ?? null }))}
           status={errorStatus(dateError)}
         />
-        <TimeField time={task.time} isDisabled={!task.scheduled} onCommit={(time) => update({ time })} />
+        <TimeInput
+          label="시각"
+          placeholder="없음"
+          value={asTime(time.draft)}
+          hasClear
+          isDisabled={!task.scheduled}
+          hourFormat="24h"
+          onChange={(v) => time.setDraft(v ? v.slice(0, 5) : null)}
+          onBlur={time.save}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) time.save()
+          }}
+        />
         <RecurrenceEditor task={task} blockedBy={recurBlockedBy} dispatch={dispatch} />
         <Field label="우선순위" inputID={priorityId} isGroupLabel>
           <SegmentedControl
@@ -323,44 +349,6 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
 
       <DeleteRow target={{ kind: 'task', id: task.id }} onDelete={onDelete} />
     </VStack>
-  )
-}
-
-/**
- * 할 일의 시각 입력칸(spec-v3 작은 고침). Astryx TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다.
- * 그 값은 칸의 초안으로만 두고, 칸에서 나가거나 Enter를 누를 때 한 번만 반영한다. 그래서 시각 하나를 고친 것이 실행 취소 한 단계다.
- * ✕로 지우거나 글자를 지운 것도 같다. 바뀐 값이 없으면 명령을 보내지 않는다.
- * TimeInput은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음 onBlur·onKeyDown을 같은 이벤트 안에서 부른다.
- * 그때는 state가 아직 옛 값이라 초안을 ref로도 들고 있다.
- */
-function TimeField({ time, isDisabled, onCommit }: { time: string | null; isDisabled: boolean; onCommit: (time: string | null) => void }) {
-  const [draft, setDraft] = useState(time)
-  const latest = useRef(time)
-  useEffect(() => {
-    latest.current = time
-    setDraft(time)
-  }, [time])
-  const change = (v: string | undefined) => {
-    latest.current = v ? v.slice(0, 5) : null
-    setDraft(latest.current)
-  }
-  const commit = () => {
-    if (latest.current !== time) onCommit(latest.current)
-  }
-  return (
-    <TimeInput
-      label="시각"
-      placeholder="없음"
-      value={asTime(draft)}
-      hasClear
-      isDisabled={isDisabled}
-      hourFormat="24h"
-      onChange={change}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) commit()
-      }}
-    />
   )
 }
 

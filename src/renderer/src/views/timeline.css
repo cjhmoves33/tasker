@@ -1,8 +1,10 @@
 /* 타임라인 뷰 (docs/spec-v3.md "타임라인 뷰 화면", ADR 0005). FullCalendar 없이 Astryx Stack과 토큰으로 그린다.
-   가로 위치는 칸 번호 × 하루 폭(--tk-tl-day)이고, 계산은 timelineScale.ts가 한다(cellOffset·cellSpan).
+   가로 위치는 칸 번호 × 하루 폭(--tk-tl-day)이고, 계산은 timelineScale.ts가 한다(cells).
    쌓이는 순서(본문 안): 칸 칠하기 0 → 막대 1 → 오늘 선 2 → 업무 이름 칸 3. 날짜 머리줄은 본문 위(4·5)다.
    리스트 색은 화면이 --tk-hue-bg / --tk-hue-edge / --tk-hue-dot로 넘긴다(common.tsx hueVars, 캘린더 막대와 같다).
-   선택자는 .tk-timeline 아래로 묶는다. 같은 무게(클래스 하나)면 Astryx 컴포넌트의 스타일(position 등)이 뒤에 와서 이긴다. */
+   이 파일은 레이어 밖 스타일이라 특이도와 상관없이 Astryx(@layer astryx-base)와 리셋(@layer reset)을 늘 이긴다
+   (@astryxdesign/core/reset.css 머리 주석). 선택자를 .tk-timeline 아래로 묶은 것은 이름을 묶으려는 것이다.
+   단추 초기화(테두리·글꼴·글자색 물려받기, 누르는 커서, border-box)는 리셋이 이미 하므로 여기서 다시 적지 않는다. */
 .tk-timeline {
   --tk-tl-day: var(--spacing-8); /* 하루 칸. panelLayout의 CENTER_MIN.timeline이 이 폭(32px)으로 2주를 센다 */
   --tk-tl-name: calc(var(--spacing-12) * 5); /* 업무 이름 칸 15rem(240px). CENTER_MIN.timeline과 같은 값 */
@@ -108,13 +110,9 @@
   min-width: 0;
   padding-inline: var(--spacing-4);
   background: var(--tk-tl-bg);
-  border: none;
   border-right: var(--tk-tl-line);
-  color: inherit;
-  font: inherit;
   text-align: start;
 }
-.tk-timeline button.tk-tl-name { cursor: pointer; }
 /* 목록 줄(ListItem)과 같은 색: 마우스를 올리면 덮개 색, 고르면 강조 옅은 색 */
 .tk-timeline button.tk-tl-name:hover { background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-bg); }
 .tk-timeline button.tk-tl-name[data-selected] { background: var(--color-accent-muted); }
@@ -137,10 +135,8 @@
   display: flex;
   align-items: center;
   justify-content: flex-end; /* 진행률과 D-n은 마감 쪽 끝에 */
-  box-sizing: border-box;
   height: var(--spacing-6);
   padding: 0 var(--spacing-1-5);
-  border: none;
   border-radius: var(--radius-inner);
   /* 진행률을 막대 아래쪽의 가는 선으로도 보인다(--tk-progress: 완료 비율). 글자 아래라 글자 대비는 그대로다 */
   background:
@@ -148,11 +144,9 @@
     var(--tk-hue-bg);
   box-shadow: inset 3px 0 0 var(--tk-hue-edge); /* 왼쪽 띠 3px는 대응 토큰이 없다(캘린더 막대와 같다) */
   color: var(--color-text-primary);
-  font: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
-  cursor: pointer;
 }
 .tk-timeline .tk-tl-bar[data-selected] { box-shadow: inset 3px 0 0 var(--tk-hue-edge), 0 0 0 var(--focus-outline-width) var(--color-accent); }
 /* 시작일 없는 업무: 막대 없이 마감 칸 가운데에 마름모 하나. 시작일이 있는 것처럼 보이지 않게 칸을 채우지 않는다 */
@@ -189,7 +183,6 @@
   inset-block: 0;
   display: flex;
   align-items: center;
-  box-sizing: border-box;
   width: var(--spacing-2);
   cursor: ew-resize;
 }

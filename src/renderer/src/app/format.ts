@@ -9,6 +9,7 @@ import {
   type ISODate,
   MAX_INTERVAL,
   type ParsedQuickAdd,
+  type Period,
   type Priority,
   type Progress,
   type QuickAddRecurrence,
@@ -18,6 +19,7 @@ import {
   type Scope,
   addISODays,
 } from '../../../shared/domain'
+import { TODAY_GROUP_LABEL } from '../../../shared/labels'
 
 export const UNCLASSIFIED_LABEL = '미분류'
 export const INBOX_LABEL = '기본함'
@@ -74,6 +76,15 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
   return dayLabel(iso)
 }
 
+/**
+ * 업무 기간: "3/1 ~ 3/10 마감", 시작일이 없으면 "3/10 마감". 업무 줄의 설명과 타임라인 막대의 툴팁이 쓴다.
+ * datesOnly면 "마감" 없이 날짜만 쓴다: 타임라인에서 끄는 동안 막대에 쓰는 놓을 기간("12/24 ~ 1/3", 마름모는 "12/9")
+ */
+export function periodText({ start, due }: Period, { datesOnly = false }: { datesOnly?: boolean } = {}): string {
+  const dates = start ? `${shortDate(start)} ~ ${shortDate(due)}` : shortDate(due)
+  return datesOnly ? dates : `${dates} 마감`
+}
+
 /** 3/10 */
 export const progressText = (p: Progress) => `${p.done}/${p.total}`
 
@@ -94,9 +105,8 @@ export function remainingText(r: Remaining, { withReason = false }: { withReason
 export function groupTitle(group: Group, today: ISODate): string {
   switch (group.kind) {
     case 'slipped':
-      return '밀린 할 일'
     case 'scheduled':
-      return '오늘'
+      return TODAY_GROUP_LABEL[group.kind]
     case 'date':
       return group.date === today ? `${dayLabel(group.date!)} · 오늘` : dayLabel(group.date!)
     case 'done':

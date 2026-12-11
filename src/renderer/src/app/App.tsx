@@ -11,9 +11,8 @@ import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, nextTaskOf, resolveScope } from '../../../shared/domain'
-import type { MenuBarOpenTarget } from '../../../shared/ipc'
 import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
@@ -21,6 +20,7 @@ import { SearchPalette } from '../views/SearchPalette'
 import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { TimelineView } from '../views/TimelineView'
+import { errorMessage } from './format'
 import { KOREAN_HOLIDAYS } from './holidays'
 import { useExportImport } from './useExportImport'
 import { useMenuBar } from './useMenuBar'
@@ -77,7 +77,8 @@ export function App() {
       // 업무를 열면 오른쪽에 업무 상세를 함께 보여준다.
       selected: scope.kind === 'project' ? { kind: 'project', id: scope.projectId } : null,
     }))
-  const select = (selected: DetailRef | null) => setUi((u) => ({ ...u, selected }))
+  // 같은 함수로 남겨 타임라인 줄(memo)이 데이터가 그대로일 때 다시 그려지지 않게 한다
+  const select = useCallback((selected: DetailRef | null) => setUi((u) => ({ ...u, selected })), [])
   const setCalendarPeriod = (calendarPeriod: CalendarPeriod) => {
     saveCalendarPeriod(calendarPeriod)
     setUi((u) => ({ ...u, calendarPeriod }))
@@ -90,6 +91,13 @@ export function App() {
   const openSettings = () => {
     setSearchOpen(false)
     setSettingsOpen(true)
+  }
+  // 대화상자를 닫고 체크리스트 뷰의 오늘 범위로 간다(사이드바에서 오늘을 누른 것과 같다. 상세 패널 닫힘).
+  // 메뉴 막대 아이콘의 "n개 더 보기"·"빠른 추가…"와 가져온 뒤가 쓴다
+  const goToday = () => {
+    setSearchOpen(false)
+    setSettingsOpen(false)
+    setScope({ kind: 'today' })
   }
 
   // 앱 메뉴 "설정…"(⌘,): main이 알리면 설정 화면을 띄운다. 새 창은 만들지 않는다
@@ -151,47 +159,42 @@ export function App() {
   // 상세 패널이 연 반복 할 일을 체크해 다음 할 일이 생기면 패널을 다음 할 일로 옮긴다(2026-12-10 사용자 결정, 티켓 05 Comments).
   // 어디서 체크했든(상세 패널, 체크리스트 줄, 캘린더) 패널이 그 할 일을 열고 있을 때만이다. 다른 할 일을 체크하면 패널은 그대로다.
   // 그 뒤 실행 취소하면 다음 할 일이 사라져 패널이 닫힌다(아래 "지운 뒤 화면")
-  const dispatchAndFollow: Dispatch = (command) => {
-    const before = current()
-    const message = dispatch(command)
-    const after = current()
-    if (message || command.type !== 'task.toggle' || !before || !after) return message
-    const next = nextTaskOf(before, after, command.id)
-    if (next) setUi((u) => (u.selected?.kind === 'task' && u.selected.id === command.id ? { ...u, selected: { kind: 'task', id: next } } : u))
-    return null
-  }
+  // useCallback: 같은 함수로 남겨 타임라인 줄(memo)이 데이터가 그대로일 때 다시 그려지지 않게 한다
+  const dispatchAndFollow: Dispatch = useCallback(
+    (command) => {
+      const before = current()
+      const message = dispatch(command)
+      const after = current()
+      if (message || command.type !== 'task.toggle' || !before || !after) return message
+      const next = nextTaskOf(before, after, command.id)
+      if (next) setUi((u) => (u.selected?.kind === 'task' && u.selected.id === command.id ? { ...u, selected: { kind: 'task', id: next } } : u))
+      return null
+    },
+    [dispatch, current],
+  )
 
   // 메뉴 막대 아이콘(spec-v3): 화면이 메뉴 내용을 계산해 main에 보내고, 메뉴에서 한 일을 받아 처리한다.
-  // 체크는 체크리스트에서 체크한 것과 같은 명령이라 실행 취소 한 단계로 남고, 반복 할 일이면 다음 할 일이 생긴다.
-  // "n개 더 보기"·"빠른 추가…"는 지금 보던 범위와 상관없이 체크리스트 뷰의 오늘 범위로 간다(사이드바에서 오늘을 누른 것과 같다).
-  // 검색·설정 대화상자가 떠 있으면 닫아 오늘 범위가 보이게 한다
-  // 체크가 거부되면(가져오는 중 등) 오류 안내를 띄운다. 메뉴 막대에서 한 일이라 화면에 다른 표시가 없다
+  // 체크는 체크리스트에서 체크한 것과 같은 명령에 "완료로"(done: true)를 붙여 보낸다. 실행 취소 한 단계로 남고, 반복 할 일이면 다음 할 일이 생긴다.
+  // 메뉴가 만들어진 뒤 창에서 이미 끝낸 할 일이면 도메인이 그대로 두어(단계도 없음) 다시 열린 할 일로 되돌리지 않는다.
+  // 그사이 휴지통에 간 할 일(not-found)은 지금처럼 조용히 넘긴다. 그 밖의 거부(가져오는 중 등)는 오류 안내를 띄운다.
+  // 메뉴 막대에서 한 일이라 화면에 다른 표시가 없다.
+  // "n개 더 보기"·"빠른 추가…"는 지금 보던 범위와 상관없이 오늘 범위로 간다(goToday)
   const showToast = useToast()
   useMenuBar(data, today, {
     onCheck: (id) => {
-      const message = dispatchAndFollow({ type: 'task.toggle', id })
-      if (message) showToast({ body: message, type: 'error', uniqueID: 'menu-bar-check' })
+      const message = dispatchAndFollow({ type: 'task.toggle', id, done: true })
+      if (message && message !== errorMessage('not-found')) showToast({ body: message, type: 'error', uniqueID: 'menu-bar-check' })
     },
-    onOpen: (target: MenuBarOpenTarget) => {
-      setSearchOpen(false)
-      setSettingsOpen(false)
-      setScope({ kind: 'today' })
+    onOpen: (target) => {
+      goToday()
       if (target === 'quickAdd') focusQuickAdd()
     },
   })
 
-  // 파일 메뉴의 내보내기·가져오기(spec-v3). 가져온 뒤에는 메뉴 막대 아이콘의 "빠른 추가…"처럼 검색·설정 대화상자를 닫고
-  // 체크리스트 뷰의 오늘 범위로 옮긴다(상세 패널 닫힘). 실행 취소 이력과 휴지통 정리는 useTasker가 한다.
+  // 파일 메뉴의 내보내기·가져오기(spec-v3). 가져온 뒤에는 메뉴 막대 아이콘의 "빠른 추가…"처럼 오늘 범위로 간다(goToday).
+  // 실행 취소 이력과 휴지통 정리는 useTasker가 한다.
   // 메뉴 막대 아이콘은 데이터가 바뀌어 useMenuBar가 새 내용을 보내므로 따로 할 것이 없다
-  const importDialog = useExportImport({
-    current,
-    importData,
-    onImported: () => {
-      setSearchOpen(false)
-      setSettingsOpen(false)
-      setScope({ kind: 'today' })
-    },
-  })
+  const importDialog = useExportImport({ current, importData, onImported: goToday })
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])

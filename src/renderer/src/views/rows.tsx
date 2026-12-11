@@ -6,7 +6,7 @@ import { ListItem } from '@astryxdesign/core/List'
 import { Text } from '@astryxdesign/core/Text'
 import { CornerDownRight, Folder, ListTodo } from 'lucide-react'
 import type { ISODate, ProjectRow, RestorePlace, Row, TaskRow } from '../../../shared/domain'
-import { INBOX_LABEL, UNCLASSIFIED_LABEL, progressText, relativeDay, shortDate, tagsText } from '../app/format'
+import { INBOX_LABEL, UNCLASSIFIED_LABEL, periodText, progressText, relativeDay, shortDate, tagsText } from '../app/format'
 import { PriorityLabel, RecurringMark, RemainingLabel, StatusText } from './common'
 
 type TaskRowProps = {
@@ -75,9 +75,6 @@ export function TaskRowItem({ row, today, showDate, showProjectName, showRemaini
 }
 
 type ProjectRowProps = { row: ProjectRow; isCompact: boolean; isSelected: boolean; onSelect: () => void; onToggle: () => void }
-
-/** 3/1 ~ 3/10 마감 */
-const periodText = (row: ProjectRow) => `${row.start ? `${shortDate(row.start)} ~ ` : ''}${shortDate(row.due)} 마감`
 
 export function ProjectRowItem({ row, isCompact, isSelected, onSelect, onToggle }: ProjectRowProps) {
   const period = periodText(row)

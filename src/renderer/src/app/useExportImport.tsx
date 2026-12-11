@@ -30,7 +30,8 @@ const failedText = (reason: string) => `가져오지 못했습니다. ${reason}.
  */
 export function useExportImport({ current, importData, onImported }: Options): ReactNode {
   const showToast = useToast()
-  const [offer, setOffer] = useState<{ data: Data; counts: DataCounts } | null>(null)
+  // 확인 창에 띄운 가져올 데이터. 개수는 그릴 때 센다(dataCounts)
+  const [offer, setOffer] = useState<Data | null>(null)
   const [isImporting, setImporting] = useState(false)
   // main의 저장·열기 창이 떠 있는 동안
   const busy = useRef(false)
@@ -44,7 +45,7 @@ export function useExportImport({ current, importData, onImported }: Options): R
   async function openImport(): Promise<void> {
     const result = await window.tasker.openImportFile()
     if (!result.ok) showToast({ body: failedText(result.reason), type: 'error', uniqueID: 'backup-file' })
-    else if (result.value) setOffer({ data: result.value, counts: dataCounts(result.value) })
+    else if (result.value) setOffer(result.value)
   }
 
   const onFileMenu = useEffectEvent((action: FileMenuAction) => {
@@ -64,7 +65,7 @@ export function useExportImport({ current, importData, onImported }: Options): R
     setImporting(true)
     let reason: string | null
     try {
-      reason = await importData(offer.data)
+      reason = await importData(offer)
     } catch (e) {
       reason = e instanceof Error ? e.message : String(e)
     } finally {
@@ -84,7 +85,7 @@ export function useExportImport({ current, importData, onImported }: Options): R
       isOpen={offer !== null}
       onOpenChange={(open) => !open && !isImporting && setOffer(null)}
       title="백업 파일의 데이터로 바꿀까요?"
-      description={offer ? confirmText(offer.counts) : ''}
+      description={offer ? confirmText(dataCounts(offer)) : ''}
       actionLabel="가져오기"
       cancelLabel="취소"
       isActionLoading={isImporting}

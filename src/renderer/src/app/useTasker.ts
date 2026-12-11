@@ -49,14 +49,6 @@ export function useTasker() {
   // 가져오기로 데이터를 바꾸는 중(importData). 이 동안 오는 변경은 곧 통째로 바뀔 지금 데이터의 것이라 버린다
   const replacing = useRef(false)
 
-  useEffect(() => {
-    void window.tasker.load().then((result) => {
-      if (!result.ok) return setProblem({ kind: 'load', message: result.reason })
-      historyRef.current = startHistory(result.value)
-      setHistory(historyRef.current)
-    })
-  }, [])
-
   /** 지금 데이터를 저장한다. 실패하면 알림을 띄우고, 다음 저장이 성공하면 알림을 내린다. */
   const saveNow = useCallback(() => {
     // 가져오는 중에는 보내지 않는다. 가져오기 요청 뒤에 옛 데이터가 저장되면 가져온 데이터를 덮는다
@@ -112,17 +104,35 @@ export function useTasker() {
     [saveNow],
   )
 
-  // 30일 지난 휴지통 항목을 영구 삭제한다(spec-v2 "휴지통·실행 취소의 화면 동작"): 앱을 켤 때(불러온 뒤)와 날짜가 바뀔 때.
-  // 사람의 조작이 아니므로 실행 취소 단계로 남지 않고, 이력의 사본에도 함께 적용된다(purgeExpiredTrash).
-  // loaded: 불러오기가 끝난 직후에도 한 번 돌리려고 의존성에 둔다
-  const loaded = history !== null
+  /**
+   * 새 데이터를 받아들인다: 앱을 켜서 불러온 데이터와 가져온 데이터. 실행 취소 이력을 새로 시작하고
+   * 30일 지난 휴지통 항목을 영구 삭제한다(spec-v2 "휴지통·실행 취소의 화면 동작"). 정리로 바뀌었을 때만 저장한다
+   * (불러온 데이터는 파일 그대로이고, 가져온 데이터는 main이 이미 저장했다)
+   */
+  const adopt = useCallback(
+    (data: Data) => {
+      const next = purgeExpiredTrash(startHistory(data), todayISO())
+      commit(next, next.data !== data)
+    },
+    [commit],
+  )
+
+  useEffect(() => {
+    void window.tasker.load().then((result) => {
+      if (!result.ok) return setProblem({ kind: 'load', message: result.reason })
+      adopt(result.value)
+    })
+  }, [adopt])
+
+  // 날짜가 바뀌면 30일 지난 휴지통 항목을 영구 삭제한다. 사람의 조작이 아니므로 실행 취소 단계로 남지 않고,
+  // 이력의 사본에도 함께 적용된다(purgeExpiredTrash). 앱을 켤 때의 정리는 불러오면서 한다(adopt)
   useEffect(() => {
     const current = historyRef.current
     if (!current) return
     const next = purgeExpiredTrash(current, today)
     // 이력의 사본만 바뀌었으면 저장할 것이 없다
     if (next !== current) commit(next, next.data !== current.data)
-  }, [today, loaded, commit])
+  }, [today, commit])
 
   const dispatch: Dispatch = useCallback(
     (command) => {
@@ -145,12 +155,12 @@ export function useTasker() {
 
   /**
    * 이력을 한 단계 옮긴다(실행 취소·다시 실행). 옮길 것이 없으면 아무것도 하지 않는다.
-   * 가져오는 동안에도 아무것도 하지 않는다. 가져오기가 끝나면 이력을 새로 시작하므로 옛 이력을 옮길 까닭이 없다
+   * 가져오는 동안에도 아무것도 하지 않는다(commit이 버린다). 가져오기가 끝나면 이력을 새로 시작하므로 옛 이력을 옮길 까닭이 없다
    */
   const moveHistory = useCallback(
     (move: (h: UndoHistory) => UndoHistory) => {
       const current = historyRef.current
-      if (!current || replacing.current) return
+      if (!current) return
       const next = move(current)
       if (next !== current) commit(next)
     },
@@ -193,14 +203,13 @@ export function useTasker() {
         if (hadPendingSave) saveNow()
         return result.reason
       }
-      // 가져온 데이터는 main이 이미 저장했다. 휴지통 정리로 바뀐 것만 다시 저장한다
-      const next = purgeExpiredTrash(startHistory(incoming), todayISO())
-      commit(next, next.data !== incoming)
+      // 앱을 켜서 불러올 때처럼 받아들인다(이력 새로 시작, 휴지통 정리로 바뀐 것만 다시 저장)
+      adopt(incoming)
       // 저장 실패 알림은 옛 데이터의 것이다. 가져온 데이터는 방금 저장됐다
       setProblem((p) => (p?.kind === 'save' ? null : p))
       return null
     },
-    [commit, saveNow],
+    [adopt, saveNow],
   )
 
   return { data: history?.data ?? null, today, dispatch, undo, redo, current, importData, problem, retrySave: saveNow }

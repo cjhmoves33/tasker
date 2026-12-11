@@ -11,7 +11,7 @@ import { StackItem } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { type ChangeEvent, type RefObject, useEffect, useMemo, useState } from 'react'
+import { type ChangeEvent, type RefObject, useMemo, useState } from 'react'
 import {
   type Command,
   type Data,
@@ -328,9 +328,8 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
     const parsed = isIgnored ? null : parseQuickAdd(settled, scope, today)
     return parsed && parsed.matched.length > 0 ? parsed : null
   }, [settled, isIgnored, scope, today])
-  useEffect(() => {
-    if (preview) setKeepsLine(true)
-  }, [preview])
+  // 그리는 중에 맞춘다: React가 이 렌더를 버리고 바로 다시 그려서, 줄이 처음 보이는 렌더부터 자리를 지킨다
+  if (preview && !keepsLine) setKeepsLine(true)
 
   /** 입력이 끝났다(추가했거나 비웠다). ✕와 줄 자리도 처음으로 돌린다 */
   const clear = () => {

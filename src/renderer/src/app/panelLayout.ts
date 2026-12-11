@@ -52,15 +52,12 @@ export type PanelFit = {
 
 export function fitPanels({ available, view, sidebar, isSidebarCollapsed, isSidebarKept, detail }: PanelFitInput): PanelFit {
   const min = CENTER_MIN[view]
-  // 사이드바가 없는 뷰는 숨길 사이드바도 없다. 사용자가 접어 둔 것(다른 뷰에서 쓴다)도 그대로 둔다
-  if (!hasSidebar(view)) {
-    const detailWidth = detail === null ? 0 : Math.min(detail, Math.max(DETAIL_SIZE.min, available - min))
-    return { isSqueezed: false, isSidebarHidden: false, detailWidth, center: available - detailWidth }
-  }
+  // 사이드바가 없는 뷰는 접은 것과 같다: 숨길 사이드바가 없고 폭도 차지하지 않는다. 사용자가 접어 둔 것(다른 뷰에서 쓴다)은 그대로 둔다
+  const isCollapsed = isSidebarCollapsed || !hasSidebar(view)
   const detailWanted = detail ?? 0
-  const isSqueezed = !isSidebarCollapsed && available - sidebar - detailWanted < min
+  const isSqueezed = !isCollapsed && available - sidebar - detailWanted < min
   const isSidebarHidden = isSqueezed && !isSidebarKept
-  const sidebarWidth = isSidebarCollapsed || isSidebarHidden ? 0 : sidebar
+  const sidebarWidth = isCollapsed || isSidebarHidden ? 0 : sidebar
   const detailWidth = detail === null ? 0 : Math.min(detail, Math.max(DETAIL_SIZE.min, available - sidebarWidth - min))
   return { isSqueezed, isSidebarHidden, detailWidth, center: available - sidebarWidth - detailWidth }
 }
