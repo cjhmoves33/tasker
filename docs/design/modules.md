@@ -14,7 +14,7 @@
       │ import                      ▲ window.tasker.load/save (IPC)
 ┌─────▼──────── shared/domain (순수 함수, I/O 없음) ──┐  ┌── preload ──┐
 │  apply(data, command, ctx) → data                    │  │ 브리지만    │
-│  scopeView / sidebar / calendar / timeline           │  │             │
+│  scopeView / sidebar / calendar / timeline / menuBar │  │             │
 │  search / detail                                     │  └──────┬──────┘
 └──────────────────────────────────────────────────────┘         │
                                                        ┌─────────▼─────────┐
@@ -37,6 +37,7 @@
 | `sidebar(data, today, holidays)` | 사이드바: 범위별 개수, 리스트 ▸ 업무(D-n), 미분류, 태그(이름 순, 진행 중인 할 일 수) |
 | `calendar(data, { hidden, range }, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목(끌어 옮길 수 있는지 `movable`: `project.move`·`task.move`와 같은 판정), 앞으로의 반복 일정(`upcoming`), 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다. 앞으로의 반복 일정은 저장하지 않고 보이는 기간(`range`: 첫날·마지막 날, 없으면 계산하지 않음) 안에서 휴지통 밖의 열린 반복 할 일로 계산한다. 오늘 완료하면 생길 날짜부터 끝나는 날까지이고, id는 `<할 일 id>@<날짜>`, `taskId`는 누르면 열 지금 열린 반복 할 일이다. 같은 순서 규칙으로 따로 주고, 화면은 같은 날 안에서 할 일 뒤에 놓는다 |
 | `timeline(data, today, holidays)` | 타임라인 뷰에 그릴 것(spec-v3 "도메인: 새 질의"). 묶음(`groups`)은 리스트마다 하나(사이드바 순서, `area: { id, name }`)와 맨 아래 미분류(`area: null`)이고, 진행 중인 업무가 없는 묶음은 빠진다. 줄은 리스트 범위·사이드바와 같은 업무 목록(`openProjectsOf`: 휴지통 밖, 완료하지 않음, 마감 순·같으면 이름 순)이고, 줄마다 시작일(`start`, 없으면 null), 마감, 진행률, 다른 질의와 같은 남은 기간(`remaining`), 마감 초과(`overdue`: `remaining.state`가 `'overdue'`), 끌 수 있는지(`movable`: `project.move`와 같은 판정)가 있다. 보이는 기간(`range`: 캘린더와 같은 `{ from, to }`)은 표시할 업무의 시작일·마감과 오늘을 모두 담고 앞뒤로 14일 여유를 둔다(업무가 없으면 오늘 앞뒤 14일). 쉬는 날 표시(`days`)는 캘린더 질의의 `days`와 같은 모양에서 보이는 기간 안의 날만 준다. 주말은 화면이 날짜로 정한다 |
+| `menuBar(data, today, holidays)` | 메뉴 막대 아이콘에 보일 것(spec-v3 "도메인: 새 질의", 티켓 07). 오늘 범위 보기(`scopeView`의 `today`)를 그대로 써서 묶음(`groups`: `kind`가 `'slipped'` 밀린 할 일 → `'scheduled'` 오늘, 할 일이 없는 묶음은 없음)과 순서가 체크리스트 뷰와 같다. 할 일마다 `{ id, title, time }`이고 두 묶음을 이어 앞에서부터 `MENU_BAR_LIMIT`(10)개까지만 준다(밀린 할 일만으로 차면 오늘 묶음은 없다). `more`는 잘려서 빠진 수, `total`은 아이콘 옆에 적을 전체 수로 사이드바의 오늘 개수(`counts.today`)와 같다. 오늘 끝낸 일은 들어가지 않는다 |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순. 태그가 바뀌지 않으면 같은 배열), 반복 규칙을 정할 수 없는 이유(`recurBlockedBy`: `task.recur`가 거부할 오류 코드, 정할 수 있으면 null)도 준다 |
 | `nextTaskOf(before, after, id)` | 반복 할 일 `id`를 체크해(`task.toggle`) 새로 생긴 다음 할 일의 id. `after`는 `before`에 그 체크 하나를 적용한 결과다. 다음 할 일이 생기지 않았으면(반복이 없음, 끝나는 날을 넘음, 체크를 풂) null. 데이터에 둘을 잇는 칸이 없어 체크 전후를 견준다 |
@@ -83,7 +84,7 @@
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void, sendMenuBar(view): void, onMenuBarCheck(listener): () => void, onMenuBarOpen(listener): () => void }`
 
 `IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
@@ -93,10 +94,23 @@
 
 `onOpenSettings`는 앱 메뉴의 "설정…"(⌘,)을 화면에 알린다. main은 포커스된 창에 알리기만 하고, 화면이 그 안에 설정 화면을 띄운다(새 창 없음).
 
+메뉴 막대 아이콘(티켓 07, `src/main/menuBarIcon.ts`)은 세 가지로 잇는다. 앱 화면이 데이터의 유일한 주인이라(ADR 0006) main은 메뉴를 그리고 고른 것을 화면에 알리기만 한다. 팝오버 창은 없다.
+- `sendMenuBar(view)`(화면 → main, 답 없음 `ipcRenderer.send`): 도메인 `menuBar` 질의 결과(`MenuBarView`)를 보낸다. main은 보낸 쪽을 확인하고(`fromApp`) 형식을 확인한 뒤(`security.ts`의 `menuBarViewFrom`) 아이콘 글자와 메뉴를 새로 만든다. 형식이 틀리면 쓰지 않고 `[ipc]` 로그만 남긴다(지금 메뉴 그대로).
+- `onMenuBarCheck(listener)`(main → 화면): 메뉴에서 체크한 할 일의 id. 숨긴 창이어도 그 화면에 보낸다(포커스된 창이 아니라 앱 화면 창 하나에).
+- `onMenuBarOpen(listener)`(main → 화면): "n개 더 보기"는 `'today'`, "빠른 추가…"는 `'quickAdd'`. main이 창을 먼저 보이고(`showWindow`) 알린다.
+
+메뉴 막대 아이콘(`createMenuBarIcon`)
+- 앱을 켤 때(`whenReady`, 창 다음) 만든다. 캡처 실행(`TASKER_SHOT`)에서는 만들지 않는다. 아이콘은 템플릿 이미지 `resources/trayTemplate.png`·`trayTemplate@2x.png`(16·32px, `scripts/tray-icon.mjs`로 만들어 커밋)이고, 패키지에서는 `app.asar/resources/`에 들어간다(`package.json` `build.files`). 읽은 뒤 `setTemplateImage(true)`도 부른다. 다시 실행해도 자리를 지키도록 고정 `guid`를 준다.
+- 아이콘 옆 글자(`setTitle`, `monospacedDigit`)는 `total`이고 0이면 비운다. 툴팁은 "Tasker · 오늘 남은 할 일 n개". Dock 배지는 쓰지 않는다.
+- 메뉴(내용이 올 때마다 새로 만든다. 항목 글자는 나중에 바꿀 수 없다): 묶음 머리(`type: 'header'`, "밀린 할 일"·"오늘") → 할 일 체크 항목(`type: 'checkbox'`, 시각이 있으면 "09:30 제목") → `more`가 있으면 "n개 더 보기" / 할 일이 없으면 누를 수 없는 "오늘 할 일 없음" → 구분선, "빠른 추가…", "Tasker 열기" → 구분선, "종료"(`app.quit()`, ⌘Q와 같은 `before-quit` 길). 화면이 아직 내용을 보내지 않았으면(불러오는 중·불러오기 실패) 할 일 구역 없이 아래 항목만 둔다.
+- 항목 글자: macOS 메뉴는 글자 속 `&`를 Windows식 단축키 표시로 보고 지우고 `&&`를 `&` 하나로 보인다(Chromium `FixUpWindowsStyleLabel`, Electron 메뉴가 쓴다). 그래서 제목의 `&`는 두 번 써서 넘긴다. `...`가 `…`로 바뀌는 것은 막을 수 없다. 제목이 40자(자소 묶음)를 넘으면 39자 뒤에 …를 붙이고 전체 제목을 항목 툴팁으로 둔다.
+- 체크 항목을 누르면 Electron이 체크 표시를 켜는데, main은 그것을 다시 끄고 화면에 id만 알린다. 화면이 체크를 적용하면 새 내용이 와서 그 항목이 빠진다.
+- "Tasker 열기"는 `showWindow()`다. Electron의 `show()`는 앱을 앞으로 가져오기(`activateIgnoringOtherApps:`)까지 부르지만 macOS 14부터 앱 활성화는 시스템이 허락할 때만 된다. 개발 실행에서 inspector로 항목을 누르게 했을 때는 창은 늘 보였고 앞으로 오는 것은 몇 번에 한 번이었다(실제 클릭은 사람 확인).
+
 **보안 경계** (`src/main/security.ts`)
 - preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
 - 새 창은 만들지 않는다. 창은 하나이고, 닫으면 숨기며 다시 보일 때도 그 창을 쓴다(아래 "창 하나와 종료"). http·https 링크만 기본 브라우저로 연다(`setWindowOpenHandler` → `shell.openExternal`). 메모의 링크도 이 길로 간다.
-- IPC 핸들러는 보낸 쪽(`senderFrame.url`)이 앱 화면인지 확인하고, 저장 모듈은 형식이 틀린 데이터를 쓰지 않는다(`isData`).
+- IPC 핸들러는 보낸 쪽(`senderFrame.url`)이 앱 화면인지 확인하고, 저장 모듈은 형식이 틀린 데이터를 쓰지 않는다(`isData`). 메뉴 막대 내용은 `menuBarViewFrom`이 아는 칸만 담아 새로 만들고, 묶음 순서(밀린 할 일 → 오늘, 한 번씩, 빈 묶음 없음), 시각 형식(`HH:mm` 또는 null), 개수(보이는 할 일 10개까지, 10개가 안 되면 남은 수 0, 보이는 수 + 남은 수 = 전체 수)가 질의 결과와 맞지 않으면 버린다(`security.test.ts`).
 - 화면은 불러오기·저장 실패를 알림으로 보여 준다. 저장 실패는 다음 저장이 성공하면 사라진다.
 
 **창 하나와 종료** (`src/main/index.ts`, [ADR 0006](../adr/0006-closing-window-hides-instead-of-quitting.md))
@@ -119,6 +133,10 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 - `useTrash`: 업무·할 일 삭제를 확인창 없이 휴지통으로 보내고 화면 아래에 "삭제함 · [실행 취소]" 안내(Astryx `useToast`, `main.tsx`의 `ToastViewport`)를 띄운다. 안내의 실행 취소는 `undo` 한 단계다. 안내가 떠 있는 동안 데이터가 다시 바뀌면 안내를 내려, 그 실행 취소가 삭제 아닌 다른 변경을 실행 취소하지 않게 한다. 리스트 삭제는 v1 그대로 확인창이다.
 - 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 패널이 연 반복 할 일을 체크해 다음 할 일이 생기면(`nextTaskOf`) 패널을 다음 할 일로 옮긴다. 상세 패널·체크리스트 줄·캘린더 어디서 체크해도 같고, 패널이 다른 할 일을 열고 있으면 그대로다. 그 뒤 실행 취소하면 다음 할 일이 사라져 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다. 삭제나 실행 취소로 대상이 사라지면 App은 화면 상태도 오늘 범위·패널 닫힘으로 옮겨 둔다(다시 실행으로 되살아나도 떠난 화면으로 돌아가지 않는다).
 - `today`는 창이 다시 포커스를 받을 때, 그리고 1분마다 새로 계산한다. 창이 숨은 동안에도 1분 타이머는 늦춰지지 않는다(3장 "창 하나와 종료"). 불러온 직후와 `today`가 바뀔 때 `purgeExpiredTrash`로 30일 지난 휴지통 항목을 정리한다. 지금 데이터가 바뀌었을 때만 저장한다.
+- 메뉴 막대 아이콘(`app/useMenuBar`, 티켓 07): 데이터나 `today`가 바뀔 때마다 `menuBar(data, today, KOREAN_HOLIDAYS)`를 계산해 `sendMenuBar`로 보낸다. 마지막으로 보낸 것과 JSON이 같으면 보내지 않는다. 창이 숨은 동안에도 1분 타이머가 `today`를 다시 계산하므로 자정이 지나면 메뉴와 숫자가 바뀐다.
+  - 메뉴에서 온 체크(`onMenuBarCheck`)는 마지막으로 보낸 메뉴에 그 id가 있을 때만 `task.toggle`로 적용한다. 체크 명령은 켜고 끄는 것이라, 그사이 창에서 이미 끝낸 할 일이면 다시 열린 할 일로 되돌리게 되기 때문이다. 적용은 App의 `dispatchAndFollow`라 체크리스트에서 체크한 것과 같다: 실행 취소 한 단계, 반복 할 일이면 다음 할 일, 상세 패널이 그 할 일을 열고 있었으면 다음 할 일로 옮긴다.
+  - "n개 더 보기"·"빠른 추가…"(`onMenuBarOpen`): 검색·설정 대화상자를 닫고 사이드바에서 오늘을 누른 것처럼(`setScope({ kind: 'today' })`: 체크리스트 뷰, 오늘 범위, 상세 패널 닫힘) 옮긴다. 지금 보던 범위와 상관없다. "빠른 추가…"는 이어서 빠른 추가 입력칸에 포커스를 둔다.
+  - 빠른 추가 입력칸 포커스(`focusQuickAdd`): ⌘N과 "빠른 추가…"가 함께 쓴다. 요청 수를 상태로 두고 그려진 뒤의 effect에서 `quickAddRef`에 포커스를 준다. 범위가 바뀌면 입력칸이 새로 생기므로(`QuickAdd`의 `key`) 그려진 뒤에 줘야 새 입력칸에 간다.
 - 설정 화면(`views/SettingsDialog`): ⌘,·앱 메뉴 "설정…"·왼쪽 막대의 톱니로 여는 앱 화면 안의 대화상자다. 지금은 "쉬는 날" 하나로, `daysOffYear`를 그리고 `dayOff.*` 명령을 보낸다. 바꾼 것이 그 안에 바로 보이므로 이 대화상자(`data-app-undo`)에서는 ⌘Z가 앱 데이터를 실행 취소한다.
 - 빠른 추가(`views/ChecklistView`의 `QuickAdd`): 입력하는 동안 `parseQuickAdd`로 읽어, 알아들은 것이 있으면 입력칸 바로 아래에 한 줄(`format.ts`의 `quickAddPreviewText`: "12월 14일 (월) 15:00 · 매주 월 · 제목: 리뷰", 업무는 "마감 12월 18일 (금) · 제목: 기획서")과 ✕를 보인다. ✕를 누르면 그 입력을 추가하거나 입력칸이 빌 때까지 읽지 않고 쓴 글자 그대로 보낸다(v2 명령). Enter·추가는 해석 결과를 빠른 추가 명령으로 넘기고, 업무의 마감은 문장 쪽이 마감 칸보다 앞선다. 미리보기는 한글 조합 중에는 바꾸지 않고(`compositionend`나 조합 아닌 입력에서 다시 읽음), 조합 중 Enter는 TextInput이 넘기지 않는다. 한 입력에서 줄이 한 번 보이면 입력칸이 빌 때까지(또는 ✕까지) 줄 자리(`--size-element-sm` 높이)를 지켜, 말을 이어 쓰는 동안 줄이 사라져도 목록이 흔들리지 않는다. 상세 패널의 제목 고치기는 해석하지 않는다(`task.update` 그대로).
 - 휴지통 범위: 줄마다 [복원]·[영구 삭제], 머리글에 [휴지통 비우기]. 영구 삭제와 휴지통 비우기만 확인창(`useConfirm`)을 띄운다.
@@ -147,7 +165,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 |---|---|
 | `TASKER_DATA_DIR` | 데이터 폴더를 바꾼다(실제 데이터를 건드리지 않고 테스트할 때). Chromium 저장소(`localStorage`의 화면 설정 등)도 그 안 `chromium/`으로 옮긴다 |
 | `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다. 예: `{"view":"timeline"}`(타임라인 뷰), `{"view":"calendar"}` |
-| `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다(`app.quit()`이라 창을 숨기지 않고 실제로 닫는다). 찍는 동안 Dock 아이콘을 눌러도 창을 보이지 않는다 |
+| `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다(`app.quit()`이라 창을 숨기지 않고 실제로 닫는다). 찍는 동안 Dock 아이콘을 눌러도 창을 보이지 않는다. 메뉴 막대 아이콘은 만들지 않는다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용) |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
 | `ELECTRON_RENDERER_URL` | electron-vite 개발 서버 주소. 이것도 패키지 앱에서는 읽지 않는다 |

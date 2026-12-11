@@ -14,6 +14,7 @@ import {
   detail,
   emptyData,
   homeScopeOf,
+  menuBar,
   nextTaskOf,
   parseQuickAdd,
   purgeExpiredTrash,
@@ -1129,6 +1130,115 @@ describe('타임라인에서 끌어서 기간 바꾸기', () => {
     expect(() => record(history, { type: 'project.update', id: 'id1', patch: { due: '2026-11-30' } }, ctx())).toThrow(new DomainError('start-after-due'))
     expect(bar(history.data)).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-18'])
     expect(undo(history)).toBe(history)
+  })
+})
+
+describe('메뉴 막대 아이콘의 메뉴', () => {
+  /** 메뉴를 [묶음 종류, "시각 제목"들]로 줄여서 본다. 시각이 없으면 제목만 */
+  const menuOutline = (data: Data, today = TODAY) =>
+    menuBar(data, today, NO_HOLIDAYS).groups.map((g) => [g.kind, g.tasks.map((t) => [t.time, t.title].filter(Boolean).join(' '))])
+
+  it('오늘 범위와 같이 밀린 할 일, 오늘 할 일 순으로 묶고 순서도 같다. 오늘 끝낸 일과 다른 날 할 일은 없다', () => {
+    const base = run([
+      { type: 'project.create', name: '결제 페이지 리뉴얼', areaId: null, start: null, due: '2026-12-18' },
+      { type: 'task.create', title: 'API 연동', projectId: 'id1', scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '리뷰 회의', projectId: null, scheduled: '2026-12-09', time: '16:00' },
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+      { type: 'task.create', title: '스키마 확인', projectId: 'id1', scheduled: '2026-12-07', time: null },
+      { type: 'task.create', title: '지난주 보고', projectId: null, scheduled: '2026-12-04', time: '10:00' },
+      { type: 'task.create', title: '내일 할 일', projectId: null, scheduled: '2026-12-10', time: null },
+      { type: 'task.create', title: '날짜 없는 일', projectId: null, scheduled: null, time: null },
+      { type: 'task.create', title: '끝낸 일', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '지운 일', projectId: null, scheduled: '2026-12-09', time: null },
+    ])
+    const data = [
+      { type: 'task.toggle', id: taskId(base, '끝낸 일') },
+      { type: 'task.delete', id: taskId(base, '지운 일') },
+    ].reduce((d, cmd) => apply(d, cmd as Command, ctx()), base)
+
+    expect(menuOutline(data)).toEqual([
+      ['slipped', ['10:00 지난주 보고', '스키마 확인']],
+      ['scheduled', ['API 연동', '09:30 스탠드업', '16:00 리뷰 회의']],
+    ])
+    // 할 일마다 id·제목·시각이 있다
+    expect(menuBar(data, TODAY, NO_HOLIDAYS).groups[1].tasks[1]).toEqual({ id: taskId(data, '스탠드업'), title: '스탠드업', time: '09:30' })
+  })
+
+  describe('할 일이 10개를 넘으면 앞의 10개만 주고 남은 수를 준다. 전체 수는 사이드바의 오늘 개수와 같다', () => {
+    const tasksOn = (prefix: string, scheduled: string, n: number): Command[] =>
+      Array.from({ length: n }, (_, i) => ({ type: 'task.create', title: `${prefix} ${i + 1}`, projectId: null, scheduled, time: null }))
+
+    it('밀린 할 일 7개와 오늘 할 일 6개: 밀린 7개, 오늘 3개, 남은 3개, 전체 13개', () => {
+      const data = run([...tasksOn('밀린 일', '2026-12-08', 7), ...tasksOn('오늘 일', '2026-12-09', 6)])
+      const view = menuBar(data, TODAY, NO_HOLIDAYS)
+
+      expect(menuOutline(data)).toEqual([
+        ['slipped', ['밀린 일 1', '밀린 일 2', '밀린 일 3', '밀린 일 4', '밀린 일 5', '밀린 일 6', '밀린 일 7']],
+        ['scheduled', ['오늘 일 1', '오늘 일 2', '오늘 일 3']],
+      ])
+      expect([view.more, view.total]).toEqual([3, 13])
+      expect(view.total).toBe(sidebar(data, TODAY, NO_HOLIDAYS).counts.today)
+    })
+
+    it('밀린 할 일만으로 10개가 차면 오늘 묶음은 없다', () => {
+      const data = run([...tasksOn('밀린 일', '2026-12-07', 12), ...tasksOn('오늘 일', '2026-12-09', 2)])
+      const view = menuBar(data, TODAY, NO_HOLIDAYS)
+
+      expect(view.groups.map((g) => [g.kind, g.tasks.length])).toEqual([['slipped', 10]])
+      expect([view.more, view.total]).toEqual([4, 14])
+    })
+
+    it('딱 10개면 남은 수는 0이다', () => {
+      const data = run([...tasksOn('밀린 일', '2026-12-08', 4), ...tasksOn('오늘 일', '2026-12-09', 6)])
+      const view = menuBar(data, TODAY, NO_HOLIDAYS)
+
+      expect(view.groups.map((g) => [g.kind, g.tasks.length])).toEqual([
+        ['slipped', 4],
+        ['scheduled', 6],
+      ])
+      expect([view.more, view.total]).toEqual([0, 10])
+    })
+  })
+
+  it('오늘 범위에 할 일이 없으면 묶음이 없고 수는 0이다(오늘 끝낸 일만 있어도 같다)', () => {
+    const base = run([
+      { type: 'task.create', title: '끝낸 일', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '내일 할 일', projectId: null, scheduled: '2026-12-10', time: null },
+    ])
+    const data = apply(base, { type: 'task.toggle', id: taskId(base, '끝낸 일') }, ctx())
+
+    expect(menuBar(emptyData(), TODAY, NO_HOLIDAYS)).toEqual({ groups: [], more: 0, total: 0 })
+    expect(menuBar(data, TODAY, NO_HOLIDAYS)).toEqual({ groups: [], more: 0, total: 0 })
+  })
+
+  it('날짜가 바뀌면 그 날을 기준으로 다시 묶는다: 끝내지 못한 오늘 할 일은 밀린 할 일이 되고 내일 할 일이 오늘 할 일이 된다', () => {
+    const data = run([
+      { type: 'task.create', title: '오늘 할 일', projectId: null, scheduled: '2026-12-09', time: null },
+      { type: 'task.create', title: '내일 할 일', projectId: null, scheduled: '2026-12-10', time: '09:00' },
+    ])
+
+    expect(menuOutline(data, '2026-12-09')).toEqual([['scheduled', ['오늘 할 일']]])
+    expect(menuOutline(data, '2026-12-10')).toEqual([
+      ['slipped', ['오늘 할 일']],
+      ['scheduled', ['09:00 내일 할 일']],
+    ])
+    expect(menuBar(data, '2026-12-10', NO_HOLIDAYS).total).toBe(2)
+  })
+
+  it('메뉴에서 반복 할 일을 체크하면(task.toggle) 체크리스트에서와 같이 다음 할 일이 생기고, 실행 취소 한 단계로 되돌린다', () => {
+    const base = run([
+      { type: 'task.create', title: '스탠드업', projectId: null, scheduled: '2026-12-09', time: '09:30' },
+      { type: 'task.recur', id: 'id1', recurrence: { kind: 'daily', interval: 1, until: null } },
+    ])
+    const id = menuBar(base, TODAY, NO_HOLIDAYS).groups[0].tasks[0].id
+    const checked = record(startHistory(base), { type: 'task.toggle', id }, ctx())
+
+    expect(menuBar(checked.data, TODAY, NO_HOLIDAYS)).toEqual({ groups: [], more: 0, total: 0 })
+    expect(outline(checked.data, { kind: 'next7' })).toEqual([
+      ['date', ['스탠드업']],
+      ['done', ['스탠드업']],
+    ])
+    expect(menuOutline(undo(checked).data)).toEqual([['scheduled', ['09:30 스탠드업']]])
   })
 })
 

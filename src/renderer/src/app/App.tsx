@@ -10,8 +10,9 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { type CalendarFilterKey, type DetailRef, type Scope, detail, homeScopeOf, nextTaskOf, resolveScope } from '../../../shared/domain'
+import type { MenuBarOpenTarget } from '../../../shared/ipc'
 import { CalendarFilters, type CalendarPeriod, CalendarView } from '../views/CalendarView'
 import { ChecklistView } from '../views/ChecklistView'
 import { DetailPanel } from '../views/DetailPanel'
@@ -20,6 +21,7 @@ import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { TimelineView } from '../views/TimelineView'
 import { KOREAN_HOLIDAYS } from './holidays'
+import { useMenuBar } from './useMenuBar'
 import { type Dispatch, useTasker } from './useTasker'
 import { hasSidebar } from './panelLayout'
 import { loadCalendarPeriod, saveCalendarPeriod } from './uiPrefs'
@@ -91,6 +93,13 @@ export function App() {
   // 앱 메뉴 "설정…"(⌘,): main이 알리면 설정 화면을 띄운다. 새 창은 만들지 않는다
   useEffect(() => window.tasker.onOpenSettings(openSettings), [])
 
+  // 빠른 추가 입력칸에 포커스를 둔다. 바꾼 뷰·범위가 그려진 뒤에 둔다(범위가 바뀌면 입력칸이 새로 생긴다).
+  // ⌘N과 메뉴 막대 아이콘의 "빠른 추가…"가 쓴다
+  const [quickAddFocus, focusQuickAdd] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (quickAddFocus > 0) quickAddRef.current?.focus()
+  }, [quickAddFocus])
+
   // ⌘K: 검색, ⌘N: 빠른 추가 (입력 중에도 동작)
   useHotkeys([
     {
@@ -116,7 +125,7 @@ export function App() {
       onPress: (e) => {
         e.preventDefault()
         setView('checklist')
-        setTimeout(() => quickAddRef.current?.focus(), 0)
+        focusQuickAdd()
       },
     },
     {
@@ -149,6 +158,20 @@ export function App() {
     if (next) setUi((u) => (u.selected?.kind === 'task' && u.selected.id === command.id ? { ...u, selected: { kind: 'task', id: next } } : u))
     return null
   }
+
+  // 메뉴 막대 아이콘(spec-v3): 화면이 메뉴 내용을 계산해 main에 보내고, 메뉴에서 한 일을 받아 처리한다.
+  // 체크는 체크리스트에서 체크한 것과 같은 명령이라 실행 취소 한 단계로 남고, 반복 할 일이면 다음 할 일이 생긴다.
+  // "n개 더 보기"·"빠른 추가…"는 지금 보던 범위와 상관없이 체크리스트 뷰의 오늘 범위로 간다(사이드바에서 오늘을 누른 것과 같다).
+  // 검색·설정 대화상자가 떠 있으면 닫아 오늘 범위가 보이게 한다
+  useMenuBar(data, today, {
+    onCheck: (id) => dispatchAndFollow({ type: 'task.toggle', id }),
+    onOpen: (target: MenuBarOpenTarget) => {
+      setSearchOpen(false)
+      setSettingsOpen(false)
+      setScope({ kind: 'today' })
+      if (target === 'quickAdd') focusQuickAdd()
+    },
+  })
 
   // 상세 패널에 보여 줄 항목. 지워졌으면 null이 되어 패널이 닫힌다.
   const selected = useMemo(() => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null), [data, ui.selected, today])

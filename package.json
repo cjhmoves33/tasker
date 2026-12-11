@@ -46,6 +46,7 @@
     },
     "files": [
       "out/**",
+      "resources/**",
       "package.json"
     ],
     "asar": true,

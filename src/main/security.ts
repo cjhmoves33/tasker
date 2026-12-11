@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url'
+import { MENU_BAR_LIMIT, type MenuBarGroup, type MenuBarTask, type MenuBarView } from '../shared/domain'
 
 /** 앱 화면이 어디서 오는지: 패키지 앱은 번들의 index.html, 개발 중에는 개발 서버 */
 export type AppLocation = { indexFile: string; devUrl?: string }
@@ -26,4 +27,42 @@ export function isAppUrl(url: string, app: AppLocation): boolean {
 export function externalUrl(url: string): string | null {
   const target = parse(url)
   return target && (target.protocol === 'https:' || target.protocol === 'http:') ? target.href : null
+}
+
+// ─── 화면이 보낸 메뉴 막대 내용 ──────────────────────────────────
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0
+/** 묶음 순서: 오늘 범위처럼 밀린 할 일 → 오늘 */
+const GROUP_ORDER: MenuBarGroup['kind'][] = ['slipped', 'scheduled']
+
+function taskFrom(v: unknown): MenuBarTask | null {
+  if (!isRecord(v)) return null
+  const { id, title, time } = v
+  if (typeof id !== 'string' || !id || typeof title !== 'string') return null
+  if (time !== null && !(typeof time === 'string' && /^\d{2}:\d{2}$/.test(time))) return null
+  return { id, title, time }
+}
+
+/**
+ * 화면이 보낸 메뉴 막대 내용(도메인 menuBar 질의 결과)을 확인한다. 형식이 맞으면 아는 칸만 담은 새 값을, 틀리면 null을 돌려준다.
+ * 메뉴 항목을 만들기 전에 거른다: 묶음은 밀린 할 일 → 오늘 순서로 한 번씩, 빈 묶음 없음,
+ * 보이는 할 일은 MENU_BAR_LIMIT개까지(그보다 적으면 남은 수 없음), 보이는 수 + 남은 수 = 전체 수.
+ */
+export function menuBarViewFrom(value: unknown): MenuBarView | null {
+  if (!isRecord(value) || !Array.isArray(value.groups) || !isCount(value.more) || !isCount(value.total)) return null
+  const groups: MenuBarGroup[] = []
+  let order = 0
+  for (const g of value.groups) {
+    if (!isRecord(g) || !Array.isArray(g.tasks) || g.tasks.length === 0) return null
+    const at = GROUP_ORDER.indexOf(g.kind as MenuBarGroup['kind'])
+    if (at < order) return null
+    order = at + 1
+    const tasks = g.tasks.map(taskFrom)
+    if (tasks.some((t) => t === null)) return null
+    groups.push({ kind: GROUP_ORDER[at], tasks: tasks as MenuBarTask[] })
+  }
+  const shown = groups.reduce((n, g) => n + g.tasks.length, 0)
+  if (shown > MENU_BAR_LIMIT || (shown < MENU_BAR_LIMIT && value.more > 0) || shown + value.more !== value.total) return null
+  return { groups, more: value.more, total: value.total }
 }

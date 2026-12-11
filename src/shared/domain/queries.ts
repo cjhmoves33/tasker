@@ -287,6 +287,42 @@ export function timeline(data: Data, today: ISODate, holidays: HolidayList): Tim
   return { groups, range, days }
 }
 
+// ─── 메뉴 막대 아이콘 ────────────────────────────────────────
+
+/** 메뉴의 할 일 체크 항목 하나 */
+export type MenuBarTask = { id: string; title: string; time: string | null }
+/** 묶음 하나: 오늘 범위의 밀린 할 일 또는 오늘 할 일 */
+export type MenuBarGroup = { kind: 'slipped' | 'scheduled'; tasks: MenuBarTask[] }
+
+/** 메뉴에 보이는 할 일의 최대 개수. 넘으면 "n개 더 보기"를 둔다 */
+export const MENU_BAR_LIMIT = 10
+
+export type MenuBarView = {
+  /** 오늘 범위와 같은 묶음과 순서로 앞에서부터 MENU_BAR_LIMIT개까지. 할 일이 없는 묶음은 없다 */
+  groups: MenuBarGroup[]
+  /** 잘려서 메뉴에 없는 할 일 수 */
+  more: number
+  /** 아이콘 옆에 적을 전체 수. 사이드바의 오늘 개수와 같다 */
+  total: number
+}
+
+/** 메뉴 막대 아이콘에 보일 것(docs/spec-v3.md "도메인: 새 질의") */
+export function menuBar(data: Data, today: ISODate, holidays: HolidayList): MenuBarView {
+  // 오늘 범위 보기를 그대로 써서 묶음과 순서가 체크리스트 뷰·사이드바 숫자와 늘 같게 한다(사이드바의 countOf와 같은 묶음)
+  const all = scopeView(data, { kind: 'today' }, today, holidays).groups.flatMap((g) =>
+    g.kind === 'slipped' || g.kind === 'scheduled' ? [{ kind: g.kind, rows: g.rows }] : [],
+  )
+  const total = all.reduce((n, g) => n + g.rows.length, 0)
+  let left = MENU_BAR_LIMIT
+  const groups = all.flatMap(({ kind, rows }): MenuBarGroup[] => {
+    const shown = rows.slice(0, left)
+    left -= shown.length
+    const tasks = shown.map((r) => ({ id: r.id, title: r.title, time: r.kind === 'task' ? r.time : null }))
+    return tasks.length ? [{ kind, tasks }] : []
+  })
+  return { groups, more: total - (MENU_BAR_LIMIT - left), total }
+}
+
 // ─── 검색 ────────────────────────────────────────────────────
 
 /**

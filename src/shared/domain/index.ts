@@ -21,6 +21,8 @@ export {
 export {
   calendar,
   detail,
+  menuBar,
+  MENU_BAR_LIMIT,
   nextTaskOf,
   search,
   sidebar,
@@ -34,6 +36,9 @@ export {
   type CalendarUpcoming,
   type Detail,
   type DetailRef,
+  type MenuBarGroup,
+  type MenuBarTask,
+  type MenuBarView,
   type ProjectNav,
   type Sidebar,
   type TimelineGroup,

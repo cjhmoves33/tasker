@@ -1,6 +1,6 @@
 import { type IpcRendererEvent, contextBridge, ipcRenderer } from 'electron'
-import type { Data } from '../shared/domain'
-import { type EditAction, IPC, type TaskerApi } from '../shared/ipc'
+import type { Data, MenuBarView } from '../shared/domain'
+import { type EditAction, IPC, type MenuBarOpenTarget, type TaskerApi } from '../shared/ipc'
 
 /**
  * main이 보내는 알림 하나를 듣는다. 돌려받은 함수를 부르면 그만 듣는다.
@@ -20,6 +20,9 @@ const api: TaskerApi = {
   saveSync: (data: Data) => ipcRenderer.sendSync(IPC.saveSync, data),
   onEdit: (listener) => listen(IPC.edit, (action) => listener(action as EditAction)),
   onOpenSettings: (listener) => listen(IPC.openSettings, () => listener()),
+  sendMenuBar: (view: MenuBarView) => ipcRenderer.send(IPC.menuBar, view),
+  onMenuBarCheck: (listener) => listen(IPC.menuBarCheck, (taskId) => listener(taskId as string)),
+  onMenuBarOpen: (listener) => listen(IPC.menuBarOpen, (target) => listener(target as MenuBarOpenTarget)),
 }
 
 contextBridge.exposeInMainWorld('tasker', api)

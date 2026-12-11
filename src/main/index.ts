@@ -3,8 +3,9 @@ import { join } from 'node:path'
 import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, Menu, app, ipcMain, nativeTheme, shell } from 'electron'
 import type { Data } from '../shared/domain'
 import { type EditAction, IPC, type IpcResult } from '../shared/ipc'
+import { createMenuBarIcon } from './menuBarIcon'
 import { createPersistence } from './persistence'
-import { type AppLocation, externalUrl, isAppUrl } from './security'
+import { type AppLocation, externalUrl, isAppUrl, menuBarViewFrom } from './security'
 
 // 개발·캡처용 환경 변수는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name])
@@ -221,12 +222,40 @@ function createWindow(): void {
   }
 }
 
+// ─── 메뉴 막대 아이콘: 내용은 화면이 보내고, 체크와 창 열기는 화면에 알린다(spec-v3 "메뉴 막대 아이콘") ──────
+let menuBarIcon: ReturnType<typeof createMenuBarIcon> | null = null
+
+/** 숨겨 둔 창이어도 그 화면에 알린다(포커스된 창이 아니라 앱 화면 창 하나에) */
+function sendToApp(channel: string, value: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, value)
+}
+
+// 화면이 데이터나 오늘이 바뀔 때마다 menuBar 질의 결과를 보낸다. 형식이 틀리면 쓰지 않고 지금 메뉴를 그대로 둔다
+ipcMain.on(IPC.menuBar, (e, value: unknown) => {
+  fromApp(e, () => {
+    const view = menuBarViewFrom(value)
+    if (!view) throw new Error('형식이 맞지 않는 메뉴 막대 내용을 받아 쓰지 않았습니다')
+    menuBarIcon?.update(view)
+  })
+})
+
 app.whenReady().then(() => {
   // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
   const theme = devEnv('TASKER_THEME')
   if (theme === 'dark' || theme === 'light') nativeTheme.themeSource = theme
   setAppMenu()
   createWindow()
+  // 캡처 실행(TASKER_SHOT)은 몇 초 만에 끝나므로 메뉴 막대에 아이콘을 띄우지 않는다
+  if (!shotPath) {
+    menuBarIcon = createMenuBarIcon({
+      check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
+      open: (target) => {
+        showWindow()
+        sendToApp(IPC.menuBarOpen, target)
+      },
+      show: showWindow,
+    })
+  }
 })
 app.on('before-quit', () => {
   quitting = true

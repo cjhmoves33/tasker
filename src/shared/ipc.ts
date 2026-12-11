@@ -1,10 +1,13 @@
-import type { Data } from './domain'
+import type { Data, MenuBarView } from './domain'
 
 /** IPC 결과. 실패는 예외 대신 이유를 담아 돌려준다(Electron이 예외 문구에 붙이는 접두어 없이). */
 export type IpcResult<T = void> = ({ ok: true } & (T extends void ? unknown : { value: T })) | { ok: false; reason: string }
 
 /** 메뉴 막대 "편집"의 실행 취소·다시 실행 */
 export type EditAction = 'undo' | 'redo'
+
+/** 메뉴 막대 아이콘에서 창을 열 곳: 체크리스트 뷰의 오늘 범위("n개 더 보기"), 거기에 더해 빠른 추가 입력칸에 포커스("빠른 추가…") */
+export type MenuBarOpenTarget = 'today' | 'quickAdd'
 
 /** preload가 window.tasker로 내보내는 브리지 */
 export type TaskerApi = {
@@ -16,6 +19,12 @@ export type TaskerApi = {
   onEdit(listener: (action: EditAction) => void): () => void
   /** 앱 메뉴의 "설정…"(⌘,)을 고르면 알린다. 화면은 새 창 없이 설정 화면을 띄운다. 돌려받은 함수를 부르면 그만 듣는다. */
   onOpenSettings(listener: () => void): () => void
+  /** 메뉴 막대 아이콘의 메뉴 내용(도메인 menuBar 질의 결과)을 main에 보낸다. 데이터나 오늘이 바뀔 때마다 보낸다. 답은 없다 */
+  sendMenuBar(view: MenuBarView): void
+  /** 메뉴 막대 아이콘의 메뉴에서 할 일을 체크하면 그 id를 알린다. 화면이 체크 명령을 적용한다. 돌려받은 함수를 부르면 그만 듣는다. */
+  onMenuBarCheck(listener: (taskId: string) => void): () => void
+  /** 메뉴 막대 아이콘의 "n개 더 보기"·"빠른 추가…": main이 창을 보인 뒤 열 곳을 알린다. 돌려받은 함수를 부르면 그만 듣는다. */
+  onMenuBarOpen(listener: (target: MenuBarOpenTarget) => void): () => void
 }
 
 export const IPC = {
@@ -24,4 +33,7 @@ export const IPC = {
   saveSync: 'tasker:save-sync',
   edit: 'tasker:edit',
   openSettings: 'tasker:open-settings',
+  menuBar: 'tasker:menu-bar',
+  menuBarCheck: 'tasker:menu-bar-check',
+  menuBarOpen: 'tasker:menu-bar-open',
 } as const
