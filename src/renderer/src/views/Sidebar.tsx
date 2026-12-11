@@ -232,7 +232,8 @@ type TagRowProps = { tag: TagNav; isSelected: boolean; onSelect: () => void; onR
 
 /**
  * 태그 줄. 쉬는 동안은 범위·리스트 줄과 모양이 같다(아이콘·이름·끝의 개수, 개수는 같은 세로줄).
- * 줄에 마우스를 올렸거나 줄 안에 포커스가 있거나 메뉴가 열려 있으면 개수 자리에 메뉴("…") 버튼만 둔다(2026-12-11 사람 확인 뒤).
+ * 줄에 마우스를 올렸거나 줄 안에 키보드 포커스가 있거나 메뉴가 열려 있으면 개수 자리에 메뉴("…") 버튼만 둔다(2026-12-11 사람 확인 뒤).
+ * 마우스로 누른 포커스는 세지 않는다. 누른 뒤 포인터가 줄을 떠나면 개수로 돌아온다.
  * 개수와 버튼 가운데 하나만 그려서 둘이 함께 보이는 때가 없고, 애니메이션 없이 바로 바뀐다.
  * Astryx useContainerReveal은 투명도 전환으로 서서히 바뀌고, 뒤집은 감추기(isRevealInverted)는 포커스에 듣지 않아 쓰지 않는다.
  * Tab으로 줄에 닿으면 버튼이 생겨 다음 Tab으로 버튼에 닿는다.
@@ -240,7 +241,7 @@ type TagRowProps = { tag: TagNav; isSelected: boolean; onSelect: () => void; onR
  */
 function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
   const rowRef = useRef<HTMLLIElement>(null)
-  const isActive = useHoverOrFocusWithin(rowRef)
+  const isActive = useHoverOrKeyboardFocusWithin(rowRef)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   return (
     <ListItem
@@ -272,11 +273,12 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
 }
 
 /**
- * 요소에 마우스가 있거나 그 안에 포커스가 있는가. CSS의 :hover·:focus-within처럼 DOM 기준으로 센다.
+ * 요소에 마우스가 있거나 그 안에 키보드 포커스가 있는가. CSS의 :hover와 :focus-visible(안쪽 요소)처럼 DOM 기준으로 센다.
+ * 마우스로 눌러 생긴 포커스(:focus-visible 아님)는 세지 않는다.
  * React의 onMouseEnter·onMouseLeave는 React 트리 기준이라, 줄 밖(List 바깥)에 그려지는 메뉴로 마우스가 옮겨 갔다가
  * 메뉴가 닫히면 줄을 떠난 것을 놓칠 수 있다
  */
-function useHoverOrFocusWithin(ref: RefObject<HTMLElement | null>): boolean {
+function useHoverOrKeyboardFocusWithin(ref: RefObject<HTMLElement | null>): boolean {
   const [isHovered, setIsHovered] = useState(false)
   const [hasFocus, setHasFocus] = useState(false)
   useEffect(() => {
@@ -284,14 +286,21 @@ function useHoverOrFocusWithin(ref: RefObject<HTMLElement | null>): boolean {
     if (!el) return
     // 마우스가 이미 올라가 있거나 포커스가 이미 안에 있는 채로 그려질 때(이름 바꾸기를 마친 뒤 등)
     setIsHovered(el.matches(':hover'))
-    setHasFocus(el.contains(document.activeElement))
+    setHasFocus(isKeyboardFocused(el, document.activeElement))
     const listeners = new AbortController()
     const { signal } = listeners
     el.addEventListener('mouseenter', () => setIsHovered(true), { signal })
     el.addEventListener('mouseleave', () => setIsHovered(false), { signal })
-    el.addEventListener('focusin', () => setHasFocus(true), { signal })
-    el.addEventListener('focusout', (e) => setHasFocus(el.contains(e.relatedTarget as Node | null)), { signal })
+    el.addEventListener('focusin', (e) => setHasFocus(isKeyboardFocused(el, e.target)), { signal })
+    // 줄 안의 다른 요소로 옮겨 가면 그 요소의 focusin이 다시 정한다
+    el.addEventListener('focusout', (e) => {
+      if (!el.contains(e.relatedTarget as Node | null)) setHasFocus(false)
+    }, { signal })
     return () => listeners.abort()
   }, [ref])
   return isHovered || hasFocus
 }
+
+/** 포커스를 받은 요소가 줄 안에 있고 키보드 포커스(:focus-visible)인가 */
+const isKeyboardFocused = (row: HTMLElement, target: EventTarget | Element | null) =>
+  target instanceof Element && row.contains(target) && target.matches(':focus-visible')
