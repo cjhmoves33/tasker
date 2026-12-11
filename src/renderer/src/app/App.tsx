@@ -275,7 +275,7 @@ export function App() {
                   isCompactRows={panels.isCompactRows}
                 />
               ) : ui.view === 'timeline' ? (
-                <TimelineView data={data} today={today} selected={ui.selected} onSelect={select} />
+                <TimelineView data={data} today={today} selected={ui.selected} onSelect={select} dispatch={dispatchAndFollow} />
               ) : (
                 <CalendarView
                   data={data}

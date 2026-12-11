@@ -180,3 +180,51 @@
 /* 남은 기간의 색은 다른 화면과 같다: D-3 이내 노랑, 마감 초과 빨강(캘린더 막대 .tk-bar[data-tone]) */
 .tk-timeline .tk-tl-bar[data-tone='soon'] .tk-tl-due { color: var(--color-text-warning); font-weight: var(--font-weight-semibold); }
 .tk-timeline .tk-tl-bar[data-tone='overdue'] .tk-tl-due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
+
+/* ─── 끌기: 막대를 통째로 옮기고, 양쪽 끝 손잡이로 시작일·마감을 바꾼다(TimelineView press) ─── */
+/* 끝 손잡이는 막대 안 양 끝의 좁은 띠다. 올리면 커서가 좌우 화살표로 바뀌고, 막대에 올리면 가는 손잡이 모양이 보인다.
+   시작일 없는 업무(마름모)에는 없다 */
+.tk-timeline .tk-tl-handle {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--spacing-2);
+  cursor: ew-resize;
+}
+/* 손잡이 모양은 막대 바깥쪽 끝 가까이에 둔다. 막대 안 글자(마감 쪽 끝)와 겹치지 않고, 막대 여백도 04 그대로다 */
+.tk-timeline .tk-tl-handle[data-edge='start'] { left: 0; justify-content: flex-start; padding-left: var(--spacing-0-5); }
+.tk-timeline .tk-tl-handle[data-edge='end'] { right: 0; justify-content: flex-end; padding-right: var(--spacing-0-5); }
+.tk-timeline .tk-tl-handle::before {
+  content: '';
+  width: var(--spacing-0-5);
+  height: 50%;
+  border-radius: var(--radius-full);
+  background: var(--tk-hue-dot);
+  opacity: 0;
+}
+.tk-timeline .tk-tl-bar:hover .tk-tl-handle::before,
+.tk-timeline .tk-tl-bar[data-drag='start'] .tk-tl-handle[data-edge='start']::before,
+.tk-timeline .tk-tl-bar[data-drag='end'] .tk-tl-handle[data-edge='end']::before { opacity: 1; }
+
+/* 끄는 동안: 안쪽 요소는 포인터를 받지 않는다. 커서는 이 상자의 것(옮기기는 잡은 손, 끝은 좌우 화살표)이고,
+   지나가는 이름 칸·다른 막대에 덮개 색이나 툴팁이 뜨지 않는다. 글자도 선택되지 않는다 */
+.tk-timeline[data-dragging] { user-select: none; }
+.tk-timeline[data-dragging] * { pointer-events: none; }
+.tk-timeline[data-dragging='move'] { cursor: grabbing; }
+.tk-timeline[data-dragging='start'],
+.tk-timeline[data-dragging='end'] { cursor: ew-resize; }
+/* 끄는 막대는 그림자로 띄운다 */
+.tk-timeline .tk-tl-bar[data-drag] { box-shadow: inset 3px 0 0 var(--tk-hue-edge), var(--shadow-low); }
+.tk-timeline .tk-tl-bar[data-shape='mark'][data-drag] { box-shadow: none; }
+/* 끄는 동안 막대에 쓰는 날짜(진행률·D-n 대신) */
+.tk-timeline .tk-tl-bar[data-drag] .tk-tl-label { color: var(--color-text-primary); }
+/* 시작일이 마감보다 늦은 미리보기: 놓으면 거부된다(start-after-due). 오류 색 바탕과 테두리, 날짜도 오류 색 */
+.tk-timeline .tk-tl-bar[data-invalid] {
+  background: var(--color-error-muted);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-error), var(--shadow-low);
+}
+.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-label { color: var(--color-text-error); }
+/* 거꾸로 된 미리보기에서는 손잡이 자리가 끝 날짜와 맞지 않아 감춘다 */
+.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-handle::before { opacity: 0; }

@@ -1105,6 +1105,33 @@ describe('타임라인', () => {
   })
 })
 
+// 타임라인 끌기에는 새 명령이 없다(spec-v3 "도메인: 명령"). 통째로 옮기기(project.move)와 오른쪽 끝(project.update의 마감)은
+// '캘린더에서 끌어서 일정 바꾸기'에 테스트가 있다. 여기서는 왼쪽 끝(시작일)과, 양쪽 끝이 서로를 넘을 때의 거부를 본다.
+describe('타임라인에서 끌어서 기간 바꾸기', () => {
+  const base = run([{ type: 'project.create', name: '결제 리뉴얼', areaId: null, start: '2026-12-01', due: '2026-12-18' }])
+  const bar = (data: Data) => timeline(data, TODAY, NO_HOLIDAYS).groups[0].rows.map((r) => [r.name, r.start, r.due])[0]
+
+  it('왼쪽 끝을 끌면 시작일만 바뀐다. 마감과 같은 날까지 당길 수 있고, 실행 취소 한 단계다', () => {
+    const later = record(startHistory(base), { type: 'project.update', id: 'id1', patch: { start: '2026-12-07' } }, ctx())
+    const earlier = apply(base, { type: 'project.update', id: 'id1', patch: { start: '2026-11-26' } }, ctx())
+    const oneDay = apply(base, { type: 'project.update', id: 'id1', patch: { start: '2026-12-18' } }, ctx())
+
+    expect(bar(later.data)).toEqual(['결제 리뉴얼', '2026-12-07', '2026-12-18'])
+    expect(bar(undo(later).data)).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-18'])
+    expect(bar(earlier)).toEqual(['결제 리뉴얼', '2026-11-26', '2026-12-18'])
+    expect(bar(oneDay)).toEqual(['결제 리뉴얼', '2026-12-18', '2026-12-18'])
+  })
+
+  it('시작일을 마감 뒤로 끌거나 마감을 시작일 앞으로 끌면 start-after-due로 거부하고, 데이터와 실행 취소 이력은 그대로다', () => {
+    const history = startHistory(base)
+
+    expect(() => record(history, { type: 'project.update', id: 'id1', patch: { start: '2026-12-19' } }, ctx())).toThrow(new DomainError('start-after-due'))
+    expect(() => record(history, { type: 'project.update', id: 'id1', patch: { due: '2026-11-30' } }, ctx())).toThrow(new DomainError('start-after-due'))
+    expect(bar(history.data)).toEqual(['결제 리뉴얼', '2026-12-01', '2026-12-18'])
+    expect(undo(history)).toBe(history)
+  })
+})
+
 describe('검색', () => {
   const base = run([
     { type: 'project.create', name: '결제 페이지', areaId: null, start: null, due: '2026-12-18', memo: 'PG사 문서 링크' },
