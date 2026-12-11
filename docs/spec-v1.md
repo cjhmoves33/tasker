@@ -182,7 +182,7 @@ D-3 이내                    ← 강조
 
 ### 7.3 남은 위험
 
-- 업무 타임라인(v3)은 FullCalendar에서 유료(AGPL 또는 상용) 범위다. v3 때 다시 판단한다.
+- 업무 타임라인(v3)은 FullCalendar에서 유료(AGPL 또는 상용) 범위다. v3 때 다시 판단한다. *(2026-12-11 정정: FullCalendar Premium은 상용·CC BY-NC-ND·AGPLv3 중 하나를 고르는 구조다. [조사](./research/project-timeline.md))*
 - Astryx는 베타라 버전을 올릴 때 API가 바뀔 수 있다.
 
 ## 8. 구현하면서 정한 것 (2026-12-09 확정)
