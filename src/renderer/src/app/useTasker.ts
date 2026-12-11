@@ -70,14 +70,15 @@ export function useTasker() {
     }
   }, [])
 
-  // 창이 닫힐 때 미뤄 둔 저장을 바로 끝낸다.
+  // 창이 실제로 닫힐 때 미뤄 둔 저장을 바로 끝낸다. 창 닫기(⌘W 등)는 숨기기라 오지 않고,
+  // 앱을 끝낼 때(⌘Q·"Tasker 종료"·로그아웃 등)와 다시 로드할 때 온다(ADR 0006).
   useEffect(() => {
     const flush = () => {
       if (timer.current && historyRef.current) {
         clearTimeout(timer.current)
         timer.current = null
         const result = window.tasker.saveSync(historyRef.current.data)
-        if (!result.ok) console.error('[tasker] 창을 닫기 전 저장에 실패했습니다:', result.reason)
+        if (!result.ok) console.error('[tasker] 끝내기 전 저장에 실패했습니다:', result.reason)
       }
     }
     window.addEventListener('beforeunload', flush)

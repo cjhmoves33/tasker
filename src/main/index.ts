@@ -41,7 +41,7 @@ function fromApp<T>(e: IpcMainEvent | IpcMainInvokeEvent, work: () => T): IpcRes
 
 ipcMain.handle(IPC.load, (e) => fromApp(e, () => persistence.load()))
 ipcMain.handle(IPC.save, (e, data: Data) => fromApp(e, () => persistence.save(data)))
-// 창이 닫힐 때의 동기 저장. fromApp이 예외를 결과로 바꾸므로 반드시 응답해서 화면이 멈추지 않는다.
+// 앱을 끝낼 때(창을 실제로 닫을 때)의 동기 저장. fromApp이 예외를 결과로 바꾸므로 반드시 응답해서 화면이 멈추지 않는다.
 ipcMain.on(IPC.saveSync, (e, data: Data) => {
   e.returnValue = fromApp(e, () => persistence.save(data))
 })
@@ -145,6 +145,39 @@ function setAppMenu(): void {
   )
 }
 
+// ─── 창 하나: 닫으면 숨기고, 앱을 끝낼 때만 실제로 닫는다(ADR 0006) ─────────
+// 앱 화면이 데이터의 유일한 주인이라(불러오기·실행 취소 이력·저장) 창을 없애지 않고 숨겨 둔다.
+// 다시 보일 때도 같은 창을 쓴다. 새 창은 만들지 않는다.
+let mainWindow: BrowserWindow | null = null
+// 종료 경로(⌘Q, 앱 메뉴 "Tasker 종료", Dock의 "종료", 로그아웃·시스템 종료, app.quit())는 모두 before-quit을 먼저 보낸다.
+// 이때부터 오는 close는 막지 않는다. 창이 실제로 닫히며 화면의 beforeunload가 남은 저장을 끝낸다(saveSync).
+let quitting = false
+
+/** 숨긴 창을 다시 보이고 앞으로 가져온다. 메뉴 막대 아이콘의 "Tasker 열기"도 이 길로 온다(티켓 07). */
+function showWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+}
+
+/** 닫기(빨간 단추, ⌘W, 파일 > 윈도우 닫기)를 숨기기로 바꾼다. */
+function hideInsteadOfClosing(win: BrowserWindow): void {
+  win.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    // 전체 화면 창을 그대로 숨기면 macOS에 빈 전체 화면 공간이 남을 수 있다. 전체 화면을 먼저 끝내고 숨긴다.
+    if (win.isFullScreen()) {
+      win.once('leave-full-screen', () => win.hide())
+      win.setFullScreen(false)
+    } else {
+      win.hide()
+    }
+  })
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1320,
@@ -153,8 +186,15 @@ function createWindow(): void {
     minHeight: 600,
     show: !shotPath,
     title: 'Tasker',
-    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      // 숨긴 화면의 타이머를 늦추지 않는다. 창이 숨은 동안에도 1분마다 오늘을 다시 계산하고(메뉴 막대 아이콘이 자정 뒤에 바뀜),
+      // 300ms 묶음 저장도 제때 보낸다.
+      backgroundThrottling: false,
+    },
   })
+  mainWindow = win
+  hideInsteadOfClosing(win)
 
   const query = initialState ? { state: initialState } : undefined
   if (appLocation.devUrl) {
@@ -188,7 +228,15 @@ app.whenReady().then(() => {
   setAppMenu()
   createWindow()
 })
-app.on('window-all-closed', () => app.quit())
+app.on('before-quit', () => {
+  quitting = true
+})
+// 창이 모두 닫혀도 앱을 끝내지 않는다. 리스너가 없으면 Electron은 기본으로 앱을 끝낸다.
+// 창은 숨기기만 하므로 이 이벤트는 거의 오지 않고, 종료는 before-quit 쪽에서 한다.
+app.on('window-all-closed', () => {})
+// Dock 아이콘을 누를 때, 그리고 이미 실행 중인 Tasker를 Finder·Spotlight·open으로 다시 실행할 때 온다.
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  if (shotPath) return // 캡처 창은 숨긴 채로 찍는다
+  if (mainWindow) showWindow()
+  else createWindow() // 창이 없을 때만(보통은 없을 일이 없다). 숨긴 창이 있으면 새로 만들지 않는다
 })
