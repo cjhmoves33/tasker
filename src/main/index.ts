@@ -1,8 +1,21 @@
 import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, Menu, app, ipcMain, nativeTheme, shell } from 'electron'
-import type { Data } from '../shared/domain'
-import { type EditAction, IPC, type IpcResult } from '../shared/ipc'
+import { basename, join } from 'node:path'
+import {
+  BrowserWindow,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  Menu,
+  type MenuItem,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
+  app,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  shell,
+} from 'electron'
+import { type Data, toISODate } from '../shared/domain'
+import { type EditAction, type ExportOutcome, type FileMenuAction, IPC, type IpcResult } from '../shared/ipc'
 import { LOGIN_ITEMS_SETTINGS_URL, createLoginItem } from './loginItem'
 import { createMenuBarIcon } from './menuBarIcon'
 import { createPersistence } from './persistence'
@@ -29,15 +42,32 @@ const appLocation: AppLocation = {
 }
 
 // ─── IPC: 앱 화면에서 온 요청만 처리하고, 실패는 이유를 담아 돌려준다 ──────
+function checkFromApp(e: IpcMainEvent | IpcMainInvokeEvent): void {
+  const url = e.senderFrame?.url ?? ''
+  if (!isAppUrl(url, appLocation)) throw new Error(`앱 화면이 아닌 곳의 요청을 거부했습니다: ${url}`)
+}
+const succeeded = <T>(value: T): IpcResult<T> => (value === undefined ? { ok: true } : { ok: true, value }) as IpcResult<T>
+function failed(err: unknown): { ok: false; reason: string } {
+  console.error('[ipc]', err)
+  return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+}
+
 function fromApp<T>(e: IpcMainEvent | IpcMainInvokeEvent, work: () => T): IpcResult<T> {
   try {
-    const url = e.senderFrame?.url ?? ''
-    if (!isAppUrl(url, appLocation)) throw new Error(`앱 화면이 아닌 곳의 요청을 거부했습니다: ${url}`)
-    const value = work()
-    return (value === undefined ? { ok: true } : { ok: true, value }) as IpcResult<T>
+    checkFromApp(e)
+    return succeeded(work())
   } catch (err) {
-    console.error('[ipc]', err)
-    return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+    return failed(err)
+  }
+}
+
+/** fromApp과 같고, 맥 파일 창처럼 기다리는 일을 한다 */
+async function fromAppAsync<T>(e: IpcMainInvokeEvent, work: () => Promise<T>): Promise<IpcResult<T>> {
+  try {
+    checkFromApp(e)
+    return succeeded(await work())
+  } catch (err) {
+    return failed(err)
   }
 }
 
@@ -105,7 +135,15 @@ function setAppMenu(): void {
         ],
       },
       // 아래 메뉴들은 Electron 기본 메뉴(fileMenu·viewMenu·windowMenu)와 같은 항목에 한국어 라벨만 붙인다
-      { label: '파일', submenu: [{ role: 'close', label: '윈도우 닫기' }] },
+      {
+        label: '파일',
+        submenu: [
+          { label: '내보내기…', click: () => fileMenu('export') },
+          { label: '가져오기…', click: () => fileMenu('import') },
+          { type: 'separator' },
+          { role: 'close', label: '윈도우 닫기' },
+        ],
+      },
       {
         label: '편집',
         submenu: [
@@ -180,6 +218,16 @@ function hideInsteadOfClosing(win: BrowserWindow): void {
   })
 }
 
+/** 캡처용(TASKER_MENU): 앱 메뉴에서 이름이 같은 항목을 찾는다 */
+function findMenuItem(items: MenuItem[], label: string): MenuItem | null {
+  for (const item of items) {
+    if (item.label === label) return item
+    const inner = item.submenu ? findMenuItem(item.submenu.items, label) : null
+    if (inner) return inner
+  }
+  return null
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1320,
@@ -210,6 +258,14 @@ function createWindow(): void {
   if (shotPath) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
+        // 찍기 전에 앱 메뉴 항목을 누른다(파일 메뉴의 내보내기·가져오기 캡처용). 화면에서 실행하는 스크립트로는 메뉴를 누를 수 없다
+        const menuLabel = devEnv('TASKER_MENU')
+        if (menuLabel) {
+          const item = findMenuItem(Menu.getApplicationMenu()?.items ?? [], menuLabel)
+          if (item) item.click()
+          else console.log('[menu] 없는 메뉴 항목:', menuLabel)
+          await new Promise((r) => setTimeout(r, 800))
+        }
         const script = devEnv('TASKER_SCRIPT')
         if (script) {
           const result: unknown = await win.webContents.executeJavaScript(script)
@@ -258,6 +314,72 @@ ipcMain.handle(IPC.loginItemsSettingsOpen, (e) =>
     // 캡처 중에는 시스템 설정을 열지 않고 로그만 남긴다
     if (shotPath) console.log('[login-items-settings]', LOGIN_ITEMS_SETTINGS_URL)
     else void shell.openExternal(LOGIN_ITEMS_SETTINGS_URL).catch((err: unknown) => console.error('[login-items-settings]', err))
+  }),
+)
+
+// ─── 내보내기와 가져오기(spec-v3 "내보내기와 가져오기") ──────────────────
+// 앱 화면이 데이터의 주인이라 흐름은 화면이 잇는다. main은 맥 저장·열기 창과 저장 모듈만 맡는다.
+// 고른 경로는 main과 저장 모듈 밖으로 나가지 않는다. 화면에는 데이터와 결과(실패 이유는 경로 없이)만 돌려준다.
+
+/** 파일 메뉴의 "내보내기…"·"가져오기…": 숨긴 창이면 먼저 보이고 화면에 알린다(숨긴 창에도 보낸다) */
+function fileMenu(action: FileMenuAction): void {
+  if (!shotPath) showWindow() // 캡처 창은 숨긴 채로 찍는다
+  sendToApp(IPC.fileMenu, action)
+}
+
+const BACKUP_FILTERS = [{ name: 'Tasker 백업(JSON)', extensions: ['json'] }]
+
+/**
+ * 맥 저장 창(내보내기) 또는 열기 창(가져오기)을 앱 창에 붙여 띄우고 고른 경로를 돌려준다. 취소하면 null.
+ * 개발 실행에서 TASKER_FILE_DIALOG가 있으면 창 없이 그 경로를 고른 것으로 본다(빈 값이면 취소, docs/design/modules.md 5장).
+ * 부를 때마다 읽어서 inspector로 실행 중에 바꿀 수 있다.
+ */
+async function chooseBackupFile(e: IpcMainInvokeEvent, kind: 'save' | 'open'): Promise<string | null> {
+  const devPath = devEnv('TASKER_FILE_DIALOG')
+  if (devPath !== undefined) return devPath || null
+  const win = BrowserWindow.fromWebContents(e.sender)
+  if (kind === 'save') {
+    const options: SaveDialogOptions = {
+      defaultPath: `Tasker 백업 ${toISODate(new Date())}.json`,
+      buttonLabel: '내보내기',
+      message: 'Tasker 데이터 전부를 백업 파일 하나로 내보냅니다.',
+      filters: BACKUP_FILTERS,
+      properties: ['createDirectory'],
+    }
+    const { canceled, filePath } = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    return canceled || !filePath ? null : filePath
+  }
+  const options: OpenDialogOptions = {
+    buttonLabel: '가져오기',
+    message: '가져올 Tasker 백업 파일을 고르세요. 가져오기 전에 확인을 묻습니다.',
+    filters: BACKUP_FILTERS,
+    properties: ['openFile'],
+  }
+  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  return canceled ? null : (filePaths[0] ?? null)
+}
+
+// 내보내기: 화면이 보낸 지금 데이터를 고른 곳에 쓴다. 형식은 저장 모듈이 확인한다(isData)
+ipcMain.handle(IPC.exportData, (e, data: unknown) =>
+  fromAppAsync(e, async (): Promise<ExportOutcome> => {
+    const path = await chooseBackupFile(e, 'save')
+    if (!path) return 'canceled'
+    persistence.exportTo(path, data as Data)
+    return 'saved'
+  }),
+)
+// 가져오기 1단계: 고른 파일을 읽어 데이터를 돌려준다. 확인 창은 화면이 띄운다
+ipcMain.handle(IPC.importOpen, (e) =>
+  fromAppAsync(e, async () => {
+    const path = await chooseBackupFile(e, 'open')
+    return path ? persistence.readImport(path) : null
+  }),
+)
+// 가져오기 2단계: 지금 데이터를 사본으로 남기고 바꿔 저장한다. 형식은 저장 모듈이 확인한다(isData)
+ipcMain.handle(IPC.importData, (e, current: unknown, incoming: unknown) =>
+  fromApp(e, () => {
+    const copy = persistence.importData(current as Data, incoming as Data)
+    console.log('[import] 가져오기 전 사본:', basename(copy))
   }),
 )
 

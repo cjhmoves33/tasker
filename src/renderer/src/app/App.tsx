@@ -21,6 +21,7 @@ import { SettingsDialog } from '../views/SettingsDialog'
 import { Sidebar } from '../views/Sidebar'
 import { TimelineView } from '../views/TimelineView'
 import { KOREAN_HOLIDAYS } from './holidays'
+import { useExportImport } from './useExportImport'
 import { useMenuBar } from './useMenuBar'
 import { type Dispatch, useTasker } from './useTasker'
 import { hasSidebar } from './panelLayout'
@@ -58,7 +59,7 @@ function CauseText({ message }: { message: string }) {
 }
 
 export function App() {
-  const { data, today, dispatch, undo, redo, current, problem, retrySave } = useTasker()
+  const { data, today, dispatch, undo, redo, current, importData, problem, retrySave } = useTasker()
   const [ui, setUi] = useState<UiState>(initialUi)
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -170,6 +171,19 @@ export function App() {
       setSettingsOpen(false)
       setScope({ kind: 'today' })
       if (target === 'quickAdd') focusQuickAdd()
+    },
+  })
+
+  // 파일 메뉴의 내보내기·가져오기(spec-v3). 가져온 뒤에는 메뉴 막대 아이콘의 "빠른 추가…"처럼 검색·설정 대화상자를 닫고
+  // 체크리스트 뷰의 오늘 범위로 옮긴다(상세 패널 닫힘). 실행 취소 이력과 휴지통 정리는 useTasker가 한다.
+  // 메뉴 막대 아이콘은 데이터가 바뀌어 useMenuBar가 새 내용을 보내므로 따로 할 것이 없다
+  const importDialog = useExportImport({
+    current,
+    importData,
+    onImported: () => {
+      setSearchOpen(false)
+      setSettingsOpen(false)
+      setScope({ kind: 'today' })
     },
   })
 
@@ -333,6 +347,7 @@ export function App() {
       />
       <SearchPalette data={data} today={today} isOpen={searchOpen} onOpenChange={setSearchOpen} onPick={pick} />
       <SettingsDialog data={data} today={today} isOpen={settingsOpen} onOpenChange={setSettingsOpen} dispatch={dispatch} />
+      {importDialog}
     </VStack>
   )
 }

@@ -21,6 +21,7 @@
                                                        │ main/persistence  │
                                                        │ load() / save()   │
                                                        │ 원자적 쓰기, 백업 │
+                                                       │ 내보내기·가져오기 │
                                                        └───────────────────┘
 ```
 
@@ -38,6 +39,7 @@
 | `calendar(data, { hidden, range }, today, holidays)` | 캘린더 뷰에 그릴 업무 막대와 할 일 항목(끌어 옮길 수 있는지 `movable`: `project.move`·`task.move`와 같은 판정), 앞으로의 반복 일정(`upcoming`), 쉬는 날 표시(`days`: 공휴일이거나 쉬는 날인 날마다 `{ date, dayOff, holiday }`, 모든 해). 할 일은 체크리스트 뷰와 같은 순서(날짜 순, 같은 날 안에서 시각 없는 것 우선순위 순 → 시각 순)로 주고, 화면은 이 순서를 칸 안 순서로 넘긴다. 시각 없는 할 일은 주·일 뷰의 종일 줄에, 시각 있는 할 일은 시간 칸에 놓인다. 앞으로의 반복 일정은 저장하지 않고 보이는 기간(`range`: 첫날·마지막 날, 없으면 계산하지 않음) 안에서 휴지통 밖의 열린 반복 할 일로 계산한다. 오늘 완료하면 생길 날짜부터 끝나는 날까지이고, id는 `<할 일 id>@<날짜>`, `taskId`는 누르면 열 지금 열린 반복 할 일이다. 같은 순서 규칙으로 따로 주고, 화면은 같은 날 안에서 할 일 뒤에 놓는다 |
 | `timeline(data, today, holidays)` | 타임라인 뷰에 그릴 것(spec-v3 "도메인: 새 질의"). 묶음(`groups`)은 리스트마다 하나(사이드바 순서, `area: { id, name }`)와 맨 아래 미분류(`area: null`)이고, 진행 중인 업무가 없는 묶음은 빠진다. 줄은 리스트 범위·사이드바와 같은 업무 목록(`openProjectsOf`: 휴지통 밖, 완료하지 않음, 마감 순·같으면 이름 순)이고, 줄마다 시작일(`start`, 없으면 null), 마감, 진행률, 다른 질의와 같은 남은 기간(`remaining`), 마감 초과(`overdue`: `remaining.state`가 `'overdue'`), 끌 수 있는지(`movable`: `project.move`와 같은 판정)가 있다. 보이는 기간(`range`: 캘린더와 같은 `{ from, to }`)은 표시할 업무의 시작일·마감과 오늘을 모두 담고 앞뒤로 14일 여유를 둔다(업무가 없으면 오늘 앞뒤 14일). 쉬는 날 표시(`days`)는 캘린더 질의의 `days`와 같은 모양에서 보이는 기간 안의 날만 준다. 주말은 화면이 날짜로 정한다 |
 | `menuBar(data, today, holidays)` | 메뉴 막대 아이콘에 보일 것(spec-v3 "도메인: 새 질의", 티켓 07). 오늘 범위 보기(`scopeView`의 `today`)를 그대로 써서 묶음(`groups`: `kind`가 `'slipped'` 밀린 할 일 → `'scheduled'` 오늘, 할 일이 없는 묶음은 없음)과 순서가 체크리스트 뷰와 같다. 할 일마다 `{ id, title, time }`이고 두 묶음을 이어 앞에서부터 `MENU_BAR_LIMIT`(10)개까지만 준다(밀린 할 일만으로 차면 오늘 묶음은 없다). `more`는 잘려서 빠진 수, `total`은 아이콘 옆에 적을 전체 수로 사이드바의 오늘 개수(`counts.today`)와 같다. 오늘 끝낸 일은 들어가지 않는다 |
+| `dataCounts(data)` | 가져오기 확인 창에 보일 리스트·업무·할 일 수(`{ areas, projects, tasks }`, 티켓 09). 완료한 것은 세고 휴지통에 든 것은 세지 않는다(가져온 뒤 화면과 같은 기준) |
 | `search(data, query, today, holidays)` | 제목과 메모, 할 일에 붙은 태그 이름 검색 |
 | `detail(data, ref, today, holidays)` | 상세 패널에 보여줄 업무 또는 할 일. 휴지통에 있으면 null이다. 할 일이면 옮길 수 있는 업무 목록(`projectOptions`)과 붙일 수 있는 태그(`tagOptions`, 이름 순. 태그가 바뀌지 않으면 같은 배열), 반복 규칙을 정할 수 없는 이유(`recurBlockedBy`: `task.recur`가 거부할 오류 코드, 정할 수 있으면 null)도 준다 |
 | `nextTaskOf(before, after, id)` | 반복 할 일 `id`를 체크해(`task.toggle`) 새로 생긴 다음 할 일의 id. `after`는 `before`에 그 체크 하나를 적용한 결과다. 다음 할 일이 생기지 않았으면(반복이 없음, 끝나는 날을 넘음, 체크를 풂) null. 데이터에 둘을 잇는 칸이 없어 체크 전후를 견준다 |
@@ -72,19 +74,27 @@
 
 | 함수 | 하는 일 |
 |---|---|
-| `createPersistence({ dir, now })` | 저장소를 연다. `{ load, save }`를 돌려준다 |
+| `createPersistence({ dir, now })` | 저장소를 연다. `{ load, save, exportTo, readImport, importData }`를 돌려준다 |
 | `load()` | `Data`를 읽는다. 파일이 없으면 빈 `Data`를 돌려준다. 파일이 깨졌으면 깨진 파일을 옆으로 치워 두고 가장 최근의 온전한 백업을 읽는다. 읽은 백업은 바로 `data.json`으로 써 두어, 저장 없이 꺼도 다음에 같은 데이터로 연다 |
 | `save(data)` | 임시 파일에 쓴 뒤 이름을 바꾼다. 그날 첫 저장이면 그 전 파일을 `backups/data-YYYY-MM-DD.json`으로 복사하고, 7일치만 남긴다 |
+| `exportTo(path, data)` | 내보내기(티켓 09). 맥 저장 창에서 고른 경로에 저장 파일과 같은 형식(버전 2)으로 쓴다. `data.json`과 같은 원자적 쓰기(`<경로>.tmp`에 쓴 뒤 이름 바꾸기)다. 형식이 틀린 데이터(`isData`)는 쓰지 않는다 |
+| `readImport(path)` | 가져올 파일(맥 열기 창에서 고른 것)을 불러오기와 같은 규칙으로 읽는다: 버전 2는 그대로, 버전 1은 옮긴다(`load`와 같은 `dataFrom`). 고른 파일은 건드리지 않는다: 깨진 파일을 치우지 않고, `data.v1.json` 사본도 만들지 않는다(고른 파일이 그대로 남으므로). 못 읽으면 이유를 담은 오류를 던진다: "파일을 읽지 못했습니다(EACCES)" · "파일이 깨졌거나 JSON 파일이 아닙니다" · "Tasker 백업 파일이 아닙니다" |
+| `importData(current, incoming)` | 가져오기(확인 뒤). 지금 데이터 `current`(화면의 것, 저장을 기다리던 변경 포함)를 데이터 폴더에 `data.before-import-YYYYMMDD-HHmmss.json` 사본으로 남기고, `incoming`으로 바꿔 `save`한다. 사본을 못 만들면(새 파일로만 만든다, 같은 이름이 있어도 실패) 바꾸지 않는다. 둘 중 하나라도 형식이 틀리면 사본을 만들기 전에 거부한다. 사본 경로를 돌려준다(main의 로그용) |
 
 - 파일 위치: `dir`은 main이 넘겨준다. 실제 값은 Electron의 `app.getPath('userData')`로 `~/Library/Application Support/Tasker`다.
 - `Data`에는 `version` 필드가 있다. 읽을 때 버전을 확인하고, 형식이 바뀌면 이 모듈 안에서 옮긴다.
 - 지금 형식은 버전 2다. 버전 1 파일(가장 최근 백업 포함)을 읽으면 v2에서 더한 자리를 기본값으로 채워 돌려주고, 옮기기 전 파일을 `data.v1.json`으로 복사해 둔다. 사본이 이미 있으면 처음 사본을 그대로 둔다. 사본을 못 만들면 불러오기를 실패로 돌린다(안전망 없이 옮기지 않는다).
 - 온전한 버전 1 `data.json`은 켜기만 해서는 고쳐 쓰지 않는다. 첫 저장 때 버전 2 파일이 된다. 저장할 때의 형식 검사(`isData`)는 버전 2만 통과시킨다.
 - 테스트는 임시 폴더에 진짜 파일을 만들어서 한다. fs를 흉내 내지 않는다.
+- 내보내기·가져오기(티켓 09, spec-v3 "내보내기와 가져오기")
+  - 경로는 main이 맥 파일 창에서 받아 넘기고, 이 모듈과 main 밖으로 나가지 않는다. 그래서 새 함수가 던지는 이유에는 Node 오류 문구(경로가 들어 있음) 대신 오류 코드만 넣는다(`errorCode`). 그 이유가 화면의 안내가 된다.
+  - 가져오기 전 사본은 데이터 폴더 바로 아래에 두고 지우지 않는다. `backups/`의 7일치 정리는 `backups/` 안의 `data-YYYY-MM-DD.json`만 보므로 섞이지 않는다. 되돌리는 길은 이 사본을 다시 가져오는 것이다(그때 지금 데이터의 사본이 또 남는다). 이름은 깨진 파일 사본(`data.corrupt-<시각>.json`)과 같은 시각 형식이다.
+  - `importData`의 `save`가 그날 첫 저장이면 가져오기 전 `data.json`이 그날 백업으로도 복사된다(보통 저장과 같다).
+  - 테스트(`persistence.test.ts` "내보내기와 가져오기"): 내보낸 파일을 다시 가져오면 같은 데이터(고른 폴더에 임시 파일 없음), 버전 1 백업을 옮겨 읽음(고른 파일·데이터 폴더 그대로), 망가진·다른 형식·읽을 수 없는·없는 파일 거부(이유에 경로 없음, 데이터 파일과 고른 파일 그대로), 가져오기 전 사본과 그 사본으로 되돌리기, 사본이 7일치 정리에 지워지지 않음, 사본을 못 만들면 가져오지 않음, 형식이 틀린 데이터는 내보내지도 가져오지도 않음, 내보낼 곳에 못 쓰면 이유에 경로 없음.
 
 ## 3. 브리지 `src/preload`
 
-`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void, sendMenuBar(view): void, onMenuBarCheck(listener): () => void, onMenuBarOpen(listener): () => void, getLoginItem(): Promise<IpcResult<LoginItemStatus>>, setLoginItem(on): Promise<IpcResult<LoginItemStatus>>, openLoginItemsSettings(): Promise<IpcResult> }`
+`window.tasker = { load(): Promise<IpcResult<Data>>, save(data): Promise<IpcResult>, saveSync(data): IpcResult, onEdit(listener): () => void, onOpenSettings(listener): () => void, sendMenuBar(view): void, onMenuBarCheck(listener): () => void, onMenuBarOpen(listener): () => void, getLoginItem(): Promise<IpcResult<LoginItemStatus>>, setLoginItem(on): Promise<IpcResult<LoginItemStatus>>, openLoginItemsSettings(): Promise<IpcResult>, onFileMenu(listener): () => void, exportData(data): Promise<IpcResult<'saved' | 'canceled'>>, openImportFile(): Promise<IpcResult<Data | null>>, importData(current, incoming): Promise<IpcResult> }`
 
 `IpcResult`는 `{ ok: true, value? } | { ok: false, reason }`이다. main은 실패를 예외로 던지지 않고 이유를 담아 돌려준다.
 
@@ -114,11 +124,19 @@
 - 개발 실행(`app.isPackaged`가 false)은 OS 로그인 항목을 읽지도 바꾸지도 않고 흉내 낸다(5장 `TASKER_LOGIN_ITEM`). 개발용 Electron.app(번들 ID `com.github.Electron`)을 등록하면 다른 Electron 프로젝트와 섞이기 때문이다.
 - 자동 실행으로 켜질 때도 보통 실행과 같다(`whenReady`에서 창과 메뉴 막대 아이콘). 자동 실행인지 구분하지 않는다(`wasOpenedAtLogin`을 읽지 않는다).
 
+내보내기와 가져오기(티켓 09)는 네 가지로 잇는다. 앱 화면이 데이터의 주인이라 흐름은 화면이 잇고(4장 `useExportImport`), main은 맥 저장·열기 창과 저장 모듈만 맡는다. **맥 파일 창에서 고른 경로는 main과 저장 모듈 밖으로 나가지 않는다**: 화면에 가는 것은 데이터와 결과뿐이고, 실패 이유에도 경로가 없다(2장).
+- `onFileMenu(listener)`(main → 화면): 앱 메뉴 "파일"의 "내보내기…"·"가져오기…"(그 아래 구분선, "윈도우 닫기")를 고르면 `'export' | 'import'`. main이 창을 먼저 보이고(`showWindow`, 캡처 중에는 보이지 않음) 앱 화면 창에 보낸다(`sendToApp`, 숨긴 창이어도). 단축키는 없다.
+- `exportData(data)`: 화면이 지금 데이터를 넘기면 main이 맥 저장 창(앱 창에 붙은 시트, 기본 이름 "Tasker 백업 YYYY-MM-DD.json", 단추 "내보내기", 폴더 만들기 허용, JSON 거름)을 띄우고 고른 곳에 `persistence.exportTo`로 쓴다. 취소하면 `'canceled'`.
+- `openImportFile()`: main이 맥 열기 창(시트, 단추 "가져오기", JSON 거름)을 띄우고 고른 파일을 `persistence.readImport`로 읽어 데이터를 돌려준다. 취소하면 null, 못 읽으면 실패(이유). 이때는 아무것도 바꾸지 않는다.
+- `importData(current, incoming)`: 확인 창에서 확인한 뒤. `persistence.importData`가 사본을 남기고 바꿔 저장한다. main 로그에 `[import] 가져오기 전 사본: <이름>`을 남긴다.
+- 넷 다 보낸 쪽을 확인한다(`fromApp`, 맥 파일 창을 기다리는 둘은 같은 확인의 `fromAppAsync`). 화면에서 받는 데이터는 저장 모듈이 `isData`로 확인한다(`save`와 같다). 확인 창의 데이터는 main이 읽어 준 것을 화면이 되돌려 보내지만, 화면은 이미 `save`로 형식이 맞는 데이터를 쓸 수 있으므로 새 권한이 생기지 않는다. main은 가져오기 사이에 상태를 들고 있지 않다.
+
 **보안 경계** (`src/main/security.ts`)
 - preload 브리지는 창에 붙어 있어서, 창이 다른 출처로 이동하면 그 페이지도 데이터를 읽고 쓸 수 있다. 그래서 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단).
 - 새 창은 만들지 않는다. 창은 하나이고, 닫으면 숨기며 다시 보일 때도 그 창을 쓴다(아래 "창 하나와 종료"). http·https 링크만 기본 브라우저로 연다(`setWindowOpenHandler` → `shell.openExternal`). 메모의 링크도 이 길로 간다.
 - IPC 핸들러는 보낸 쪽(`senderFrame.url`)이 앱 화면인지 확인하고, 저장 모듈은 형식이 틀린 데이터를 쓰지 않는다(`isData`). 메뉴 막대 내용은 `menuBarViewFrom`이 아는 칸만 담아 새로 만들고, 묶음 순서(밀린 할 일 → 오늘, 한 번씩, 빈 묶음 없음), 시각 형식(`HH:mm` 또는 null), 개수(보이는 할 일 10개까지, 10개가 안 되면 남은 수 0, 보이는 수 + 남은 수 = 전체 수)가 질의 결과와 맞지 않으면 버린다(`security.test.ts`).
 - 자동 실행 켜기·끄기는 `openAtLoginFrom`이 참·거짓만 받고, 로그인 항목 상태는 `loginItemStatusFrom`이 네 가지 값만 읽는다(OS가 준 값과 `TASKER_LOGIN_ITEM` 모두, `security.test.ts`).
+- 내보내기·가져오기에서 고른 경로는 화면에 넘기지 않는다. 새 IPC의 결과는 데이터와 `'saved' | 'canceled'`, 실패 이유(오류 코드만)뿐이다. 맥 파일 창은 앱 화면 창이 아니라 이 경계와 부딪치지 않는다(새 창 없음).
 - 화면은 불러오기·저장 실패를 알림으로 보여 준다. 저장 실패는 다음 저장이 성공하면 사라진다.
 
 **창 하나와 종료** (`src/main/index.ts`, [ADR 0006](../adr/0006-closing-window-hides-instead-of-quitting.md))
@@ -132,12 +150,19 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 
 ## 4. 화면 상태 `src/renderer/src/app`
 
-`useTasker()` → `{ data, today, dispatch, undo, redo, current, problem, retrySave }`
+`useTasker()` → `{ data, today, dispatch, undo, redo, current, importData, problem, retrySave }`
 
 - 상태는 `UndoHistory` 하나다(`data`는 그 안의 지금 데이터). 이력은 앱을 켜 둔 동안만 있고 저장하지 않는다.
 - `dispatch`는 `record`로 명령을 적용해 이력에 남기고, 저장을 300ms 단위로 묶어서 보낸다. 앱을 끝낼 때 아직 보내지 않은 저장은 `beforeunload`에서 `saveSync`로 끝낸다. 규칙에 어긋나면 데이터를 바꾸지 않고 화면에 보여 줄 한국어 문구를 돌려준다. `undo`·`redo`의 결과도 같은 길로 저장한다.
 - `useUndoRedo(undo, redo)`: ⌘Z·⇧⌘Z와 메뉴의 `onEdit`을 받는다. 글자를 고칠 수 있는 입력칸에 포커스가 있으면 그 칸의 글자만 실행 취소·다시 실행하고(`document.execCommand`), 확인창 같은 대화상자에 포커스가 있으면 아무것도 하지 않고, 그 밖에는 앱 데이터를 실행 취소·다시 실행한다. 키보드는 화면이 먼저 받아 처리하므로 메뉴 단축키가 다시 불리지 않는다. 한글 조합 중이거나 z로 읽히지 않는 키는 그대로 두어 메뉴 단축키가 받는다.
 - `current()`는 방금 한 `dispatch`의 결과를 화면이 다시 그려지기 전에 본다. 삭제 안내와, 체크한 뒤 상세 패널을 다음 할 일로 옮기는 App이 쓴다.
+- `importData(incoming)`(티켓 09): 가져오기 확인 뒤 부른다. 지금 데이터와 가져온 데이터를 main에 보내 사본을 남기고 바꿔 저장한 뒤, 이력을 `startHistory(incoming)`로 새로 시작하고 `purgeExpiredTrash`로 30일 지난 휴지통을 정리한다(불러올 때와 같다. 정리로 바뀌었을 때만 다시 저장). 합치지 않고 실행 취소 이력에 넣지 않는다. 실패하면 아무것도 바꾸지 않고 이유를 돌려준다. 저장 실패 알림이 떠 있었으면 내린다(옛 데이터의 것이고, 가져온 데이터는 방금 저장됐다).
+  - 300ms 묶음 저장과 순서가 꼬이지 않게: 기다리던 저장은 보내지 않는다(그 변경은 보내는 지금 데이터에 들어 있어 사본에 남는다. 가져오기가 실패하면 그때 보낸다). 이미 보낸 저장은 main이 이 요청보다 먼저 끝낸다(같은 창의 IPC는 보낸 순서로 오고, 저장 처리기는 기다리지 않고 끝난다). main의 답이 올 때까지(`replacing`) `commit`과 `saveNow`(알림의 [다시 저장] 포함)는 아무것도 하지 않는다: 그사이 오는 변경(메뉴 막대 아이콘의 체크, 날짜가 바뀔 때의 휴지통 정리)은 곧 통째로 바뀔 옛 데이터의 것이고, 이 요청 뒤에 옛 데이터가 저장되면 가져온 데이터를 덮기 때문이다.
+- `useExportImport`(`app/useExportImport.tsx`, 티켓 09): 파일 메뉴의 흐름. App이 돌려받은 확인 창(Astryx `AlertDialog`)을 화면에 둔다.
+  - 내보내기: `onFileMenu('export')`를 받은 그 순간의 `current()`(저장을 기다리던 변경 포함)를 `exportData`로 넘긴다. 저장하면 "백업 파일을 저장했습니다" 안내, 실패하면 "내보내지 못했습니다. <이유>." 오류 안내(토스트 `backup-file`, 오류는 저절로 내려가지 않는다).
+  - 가져오기: `openImportFile`이 돌려준 데이터로 확인 창을 띄운다. 제목 "백업 파일의 데이터로 바꿀까요?", 설명은 통째로 바뀜 · 파일의 리스트·업무·할 일 수(`dataCounts`) · ⌘Z로 되돌릴 수 없음 · 지금 데이터는 데이터 폴더에 사본으로 남고 되돌리려면 그 사본을 다시 가져온다는 것. 단추는 "가져오기"(파괴 색)·"취소". 확인하면 창을 연 채 단추에 돌아가는 표시(`isActionLoading`)를 띄우고 `importData`를 부른다(그동안 Esc로 닫히지 않는다). 못 읽었거나 바꾸지 못했으면 "가져오지 못했습니다. <이유>. 지금 데이터는 그대로입니다." 오류 안내.
+  - 가져온 뒤(App의 `onImported`): 메뉴 막대 아이콘의 "빠른 추가…"처럼 검색·설정 대화상자를 닫고 `setScope({ kind: 'today' })`(체크리스트 뷰, 오늘 범위, 상세 패널 닫힘). 안내 "가져왔습니다. 전 데이터는 데이터 폴더에 사본으로 남겼습니다." 메뉴 막대 아이콘은 데이터가 바뀌어 `useMenuBar`가 새 내용을 보내므로 따로 하지 않는다. 캘린더 걸러 보기(`hidden`)와 화면 설정은 앱 데이터가 아니라 그대로 둔다.
+  - 하나씩만 한다: 저장·열기 창이나 확인 창이 떠 있는 동안 파일 메뉴를 다시 고르면 무시한다. 불러오기 전(불러오는 중·불러오기 실패)에도 무시한다(사본으로 남길 지금 데이터가 없다).
 - `useTrash`: 업무·할 일 삭제를 확인창 없이 휴지통으로 보내고 화면 아래에 "삭제함 · [실행 취소]" 안내(Astryx `useToast`, `main.tsx`의 `ToastViewport`)를 띄운다. 안내의 실행 취소는 `undo` 한 단계다. 안내가 떠 있는 동안 데이터가 다시 바뀌면 안내를 내려, 그 실행 취소가 삭제 아닌 다른 변경을 실행 취소하지 않게 한다. 리스트 삭제는 v1 그대로 확인창이다.
 - 상세 패널은 App이 `detail()`로 정한다. 지워진 항목이면 null이 되어 패널이 닫힌다. 패널이 연 반복 할 일을 체크해 다음 할 일이 생기면(`nextTaskOf`) 패널을 다음 할 일로 옮긴다. 상세 패널·체크리스트 줄·캘린더 어디서 체크해도 같고, 패널이 다른 할 일을 열고 있으면 그대로다. 그 뒤 실행 취소하면 다음 할 일이 사라져 패널이 닫힌다. 범위도 App이 `resolveScope()`로 정한다. 삭제나 실행 취소로 대상이 사라지면 App은 화면 상태도 오늘 범위·패널 닫힘으로 옮겨 둔다(다시 실행으로 되살아나도 떠난 화면으로 돌아가지 않는다).
 - `today`는 창이 다시 포커스를 받을 때, 그리고 1분마다 새로 계산한다. 창이 숨은 동안에도 1분 타이머는 늦춰지지 않는다(3장 "창 하나와 종료"). 불러온 직후와 `today`가 바뀔 때 `purgeExpiredTrash`로 30일 지난 휴지통 항목을 정리한다. 지금 데이터가 바뀌었을 때만 저장한다.
@@ -180,9 +205,13 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용) |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
 | `TASKER_LOGIN_ITEM` | 개발 실행의 자동 실행 흉내에서, 켰을 때 OS가 돌려줄 상태: `enabled`(켜짐) · `requires-approval`(승인 필요) · `not-registered`(실패: 그대로 꺼짐) · `not-found`(실패). 없거나 모르는 값이면 `enabled`. 처음과 끈 뒤는 늘 `not-registered`이고 상태는 그 실행 동안만 기억한다. 개발 실행은 이 값과 상관없이 OS 로그인 항목을 건드리지 않는다 |
+| `TASKER_FILE_DIALOG` | 내보내기·가져오기에서 맥 저장·열기 창을 띄우지 않고 이 경로를 고른 것으로 본다(두 창 모두 같은 값). 빈 값이면 취소한 것으로 본다. 부를 때마다 읽으므로 개발 실행 중에 inspector로 `process.env`를 바꿔 다른 파일을 고를 수 있다. 맥 파일 창은 이 셸에서 누를 수 없어서 둔다(티켓 09) |
+| `TASKER_MENU` | 캡처 실행(`TASKER_SHOT`)에서 찍기 전, `TASKER_SCRIPT`보다 먼저 앱 메뉴에서 이 이름의 항목을 찾아 누르고 0.8초 기다린다(예: `가져오기…`). 화면 스크립트로는 앱 메뉴를 누를 수 없어서 둔다. `role` 항목은 JS에서 눌러도 동작하지 않는다(티켓 06) |
 | `ELECTRON_RENDERER_URL` | electron-vite 개발 서버 주소. 이것도 패키지 앱에서는 읽지 않는다 |
 
 캡처 중(`TASKER_SHOT`)에는 외부 브라우저를 열지 않고 막은 주소를 로그로만 남기고, `TASKER_SCRIPT`의 반환값을 `[script-result]` 로그로 남긴다.
+
+예: 가져오기 확인 창 캡처는 `TASKER_MENU='가져오기…' TASKER_FILE_DIALOG=<백업 파일> scripts/capture/shot.sh 09-import-confirm-light '{}'`. 사본을 못 만드는 경우는 `CHMOD_RO=1`(데이터 폴더 읽기 전용)을 더한다.
 
 ## 일부러 두지 않은 seam
 

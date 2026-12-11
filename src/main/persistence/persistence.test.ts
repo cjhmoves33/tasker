@@ -300,6 +300,149 @@ describe('v1 데이터 옮기기', () => {
   })
 })
 
+describe('내보내기와 가져오기', () => {
+  // 데이터 폴더(dir)와 다른 곳: 맥 저장·열기 창에서 고른 폴더
+  let picked: string
+  beforeEach(() => {
+    picked = mkdtempSync(join(tmpdir(), 'tasker-picked-'))
+  })
+  afterEach(() => {
+    rmSync(picked, { recursive: true, force: true })
+  })
+
+  it('내보낸 파일을 다시 가져오면 같은 데이터다. 고른 폴더에 임시 파일을 남기지 않는다', () => {
+    const store = createPersistence({ dir, now: at('2026-12-11T10:00:00') })
+    const file = join(picked, 'Tasker 백업 2026-12-11.json')
+
+    store.exportTo(file, sample('샵바이'))
+
+    expect(store.readImport(file)).toEqual(sample('샵바이'))
+    expect(readdirSync(picked)).toEqual(['Tasker 백업 2026-12-11.json'])
+  })
+
+  it('버전 1 백업을 가져오면 버전 2로 옮겨 읽는다. 고른 파일은 그대로고 데이터 폴더에 사본(data.v1.json)도 만들지 않는다', () => {
+    const v1Text = JSON.stringify(V1, null, 2)
+    const file = join(picked, 'v1 백업.json')
+    writeFileSync(file, v1Text)
+
+    expect(createPersistence({ dir, now: at('2026-12-11T10:00:00') }).readImport(file)).toEqual(V1_AS_V2)
+    expect(readFileSync(file, 'utf8')).toBe(v1Text)
+    expect(readdirSync(picked)).toEqual(['v1 백업.json'])
+    expect(readdirSync(dir)).toEqual([])
+  })
+
+  it('망가졌거나 형식이 다르거나 읽을 수 없는 파일은 이유를 담아 거부한다. 데이터 파일과 고른 파일은 그대로고, 이유에 경로가 없다', () => {
+    const store = createPersistence({ dir, now: at('2026-12-11T10:00:00') })
+    store.save(sample('지금 데이터'))
+    const before = readFileSync(join(dir, 'data.json'), 'utf8')
+    const broken = join(picked, '깨진 파일.json')
+    const other = join(picked, '다른 앱.json')
+    const locked = join(picked, '읽기 금지.json')
+    writeFileSync(broken, '{"version":2,"areas":[')
+    writeFileSync(other, JSON.stringify({ version: 2, items: [] }))
+    writeFileSync(locked, JSON.stringify(sample('잠긴 백업')))
+    chmodSync(locked, 0o000)
+
+    const reasonOf = (file: string): string => {
+      try {
+        store.readImport(file)
+      } catch (e) {
+        return (e as Error).message
+      }
+      throw new Error('거부하지 않았다')
+    }
+    try {
+      expect(reasonOf(broken)).toContain('깨졌')
+      expect(reasonOf(other)).toContain('Tasker 백업 파일이 아닙니다')
+      expect(reasonOf(locked)).toContain('읽지 못했습니다')
+      expect(reasonOf(join(picked, '없는 파일.json'))).toContain('읽지 못했습니다')
+      for (const file of [broken, other, locked]) expect(reasonOf(file)).not.toContain(picked)
+    } finally {
+      chmodSync(locked, 0o644)
+    }
+
+    expect(readFileSync(broken, 'utf8')).toBe('{"version":2,"areas":[')
+    expect(JSON.parse(readFileSync(other, 'utf8'))).toEqual({ version: 2, items: [] })
+    expect(readdirSync(picked).sort()).toEqual(['깨진 파일.json', '다른 앱.json', '읽기 금지.json'])
+    expect(readdirSync(dir)).toEqual(['data.json'])
+    expect(readFileSync(join(dir, 'data.json'), 'utf8')).toBe(before)
+  })
+
+  it('가져오면 지금 데이터를 데이터 폴더에 날짜·시각을 붙인 사본으로 남기고, 가져온 데이터로 바꿔 저장한다. 그 사본을 다시 가져오면 되돌아간다', () => {
+    createPersistence({ dir, now: at('2026-12-11T09:00:00') }).save(sample('저장된 데이터'))
+    const store = createPersistence({ dir, now: at('2026-12-11T14:30:05') })
+
+    // 지금 데이터는 화면의 것이다(저장을 기다리던 변경까지)
+    store.importData(sample('화면의 데이터'), sample('가져온 데이터'))
+
+    expect(createPersistence({ dir, now: at('2026-12-11T15:00:00') }).load()).toEqual(sample('가져온 데이터'))
+    const copy = join(dir, 'data.before-import-20261211-143005.json')
+    expect(readdirSync(dir).sort()).toEqual(['backups', 'data.before-import-20261211-143005.json', 'data.json'])
+    expect(store.readImport(copy)).toEqual(sample('화면의 데이터'))
+
+    // 되돌리기: 사본을 다시 가져온다
+    const later = createPersistence({ dir, now: at('2026-12-11T16:00:00') })
+    later.importData(later.load(), later.readImport(copy))
+    expect(createPersistence({ dir, now: at('2026-12-11T16:01:00') }).load()).toEqual(sample('화면의 데이터'))
+  })
+
+  it('가져오기 전 사본은 백업 7일치 정리에 지워지지 않는다', () => {
+    createPersistence({ dir, now: at('2026-12-01T09:00:00') }).importData(sample('A'), sample('B'))
+    for (let day = 2; day <= 10; day++) {
+      const d = String(day).padStart(2, '0')
+      createPersistence({ dir, now: at(`2026-12-${d}T09:00:00`) }).save(sample(`day${d}`))
+    }
+
+    expect(readdirSync(dir)).toContain('data.before-import-20261201-090000.json')
+    expect(readdirSync(join(dir, 'backups'))).toHaveLength(7)
+  })
+
+  it('사본을 못 만들면 가져오지 않는다. 데이터 파일은 그대로고, 이유에 경로가 없다', () => {
+    createPersistence({ dir, now: at('2026-12-11T09:00:00') }).save(sample('저장된 데이터'))
+    const before = readFileSync(join(dir, 'data.json'), 'utf8')
+    // 사본 자리를 폴더로 막는다. 데이터 폴더는 쓸 수 있어서, 사본 없이 저장하면 이 테스트가 잡는다
+    mkdirSync(join(dir, 'data.before-import-20261211-143005.json'))
+
+    let reason = ''
+    try {
+      createPersistence({ dir, now: at('2026-12-11T14:30:05') }).importData(sample('화면의 데이터'), sample('가져온 데이터'))
+    } catch (e) {
+      reason = (e as Error).message
+    }
+
+    expect(reason).toBe('지금 데이터의 사본을 만들지 못했습니다(EEXIST)')
+    expect(reason).not.toContain(dir)
+    expect(readFileSync(join(dir, 'data.json'), 'utf8')).toBe(before)
+    expect(readdirSync(dir).sort()).toEqual(['data.before-import-20261211-143005.json', 'data.json'])
+  })
+
+  it('형식이 틀린 데이터는 내보내지도 가져오지도 않는다. 지금 데이터가 틀렸으면 쓸모없는 사본으로 가져오지 않는다', () => {
+    const store = createPersistence({ dir, now: at('2026-12-11T14:30:05') })
+    store.save(sample('저장된 데이터'))
+    const before = readFileSync(join(dir, 'data.json'), 'utf8')
+    const broken = { version: 2, areas: [] } as unknown as Data
+
+    expect(() => store.exportTo(join(picked, '백업.json'), broken)).toThrow()
+    expect(() => store.importData(broken, sample('가져온 데이터'))).toThrow()
+    expect(() => store.importData(sample('화면의 데이터'), broken)).toThrow()
+
+    expect(readdirSync(picked)).toEqual([])
+    expect(readdirSync(dir)).toEqual(['data.json'])
+    expect(readFileSync(join(dir, 'data.json'), 'utf8')).toBe(before)
+  })
+
+  it('내보낼 곳에 쓰지 못하면 이유에 경로가 없다', () => {
+    chmodSync(picked, 0o555)
+    try {
+      expect(() => createPersistence({ dir, now: at('2026-12-11T10:00:00') }).exportTo(join(picked, '백업.json'), sample('A'))).toThrow(
+        /^파일을 쓰지 못했습니다\(EACCES\)$/,
+      )
+    } finally {
+      chmodSync(picked, 0o755)
+    }
+  })
+})
+
 describe('리뷰 반영: 잘못된 데이터 저장 거부', () => {
   it('형식이 맞지 않는 데이터는 저장하지 않고 기존 파일을 그대로 둔다', () => {
     const store = createPersistence({ dir, now: at('2026-12-09T10:00:00') })

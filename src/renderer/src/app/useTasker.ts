@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type Command,
   type Ctx,
+  type Data,
   DomainError,
   type UndoHistory,
   purgeExpiredTrash,
@@ -12,6 +13,7 @@ import {
   toLocalDateTime,
   undo as undoHistory,
 } from '../../../shared/domain'
+import type { IpcResult } from '../../../shared/ipc'
 import { errorMessage } from './format'
 
 const SAVE_DELAY_MS = 300
@@ -41,6 +43,8 @@ export function useTasker() {
   const [problem, setProblem] = useState<Problem | null>(null)
   const historyRef = useRef<UndoHistory | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // 가져오기로 데이터를 바꾸는 중(importData). 이 동안 오는 변경은 곧 통째로 바뀔 지금 데이터의 것이라 버린다
+  const replacing = useRef(false)
 
   useEffect(() => {
     void window.tasker.load().then((result) => {
@@ -52,7 +56,8 @@ export function useTasker() {
 
   /** 지금 데이터를 저장한다. 실패하면 알림을 띄우고, 다음 저장이 성공하면 알림을 내린다. */
   const saveNow = useCallback(() => {
-    if (!historyRef.current) return
+    // 가져오는 중에는 보내지 않는다. 가져오기 요청 뒤에 옛 데이터가 저장되면 가져온 데이터를 덮는다
+    if (!historyRef.current || replacing.current) return
     void window.tasker.save(historyRef.current.data).then((result) => {
       if (result.ok) setProblem((p) => (p?.kind === 'save' ? null : p))
       else setProblem({ kind: 'save', message: result.reason })
@@ -91,6 +96,7 @@ export function useTasker() {
    */
   const commit = useCallback(
     (next: UndoHistory, save = true) => {
+      if (replacing.current) return
       historyRef.current = next
       setHistory(next)
       if (!save) return
@@ -147,5 +153,43 @@ export function useTasker() {
   /** 지금 데이터. 방금 한 dispatch의 결과를 화면이 다시 그려지기 전에 본다 */
   const current = useCallback(() => historyRef.current?.data ?? null, [])
 
-  return { data: history?.data ?? null, today, dispatch, undo, redo, current, problem, retrySave: saveNow }
+  /**
+   * 가져오기(spec-v3 "내보내기와 가져오기"): 지금 데이터를 데이터 폴더에 사본으로 남기고 가져온 데이터로 통째로 바꾼다.
+   * 합치지 않고, 실행 취소 이력에 넣지 않는다. 이력은 새로 시작하고 30일 지난 휴지통은 앱을 켜서 불러올 때처럼 정리한다.
+   * 실패하면(사본을 못 만듦 등) 아무것도 바꾸지 않고 이유를 돌려준다.
+   *
+   * 300ms 묶음 저장과 순서가 꼬이지 않게 한다.
+   * - 기다리던 저장은 보내지 않는다. 그 변경은 지금 데이터에 들어 있어 사본에 남는다. 실패하면 그때 보낸다.
+   * - 이미 보낸 저장은 main이 받은 순서대로 이 요청보다 먼저 끝낸다(같은 창의 IPC는 순서대로 오고, 저장은 기다리지 않고 끝난다).
+   * - 바꾸는 동안 오는 변경(메뉴 막대 아이콘의 체크 등)은 버린다(commit). 늦게 저장된 옛 데이터가 가져온 데이터를 덮지 않는다.
+   */
+  const importData = useCallback(
+    async (incoming: Data): Promise<string | null> => {
+      const before = historyRef.current
+      if (!before || replacing.current) return '데이터를 불러오는 중이거나 이미 가져오는 중입니다'
+      replacing.current = true
+      const hadPendingSave = timer.current !== null
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = null
+      let result: IpcResult
+      try {
+        result = await window.tasker.importData(before.data, incoming)
+      } finally {
+        replacing.current = false
+      }
+      if (!result.ok) {
+        if (hadPendingSave) saveNow()
+        return result.reason
+      }
+      // 가져온 데이터는 main이 이미 저장했다. 휴지통 정리로 바뀐 것만 다시 저장한다
+      const next = purgeExpiredTrash(startHistory(incoming), todayISO())
+      commit(next, next.data !== incoming)
+      // 저장 실패 알림은 옛 데이터의 것이다. 가져온 데이터는 방금 저장됐다
+      setProblem((p) => (p?.kind === 'save' ? null : p))
+      return null
+    },
+    [commit, saveNow],
+  )
+
+  return { data: history?.data ?? null, today, dispatch, undo, redo, current, importData, problem, retrySave: saveNow }
 }

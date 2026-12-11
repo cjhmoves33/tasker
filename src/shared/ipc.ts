@@ -16,6 +16,12 @@ export type MenuBarOpenTarget = 'today' | 'quickAdd'
 export type LoginItemStatus = 'enabled' | 'not-registered' | 'requires-approval' | 'not-found'
 export const LOGIN_ITEM_STATUSES: readonly LoginItemStatus[] = ['enabled', 'not-registered', 'requires-approval', 'not-found']
 
+/** 파일 메뉴의 "내보내기…"·"가져오기…" */
+export type FileMenuAction = 'export' | 'import'
+
+/** 내보내기 결과: 고른 곳에 썼다 / 맥 저장 창에서 취소했다 */
+export type ExportOutcome = 'saved' | 'canceled'
+
 /** preload가 window.tasker로 내보내는 브리지 */
 export type TaskerApi = {
   load(): Promise<IpcResult<Data>>
@@ -38,6 +44,18 @@ export type TaskerApi = {
   setLoginItem(on: boolean): Promise<IpcResult<LoginItemStatus>>
   /** 시스템 설정의 로그인 항목 화면을 연다(자동 실행을 켜지 못했을 때의 안내 버튼) */
   openLoginItemsSettings(): Promise<IpcResult>
+  /**
+   * 파일 메뉴의 "내보내기…"·"가져오기…"를 고르면 알린다. main이 창을 먼저 보인다. 화면이 아래 셋으로 이어 간다.
+   * 돌려받은 함수를 부르면 그만 듣는다.
+   * 맥 파일 창에서 고른 경로는 main과 저장 모듈만 다룬다. 아래 셋 모두 경로를 화면에 돌려주지 않는다(실패 이유에도 없다).
+   */
+  onFileMenu(listener: (action: FileMenuAction) => void): () => void
+  /** 내보내기: 화면의 지금 데이터(저장을 기다리던 변경 포함)를 넘긴다. main이 맥 저장 창을 띄우고 고른 곳에 저장 파일과 같은 형식으로 쓴다 */
+  exportData(data: Data): Promise<IpcResult<ExportOutcome>>
+  /** 가져오기 1단계: main이 맥 열기 창을 띄우고, 고른 파일을 불러오기와 같은 규칙으로 읽어 데이터를 돌려준다. 취소하면 null, 못 읽으면 실패(이유) */
+  openImportFile(): Promise<IpcResult<Data | null>>
+  /** 가져오기 2단계(확인 뒤): 지금 데이터를 데이터 폴더에 사본으로 남기고 가져온 데이터로 바꿔 저장한다. 사본을 못 만들면 바꾸지 않는다 */
+  importData(current: Data, incoming: Data): Promise<IpcResult>
 }
 
 export const IPC = {
@@ -52,4 +70,8 @@ export const IPC = {
   loginItemGet: 'tasker:login-item-get',
   loginItemSet: 'tasker:login-item-set',
   loginItemsSettingsOpen: 'tasker:login-items-settings-open',
+  fileMenu: 'tasker:file-menu',
+  exportData: 'tasker:export-data',
+  importOpen: 'tasker:import-open',
+  importData: 'tasker:import-data',
 } as const

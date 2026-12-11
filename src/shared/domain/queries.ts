@@ -323,6 +323,20 @@ export function menuBar(data: Data, today: ISODate, holidays: HolidayList): Menu
   return { groups, more: total - (MENU_BAR_LIMIT - left), total }
 }
 
+// ─── 가져오기 ────────────────────────────────────────────────
+
+/** 데이터에 든 리스트·업무·할 일 수 */
+export type DataCounts = { areas: number; projects: number; tasks: number }
+
+/**
+ * 가져오기 확인 창에 보일 개수(docs/spec-v3.md "내보내기와 가져오기"). 완료한 업무·할 일은 세고, 휴지통에 든 것은 세지 않는다.
+ * 휴지통은 지운 것이라 가져온 뒤 화면의 리스트·업무·할 일과 같은 기준으로 센다.
+ */
+export function dataCounts(data: Data): DataCounts {
+  const { projects, tasks } = indexOf(data)
+  return { areas: data.areas.length, projects: projects.length, tasks: tasks.length }
+}
+
 // ─── 검색 ────────────────────────────────────────────────────
 
 /**

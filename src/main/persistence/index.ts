@@ -3,7 +3,22 @@ import { join } from 'node:path'
 import { format } from 'date-fns'
 import { type Data, type ISODate, type LocalDateTime, emptyData, toISODate } from '../../shared/domain'
 
-export type Persistence = { load(): Data; save(data: Data): void }
+export type Persistence = {
+  load(): Data
+  save(data: Data): void
+  /** 내보내기: data를 맥 저장 창에서 고른 경로에 저장 파일과 같은 형식으로 원자적으로 쓴다 */
+  exportTo(path: string, data: Data): void
+  /**
+   * 가져올 파일(맥 열기 창에서 고른 것)을 불러오기와 같은 규칙으로 읽는다: 버전 2는 그대로, 버전 1은 옮긴다.
+   * 고른 파일은 건드리지 않는다(깨진 파일 치우기, data.v1.json 사본 없음). 못 읽으면 이유를 담은 오류를 던진다
+   */
+  readImport(path: string): Data
+  /**
+   * 가져오기: 지금 데이터(화면의 것)를 데이터 폴더에 data.before-import-<날짜-시각>.json 사본으로 남기고,
+   * 가져온 데이터로 바꿔 저장한다. 사본을 못 만들면 바꾸지 않는다. 사본 경로를 돌려준다(main의 로그용)
+   */
+  importData(current: Data, incoming: Data): string
+}
 
 const KEEP_BACKUPS = 7
 const BACKUP_NAME = /^data-\d{4}-\d{2}-\d{2}\.json$/
@@ -77,6 +92,27 @@ function fromV1(v1: V1Data): Data {
   }
 }
 
+/** 임시 파일(<경로>.tmp)에 쓴 뒤 이름을 바꿔 한 번에 갈아 끼운다. 그 경로에 반쯤 쓴 파일이 생기는 순간이 없다 */
+function writeJsonAtomically(path: string, data: Data): void {
+  const tmp = `${path}.tmp`
+  writeFileSync(tmp, JSON.stringify(data, null, 2))
+  renameSync(tmp, path)
+}
+
+/**
+ * 파일 오류의 코드(EACCES 등). 화면에 보일 이유에 쓴다.
+ * Node 오류 문구에는 파일 경로가 들어 있어서, 내보내기·가져오기의 경로를 화면에 넘기지 않으려고 코드만 쓴다.
+ */
+function errorCode(e: unknown): string {
+  return (e as NodeJS.ErrnoException | null)?.code ?? '알 수 없는 오류'
+}
+
+/** 읽은 값을 v2 Data로 돌려준다. 버전 2는 그대로, 버전 1은 옮긴다. 형식이 틀렸으면 null. 불러오기와 가져오기가 같은 규칙을 쓴다 */
+function dataFrom(value: unknown): Data | null {
+  if (isData(value)) return value
+  return isV1Data(value) ? fromV1(value) : null
+}
+
 function parseJSON(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -93,21 +129,23 @@ function parseJSON(text: string): unknown {
  *   읽은 백업은 바로 data.json으로 써 둔다. 저장 없이 꺼도 다음에 같은 데이터로 연다.
  * - 버전 1 파일(백업 포함)은 버전 2로 옮겨 돌려준다. 옮기기 전 파일은 data.v1.json으로 복사해 둔다.
  *   사본이 이미 있으면 처음 사본을 그대로 둔다. 온전한 버전 1 data.json은 다음 저장 때 버전 2로 바뀐다.
+ * - 내보내기·가져오기(spec-v3)는 맥 파일 창에서 고른 경로를 main에게서 받는다. 경로는 이 모듈과 main 밖으로 나가지 않는다.
+ *   그래서 화면에 보일 이유에는 Node 오류 문구(경로가 들어 있음) 대신 오류 코드만 쓴다.
+ *   가져오기 전 사본(data.before-import-*.json)은 데이터 폴더 바로 아래에 두어 backups/의 7일치 정리와 섞이지 않는다.
  */
 export function createPersistence({ dir, now }: { dir: string; now: () => Date }): Persistence {
   const file = join(dir, 'data.json')
-  const tmp = `${file}.tmp`
   const backups = join(dir, 'backups')
 
   /** 파일을 읽어 v2 Data로 돌려준다. 버전 1이면 data.v1.json 사본을 남기고 옮긴다. 형식이 틀렸으면 null */
   function readAndMigrate(path: string): Data | null {
     const value = parseJSON(readFileSync(path, 'utf8'))
-    if (isData(value)) return value
-    if (!isV1Data(value)) return null
-    // 사본을 못 남기면 여기서 예외로 멈춘다. 안전망 없이 옮기지 않는다
-    const copy = join(dir, V1_COPY)
-    if (!existsSync(copy)) copyFileSync(path, copy)
-    return fromV1(value)
+    if (isV1Data(value)) {
+      // 사본을 못 남기면 여기서 예외로 멈춘다. 안전망 없이 옮기지 않는다
+      const copy = join(dir, V1_COPY)
+      if (!existsSync(copy)) copyFileSync(path, copy)
+    }
+    return dataFrom(value)
   }
 
   /** 백업 파일 이름, 오래된 것부터 */
@@ -125,8 +163,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
 
   /** 임시 파일에 쓴 뒤 이름을 바꿔 data.json을 한 번에 갈아 끼운다. data.json이 비는 순간이 없다 */
   function writeAtomically(data: Data): void {
-    writeFileSync(tmp, JSON.stringify(data, null, 2))
-    renameSync(tmp, file)
+    writeJsonAtomically(file, data)
   }
 
   function latestBackup(): Data | null {
@@ -135,6 +172,14 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       if (data) return data
     }
     return null
+  }
+
+  function save(data: Data): void {
+    // 형식이 틀린 데이터를 쓰면 다음 실행 때 깨진 파일로 처리되어 작업이 백업 시점으로 돌아간다
+    if (!isData(data)) throw new Error('저장할 데이터의 형식이 올바르지 않습니다')
+    mkdirSync(dir, { recursive: true })
+    backupBeforeOverwrite()
+    writeAtomically(data)
   }
 
   return {
@@ -155,12 +200,50 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       writeAtomically(recovered)
       return recovered
     },
-    save(data) {
-      // 형식이 틀린 데이터를 쓰면 다음 실행 때 깨진 파일로 처리되어 작업이 백업 시점으로 돌아간다
-      if (!isData(data)) throw new Error('저장할 데이터의 형식이 올바르지 않습니다')
+    save,
+    exportTo(path, data) {
+      if (!isData(data)) throw new Error('내보낼 데이터의 형식이 올바르지 않습니다')
+      try {
+        writeJsonAtomically(path, data)
+      } catch (e) {
+        throw new Error(`파일을 쓰지 못했습니다(${errorCode(e)})`)
+      }
+    },
+    readImport(path) {
+      let text: string
+      try {
+        text = readFileSync(path, 'utf8')
+      } catch (e) {
+        throw new Error(`파일을 읽지 못했습니다(${errorCode(e)})`)
+      }
+      let value: unknown
+      try {
+        value = JSON.parse(text)
+      } catch {
+        throw new Error('파일이 깨졌거나 JSON 파일이 아닙니다')
+      }
+      const data = dataFrom(value)
+      if (!data) throw new Error('Tasker 백업 파일이 아닙니다')
+      return data
+    },
+    importData(current, incoming) {
+      // 지금 데이터가 틀렸으면 사본이 안전망이 되지 못하고, 가져올 데이터가 틀렸으면 저장이 거부된다. 둘 다 사본을 만들기 전에 본다
+      if (!isData(current) || !isData(incoming)) throw new Error('가져올 데이터의 형식이 올바르지 않습니다')
       mkdirSync(dir, { recursive: true })
-      backupBeforeOverwrite()
-      writeAtomically(data)
+      const copy = join(dir, `data.before-import-${format(now(), 'yyyyMMdd-HHmmss')}.json`)
+      try {
+        // 새 파일로만 만든다(wx). 같은 이름이 있으면 덮어쓰지 않고 실패한다. 사본 없이는 바꾸지 않는다
+        writeFileSync(copy, JSON.stringify(current, null, 2), { flag: 'wx' })
+      } catch (e) {
+        throw new Error(`지금 데이터의 사본을 만들지 못했습니다(${errorCode(e)})`)
+      }
+      try {
+        save(incoming)
+      } catch (e) {
+        // 원자적 쓰기라 data.json은 가져오기 전 그대로다. 사본은 남지만 해가 없다
+        throw new Error(`가져온 데이터를 저장하지 못했습니다(${errorCode(e)})`)
+      }
+      return copy
     },
   }
 }

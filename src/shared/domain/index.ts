@@ -20,6 +20,7 @@ export {
 } from './scopes'
 export {
   calendar,
+  dataCounts,
   detail,
   menuBar,
   MENU_BAR_LIMIT,
@@ -34,6 +35,7 @@ export {
   type CalendarRange,
   type CalendarTask,
   type CalendarUpcoming,
+  type DataCounts,
   type Detail,
   type DetailRef,
   type MenuBarGroup,

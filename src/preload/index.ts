@@ -1,6 +1,6 @@
 import { type IpcRendererEvent, contextBridge, ipcRenderer } from 'electron'
 import type { Data, MenuBarView } from '../shared/domain'
-import { type EditAction, IPC, type MenuBarOpenTarget, type TaskerApi } from '../shared/ipc'
+import { type EditAction, type FileMenuAction, IPC, type MenuBarOpenTarget, type TaskerApi } from '../shared/ipc'
 
 /**
  * main이 보내는 알림 하나를 듣는다. 돌려받은 함수를 부르면 그만 듣는다.
@@ -26,6 +26,10 @@ const api: TaskerApi = {
   getLoginItem: () => ipcRenderer.invoke(IPC.loginItemGet),
   setLoginItem: (on: boolean) => ipcRenderer.invoke(IPC.loginItemSet, on),
   openLoginItemsSettings: () => ipcRenderer.invoke(IPC.loginItemsSettingsOpen),
+  onFileMenu: (listener) => listen(IPC.fileMenu, (action) => listener(action as FileMenuAction)),
+  exportData: (data: Data) => ipcRenderer.invoke(IPC.exportData, data),
+  openImportFile: () => ipcRenderer.invoke(IPC.importOpen),
+  importData: (current: Data, incoming: Data) => ipcRenderer.invoke(IPC.importData, current, incoming),
 }
 
 contextBridge.exposeInMainWorld('tasker', api)

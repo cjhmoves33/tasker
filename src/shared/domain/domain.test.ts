@@ -10,6 +10,7 @@ import {
   type Scope,
   apply,
   calendar,
+  dataCounts,
   daysOffYear,
   detail,
   emptyData,
@@ -1239,6 +1240,29 @@ describe('메뉴 막대 아이콘의 메뉴', () => {
       ['done', ['스탠드업']],
     ])
     expect(menuOutline(undo(checked).data)).toEqual([['scheduled', ['09:30 스탠드업']]])
+  })
+})
+
+describe('가져오기 확인 창의 개수', () => {
+  it('리스트·업무·할 일 수를 센다. 완료한 것은 세고, 휴지통에 든 것은 세지 않는다', () => {
+    const data = run([
+      { type: 'area.create', name: '샵바이' }, // id1
+      { type: 'area.create', name: '고도몰' }, // id2
+      { type: 'project.create', name: '결제 페이지', areaId: 'id1', start: null, due: '2026-12-18' }, // id3
+      { type: 'project.create', name: '지운 업무', areaId: null, start: null, due: '2026-12-20' }, // id4
+      { type: 'project.create', name: '끝낸 업무', areaId: 'id2', start: null, due: '2026-12-01' }, // id5
+      { type: 'task.create', title: '시안 검토', projectId: 'id3', scheduled: TODAY, time: null }, // id6
+      { type: 'task.create', title: '지운 업무의 할 일', projectId: 'id4', scheduled: null, time: null }, // id7
+      { type: 'task.create', title: '끝낸 할 일', projectId: null, scheduled: TODAY, time: null }, // id8
+      { type: 'task.create', title: '지운 할 일', projectId: null, scheduled: null, time: null }, // id9
+      { type: 'task.toggle', id: 'id8' },
+      { type: 'project.complete', id: 'id5' },
+      { type: 'project.delete', id: 'id4' },
+      { type: 'task.delete', id: 'id9' },
+    ])
+
+    expect(dataCounts(data)).toEqual({ areas: 2, projects: 2, tasks: 2 })
+    expect(dataCounts(emptyData())).toEqual({ areas: 0, projects: 0, tasks: 0 })
   })
 })
 
