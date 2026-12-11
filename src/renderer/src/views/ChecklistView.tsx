@@ -11,7 +11,7 @@ import { StackItem } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { type ChangeEvent, type RefObject, useMemo, useState } from 'react'
+import { type RefObject, useMemo, useState } from 'react'
 import {
   type Command,
   type Data,
@@ -28,6 +28,7 @@ import {
 } from '../../../shared/domain'
 import { UNCLASSIFIED_LABEL, asDate, groupTitle, progressText, quickAddPreviewText, remainingText, scopeTitle } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
+import { createQuickAddEnter } from '../app/quickAddEnter'
 import type { Dispatch } from '../app/useTasker'
 import { errorStatus, useConfirm, useProjectCompletion } from './common'
 import { ProjectRowItem, TaskRowItem, TrashRowItem } from './rows'
@@ -317,32 +318,33 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [error, setError] = useState<string | null>(null)
   // ✕를 눌렀다: 이 입력을 추가하거나 입력칸이 빌 때까지 날짜로 읽지 않는다(spec-v3 사용자 이야기 55)
   const [isIgnored, setIsIgnored] = useState(false)
-  // 미리보기가 읽는 글자. 한글을 조합하는 동안은 바꾸지 않는다. 자모를 칠 때마다 줄이 생겼다 사라지지 않게 하기 위해서다
-  const [settled, setSettled] = useState('')
   // 이 입력에서 미리보기 줄이 한 번 보였으면 입력칸이 빌 때까지 그 자리를 지킨다.
   // 말을 이어 쓰는 동안("내일 오후 3시"에서 제목이 잠시 빔, "내일까"처럼 조사를 쓰는 중) 줄이 사라져도 아래 목록이 위아래로 흔들리지 않는다
   const [keepsLine, setKeepsLine] = useState(false)
+  // Enter 한 번 = 추가 한 번. 조합 중 Enter와 따라오는 keydown을 한곳에서 판정한다(app/quickAddEnter)
+  const [enterOnce] = useState(() => createQuickAddEnter())
   const what = spec.creates === 'task' ? '할 일' : '업무'
 
+  // 미리보기는 늘 지금 입력칸 글자(조합 중인 글자 포함)로 읽는다. 마지막 글자가 조합을 마칠 때까지 늦게 보이지 않게 하기 위해서다.
+  // 조합 중간("내일까ㅈ")에 해석이 잠깐 바뀌어도 줄 자리를 지키므로 아래 목록은 흔들리지 않는다(2026-12-11 사람 확인 뒤)
   const preview = useMemo(() => {
-    const parsed = isIgnored ? null : parseQuickAdd(settled, scope, today)
+    const parsed = isIgnored ? null : parseQuickAdd(title, scope, today)
     return parsed && parsed.matched.length > 0 ? parsed : null
-  }, [settled, isIgnored, scope, today])
+  }, [title, isIgnored, scope, today])
   // 그리는 중에 맞춘다: React가 이 렌더를 버리고 바로 다시 그려서, 줄이 처음 보이는 렌더부터 자리를 지킨다
   if (preview && !keepsLine) setKeepsLine(true)
 
   /** 입력이 끝났다(추가했거나 비웠다). ✕와 줄 자리도 처음으로 돌린다 */
   const clear = () => {
     setTitle('')
-    setSettled('')
     setIsIgnored(false)
     setKeepsLine(false)
   }
 
-  const change = (value: string, e: ChangeEvent<HTMLInputElement>) => {
+  const change = (value: string) => {
+    enterOnce({ type: 'input' })
     if (value === '') return clear()
     setTitle(value)
-    if (!(e.nativeEvent as InputEvent).isComposing) setSettled(value)
   }
 
   const ignore = () => {
@@ -351,9 +353,10 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
     inputRef.current?.focus()
   }
 
-  const submit = () => {
-    if (!title.trim()) return
-    const message = dispatch(quickAddCommand(scope, title, isIgnored ? null : parseQuickAdd(title, scope, today), due))
+  /** 쓴 글자를 추가한다. Enter는 판정이 돌려준 그 순간의 입력칸 글자(마지막 글자까지 확정된 것)를, 추가 단추는 지금 글자를 넘긴다 */
+  const submit = (text: string | null) => {
+    if (!text?.trim()) return
+    const message = dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due))
     setError(message)
     if (!message) clear()
   }
@@ -370,14 +373,27 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             placeholder={`${what} 추가 (⌘N)${spec.needsDue ? " · 마감을 고르거나 '금요일까지'처럼 쓰세요" : ''}`}
             value={title}
             onChange={change}
-            // 조합을 마친 글자로 미리보기를 다시 읽는다. 조합 중 Enter는 TextInput이 onEnter로 넘기지 않는다(조합 확정만)
-            onCompositionEnd={(e) => setSettled((e.target as HTMLInputElement).value)}
-            onEnter={submit}
+            // TextInput의 onEnter는 조합 중 Enter를 넘겨 버리므로 쓰지 않는다. keydown과 조합 이벤트를 모두 판정에 넣는다
+            onCompositionStart={() => enterOnce({ type: 'compositionstart' })}
+            onCompositionEnd={(e) => submit(enterOnce({ type: 'compositionend', value: (e.currentTarget as HTMLInputElement).value }))}
+            onKeyDown={(e) =>
+              submit(
+                enterOnce({
+                  type: 'keydown',
+                  key: e.key,
+                  code: e.code,
+                  keyCode: e.keyCode,
+                  isComposing: e.nativeEvent.isComposing,
+                  value: e.currentTarget.value,
+                }),
+              )
+            }
+            onBlur={() => enterOnce({ type: 'blur' })}
             status={errorStatus(error)}
           />
         </StackItem>
         {spec.needsDue && <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />}
-        <Button label="추가" variant="secondary" onClick={submit} />
+        <Button label="추가" variant="secondary" onClick={() => submit(title)} />
       </HStack>
       {(preview || keepsLine) && (
         // 알아들은 결과(spec-v3 사용자 이야기 54). 줄이 비어도 자리 높이는 ✕ 단추 높이 그대로다

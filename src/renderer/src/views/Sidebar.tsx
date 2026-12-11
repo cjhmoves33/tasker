@@ -8,8 +8,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
-import { useContainerReveal } from '@astryxdesign/core/hooks'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { type Data, type ISODate, type ProjectNav, type Scope, type Sidebar as SidebarNav, sidebar } from '../../../shared/domain'
 import { scopeTitle } from '../app/format'
 import { KOREAN_HOLIDAYS } from '../app/holidays'
@@ -232,42 +231,67 @@ function TagSection({ tags, scope, onScope, dispatch }: { tags: TagNav[]; scope:
 type TagRowProps = { tag: TagNav; isSelected: boolean; onSelect: () => void; onRename: () => void; onDelete: () => void }
 
 /**
- * 태그 줄. 메뉴("…") 버튼은 줄에 마우스를 올리거나 줄·버튼에 포커스가 있을 때만 보이고(Tab으로도 닿는다), 메뉴가 열린 동안은 계속 보인다.
- * 쉬는 동안의 줄은 범위·리스트 줄과 모양이 같다(아이콘·이름·끝의 개수). 보이지 않는 버튼은 자리를 차지하지 않아 개수가 같은 세로줄에 선다.
- * 버튼이 보이는 동안은 개수를 감춘다(isRevealInverted). 개수는 자리를 지켜 버튼이 나타날 때 줄의 다른 것이 흔들리지 않는다.
+ * 태그 줄. 쉬는 동안은 범위·리스트 줄과 모양이 같다(아이콘·이름·끝의 개수, 개수는 같은 세로줄).
+ * 줄에 마우스를 올렸거나 줄 안에 포커스가 있거나 메뉴가 열려 있으면 개수 자리에 메뉴("…") 버튼만 둔다(2026-12-11 사람 확인 뒤).
+ * 개수와 버튼 가운데 하나만 그려서 둘이 함께 보이는 때가 없고, 애니메이션 없이 바로 바뀐다.
+ * Astryx useContainerReveal은 투명도 전환으로 서서히 바뀌고, 뒤집은 감추기(isRevealInverted)는 포커스에 듣지 않아 쓰지 않는다.
+ * Tab으로 줄에 닿으면 버튼이 생겨 다음 Tab으로 버튼에 닿는다.
  * 버튼(28px)이 줄을 높이지 않게(다른 줄과 같은 28px) 버튼 칸을 글자 한 줄 높이(spacing-5)로 두고 버튼을 줄의 위아래 여백에 겹쳐 둔다
  */
 function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
-  const reveal = useContainerReveal()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuReveal = reveal.getContentRevealProps()
-  const countConceal = reveal.getContentRevealProps({ isRevealInverted: true })
+  const rowRef = useRef<HTMLLIElement>(null)
+  const isActive = useHoverOrFocusWithin(rowRef)
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
   return (
     <ListItem
-      {...reveal.getContainerProps({ hoverDelay: 150, forceState: menuOpen ? 'active' : undefined })}
+      ref={rowRef}
       label={<Text maxLines={1}>{tag.name}</Text>}
       startContent={<Icon icon={Tag} size="sm" color="secondary" />}
       endContent={
-        <HStack gap={1} align="center">
-          <HStack {...countConceal}>
-            <Count n={tag.count} />
-          </HStack>
-          <HStack {...menuReveal} height="var(--spacing-5)" align="center">
+        isActive || isMenuOpen ? (
+          <HStack height="var(--spacing-5)" align="center">
             <MoreMenu
               label={`'${tag.name}' 태그 메뉴`}
               size="sm"
               alignment="end"
-              onOpenChange={setMenuOpen}
+              onOpenChange={setIsMenuOpen}
               items={[
                 { label: '이름 바꾸기', onClick: onRename },
                 { label: '삭제', variant: 'destructive', onClick: onDelete },
               ]}
             />
           </HStack>
-        </HStack>
+        ) : (
+          <Count n={tag.count} />
+        )
       }
       isSelected={isSelected}
       onClick={onSelect}
     />
   )
+}
+
+/**
+ * 요소에 마우스가 있거나 그 안에 포커스가 있는가. CSS의 :hover·:focus-within처럼 DOM 기준으로 센다.
+ * React의 onMouseEnter·onMouseLeave는 React 트리 기준이라, 줄 밖(List 바깥)에 그려지는 메뉴로 마우스가 옮겨 갔다가
+ * 메뉴가 닫히면 줄을 떠난 것을 놓칠 수 있다
+ */
+function useHoverOrFocusWithin(ref: RefObject<HTMLElement | null>): boolean {
+  const [isHovered, setIsHovered] = useState(false)
+  const [hasFocus, setHasFocus] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // 마우스가 이미 올라가 있거나 포커스가 이미 안에 있는 채로 그려질 때(이름 바꾸기를 마친 뒤 등)
+    setIsHovered(el.matches(':hover'))
+    setHasFocus(el.contains(document.activeElement))
+    const listeners = new AbortController()
+    const { signal } = listeners
+    el.addEventListener('mouseenter', () => setIsHovered(true), { signal })
+    el.addEventListener('mouseleave', () => setIsHovered(false), { signal })
+    el.addEventListener('focusin', () => setHasFocus(true), { signal })
+    el.addEventListener('focusout', (e) => setHasFocus(el.contains(e.relatedTarget as Node | null)), { signal })
+    return () => listeners.abort()
+  }, [ref])
+  return isHovered || hasFocus
 }
