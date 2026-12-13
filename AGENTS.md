@@ -45,7 +45,7 @@
 <!-- `astryx init`이 만드는 블록이라 서식을 맞추지 않는다 -->
 <!-- prettier-ignore-start -->
 <!-- ASTRYX:START -->
-Astryx v0.7.21 · 178 components
+Astryx v0.7.22 · 178 components
 CLI: run every command as `pnpm exec astryx <cmd>` (shown below as `astryx ...`).
 
 SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
