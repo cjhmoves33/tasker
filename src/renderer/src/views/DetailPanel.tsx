@@ -113,12 +113,9 @@ function useDraft<T>(value: T, commit: (v: T) => string | null) {
   return { draft, setDraft, save };
 }
 
-function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) => void }) {
+function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) => string | null }) {
   const [mode, setMode] = useState(memo ? "view" : "edit");
-  const { draft, setDraft, save } = useDraft(memo, (v) => {
-    onCommit(v);
-    return null;
-  });
+  const { draft, setDraft, save } = useDraft(memo, onCommit);
   return (
     <VStack gap={2}>
       <HStack justify="between" align="center">
