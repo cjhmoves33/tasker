@@ -199,9 +199,11 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
       header: "날짜",
       width: pixel(140),
       renderCell: (d) => (
-        <Text size="sm" color={d.dayOff ? "error" : "secondary"} hasTabularNumbers textWrap="nowrap">
-          {dayLabel(d.date)}
-        </Text>
+        <HStack align="center">
+          <Text size="sm" color={d.dayOff ? "error" : "secondary"} hasTabularNumbers textWrap="nowrap">
+            {dayLabel(d.date)}
+          </Text>
+        </HStack>
       ),
     },
     {

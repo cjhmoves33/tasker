@@ -971,6 +971,19 @@ describe("캘린더의 앞으로의 반복 일정", () => {
     expect(upcoming(data, "2026-11-30", "2027-01-03").map(([, date]) => date)).toEqual(["2026-12-21"]);
   });
 
+  it("손으로 고친 파일에서 온 형식이 맞지 않는 규칙(요일 0)은 다음 날짜가 없는 곳에서 끝난다", () => {
+    const data = run([
+      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+      { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
+    ]);
+    const corrupt: Data = {
+      ...data,
+      tasks: [{ ...data.tasks[0], recurrence: { kind: "weekly", interval: 1, until: null, weekdays: [0] } }],
+    };
+
+    expect(upcoming(corrupt, "2026-11-30", "2027-01-10").map(([, date]) => date)).toEqual(["2026-12-13"]);
+  });
+
   it("매월 31일 반복은 그 날짜가 없는 달에는 말일에 놓이고, 다음 달에는 다시 31일이다", () => {
     const data = run([
       { type: "task.create", title: "월말 정산", projectId: null, scheduled: "2026-12-31", time: null },

@@ -53,9 +53,13 @@ export function isRecurrence(v: unknown): v is Recurrence {
   }
 }
 
-/** 반복 날짜 중 after 다음에 오는 첫 날짜. 끝나는 날보다 늦으면 null이다. */
+/**
+ * 반복 날짜 중 after 다음에 오는 첫 날짜. 끝나는 날보다 늦으면 null이다.
+ * 손으로 고친 파일에서 온 형식이 맞지 않는 규칙(요일 0 등)이라 다음 날짜가 없어도 null이다.
+ */
 export function nextOccurrence(rule: Recurrence, base: ISODate, after: ISODate): ISODate | null {
   const next = firstAfter(rule, base, after);
+  if (next === null) return null;
   return rule.until !== null && next > rule.until ? null : next;
 }
 
@@ -63,10 +67,10 @@ export function nextScheduled(rule: Recurrence, scheduled: ISODate, today: ISODa
   return nextOccurrence(rule, scheduled, scheduled > today ? scheduled : today);
 }
 
-function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate {
+function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate | null {
   const n = rule.interval;
   const search = (k: number, datesIn: (k: number) => ISODate[]) =>
-    datesIn(k).find((d) => d > after) ?? datesIn(k + 1)[0];
+    datesIn(k).find((d) => d > after) ?? datesIn(k + 1).find((d) => d > after) ?? null;
   switch (rule.kind) {
     case "daily": {
       const k = Math.floor(differenceInCalendarDays(parseISO(after), parseISO(base)) / n);
