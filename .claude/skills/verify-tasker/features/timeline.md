@@ -11,7 +11,7 @@
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'see:접근성 점검' 'shot:처음' \
+  'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' 'shot:처음' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'drag:64,0' 'shot:끈뒤' \
   'data:(p => p.start === "2026-12-16" && p.due === "2026-12-18")(d.projects.find((p) => p.name === "접근성 점검"))' \
   'key:Meta+KeyZ' \
@@ -25,7 +25,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'see:접근성 점검' \
+  'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="end"]' 'drag:32,0' \
   'data:(p => p.start === "2026-12-14" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:늘인뒤'
 ```
@@ -39,7 +39,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'see:접근성 점검' \
+  'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="start"]' \
   'mouse-down:left' 'move-by:128,0' 'wait-for:!!document.querySelector("button.tk-tl-bar[data-invalid]")' 'shot:빨간미리보기' 'mouse-up:left' \
   'wait:300' 'data:(p => p.start === "2026-12-14" && p.due === "2026-12-16")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:놓은뒤'
@@ -54,7 +54,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/scroll-place \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'check:(() => { const t = document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x; const n = document.querySelector(".tk-tl-name").getBoundingClientRect().right; return t - n >= 0 && t - n <= 6 * 32 })()' 'shot:처음' \
+  'wait-for:(() => { const t = document.querySelector(".tk-tl-date[data-today]")?.getBoundingClientRect().x; const n = document.querySelector(".tk-tl-name")?.getBoundingClientRect().right; return t - n >= 0 && t - n <= 6 * 32 })()' 'shot:처음' \
   'hover:button.tk-tl-bar[aria-label^="관리자 주문 목록 개선"]' \
   'eval:window.todayX = Math.round(document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x)' 'drag:-224,0' \
   'data:(p => p.start === "2026-11-17" && p.due === "2026-12-01")(d.projects.find((p) => p.name === "관리자 주문 목록 개선"))' \
@@ -102,7 +102,8 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/empty \
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/sticky-tooltip \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'see:접근성 점검' 'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' \
+  'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' \
   'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText.startsWith("접근성 점검 · 12/14 ~ 12/16 마감"))' 'wait:300' 'shot:막대툴팁' \
   'hover:.tk-tl-date[aria-label$="기독탄신일"]' \
   'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText === "기독탄신일")' 'wait:300' 'shot:공휴일툴팁' \
@@ -122,7 +123,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/sticky-tooltip 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/drag-threshold \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
-  'see:접근성 점검' \
+  'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down:left' 'move-by:6,0' \
   'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "move"' 'mouse-up:left' 'wait:300' \
   'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-selected")' \
@@ -139,5 +140,6 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/drag-threshold 
 
 ## 함정
 
+- 처음 열면 오늘로 스크롤하는 데 몇 프레임이 걸린다(GitHub의 맥처럼 느린 곳에서는 더). 그 전에 막대 자리를 재면 스크롤 뒤에 엉뚱한 곳을 누른다. 막대를 다루기 전에 `wait-for:`로 스크롤이 끝나기를 기다린다(#30).
 - 막대는 끌기 문턱(5px)을 넘어야 끌기로 본다. 그보다 짧게 움직이면 눌러서 상세 패널을 연 것이 된다.
 - 끝 손잡이는 막대가 짧으면(`data-label="outside"`) 좁다. 손잡이 가운데를 잡도록 선택자로 손잡이를 고른다.
