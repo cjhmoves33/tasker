@@ -14,8 +14,9 @@ import {
   nativeTheme,
   shell,
 } from "electron";
-import { type Data, toISODate } from "../shared/domain";
+import type { Data } from "../shared/domain";
 import { type EditAction, type ExportOutcome, type FileMenuAction, IPC, type IpcResult } from "../shared/ipc";
+import { backupFileName } from "./backupFile";
 import { LOGIN_ITEMS_SETTINGS_URL, createLoginItem } from "./loginItem";
 import { createMenuBarIcon } from "./menuBarIcon";
 import { createPersistence } from "./persistence";
@@ -36,7 +37,7 @@ const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 const shotPath = devEnv("TASKER_SHOT");
 const initialState = devEnv("TASKER_STATE");
 // 화면에 띄우지 않고 돈다: 캡처 실행과 확인 스킬(.claude/skills/verify-tasker, TASKER_HIDDEN=1).
-// 창을 보이지 않고, 메뉴 막대 아이콘을 만들지 않고, 사용자 브라우저·시스템 설정을 열지 않고 로그만 남긴다.
+// 창을 보이지 않고, 메뉴 막대 아이콘을 띄우지 않고(메뉴만 만든다), 사용자 브라우저·시스템 설정을 열지 않고 로그만 남긴다.
 const isHidden = shotPath !== undefined || devEnv("TASKER_HIDDEN") === "1";
 
 const appLocation: AppLocation = {
@@ -355,7 +356,7 @@ async function chooseBackupFile(e: IpcMainInvokeEvent, kind: "save" | "open"): P
   const win = BrowserWindow.fromWebContents(e.sender);
   if (kind === "save") {
     const options: SaveDialogOptions = {
-      defaultPath: `Tasker 백업 ${toISODate(new Date())}.json`,
+      defaultPath: backupFileName(new Date()),
       buttonLabel: "내보내기",
       message: "Tasker 데이터 전부를 백업 파일 하나로 내보냅니다.",
       filters: BACKUP_FILTERS,
@@ -408,13 +409,17 @@ void app.whenReady().then(() => {
   if (theme === "dark" || theme === "light") nativeTheme.themeSource = theme;
   setAppMenu();
   createWindow();
-  if (!isHidden) {
-    menuBarIcon = createMenuBarIcon({
+  menuBarIcon = createMenuBarIcon(
+    {
       check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
       open: (target) => showAndSend(IPC.menuBarOpen, target),
       show: showWindow,
-    });
-  }
+    },
+    // 화면에 띄우지 않는 실행은 사용자의 메뉴 막대에 아이콘을 남기지 않는다. 메뉴는 만들어 확인 스킬이 눌러 본다
+    { hasIcon: !isHidden },
+  );
+  // 확인용 손잡이(docs/design/modules.md 5장): 개발 실행에서만, 메인 프로세스 inspector가 메뉴 막대 메뉴와 자동 실행 흉내에 닿는다
+  if (!app.isPackaged) Object.assign(globalThis, { taskerDev: { menuBar: menuBarIcon, loginItem } });
 });
 app.on("before-quit", () => {
   quitting = true;

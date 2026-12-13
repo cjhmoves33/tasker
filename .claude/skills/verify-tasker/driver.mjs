@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ELECTRON = join(ROOT, "node_modules/.bin/electron");
@@ -158,6 +159,8 @@ const STEPS = {
   },
   key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
   menu: { example: "menu:내보내기…", run: (label) => clickMenu(label) },
+  "menu-bar": { example: "menu-bar:빠른 추가…", run: (label) => clickMenuBar(label) },
+  "wait-exit": { example: "wait-exit", run: () => waitExit() },
   main: {
     example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
     run: async (expr) => {
@@ -222,7 +225,7 @@ delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
 // 앱 메뉴를 누르거나 메인 프로세스를 볼 단계가 있을 때만 메인 프로세스의 inspector를 연다
-const needsMain = steps.some((step) => step.name === "menu" || step.name === "main");
+const needsMain = steps.some((step) => ["menu", "menu-bar", "main"].includes(step.name));
 const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
@@ -265,7 +268,8 @@ try {
   await quit();
 } catch (error) {
   say(`실패: ${error instanceof Error ? error.message : String(error)}`);
-  if (page) await shoot("실패").catch(() => {});
+  // 끝났거나 끝나는 중인 앱은 찍기에 답하지 않을 수 있다. 끝났으면 찍지 않고, 길어도 3초만 기다린다
+  if (page && !hasExited()) await Promise.race([shoot("실패").catch(() => {}), wait(3000)]);
   await quit();
   process.exit(1);
 }
@@ -368,8 +372,12 @@ async function checkSaved(expression) {
   let last;
   while (Date.now() - start < STEP_TIMEOUT_MS) {
     try {
-      // 식은 다른 단계처럼 화면 안에서 계산한다. 파일 내용을 d로 넘긴다
-      if (await evaluate(`((d) => (${expression}))(${readFileSync(file, "utf8")})`)) return;
+      // 식은 다른 단계처럼 화면 안에서 계산한다. 파일 내용을 d로 넘긴다. 앱이 끝난 뒤(wait-exit)에는 드라이버에서 계산한다
+      const json = readFileSync(file, "utf8");
+      const ok = hasExited()
+        ? runInNewContext(`(${expression})`, { d: JSON.parse(json) })
+        : await evaluate(`((d) => (${expression}))(${json})`);
+      if (ok) return;
     } catch (error) {
       last = error;
     }
@@ -440,6 +448,38 @@ async function clickMenu(label) {
     return true
   })()`);
   if (!clicked) throw new Error(`앱 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
+}
+
+/**
+ * 메뉴 막대 아이콘의 메뉴에서 항목을 누른다. 숨긴 실행은 아이콘 없이 메뉴만 만들어 두고, 개발 실행의 확인용 손잡이(taskerDev)로 닿는다.
+ * 할 일 항목은 "09:30 스탠드업"처럼 시각이 앞에 붙으므로 글자가 같거나 " <글자>"로 끝나는 항목을 고른다
+ */
+async function clickMenuBar(label) {
+  const clicked = await mainEvaluate(`(() => {
+    const label = ${JSON.stringify(label)}
+    const item = globalThis.taskerDev?.menuBar.menu().items.find((i) => i.label === label || i.label.endsWith(" " + label))
+    if (!item || !item.enabled) return false
+    item.click()
+    return true
+  })()`);
+  if (!clicked) throw new Error(`메뉴 막대 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
+}
+
+function hasExited() {
+  return app.exitCode !== null || app.signalCode !== null;
+}
+
+/** 앱이 스스로 끝날 때까지 기다린다(메뉴 막대의 "종료", app.quit()). 끝난 뒤에는 저장 파일을 보는 data: 단계만 쓸 수 있다 */
+async function waitExit() {
+  // 메인 프로세스 inspector가 붙어 있으면 Node는 끝나기 직전에 연결이 끊기기를 기다린다("Waiting for the debugger to disconnect"). 먼저 끊는다
+  mainSession?.close();
+  mainSession = null;
+  const start = Date.now();
+  while (!hasExited()) {
+    if (Date.now() - start > STEP_TIMEOUT_MS) throw new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 앱이 끝나지 않음`);
+    await wait(100);
+  }
+  return `종료 코드 ${app.exitCode ?? app.signalCode}`;
 }
 
 async function waitUntil(expression) {

@@ -50,6 +50,24 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/denied-fol
 
 보여야 할 것: `권한없음.png`의 오류 알림에 고치는 법과 괄호 안의 코드가 보인다.
 
+## 여정 4: 가져오기 전 사본을 다시 가져와 되돌아가기
+
+가져오면 데이터 폴더에 가져오기 전 사본(`data.before-import-<시각>.json`)이 생긴다. 그 사본을 다시 가져오면 가져오기 전으로 돌아간다(#10, #28). 맥 열기 창 대신, 메인 프로세스에서 사본을 찾아 `TASKER_FILE_DIALOG`를 그 파일로 바꾼다(부를 때마다 읽는다).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/reimport-copy \
+  --file-dialog=out/verify/export-import/reimport-copy/backup.json \
+  'menu:내보내기…' 'see:백업 파일을 저장했습니다' \
+  'click-text:스탠드업' 'click-label:삭제' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt !== null' \
+  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' 'click-label:가져오기' \
+  'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt === null' \
+  'main:(() => { const fs = require("node:fs"), path = require("node:path"); const dir = process.env.TASKER_DATA_DIR; const copy = fs.readdirSync(dir).find((f) => f.startsWith("data.before-import-")); process.env.TASKER_FILE_DIALOG = path.join(dir, copy); return copy })()' \
+  'menu:가져오기…' 'wait-for:!!document.querySelector("dialog[open]")' 'wait:800' 'shot:사본확인창' 'click-label:가져오기' \
+  'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt !== null' 'shot:되돌아간뒤'
+```
+
+보여야 할 것: `사본확인창.png`에 같은 확인 창이 뜨고, `되돌아간뒤.png`에서 "스탠드업"이 다시 목록에 없다(첫 가져오기 전처럼 휴지통에 있다).
+
 ## 함정
 
 - `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 여정의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.

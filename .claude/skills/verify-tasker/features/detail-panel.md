@@ -35,6 +35,22 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/recurring-m
 
 보여야 할 것: 끝낸 할 일의 메모는 체크된 채로 남고, 다음 주 같은 요일에 새로 생긴 할 일의 메모는 빈 상자다.
 
+## 여정 3: 고치다가 다른 할 일을 누르기
+
+이름과 시각을 고치고 Enter나 칸 밖을 누르지 않은 채 다른 할 일을 누른다. 고친 것은 앞의 할 일에 저장되고, 패널에는 새로 누른 할 일의 값이 바로 보인다. 새 할 일에 앞의 고친 값이 묻어가지 않는다(#11, #28).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/edit-then-switch \
+  'click-text:스탠드업' 'click-label:할 일 이름' 'key:Meta+KeyA' 'type:데일리 스탠드업' \
+  'click-label:시각' 'key:Meta+KeyA' 'type:1' 'type:0' 'type::' 'type:0' 'type:0' 'shot:고치는중' \
+  'click-text:리뷰 회의' \
+  'data:d.tasks.find((t) => t.title === "데일리 스탠드업")?.time === "10:00" && d.tasks.find((t) => t.title === "리뷰 회의").time === "16:00"' \
+  'check:(() => { const v = (l) => [...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.innerText === l)?.value; return v("할 일 이름") === "리뷰 회의" && v("시각") === "16:00" })()' \
+  'see:데일리 스탠드업' 'shot:바꾼뒤'
+```
+
+보여야 할 것: `고치는중.png`의 패널에 "데일리 스탠드업"과 10:00이 입력 중이고, `바꾼뒤.png`의 패널은 "리뷰 회의"와 16:00이며 목록의 그 줄은 "데일리 스탠드업 · 10:00"으로 바뀌어 있다.
+
 ## 함정
 
 - 칸 밖을 누를 때는 빈 자리(`click-at:700,760`, 목록 아래)를 누른다. 다른 입력칸을 누르면 ⌘Z가 그 칸의 글자를 되돌린다.
