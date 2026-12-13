@@ -6,6 +6,8 @@
 
 **Status:** ready-for-human
 
+**GitHub:** #7로 옮겼다(2026-12-13). 이후 기록은 그 이슈에 남긴다.
+
 **권장 effort:** high · **참고:** `docs/spec-v3.md` 사용자 이야기 42~44, 구현 결정 → 창 닫기와 종료, ADR 0006, `docs/research/macos-menubar-login-item.md` 2장
 
 - [x] 창을 닫으면(빨간 단추, ⌘W, 파일 > 윈도우 닫기) 창을 숨기기만 한다. Dock 아이콘은 그대로다

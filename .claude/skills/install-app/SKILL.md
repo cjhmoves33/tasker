@@ -22,7 +22,7 @@ disable-model-invocation: true
    ditto release/mac-arm64/Tasker.app /Applications/Tasker.app
    ```
 6. **확인한다.** `codesign -dv /Applications/Tasker.app 2>&1 | grep -E 'Identifier|Signature'`가 `Identifier=local.tasker.app`, `Signature=adhoc`인지 본다. 4단계에서 켜져 있었으면 `open /Applications/Tasker.app`으로 다시 켠다.
-7. **보고한다.** 빌드한 커밋(커밋하지 않은 변경이 들어갔으면 그것도), 사본 경로, 그리고 이번 버전의 `.scratch/<버전>/human-review.md`에 "사람이 직접 확인할 것"이 있으면 그 목록을 알린다.
+7. **보고한다.** 빌드한 커밋(커밋하지 않은 변경이 들어갔으면 그것도), 사본 경로, 그리고 사람이 설치본에서 확인할 이슈(`gh issue list --label ready-for-human --state open`)가 있으면 그 목록과 이슈의 체크리스트를 알린다.
 
 ## 되돌리기
 

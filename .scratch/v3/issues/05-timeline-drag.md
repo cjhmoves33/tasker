@@ -6,6 +6,8 @@
 
 **Status:** ready-for-human
 
+**GitHub:** #6로 옮겼다(2026-12-13). 이후 기록은 그 이슈에 남긴다.
+
 **권장 effort:** xhigh · **참고:** `docs/spec-v3.md` 사용자 이야기 18~23, 구현 결정 → 도메인: 명령(타임라인 끌기), 타임라인 뷰 화면(끌기), ADR 0005, `docs/research/project-timeline.md`(dnd-timeline)
 
 - [x] 막대를 통째로 끌면 업무 옮기기 명령으로 시작일과 마감을 같은 날수만큼 옮긴다. 시작일 없는 업무의 마감 표시를 끌면 마감만 옮긴다

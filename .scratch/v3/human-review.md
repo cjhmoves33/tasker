@@ -1,5 +1,7 @@
 # v3 사람 확인과 결정 목록
 
+> 2026-12-13부터 남은 일은 GitHub 마일스톤 "v3 마무리"에서 한다. 정할 것은 #2, 티켓 02~09는 #3~#10, PR #1 확인은 #11. 이 파일은 그때까지의 기록이다.
+
 2026-12-11. v3 티켓 01~09, 코드 리뷰 반영(`.scratch/v3/review-fixes.md`), simplify, UI 점검(`.scratch/v3/ui-review.md`)을 마치고 `/Applications/Tasker.app`을 v3로 바꿨다(커밋 5eca671 기준 빌드, v2 앱 사본은 스크래치 폴더). 자동 테스트 283개, typecheck, `npx astryx doctor --built out/renderer` 통과.
 
 ## 정할 것

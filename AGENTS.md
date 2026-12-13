@@ -19,8 +19,14 @@
 - 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
 - 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`, `className`·`style`, 새 CSS 파일은 lint가 막는다. 예외는 직접 그리는 두 화면, 캘린더(`CalendarView`, FullCalendar를 `calendar.css`로 덮음)와 타임라인(`TimelineView`, ADR 0005)뿐이다. 그 밖에 꼭 필요하면 먼저 묻는다.
 - 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 확인 여정이 실패하는지 본다.
-- 문서, 주석, 커밋 메시지는 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`, 티켓이면 끝에 `(v3 티켓 NN)`)을 따른다.
-- 버전 하나의 진행 방식(그릴링 → 명세 → 티켓 → 티켓마다 tdd·code-review·커밋 → 마무리 리뷰·사람 확인)은 `.scratch/v3/kickoff.md` "진행 방식"을 따른다. `/to-spec`, `/to-tickets`, `/implement`는 사용자만 입력한다.
+- 문서, 주석, 커밋 메시지, 이슈, PR은 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`)을 따르고, 이슈를 닫는 커밋이나 PR에는 `#번호`를 적는다.
+
+## 작업 계획
+
+- 할 일과 진행 상황은 GitHub 마일스톤과 이슈에 둔다(`docs/agents/issue-tracker.md`). 명세·ADR·용어집·모듈 설계·조사는 저장소 `docs/`에 두고 이슈에서 링크한다.
+- 마일스톤 단위는 일에 맞게 정한다(버전 하나, 기능 하나, 정비 하나). 마일스톤과 이슈는 사용자와 정한 뒤 만든다.
+- 일을 시작할 때 그 마일스톤 설명과 이슈를 먼저 읽는다: `gh api repos/cjhmoves33/tasker/milestones/<번호> --jq .description`, `gh issue view <번호> --comments`. 범위와 결정은 이것이 원본이다.
+- 버전 하나의 진행 방식(그릴링 → 명세 → 이슈 → 이슈마다 tdd·code-review·커밋 → 마무리 리뷰·`pnpm verify`·사람 확인)은 그 마일스톤 설명을 따른다. `/to-spec`, `/to-tickets`, `/implement`는 사용자만 입력한다.
 
 ## 따라 할 예시
 
@@ -76,11 +82,11 @@ To remove this block, run `astryx init --remove-agents`, which removes it from t
 
 ### Issue tracker
 
-로컬 markdown. 명세는 `docs/spec-<버전>.md`, 티켓은 `.scratch/<버전>/issues/`에 두고 커밋한다. See `docs/agents/issue-tracker.md`.
+GitHub Issues와 마일스톤(`gh`). 명세는 저장소 `docs/spec-<…>.md`에 두고 마일스톤에서 링크한다. 2026-12-13 전 티켓은 `.scratch/<버전>/issues/`에 기록으로 남아 있다. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-기본 다섯 상태 이름을 티켓의 `Status:` 줄에 그대로 쓴다. See `docs/agents/triage-labels.md`.
+기본 다섯 상태 이름을 GitHub 라벨로 그대로 쓴다(이슈 하나에 하나). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
