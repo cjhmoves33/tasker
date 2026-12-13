@@ -13,7 +13,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/dark-mode/screens --them
   'check:matchMedia("(prefers-color-scheme: dark)").matches' \
   'click-text:스탠드업' 'bright-under:2' 'shot:체크리스트와상세' \
   'click-label:캘린더' 'see:2026년 12월' 'bright-under:2' 'shot:캘린더월' \
-  'click-label:주 보기' 'bright-under:2' 'shot:캘린더주' \
+  'click-label:주' 'bright-under:2' 'shot:캘린더주' \
   'click-label:타임라인' 'see:접근성 점검' 'bright-under:2' 'shot:타임라인' \
   'click-label:설정 (⌘,)' 'see:쉬는 날' 'bright-under:2' 'shot:설정' \
   'key:Escape' 'key:Meta+KeyK' 'type:리뷰' 'see:리뷰 회의' 'bright-under:2' 'shot:검색'

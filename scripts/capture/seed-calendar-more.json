@@ -1,0 +1,123 @@
+{
+  "version": 2,
+  "areas": [
+    {
+      "id": "a1",
+      "name": "샵바이",
+      "createdAt": "2026-12-01T09:00:00"
+    }
+  ],
+  "projects": [],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "할 일 1",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t2",
+      "title": "할 일 2",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t3",
+      "title": "할 일 3",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t4",
+      "title": "할 일 4",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t5",
+      "title": "할 일 5",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t6",
+      "title": "할 일 6",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    },
+    {
+      "id": "t7",
+      "title": "할 일 7",
+      "projectId": null,
+      "scheduled": "2026-12-15",
+      "time": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "priority": "none",
+      "tagIds": [],
+      "recurrence": null,
+      "deletedAt": null,
+      "deletedWithProject": false
+    }
+  ],
+  "tags": [],
+  "daysOff": {
+    "added": [],
+    "removed": []
+  }
+}

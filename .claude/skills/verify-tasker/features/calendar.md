@@ -4,7 +4,7 @@
 
 - 명세: `docs/spec-v2.md` "캘린더 주·일 뷰"·"캘린더", 조사 `docs/research/fullcalendar-week-day-drag.md`
 - 코드: `src/renderer/src/views/CalendarView.tsx`, `calendar.css`, 도메인 `calendar`·`task.move`·`project.move`
-- 표본: `scripts/capture/seed.json`. 1320px 창의 월 뷰에서 하루 칸은 약 104px이다
+- 표본: `scripts/capture/seed.json`. 1320px 창의 월 뷰에서 하루 칸은 약 104px이다. "+n개 더보기"는 `scripts/capture/seed-calendar-more.json`
 
 ## 여정 1: 할 일을 하루 뒤로 옮기고 ⌘Z
 
@@ -33,13 +33,49 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot --state='{"view":"calendar"}' \
-  'click-label:주 보기' 'shot:주뷰' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
+  'click-label:주' 'shot:주뷰' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
   'hover-js:[...document.querySelectorAll("[data-time=\"11:00:00\"]")].at(-1)' 'shot:끄는중' 'mouse-up:left' \
   'data:(t => t.scheduled === "2026-12-10" && t.time === "11:00")(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))' 'shot:놓은뒤' \
   'key:Meta+KeyZ' 'data:(t => t.scheduled === "2026-12-09" && t.time === null)(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))'
 ```
 
 보여야 할 것: `주뷰.png`에서 12월 13일(일) 10시의 현재 시각 선이 빨강이 아닌 강조 색(라이트 검정)이다(#2 2번). `놓은뒤.png`에서 "결제 수단 UI 수정"이 12월 10일(목) 11:00 칸에 있고, ⌘Z 뒤에는 12월 9일 종일 줄로 돌아간다.
+
+## 여정 4: 머리글로 보기 바꾸기·앞뒤로 가기·오늘로 돌아오기, 업무 막대 툴팁
+
+머리글은 FullCalendar 도구 막대가 아니라 Astryx다(#18). 제목은 `h3`, [월|주|일]은 세그먼트 컨트롤, [‹][›]의 이름은 "이전 월"·"다음 일"처럼 지금 보기를 따른다. [오늘]은 오늘이 지금 기간 안이면 꺼진다(`aria-disabled`). 업무 막대에 마우스를 올리면 Astryx 툴팁(`role=tooltip`)이 이름과 남은 기간을 보인다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/toolbar --state='{"view":"calendar"}' \
+  'see:2026년 12월' 'check:document.querySelector("h3").textContent === "2026년 12월"' \
+  'check:[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "오늘").getAttribute("aria-disabled") === "true"' \
+  'shot:머리글' 'click-label:다음 월' 'wait-for:document.querySelector("h3").textContent === "2027년 1월"' \
+  'click-text:오늘' 'wait-for:document.querySelector("h3").textContent === "2026년 12월"' \
+  'click-label:일' 'wait-for:document.querySelector("h3").textContent === "2026년 12월 13일"' \
+  'click-label:이전 일' 'wait-for:document.querySelector("h3").textContent === "2026년 12월 12일"' \
+  'click-label:월' 'wait-for:document.querySelector("h3").textContent === "2026년 12월"' \
+  'hover-js:[...document.querySelectorAll(".tk-bar")].find((b) => b.textContent.includes("D+5"))' \
+  'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.textContent.includes("관리자 주문 목록 개선 · D+5"))' \
+  'shot:툴팁'
+```
+
+보여야 할 것: `머리글.png`에서 머리글 단추가 앱의 다른 단추와 같은 모양(세그먼트 컨트롤, 꺼진 [오늘])이고, `툴팁.png`에서 막대 위에 앱의 툴팁이 떠 있다.
+
+## 여정 5: "+n개 더보기"는 그날의 일 뷰로
+
+월 뷰만 하루 칸을 일정 5개로 줄이고 "+n개 더보기"를 보인다. 누르면 팝오버 없이 그날의 일 뷰로 간다. 일 뷰와 주 뷰는 일정을 줄이지 않고 모두 보인다(넘친 일정은 주 뷰에서 다른 날로 끈다, #18). 표본 `seed-calendar-more.json`은 12월 15일에 할 일 7개만 있다. 칸 안 체크 상자도 눌러 본다(끌기를 막으려고 mousedown을 멈추는 자리다).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/more-day \
+  --seed=scripts/capture/seed-calendar-more.json --state='{"view":"calendar"}' \
+  'see:+2개 더보기' 'shot:월뷰' \
+  'click-label:할 일 1 완료' 'data:d.tasks.find((t) => t.title === "할 일 1").completedAt !== null' \
+  'click-text:+2개 더보기' \
+  'wait-for:document.querySelector("h3").textContent === "2026년 12월 15일"' 'see:할 일 7' 'not-see:더보기' 'shot:일뷰' \
+  'click-label:주' 'see:할 일 7' 'not-see:더보기' 'shot:주뷰'
+```
+
+보여야 할 것: `월뷰.png`에서 "+2개 더보기"가 강조 색 글자이고, `일뷰.png`와 `주뷰.png`에서 할 일 1~7이 모두 보인다(할 일 1은 완료로 줄이 그어져 있다).
 
 ## 함정
 
