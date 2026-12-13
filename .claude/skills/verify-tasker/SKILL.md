@@ -1,11 +1,11 @@
 ---
 name: verify-tasker
-description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·마우스·한글 조합 입력을 보내고, 화면과 저장된 데이터로 확인한 증거를 남긴다. 화면(src/renderer)이나 메인 프로세스의 동작을 바꾼 뒤 사용자가 보는 동작을 확인할 때, 결함을 고친 변경을 증명할 때, 앱을 띄우거나(run) 찍을 때(screenshot), 화면이 바뀐 PR에 전·후 스크린샷을 올릴 때 쓴다.
+description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·마우스·한글 조합 입력을 보내고, 화면과 저장된 데이터로 확인한 증거를 남긴다. 화면(src/renderer)이나 메인 프로세스의 동작을 바꾼 뒤 사용자가 보는 동작을 확인할 때, 결함을 고친 변경을 증명할 때, 앱을 띄우거나(run) 찍을 때(screenshot), 화면이 바뀐 PR에 전·후 스크린샷을 올릴 때, PR의 시나리오 검사(pnpm verify)가 실패했을 때 쓴다.
 ---
 
 # verify-tasker
 
-`driver.mjs`를 한 번 실행하면 여정 하나를 돈다. 빌드한 앱(`out/`)을 표본 데이터의 사본으로 켜고, 단계대로 입력을 보낸 뒤 앱을 끈다. 창은 화면에 보이지 않고(`TASKER_HIDDEN=1`, `docs/design/modules.md` 5장), 메뉴 막대 아이콘도 만들지 않는다. 실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 건드리지 않는다.
+`driver.mjs`를 한 번 실행하면 시나리오 하나를 돈다. 빌드한 앱(`out/`)을 표본 데이터의 사본으로 켜고, 단계대로 입력을 보낸 뒤 앱을 끈다. 창은 화면에 보이지 않고(`TASKER_HIDDEN=1`, `docs/design/modules.md` 5장), 메뉴 막대 아이콘도 만들지 않는다. 실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 건드리지 않는다.
 
 무엇을 확인할지는 [features/README.md](features/README.md)의 기능 파일에 있다. 기능마다 사용자의 동작, 명령, 보여야 할 결과, 함정이 있다.
 
@@ -13,10 +13,10 @@ description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·�
 
 1. **빌드한다.** `pnpm build`. 드라이버는 `src`가 마지막 빌드보다 새로우면 멈춘다.
 2. **기능을 고른다.** [features/README.md](features/README.md)를 읽고, 바꾼 코드가 닿는 기능 파일을 연다.
-3. **움직인다.** 기능 파일의 명령을 그대로 실행한다. 기능 파일 하나를 통째로 돌릴 때는 `pnpm verify <기능>`(빌드까지 함), 모두 돌릴 때는 `pnpm verify`(약 2분 반)다. 찍은 PNG는 모두 Read로 열어 본다.
+3. **움직인다.** 기능 파일의 명령을 그대로 실행한다. 기능 파일 하나를 통째로 돌릴 때는 `pnpm verify <기능>`(빌드까지 함), 모두 돌릴 때는 `pnpm verify`다. 시나리오 전체는 PR에서 GitHub이 돌린다(AGENTS.md "화면 확인"). 찍은 PNG는 모두 Read로 열어 본다.
 4. **보고한다.** 아래 "증거"의 기준을 채웠는지 본다.
 
-앱은 여정이 끝나면 드라이버가 끈다. 따로 끌 것은 없다. Electron 한 벌이 여정마다 몇 초 돈다. 드라이버를 겹쳐 돌리지 않는다.
+앱은 시나리오가 끝나면 드라이버가 끈다. 따로 끌 것은 없다. Electron 한 벌이 시나리오마다 몇 초 돈다. 드라이버를 겹쳐 돌리지 않는다.
 
 ## 명령
 
@@ -24,7 +24,7 @@ description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·�
 node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]
 ```
 
-증거 폴더는 `out/verify/<기능>/<여정>`으로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
+증거 폴더는 `out/verify/<기능>/<시나리오>`로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
 
 명령은 늘 `node .claude/skills/verify-tasker/driver.mjs`로 시작하게 쓰고, 다른 명령과 `&&`·`|`로 잇지 않는다. Electron은 Claude Code 샌드박스 안에서 뜨지 못해서, 이 명령과 `pnpm verify`만 샌드박스 밖에서 돌게 해 두었다(`.claude/settings.json`의 `sandbox.excludedCommands`). 앞에 환경 변수를 붙이거나 다른 명령과 이으면 이 예외에 맞지 않고, hook이 돌리기 전에 막는다. 그래서 설정은 아래 인자로 준다.
 
@@ -68,14 +68,16 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] 
 
 ## 증거
 
-증거 폴더에는 `run.log`(단계마다 결과, 앱 로그 `[app]`, 화면 콘솔 `[console.*]`, 화면 오류 `[page-error]`), 찍은 PNG, 여정이 끝난 뒤의 `data/data.json`이 남는다. 화면에서 처리되지 않은 오류나 `console.error`가 있으면 단계가 모두 통과해도 실패로 끝난다.
+증거 폴더에는 `run.log`(단계마다 결과, 앱 로그 `[app]`, 화면 콘솔 `[console.*]`, 화면 오류 `[page-error]`), 찍은 PNG, 시나리오가 끝난 뒤의 `data/data.json`이 남는다. 화면에서 처리되지 않은 오류나 `console.error`가 있으면 단계가 모두 통과해도 실패로 끝난다.
+
+PR의 시나리오 검사가 실패하면 검사 결과의 요약에 실패한 시나리오와 이유가 있고, 증거 폴더는 그 실행의 Artifacts `verify-evidence`에 있다(`.github/workflows/verify.yml`). `gh run download <실행 ID> -n verify-evidence -D out/ci-evidence`로 받아 같은 기준으로 본다. 실행 ID는 `gh pr checks`가 보여 주는 주소의 `runs/` 뒤 숫자다. 원인을 고친 커밋을 올려 검사를 다시 받는다. 들쭉날쭉한 시나리오면 그 시나리오를 고친다.
 
 보고하기 전에 다음을 채운다.
 
-- 바꾼 코드가 닿는 기능 파일의 여정을 모두 적힌 그대로 돌렸고, 모두 통과했다.
+- 바꾼 코드가 닿는 기능 파일의 시나리오를 모두 적힌 그대로 돌렸고, 모두 통과했다.
 - 찍은 PNG를 모두 열어 보았다. 화면 글자 확인만으로 끝내지 않는다.
-- 결함을 고친 변경이면, 고치기 전 코드로 같은 여정이 실패하는 것도 보였다. 고친 파일만 `git show <고치기 전 커밋>:<파일> > <파일>`로 잠시 되돌려 `pnpm build` 후 돌리고, `git checkout -- <파일>`과 `pnpm build`로 꼭 되돌린다. 그 파일에 커밋하지 않은 변경이 있으면 되돌리지 않는다.
-- 여정이 실패하면 결함인지, 동작을 일부러 바꿔 기능 파일이 낡은 것인지 가린다. 결함이면 사용자에게 알리고, 기능 파일이 낡았으면 함께 고친다.
+- 결함을 고친 변경이면, 고치기 전 코드로 같은 시나리오가 실패하는 것도 보였다. 고친 파일만 `git show <고치기 전 커밋>:<파일> > <파일>`로 잠시 되돌려 `pnpm build` 후 돌리고, `git checkout -- <파일>`과 `pnpm build`로 꼭 되돌린다. 그 파일에 커밋하지 않은 변경이 있으면 되돌리지 않는다.
+- 시나리오가 실패하면 결함인지, 동작을 일부러 바꿔 기능 파일이 낡은 것인지 가린다. 결함이면 사용자에게 알리고, 기능 파일이 낡았으면 함께 고친다.
 
 ## PR에 화면 올리기
 

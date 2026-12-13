@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 기능 파일(features/*.md)에 적힌 여정을 적힌 그대로 차례로 돌리고 결과를 모아 보여 준다.
+// 기능 파일(features/*.md)에 적힌 시나리오를 적힌 그대로 차례로 돌리고 결과를 모아 보여 준다.
 // 사용: pnpm verify [기능 ...]   예: pnpm verify, pnpm verify timeline calendar   (빌드는 pnpm verify가 먼저 한다)
-// 여정은 하나씩 돈다. 앱을 겹쳐 띄우지 않는다.
+// 시나리오는 하나씩 돈다. 앱을 겹쳐 띄우지 않는다.
+// GitHub Actions에서 돌면 결과를 검사 결과 화면의 요약(GITHUB_STEP_SUMMARY)에도 적는다(.github/workflows/verify.yml).
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,31 +32,41 @@ for (const feature of chosen) {
   const blocks = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]);
   console.log(`\n${feature}`);
   for (const block of blocks) {
-    // 한 블록에 여정이 여럿이면 앞의 여정이 실패한 곳에서 멈춘다(bash -e)
+    // 한 블록에 시나리오가 여럿이면 앞의 시나리오가 실패한 곳에서 멈춘다(bash -e)
     const run = spawnSync("bash", ["-e", "-c", block], { cwd: ROOT, encoding: "utf8" });
     const output = `${run.stdout}${run.stderr}`;
-    const journeys = [...block.matchAll(/driver\.mjs\s+out\/verify\/(\S+)/g)].map((m) => m[1]);
+    const scenarios = [...block.matchAll(/driver\.mjs\s+out\/verify\/(\S+)/g)].map((m) => m[1]);
     const done = [...output.matchAll(/통과\. 증거: (\S+)/g)].map((m) => m[1]);
     let failedInBlock = false;
-    for (const journey of journeys) {
-      if (done.some((path) => path.endsWith(`out/verify/${journey}`))) {
+    for (const scenario of scenarios) {
+      if (done.some((path) => path.endsWith(`out/verify/${scenario}`))) {
         passed++;
-        console.log(`  통과  ${journey}`);
+        console.log(`  통과  ${scenario}`);
         continue;
       }
       const reason = failedInBlock
-        ? "앞의 여정이 실패해 돌지 않음"
+        ? "앞의 시나리오가 실패해 돌지 않음"
         : (/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1) ?? "결과 줄이 없음");
       failedInBlock = true;
-      failures.push({ journey, reason });
-      console.log(`  실패  ${journey}: ${reason}`);
+      failures.push({ scenario, reason });
+      console.log(`  실패  ${scenario}: ${reason}`);
     }
   }
 }
 
 const seconds = Math.round((Date.now() - started) / 1000);
-console.log(`\n${passed}개 통과, ${failures.length}개 실패 (${seconds}초). 증거: out/verify/<기능>/<여정>/`);
+const total = `${passed}개 통과, ${failures.length}개 실패 (${seconds}초)`;
+console.log(`\n${total}. 증거: out/verify/<기능>/<시나리오>/`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = [`### 시나리오: ${total}`, ""];
+  if (failures.length > 0) {
+    lines.push("| 실패한 시나리오 | 이유 |", "| --- | --- |");
+    for (const { scenario, reason } of failures) lines.push(`| ${scenario} | ${reason.replaceAll("|", "\\|")} |`);
+    lines.push("", "증거(실패.png, run.log)는 이 실행의 Artifacts에 있다.");
+  }
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+}
 if (failures.length > 0) {
-  console.log("실패한 여정은 증거 폴더의 실패.png와 run.log를 본다.");
+  console.log("실패한 시나리오는 증거 폴더의 실패.png와 run.log를 본다.");
   process.exit(1);
 }

@@ -55,7 +55,7 @@ for (const arg of restArgs) {
   }
 }
 const option = (name) => given[name] ?? process.env[name];
-// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
+// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 시나리오가 깨진다
 const TODAY = option("TODAY") ?? "2026-12-13T10:00";
 const OUT = resolve(outArg);
 

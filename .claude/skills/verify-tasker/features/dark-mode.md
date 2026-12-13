@@ -6,7 +6,7 @@
 - `--theme=dark`는 개발 실행의 `TASKER_THEME`으로 시스템 설정과 상관없이 다크 모드로 켠다(`docs/design/modules.md` 5장)
 - `bright-under:2`는 화면에서 밝은 픽셀(밝기 200 이상)이 2% 이하인지 본다. 2026-12-13에 잰 값은 다크 모드 0.2~0.5%, 같은 화면의 라이트 모드 44~98%다
 
-## 여정 1: 주요 화면이 모두 어둡다
+## 시나리오 1: 주요 화면이 모두 어둡다
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/dark-mode/screens --theme=dark \
@@ -25,4 +25,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/dark-mode/screens --them
 
 - 숫자 검사는 흰 덩어리만 잡는다. 글자 대비가 낮은 것(어두운 바탕에 어두운 글자)은 잡지 못하므로 사진을 열어 본다.
 - 설정을 Escape로 닫으면 포커스가 설정 단추로 돌아와 그 툴팁이 위의 검색 단추를 덮는다. 그래서 검색은 ⌘K로 연다.
-- 라이트 모드에서 같은 여정을 돌리면 `bright-under:2`가 모두 실패한다. 검사가 실제로 실패할 수 있는지 볼 때 쓴다.
+- 라이트 모드에서 같은 시나리오를 돌리면 `bright-under:2`가 모두 실패한다. 검사가 실제로 실패할 수 있는지 볼 때 쓴다.

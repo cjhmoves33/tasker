@@ -5,11 +5,11 @@
 ## 명령
 
 - 설치: `pnpm install`. Electron 실행 파일까지 받는다([ADR 0007](docs/adr/0007-pnpm-as-package-manager.md)).
-- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). CI는 `pnpm check`만 돌고 `pnpm verify`는 돌지 않는다. 그래서 앱에 들어가는 라이브러리 묶음(`production`)·Astryx 묶음(`astryx`)·Electron·메이저 업데이트 PR은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`를 돌린다. Astryx 묶음은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적은 커밋을 PR로 main에 넣은 뒤 Dependabot PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
+- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). Dependabot PR도 잠금 파일을 바꾸므로 GitHub의 맥에서 시나리오 전체를 거친다(아래 "화면 확인"). Astryx 묶음(`astryx`)은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적은 커밋을 PR로 main에 넣은 뒤 Dependabot PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
 - 검사: `pnpm check`(서식, 타입, lint, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 `oxlint-disable` 주석을 달아야겠으면 먼저 이유를 말하고 묻는다.
 - 서식: Prettier가 맞춘다. Claude Code hook이 파일을 고칠 때마다 그 파일에 돌리고, 한꺼번에 맞출 때는 `pnpm format`.
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
-- 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 기능 하나는 `pnpm verify timeline`, 화면을 크게 바꿨거나 버전을 마무리하기 전에는 `pnpm verify`(여정 전체, 약 2분 반). 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`. 화면이 바뀌는 PR에는 고치기 전·후 스크린샷을 올린다(같은 스킬의 "PR에 화면 올리기").
+- 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 작업 중에는 바꾼 코드가 닿는 기능만 돌린다(`pnpm verify timeline`). 시나리오 전체는 GitHub이 돌린다: 앱 코드(범위는 `scripts/ci/app-changed.mjs`)를 바꾼 PR은 GitHub의 맥에서 `pnpm verify` 검사가 통과해야 병합된다(`.github/workflows/verify.yml`, #30). 통과 수와 걸린 시간은 검사 결과에 있으니 PR 설명에 적지 않는다. 검사가 실패하면 같은 스킬의 "증거"대로 본다. 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`. 화면이 바뀌는 PR에는 고치기 전·후 스크린샷을 올린다(같은 스킬의 "PR에 화면 올리기").
 - 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
 - 샌드박스: Claude Code의 셸 명령은 샌드박스에서 돈다(`.claude/settings.json`). 실제 데이터 폴더를 읽지 못하고, `.claude/skills`·`.claude/hooks`·`.claude/settings.json`과 `.git/config`·`.git/hooks`는 셸로 고치지 못한다(`.claude`는 편집 도구로 고친다). 밖에서 도는 예외는 Electron을 띄우는 `pnpm verify`, `node .claude/skills/verify-tasker/driver.mjs`, `scripts/capture/shot.sh`, `pnpm dev`·`pnpm dist`와 `pnpm install`·`pnpm add`, `gh`, `git switch`다. 예외 명령은 단독으로 실행한다. 다른 명령과 잇거나(`|`·`&&`·`;`) `cd`·파일 리다이렉트·명령 치환·앞에 붙인 환경 변수와 함께 쓰면 예외가 듣지 않으므로, hook(`.claude/hooks/excluded-alone.mjs`)이 돌리기 전에 막는다.
 - git: 브랜치는 `git switch`로만 옮긴다. 샌드박스 밖에서 돌아 `.claude` 파일까지 함께 바뀐다(`git checkout <브랜치>`는 그 파일을 바꾸지 못하고 나머지만 옮긴다). `.git/config`를 쓰는 형태는 피한다: push는 `-u` 없이 `git push origin <브랜치>`, PR은 `gh pr create --head <브랜치>`, 시작점을 주는 `git branch`에는 `--no-track`.
@@ -20,8 +20,8 @@
 - 데이터를 바꾸는 길은 도메인의 `apply` 하나다. 화면은 도메인 질의 결과를 그리기만 하고 계산하지 않는다. 테스트도 `apply`와 질의로 한다(modules.md 1장).
 - 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
 - 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`, `className`·`style`, 새 CSS 파일은 lint가 막는다. 예외는 직접 그리는 두 화면, 캘린더(`CalendarView`, FullCalendar를 `calendar.css`로 덮음)와 타임라인(`TimelineView`, ADR 0005)뿐이다. 그 밖에 꼭 필요하면 먼저 묻는다.
-- 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 확인 여정이 실패하는지 본다.
-- main은 PR로만 바뀐다(GitHub 저장소 규칙 `main`). PR은 CI의 `pnpm check`가 통과해야 병합되고, main은 지우거나 강제 push할 수 없다. 검사를 건너뛰는 병합(`gh pr merge --admin`)은 사용자가 고른다.
+- 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 시나리오가 실패하는지 본다.
+- main은 PR로만 바뀐다(GitHub 저장소 규칙 `main`). PR은 CI의 `pnpm check`가, 앱 코드를 바꿨으면 `pnpm verify`도 통과해야 병합되고, main은 지우거나 강제 push할 수 없다. 검사를 건너뛰는 병합(`gh pr merge --admin`)은 사용자가 고른다.
 - 문서, 주석, 커밋 메시지, 이슈, PR은 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`)을 따르고, 이슈를 닫는 커밋이나 PR에는 `#번호`를 적는다.
 
 ## 작업 계획
@@ -42,7 +42,7 @@
 | 화면과 메인 사이의 IPC           | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
 | 저장 형식과 옮기기               | `src/main/persistence/index.ts`, `persistence.test.ts`                                                                                       |
 | 화면에서 쓰는 순수 계산과 테스트 | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts`                                                                                 |
-| 화면 확인 여정                   | `.claude/skills/verify-tasker/features/timeline.md`                                                                                          |
+| 화면 확인 시나리오               | `.claude/skills/verify-tasker/features/timeline.md`                                                                                          |
 
 <!-- `astryx init`이 만드는 블록이라 서식을 맞추지 않는다 -->
 <!-- prettier-ignore-start -->

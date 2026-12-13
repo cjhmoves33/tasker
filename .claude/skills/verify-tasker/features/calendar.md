@@ -6,7 +6,7 @@
 - 코드: `src/renderer/src/views/CalendarView.tsx`, `calendar.css`, 도메인 `calendar`·`task.move`·`project.move`
 - 표본: `scripts/capture/seed.json`. 1320px 창의 월 뷰에서 하루 칸은 약 104px이다. "+n개 더보기"는 `scripts/capture/seed-calendar-more.json`
 
-## 여정 1: 할 일을 하루 뒤로 옮기고 ⌘Z
+## 시나리오 1: 할 일을 하루 뒤로 옮기고 ⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move --state='{"view":"calendar"}' \
@@ -17,7 +17,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move --sta
 
 보여야 할 것: `끄는중.png`에서 할 일이 다음 칸(12월 16일) 위에 떠 있고, `옮긴뒤.png`에서 16일 칸에 있다. ⌘Z 뒤에는 15일로 돌아간다.
 
-## 여정 2: 업무 막대를 하루 뒤로 옮기기
+## 시나리오 2: 업무 막대를 하루 뒤로 옮기기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --state='{"view":"calendar"}' \
@@ -27,7 +27,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --
 
 보여야 할 것: "접근성 점검" 막대가 12월 15일~17일에 있다. 시작일과 마감이 함께 하루씩 옮겨진다.
 
-## 여정 3: 주 뷰에서 종일 줄의 할 일을 시간 칸에 놓기
+## 시나리오 3: 주 뷰에서 종일 줄의 할 일을 시간 칸에 놓기
 
 주 뷰(12월 7일~13일)에서 시각 없는 할 일을 시간 칸에 놓으면 그 칸의 시각이 생긴다. 시간 칸 줄(`[data-time="11:00:00"]`의 마지막, 일곱 날을 가로지름)의 가운데는 목요일(12월 10일) 칸이다.
 
@@ -41,7 +41,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot 
 
 보여야 할 것: `주뷰.png`에서 12월 13일(일) 10시의 현재 시각 선이 빨강이 아닌 강조 색(라이트 검정)이다(#2 2번). `놓은뒤.png`에서 "결제 수단 UI 수정"이 12월 10일(목) 11:00 칸에 있고, ⌘Z 뒤에는 12월 9일 종일 줄로 돌아간다.
 
-## 여정 4: 머리글로 보기 바꾸기·앞뒤로 가기·오늘로 돌아오기, 업무 막대 툴팁
+## 시나리오 4: 머리글로 보기 바꾸기·앞뒤로 가기·오늘로 돌아오기, 업무 막대 툴팁
 
 머리글은 FullCalendar 도구 막대가 아니라 Astryx다(#18). 제목은 `h3`, [월|주|일]은 세그먼트 컨트롤, [‹][›]의 이름은 "이전 월"·"다음 일"처럼 지금 보기를 따른다. [오늘]은 오늘이 지금 기간 안이면 꺼진다(`aria-disabled`). 업무 막대에 마우스를 올리면 Astryx 툴팁(`role=tooltip`)이 이름과 남은 기간을 보인다.
 
@@ -61,7 +61,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/toolbar --state
 
 보여야 할 것: `머리글.png`에서 머리글 단추가 앱의 다른 단추와 같은 모양(세그먼트 컨트롤, 꺼진 [오늘])이고, `툴팁.png`에서 막대 위에 앱의 툴팁이 떠 있다.
 
-## 여정 5: "+n개 더보기"는 그날의 일 뷰로
+## 시나리오 5: "+n개 더보기"는 그날의 일 뷰로
 
 월 뷰만 하루 칸을 일정 5개로 줄이고 "+n개 더보기"를 보인다. 누르면 팝오버 없이 그날의 일 뷰로 간다. 일 뷰와 주 뷰는 일정을 줄이지 않고 모두 보인다(넘친 일정은 주 뷰에서 다른 날로 끈다, #18). 표본 `seed-calendar-more.json`은 12월 15일에 할 일 7개만 있다. 칸 안 체크 상자도 눌러 본다(끌기를 막으려고 mousedown을 멈추는 자리다).
 
@@ -82,4 +82,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/more-day \
 - FullCalendar는 누른 뒤 조금 움직여야 끌기로 본다. 그래서 `move-by:20,0`으로 먼저 끌기를 시작하고 나머지를 옮긴다.
 - 할 일 앞의 체크 상자를 누른 채 끌면 옮겨지지 않는다(일부러 막음). 할 일은 제목 글자를 잡는다.
 - FullCalendar 7의 클래스 이름은 빌드마다 바뀌는 해시다. 날짜 칸은 `[data-date="2026-12-16"]`, 주·일 뷰의 시간 칸 줄은 `[data-time="11:00:00"]`으로 찾는다. 같은 시각의 첫 요소는 왼쪽 시각 글자이고 마지막 요소가 칸 줄이다.
-- 이미 시각이 있는 할 일을 끌 때 30분 칸의 시작으로 맞추는 규칙(09:45 → 09:30)은 도메인 테스트(`task.move`의 `inTimeSlot`)가 지킨다. 표본에 30분에 맞지 않는 시각이 없어 여정으로는 보지 않는다.
+- 이미 시각이 있는 할 일을 끌 때 30분 칸의 시작으로 맞추는 규칙(09:45 → 09:30)은 도메인 테스트(`task.move`의 `inTimeSlot`)가 지킨다. 표본에 30분에 맞지 않는 시각이 없어 시나리오로는 보지 않는다.

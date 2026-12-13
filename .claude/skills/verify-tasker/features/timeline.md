@@ -6,7 +6,7 @@
 - 코드: `src/renderer/src/views/TimelineView.tsx`, `timelineScale.ts`, `timeline.css`, 도메인 `timeline`·`shiftedPeriod`·`periodProblem`
 - 표본: `scripts/capture/seed-timeline.json`. 하루 칸은 32px이다(`timeline.css`의 `--tk-tl-day`). 빈 타임라인은 `scripts/capture/seed-empty.json`
 
-## 여정 1: 막대를 이틀 뒤로 옮기고 ⌘Z
+## 시나리오 1: 막대를 이틀 뒤로 옮기고 ⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
@@ -20,7 +20,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
 
 보여야 할 것: `끈뒤.png`에서 "접근성 점검" 막대가 두 칸 오른쪽에 있고, `되돌린뒤.png`에서 처음 자리로 돌아온다.
 
-## 여정 2: 마감 쪽 끝만 늘이기
+## 시나리오 2: 마감 쪽 끝만 늘이기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
@@ -32,7 +32,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
 
 보여야 할 것: 시작일은 그대로이고 마감만 하루 늘어난다.
 
-## 여정 3: 거부되는 끌기는 원래 자리로
+## 시나리오 3: 거부되는 끌기는 원래 자리로
 
 시작일 쪽 끝을 마감보다 뒤로 끌면 기간이 맞지 않아(`start-after-due`) 놓아도 바뀌지 않는다.
 
@@ -47,7 +47,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
 
 보여야 할 것: `빨간미리보기.png`에서 막대가 오류 색이고, 놓은 뒤에는 처음 기간 그대로다.
 
-## 여정 4: 처음 열면 오늘 근처, 앞쪽 기간이 늘어도 보던 자리
+## 시나리오 4: 처음 열면 오늘 근처, 앞쪽 기간이 늘어도 보던 자리
 
 타임라인을 열면 오늘이 시간축 왼쪽 가까이(오늘 앞 며칠이 보이게) 온다. 가장 이른 업무를 앞으로 끌어 보이는 기간의 첫날이 바뀌면 칸이 통째로 밀리는데, 스크롤을 그만큼 옮겨 보던 날짜가 제자리에 남는다. 스크롤을 옮기는 코드(`keepPlace`)를 빼면 오늘 칸이 224px 밀려 마지막 `check`가 실패한다(2026-12-13 확인).
 
@@ -63,7 +63,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/scroll-place \
 
 보여야 할 것: `처음.png`에서 오늘 선이 이름 칸 바로 오른쪽 며칠 뒤에 있고, `앞으로끈뒤.png`에서 막대만 일주일 앞으로 갔을 뿐 오늘 선은 같은 자리다.
 
-## 여정 5: 오늘 선은 막대 아래 강조 색, D-n은 이름 칸 끝
+## 시나리오 5: 오늘 선은 막대 아래 강조 색, D-n은 이름 칸 끝
 
 오늘 선과 머리줄의 오늘 동그라미는 강조 색(라이트 `rgb(27, 27, 27)`)이고, 선은 막대 아래라 막대 글자를 가리지 않는다. 오늘 선 층은 `pointer-events: none`이라 `elementFromPoint`로는 순서를 볼 수 없어서 쌓는 순서(z-index)를 본다. 남은 기간(D-n)은 이름 칸 끝에 늘 있고(마감 초과 빨강, D-3 이내 노랑), 막대에는 진행률만 있다(#2 1·2·3·10번).
 
@@ -81,7 +81,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/today-due \
 
 보여야 할 것: `오늘선과D-n.png`에서 오늘 선이 검정이고, "결제 페이지 리뉴얼"처럼 오늘을 지나는 막대 위로는 선이 보이지 않는다. 이름 칸 끝에 줄마다 D-n이 있고 "쿠폰 API 연동"은 빨강, "접근성 점검"은 노랑이다. 막대 끝에는 "1/3" 같은 진행률만 있다.
 
-## 여정 6: 빈 타임라인에서 마감 임박으로
+## 시나리오 6: 빈 타임라인에서 마감 임박으로
 
 진행 중인 업무가 없으면 안내 문구와 [마감 임박으로 가기] 단추가 있다. 누르면 체크리스트 뷰의 마감 임박 범위로 가서 빠른 추가 입력칸에 포커스를 둔다(#2 6번). 안내 문구에도 "마감 임박"이 있어서 화면 제목(h3)으로 확인한다.
 
@@ -95,7 +95,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/empty \
 
 보여야 할 것: `빈안내.png`에 안내 문구 아래 단추가 있고, `마감임박.png`는 체크리스트 뷰의 마감 임박 범위이며 빠른 추가 입력칸에 포커스가 있다(바로 업무를 쓸 수 있다).
 
-## 여정 7: 막대와 공휴일의 툴팁, 스크롤해도 남는 이름 칸과 날짜 머리줄
+## 시나리오 7: 막대와 공휴일의 툴팁, 스크롤해도 남는 이름 칸과 날짜 머리줄
 
 막대에 마우스를 올리면 업무 이름·기간·진행률·남은 기간이, 공휴일 칸에 올리면 공휴일 이름이 툴팁으로 뜬다. 창을 낮춰 세로 스크롤이 생기게 한 뒤 아래로 200, 오른쪽으로 400 굴려도 날짜 머리줄과 이름 칸은 제자리에 있다(#5, #28).
 
@@ -115,7 +115,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/sticky-tooltip 
 
 보여야 할 것: `막대툴팁.png`에 "접근성 점검 · 12/14 ~ 12/16 마감 · 진행률 0/2 · D-3 · 영업일 3"이, `공휴일툴팁.png`에 12월 25일 칸 위로 "기독탄신일"이 뜬다. `스크롤뒤.png`에서 막대와 날짜는 움직였지만 맨 위 날짜 머리줄과 왼쪽 이름 칸은 그대로 보인다.
 
-## 여정 8: 끌기 문턱 5px과 끝 손잡이 8px
+## 시나리오 8: 끌기 문턱 5px과 끝 손잡이 8px
 
 막대를 누른 채 6px 움직이면 끌기가 시작된다(놓아도 하루가 안 되어 기간은 그대로이고, 끈 뒤라 상세 패널을 열지 않는다). 4px만 움직이면 끌기가 아니라 눌러서 상세 패널을 연 것이다. 끝 손잡이는 8px이고, 손잡이를 잡고 끌면 기간의 끝만 끈다(#6, #28). 이 값이 손에 맞는지는 사람이 트랙패드로 써 보고 정한다.
 

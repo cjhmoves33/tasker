@@ -6,7 +6,7 @@
 - 코드: `src/main/index.ts`의 `hideInsteadOfClosing`·`activate`·`before-quit`, `src/renderer/src/app/useTasker.ts`의 `beforeunload` 저장
 - 숨긴 실행의 창은 처음부터 보이지 않으므로 "보인다"는 보지 못한다. 대신 메인 프로세스에서 닫기와 `activate`를 보내 창이 없어지지 않고 하나뿐인지, 화면이 다시 불러오지 않고 그대로인지 본다. 실제 Dock·Spotlight, 전체 화면에서 닫기, 로그아웃·시스템 종료는 사람이 설치본에서 본다(#7)
 
-## 여정 1: 닫았다가 다시 열면 같은 화면, 숨긴 채 설정
+## 시나리오 1: 닫았다가 다시 열면 같은 화면, 숨긴 채 설정
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/window/close-activate \
@@ -22,7 +22,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/window/close-activate \
 
 보여야 할 것: 닫아도 창이 없어지지 않고, `activate` 뒤에도 창은 하나이며 화면은 다시 불러오지 않았다(`window.alive`가 남아 있다). `다시연뒤.png`는 다음 7일 범위에 "QA 대응" 상세 패널이 열린 그대로다. `숨긴채설정.png`에 설정 대화상자가 떠 있다.
 
-## 여정 2: 바꾼 직후 끄면 저장된다
+## 시나리오 2: 바꾼 직후 끄면 저장된다
 
 체크하자마자 메뉴 막대의 "종료"로 끈다(⌘Q와 같은 길, `before-quit`). 화면은 300ms씩 묶어 저장하므로 아직 저장하지 않은 체크다. 창이 실제로 닫히며 화면이 남은 저장을 끝낸다(`beforeunload`). 다시 켜면 읽을 `data.json`에 체크가 들어 있어야 한다.
 

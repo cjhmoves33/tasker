@@ -4,9 +4,9 @@
 
 - 명세: `docs/spec-v2.md` "범위와 사이드바", `src/renderer/src/app/panelLayout.ts`의 주석
 - 코드: `src/renderer/src/app/usePanels.ts`(`fitPanels`, 다시 연 사이드바 기억), `panelLayout.ts`
-- 왼쪽 막대의 단추 이름이 사이드바가 보이면 "사이드바 숨기기", 숨었으면 "사이드바 보이기"다. 여정은 이 이름으로 상태를 본다
+- 왼쪽 막대의 단추 이름이 사이드바가 보이면 "사이드바 숨기기", 숨었으면 "사이드바 보이기"다. 시나리오는 이 이름으로 상태를 본다
 
-## 여정 1: 좁은 창에서 상세 패널을 열면 사이드바를 숨기고, 다시 열면 그대로 둔다
+## 시나리오 1: 좁은 창에서 상세 패널을 열면 사이드바를 숨기고, 다시 열면 그대로 둔다
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/panels/narrow-detail \
@@ -19,7 +19,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/narrow-detail \
 
 보여야 할 것: 960px 창에서 상세 패널이 열리면 사이드바가 사라지고, "사이드바 보이기"를 누르면 상세 패널이 열린 채 사이드바가 돌아온다.
 
-## 여정 2: 넓은 창에서는 상세 패널을 열어도 사이드바를 둔다
+## 시나리오 2: 넓은 창에서는 상세 패널을 열어도 사이드바를 둔다
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/panels/wide-detail \
@@ -29,7 +29,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/wide-detail \
 
 보여야 할 것: 1320px 창에서는 사이드바와 상세 패널이 함께 보이고, 숨기기를 누르면 사이드바만 사라진다.
 
-## 여정 3: 다시 넓어지면 "다시 연 사이드바"를 잊는다
+## 시나리오 3: 다시 넓어지면 "다시 연 사이드바"를 잊는다
 
 좁은 창에서 다시 연 사이드바는 창이 넓어지면 잊는다. 그 뒤 다시 좁아지면 또 숨긴다. 이 규칙(`usePanels`의 `isSidebarKept`)을 빼면 마지막 `wait-for`가 실패한다(2026-12-13 확인).
 
@@ -43,7 +43,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/widen-forgets \
 
 보여야 할 것: `다시좁힌뒤.png`에서 상세 패널이 열린 채 사이드바가 다시 숨어 있다.
 
-## 여정 4: 숨겼다 다시 보인 사이드바는 끌어서 바꾼 폭을 기억한다
+## 시나리오 4: 숨겼다 다시 보인 사이드바는 끌어서 바꾼 폭을 기억한다
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/panels/width-memory \
@@ -58,4 +58,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/width-memory \
 ## 함정
 
 - `viewport:`는 화면의 폭을 흉내 낼 뿐 창 크기를 바꾸지 않는다. 최소 창 크기(960×600)보다 작게 두지 않는다.
-- 사용자가 숨긴 사이드바를 다시 켠 앱이 기억하는지는 드라이버로 볼 수 없다(여정마다 데이터 폴더를 새로 만든다).
+- 사용자가 숨긴 사이드바를 다시 켠 앱이 기억하는지는 드라이버로 볼 수 없다(시나리오마다 데이터 폴더를 새로 만든다).
