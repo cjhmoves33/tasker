@@ -47,13 +47,12 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
     }
   });
 
-  it("확인 스킬의 설명 문서, 테스트 아닌 다른 설정, 화면 찍기 도구, CI 설정만 바꾸면 돌리지 않는다", () => {
+  it("확인 스킬의 설명 문서, 테스트 아닌 다른 설정, PR에 화면을 올리는 도구, CI 설정만 바꾸면 돌리지 않는다", () => {
     expect(
       appChanged([
         ".claude/skills/verify-tasker/SKILL.md",
         ".claude/settings.json",
         ".claude/hooks/excluded-alone.test.mjs",
-        "scripts/capture/shot.sh",
         "scripts/pr-shots.sh",
         ".github/workflows/check.yml",
         ".github/dependabot.yml",

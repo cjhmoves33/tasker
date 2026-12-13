@@ -3,19 +3,15 @@
 // 사용: node scripts/tray-icon.mjs  (만든 PNG는 커밋해 둔다. 빌드할 때 다시 만들지 않는다)
 //
 // - 모양은 앱 왼쪽 막대의 체크리스트 아이콘(lucide `list-checks`, ISC 라이선스)의 선 다섯 개를 그대로 빌렸다.
-//   메뉴 막대에서 가늘어 보이지 않게 선 굵기만 2 → 2.25(24 기준, 16pt에서 1.5pt)로 올렸다.
 // - 템플릿 이미지는 검정과 투명(알파)만 쓴다. macOS가 메뉴 막대의 라이트·다크에 맞춰 색을 입힌다.
 //   파일 이름이 Template으로 끝나야 Electron이 템플릿으로 읽고, @2x 파일은 같은 이름 옆에 두면 함께 읽는다.
-// - 의존성 없이 Node 기본 모듈만 쓴다: 선분까지의 거리로 칸마다 8×8 표본을 세어 가장자리를 부드럽게 하고(둥근 끝·둥근 이음),
-//   zlib으로 PNG를 쓴다.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 
 const VIEWBOX = 24;
 const STROKE = 2.25;
-// lucide list-checks: M13 5h8 · M13 12h8 · M13 19h8 · m3 17 2 2 4-4 · m3 7 2 2 4-4
 const POLYLINES = [
   [
     [13, 5],
@@ -43,15 +39,13 @@ const POLYLINES = [
 const SEGMENTS = POLYLINES.flatMap((line) => line.slice(1).map((end, i) => [line[i], end]));
 const SAMPLES = 8;
 
-/** 점에서 선분까지의 거리 */
-function distance([px, py], [[ax, ay], [bx, by]]) {
+function distanceToSegment([px, py], [[ax, ay], [bx, by]]) {
   const dx = bx - ax;
   const dy = by - ay;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-/** 한 변이 size 픽셀인 RGBA 픽셀(검정, 알파만 다름) */
 function render(size) {
   const scale = size / VIEWBOX;
   const pixels = Buffer.alloc(size * size * 4);
@@ -61,7 +55,7 @@ function render(size) {
       for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
           const point = [(x + (sx + 0.5) / SAMPLES) / scale, (y + (sy + 0.5) / SAMPLES) / scale];
-          if (SEGMENTS.some((s) => distance(point, s) <= STROKE / 2)) inside++;
+          if (SEGMENTS.some((s) => distanceToSegment(point, s) <= STROKE / 2)) inside++;
         }
       }
       pixels[(y * size + x) * 4 + 3] = Math.round((255 * inside) / (SAMPLES * SAMPLES));
@@ -79,7 +73,6 @@ function chunk(type, data) {
   return Buffer.concat([length, body, crc]);
 }
 
-/** RGBA 8비트 PNG. dpi는 pHYs에 적는다(Electron 문서가 권하는 1x 72dpi, 2x 144dpi) */
 function png(size, pixels, dpi) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(size, 0);
@@ -102,7 +95,7 @@ function png(size, pixels, dpi) {
 }
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "resources");
-mkdirSync(out, { recursive: true });
+// dpi는 Electron 문서가 권하는 1x 72, 2x 144
 for (const [name, size, dpi] of [
   ["trayTemplate.png", 16, 72],
   ["trayTemplate@2x.png", 32, 144],

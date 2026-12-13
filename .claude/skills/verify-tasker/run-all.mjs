@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // 기능 파일(features/*.md)에 적힌 시나리오를 적힌 그대로 차례로 돌리고 결과를 모아 보여 준다.
 // 사용: pnpm verify [기능 ...]   예: pnpm verify, pnpm verify timeline calendar   (빌드는 pnpm verify가 먼저 한다)
-// 시나리오는 하나씩 돈다. 앱을 겹쳐 띄우지 않는다.
 // 기능을 고르지 않고 시나리오 전체가 통과하면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다(scripts/verify-gate.mjs, #30).
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -27,14 +26,13 @@ const chosen = asked.length > 0 ? asked : all;
 const passMark = asked.length === 0 ? startPassMarkOrNull() : null;
 
 const started = Date.now();
-const failures = [];
 let passed = 0;
+let failed = 0;
 for (const feature of chosen) {
   const text = readFileSync(join(FEATURES, `${feature}.md`), "utf8");
   const blocks = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]);
   console.log(`\n${feature}`);
   for (const block of blocks) {
-    // 한 블록에 시나리오가 여럿이면 앞의 시나리오가 실패한 곳에서 멈춘다(bash -e)
     const run = spawnSync("bash", ["-e", "-c", block], { cwd: ROOT, encoding: "utf8" });
     const output = `${run.stdout}${run.stderr}`;
     const scenarios = [...block.matchAll(/driver\.mjs\s+out\/verify\/(\S+)/g)].map((m) => m[1]);
@@ -48,17 +46,17 @@ for (const feature of chosen) {
       }
       const reason = failedInBlock
         ? "앞의 시나리오가 실패해 돌지 않음"
-        : (/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1) ?? "결과 줄이 없음");
+        : (/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1));
       failedInBlock = true;
-      failures.push({ scenario, reason });
+      failed++;
       console.log(`  실패  ${scenario}: ${reason}`);
     }
   }
 }
 
 const seconds = Math.round((Date.now() - started) / 1000);
-console.log(`\n${passed}개 통과, ${failures.length}개 실패 (${seconds}초). 증거: out/verify/<기능>/<시나리오>/`);
-if (failures.length > 0) {
+console.log(`\n${passed}개 통과, ${failed}개 실패 (${seconds}초). 증거: out/verify/<기능>/<시나리오>/`);
+if (failed > 0) {
   console.log("실패한 시나리오는 증거 폴더의 실패.png와 run.log를 본다.");
   process.exit(1);
 }

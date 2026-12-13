@@ -24,18 +24,18 @@ description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·�
 node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]
 ```
 
-증거 폴더는 `out/verify/<기능>/<시나리오>`로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
+증거 폴더는 `out/verify/<기능>/<시나리오>`로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다. 단계를 주지 않으면 첫 화면 한 장(`처음.png`)만 찍는다. 화면 한 장만 찍을 때는 증거 폴더를 `out/capture/<이름>`으로 하고 단계 없이 부른다.
 
 명령은 늘 `node .claude/skills/verify-tasker/driver.mjs`로 시작하게 쓰고, 다른 명령과 `&&`·`|`로 잇지 않는다. Electron은 Claude Code 샌드박스 안에서 뜨지 못해서, 이 명령과 `pnpm verify`만 샌드박스 밖에서 돌게 해 두었다(`.claude/settings.json`의 `sandbox.excludedCommands`). 앞에 환경 변수를 붙이거나 다른 명령과 이으면 이 예외에 맞지 않고, hook이 돌리기 전에 막는다. 그래서 설정은 아래 인자로 준다.
 
-| 설정                   | 하는 일                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `--seed=<경로>`        | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json`   |
-| `--state=<JSON>`       | 첫 화면 상태. 예: `--state='{"view":"timeline"}'`, `--state='{"view":"calendar"}'`               |
-| `--theme=dark`         | `dark` 또는 `light`                                                                              |
-| `--login-item=<상태>`  | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`)                                         |
-| `--file-dialog=<경로>` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`). 상대 경로는 저장소 루트에서 센다 |
-| `--today=<날짜시각>`   | 화면의 지금(기본 `2026-12-13T10:00`). 표본 데이터가 이 날을 기준으로 쓰였다                      |
+| 설정                   | 하는 일                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--seed=<경로>`        | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json`                   |
+| `--state=<JSON>`       | 첫 화면의 뷰. `--state='{"view":"timeline"}'`, `--state='{"view":"calendar"}'`. 다른 값이면 화면이 오류로 멈춘다 |
+| `--theme=dark`         | `dark` 또는 `light`                                                                                              |
+| `--login-item=<상태>`  | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`)                                                         |
+| `--file-dialog=<경로>` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`). 상대 경로는 저장소 루트에서 센다                 |
+| `--today=<날짜시각>`   | 화면의 지금(기본 `2026-12-13T10:00`). 표본 데이터가 이 날을 기준으로 쓰였다                                      |
 
 ## 단계
 
@@ -49,14 +49,14 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] 
 | `check:<JS 식>`                                                                 | 지금 참이어야 한다                                                                                                                                                                                        |
 | `eval:<JS 식>`                                                                  | 값을 기록만 한다                                                                                                                                                                                          |
 | `data:<JS 식>`                                                                  | 저장된 `data.json`을 `d`로 받아 참이 될 때까지 기다린다(300ms 묶음 저장)                                                                                                                                  |
-| `menu:<항목 이름>`                                                              | 앱 메뉴에서 이름이 같은 항목을 메인 프로세스에서 누른다(예: `menu:내보내기…`)                                                                                                                             |
+| `menu:<항목 이름>`                                                              | 앱 메뉴에서 이름이 같은 항목을 메인 프로세스에서 누른다(예: `menu:내보내기…`). `role` 항목(윈도우 닫기 등)은 눌러도 동작하지 않는다(티켓 06)                                                              |
 | `main:<JS 식>`                                                                  | 메인 프로세스(Node)에서 식을 계산해 참이어야 한다. `require`와 확인용 손잡이 `taskerDev`(메뉴 막대 메뉴, 자동 실행 흉내)를 쓸 수 있다                                                                     |
 | `menu-bar:<항목 이름>`                                                          | 메뉴 막대 아이콘의 메뉴에서 항목을 누른다. 할 일 항목은 "09:30 스탠드업"처럼 시각이 앞에 붙어서 이름이 그 글자로 끝나도 고른다                                                                            |
 | `wait-exit`                                                                     | 앱이 스스로 끝날 때까지 기다린다(메뉴 막대의 "종료" 등). 그 뒤에는 `data:`만 쓸 수 있고, `data:`는 저장 파일을 드라이버에서 읽는다                                                                        |
 | `click:<CSS 선택자>` · `click-text:<글자>` · `click-label:<이름표>`             | 요소의 가운데를 실제 마우스로 누른다. 요소가 없거나 꺼져 있거나 덮여 있으면 그렇지 않게 될 때까지 기다리고(10초), 끝내 그대로면 실패한다. `click-label`은 입력칸의 `<label>` 글자나 `aria-label`로 찾는다 |
 | `hover:<CSS 선택자>` · `hover-text:<글자>` · `hover-js:<요소를 돌려주는 JS 식>` | 마우스를 요소의 가운데로 옮긴다. 누른 채 옮기면 끌기가 된다. 덮여 있어도 옮긴다                                                                                                                           |
 | `click-at:x,y` · `move-by:dx,dy` · `drag:dx,dy`                                 | 좌표로 누르기, 지금 자리에서 옮기기, 지금 자리에서 눌러 끌기                                                                                                                                              |
-| `mouse-down:left` · `mouse-up:left` · `wheel:dx,dy`                             | 누른 채 여러 단계로 옮길 때, 스크롤                                                                                                                                                                       |
+| `mouse-down` · `mouse-up` · `wheel:dx,dy`                                       | 누른 채 여러 단계로 옮길 때, 스크롤                                                                                                                                                                       |
 | `type:<글자>`                                                                   | 글자를 넣는다(조합을 마친 글자, 조합 중이면 그 조합을 이 글자로 끝낸다)                                                                                                                                   |
 | `compose:<글자>`                                                                | 한글 조합 중인 글자를 둔다(조합을 끝내지 않음)                                                                                                                                                            |
 | `key:<키>`                                                                      | `Enter`, `Escape`, `Tab`, `Shift+Tab`, `Meta+KeyZ`, `Meta+Shift+KeyZ`, `Meta+KeyA`(전체 선택), `ArrowDown` 등                                                                                             |

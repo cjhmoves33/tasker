@@ -1,11 +1,5 @@
-/* 타임라인 뷰 (docs/spec-v3.md "타임라인 뷰 화면", ADR 0005). FullCalendar 없이 Astryx Stack과 토큰으로 그린다.
-   가로 위치는 칸 번호 × 하루 폭(--tk-tl-day)이고, 계산은 timelineScale.ts가 한다(cells).
-   쌓이는 순서(본문 안, 괄호는 z-index): 칸 칠하기·오늘 선(없음, 그린 순서) → 막대(1) → 업무 이름 칸(3). 날짜 머리줄은 본문 위(4·5)다.
-   오늘 선은 막대 아래라 마감이 오늘·내일인 막대의 글자를 가리지 않는다(#2 1번).
-   리스트 색은 화면이 --tk-hue-bg / --tk-hue-edge / --tk-hue-dot / --tk-hue-text로 넘긴다(common.tsx hueVars, 캘린더 막대와 같다).
-   이 파일은 레이어 밖 스타일이라 특이도와 상관없이 Astryx(@layer astryx-base)와 리셋(@layer reset)을 늘 이긴다
-   (@astryxdesign/core/reset.css 머리 주석). 선택자를 .tk-timeline 아래로 묶은 것은 이름을 묶으려는 것이다.
-   단추 초기화(테두리·글꼴·글자색 물려받기, 누르는 커서, border-box)는 리셋이 이미 하므로 여기서 다시 적지 않는다. */
+/* 이 파일은 레이어 밖 스타일이라 특이도와 상관없이 Astryx(@layer astryx-base)와 리셋(@layer reset)을 늘 이긴다
+   (@astryxdesign/core/reset.css 머리 주석). */
 .tk-timeline {
   --tk-tl-day: var(--spacing-8); /* 하루 칸. panelLayout의 CENTER_MIN.timeline이 이 폭(32px)으로 2주를 센다 */
   --tk-tl-name: calc(var(--spacing-12) * 5); /* 업무 이름 칸 15rem(240px). CENTER_MIN.timeline과 같은 값 */
@@ -14,7 +8,6 @@
   --tk-tl-line: var(--border-width) solid var(--color-border);
 }
 
-/* ─── 날짜 머리줄: 위에 붙어 남는다 ─── */
 .tk-timeline .tk-tl-head {
   position: sticky;
   top: 0;
@@ -40,7 +33,6 @@
 .tk-timeline .tk-tl-month:first-child {
   border-left: none;
 }
-/* 달 이름은 그 달을 지나는 동안 이름 칸 바로 오른쪽에 남는다 */
 .tk-timeline .tk-tl-month__label {
   position: sticky;
   left: var(--tk-tl-name);
@@ -58,19 +50,12 @@
 .tk-timeline .tk-tl-date[data-month-start] {
   border-left: var(--tk-tl-line);
 }
-.tk-timeline .tk-tl-date:focus-visible {
-  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
-  outline-offset: calc(-1 * var(--focus-outline-width));
-}
-/* 주말·쉬는 날 칸은 흐리게(캘린더 .tk-weekend와 같은 색). 쉬는 날은 숫자를 빨갛게(캘린더 .tk-day-off) */
 .tk-timeline .tk-tl-date[data-shade] {
   background: var(--color-overlay-hover);
 }
 .tk-timeline .tk-tl-date[data-off] {
   color: var(--color-text-error);
 }
-/* 오늘: 숫자를 오늘 선과 같은 색의 동그라미에 넣는다. 선은 이 동그라미 아래로 이어진다.
-   오늘 표시는 강조 색이다(라이트 검정, 다크 흰색). 빨강은 쉬는 날·마감 초과·거부될 미리보기에만 쓴다(#2 2번) */
 .tk-timeline .tk-tl-date[data-today] .tk-tl-date__num {
   display: inline-grid;
   place-items: center;
@@ -82,12 +67,10 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* ─── 본문 ─── */
 .tk-timeline .tk-tl-body {
   position: relative;
   isolation: isolate;
 }
-/* 칸 칠하기·달 경계와 오늘 선. 이름 칸 오른쪽부터 시간축만 덮는다 */
 .tk-timeline .tk-tl-layer {
   position: absolute;
   inset: 0 auto 0 var(--tk-tl-name);
@@ -108,7 +91,7 @@
   position: absolute;
   inset-block: 0;
   width: var(--focus-outline-width); /* 선 두께 2px. 두께 토큰이 없어 포커스 고리 두께를 빌린다 */
-  margin-left: calc(var(--focus-outline-width) / -2); /* 칸 가운데에 걸친다 */
+  margin-left: calc(var(--focus-outline-width) / -2);
   background: var(--color-accent);
 }
 
@@ -120,8 +103,8 @@
 }
 .tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) {
   border-top: var(--tk-tl-line);
-} /* 묶음 사이에 선 */
-/* 그 선은 줄의 테두리라 이름 칸이 덮지 못한다. 가로로 스크롤해 이름 칸 밑으로 지나간 칸 칠하기·달 경계·오늘 선이 이름 칸 안의 그 1px에 비쳐
+}
+/* 묶음 사이의 선은 줄의 테두리라 이름 칸이 덮지 못한다. 가로로 스크롤해 이름 칸 밑으로 지나간 칸 칠하기·달 경계·오늘 선이 이름 칸 안의 그 1px에 비쳐
    선이 군데군데 진해진다(2026-12-11 v3 UI 점검 A6). 이름 칸이 바로 위 1px에 바탕색을 깔고 같은 선을 다시 그려 가린다(먼저 적은 그림자가 위) */
 .tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) .tk-tl-name {
   box-shadow:
@@ -129,7 +112,6 @@
     0 calc(-1 * var(--border-width)) 0 var(--tk-tl-bg);
 }
 
-/* 왼쪽 업무 이름 칸: 가로로 스크롤해도 남는다. 업무 이름은 누르면 상세 패널을 여는 단추다 */
 .tk-timeline .tk-tl-name {
   position: sticky;
   left: 0;
@@ -142,13 +124,13 @@
   border-right: var(--tk-tl-line);
   text-align: start;
 }
-/* 목록 줄(ListItem)과 같은 색: 마우스를 올리면 덮개 색, 고르면 강조 옅은 색 */
 .tk-timeline button.tk-tl-name:hover {
   background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-bg);
 }
 .tk-timeline button.tk-tl-name[data-selected] {
   background: var(--color-accent-muted);
 }
+.tk-timeline .tk-tl-date:focus-visible,
 .tk-timeline button.tk-tl-name:focus-visible {
   outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
   outline-offset: calc(-1 * var(--focus-outline-width));
@@ -162,13 +144,11 @@
   background: var(--tk-hue-dot);
 }
 
-/* 시간축 한 줄. 막대는 칸 번호로 자리를 잡는다 */
 .tk-timeline .tk-tl-track {
   position: relative;
   flex: none;
 }
 
-/* ─── 막대: 왼쪽 끝 시작일, 오른쪽 끝 마감(캘린더 막대 .tk-bar와 같은 색·띠) ─── */
 .tk-timeline .tk-tl-bar {
   position: absolute;
   z-index: 1;
@@ -176,11 +156,10 @@
   translate: 0 -50%;
   display: flex;
   align-items: center;
-  justify-content: flex-end; /* 진행률은 마감 쪽 끝에. D-n은 이름 칸 끝에 있다(#2 10번) */
+  justify-content: flex-end;
   height: var(--spacing-6);
   padding: 0 var(--spacing-1-5);
   border-radius: var(--radius-inner);
-  /* 진행률을 막대 아래쪽의 가는 선으로도 보인다(--tk-progress: 완료 비율). 글자 아래라 글자 대비는 그대로다 */
   background:
     linear-gradient(var(--tk-hue-dot), var(--tk-hue-dot)) left bottom / var(--tk-progress, 0%) var(--spacing-0-5)
       no-repeat,
@@ -196,7 +175,6 @@
     inset 3px 0 0 var(--tk-hue-edge),
     0 0 0 var(--focus-outline-width) var(--color-accent);
 }
-/* 시작일 없는 업무: 막대 없이 마감 칸 가운데에 마름모 하나. 시작일이 있는 것처럼 보이지 않게 칸을 채우지 않는다 */
 .tk-timeline .tk-tl-bar[data-shape="mark"] {
   justify-content: center;
   padding: 0;
@@ -215,7 +193,6 @@
   box-shadow: 0 0 0 var(--focus-outline-width) var(--color-accent);
 }
 
-/* 진행률. 막대가 짧으면(data-label=outside) 막대 바로 오른쪽 바깥에 둔다 */
 .tk-timeline .tk-tl-label {
   display: inline-flex;
   font-variant-numeric: tabular-nums;
@@ -225,14 +202,10 @@
   position: absolute;
   left: calc(100% + var(--spacing-1-5));
 }
-/* 막대 안 글자는 리스트 색 바탕 위라 그 바탕에 맞춘 글자 색을 쓴다(common.tsx hueVars --tk-hue-text, 캘린더 막대와 같다) */
 .tk-timeline .tk-tl-bar[data-label="inside"] .tk-tl-label {
   color: var(--tk-hue-text);
 }
 
-/* ─── 끌기: 막대를 통째로 옮기고, 양쪽 끝 손잡이로 시작일·마감을 바꾼다(TimelineView press) ─── */
-/* 끝 손잡이는 막대 안 양 끝의 좁은 띠다. 올리면 커서가 좌우 화살표로 바뀌고, 막대에 올리면 가는 손잡이 모양이 보인다.
-   시작일 없는 업무(마름모)에는 없다 */
 .tk-timeline .tk-tl-handle {
   position: absolute;
   inset-block: 0;
@@ -241,7 +214,6 @@
   width: var(--spacing-2);
   cursor: ew-resize;
 }
-/* 손잡이 모양은 막대 바깥쪽 끝 가까이에 둔다. 막대 안 글자(마감 쪽 끝)와 겹치지 않고, 막대 여백도 04 그대로다 */
 .tk-timeline .tk-tl-handle[data-edge="start"] {
   left: 0;
   justify-content: flex-start;
@@ -260,14 +232,12 @@
   background: var(--tk-hue-dot);
   opacity: 0;
 }
-.tk-timeline .tk-tl-bar:hover .tk-tl-handle::before,
-.tk-timeline .tk-tl-bar[data-drag="start"] .tk-tl-handle[data-edge="start"]::before,
-.tk-timeline .tk-tl-bar[data-drag="end"] .tk-tl-handle[data-edge="end"]::before {
+.tk-timeline .tk-tl-bar:not([data-invalid]):hover .tk-tl-handle::before,
+.tk-timeline .tk-tl-bar:not([data-invalid])[data-drag="start"] .tk-tl-handle[data-edge="start"]::before,
+.tk-timeline .tk-tl-bar:not([data-invalid])[data-drag="end"] .tk-tl-handle[data-edge="end"]::before {
   opacity: 1;
 }
 
-/* 끄는 동안: 안쪽 요소는 포인터를 받지 않는다. 커서는 이 상자의 것(옮기기는 잡은 손, 끝은 좌우 화살표)이고,
-   지나가는 이름 칸·다른 막대에 덮개 색이나 툴팁이 뜨지 않는다. 글자도 선택되지 않는다 */
 .tk-timeline[data-dragging] {
   user-select: none;
 }
@@ -281,7 +251,6 @@
 .tk-timeline[data-dragging="end"] {
   cursor: ew-resize;
 }
-/* 끄는 막대는 그림자로 띄운다 */
 .tk-timeline .tk-tl-bar[data-drag] {
   box-shadow:
     inset 3px 0 0 var(--tk-hue-edge),
@@ -290,11 +259,9 @@
 .tk-timeline .tk-tl-bar[data-shape="mark"][data-drag] {
   box-shadow: none;
 }
-/* 끄는 동안 막대에 쓰는 날짜(진행률 대신) */
 .tk-timeline .tk-tl-bar[data-drag] .tk-tl-label {
   color: var(--color-text-primary);
 }
-/* 시작일이 마감보다 늦은 미리보기: 놓으면 거부된다(start-after-due). 오류 색 바탕과 테두리, 날짜도 오류 색 */
 .tk-timeline .tk-tl-bar[data-invalid] {
   background: var(--color-error-muted);
   box-shadow:
@@ -307,9 +274,4 @@
 /* 막대 안이면 오류 옅은 바탕 위라 진한 빨강 글자 토큰(라이트 3.91 → 7.82:1) */
 .tk-timeline .tk-tl-bar[data-invalid][data-label="inside"] .tk-tl-label {
   color: var(--color-text-red);
-}
-/* 거꾸로 된 미리보기에서는 손잡이 자리가 끝 날짜와 맞지 않아 감춘다.
-   [data-edge]까지 적어 위의 "끄는 끝 손잡이 보이기"(.tk-tl-bar[data-drag] .tk-tl-handle[data-edge]::before)보다 특이도가 낮지 않게 한다 */
-.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-handle[data-edge]::before {
-  opacity: 0;
 }

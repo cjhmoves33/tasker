@@ -19,14 +19,15 @@ const DIALOG_TITLE = {
   "--text-heading-2-weight": "var(--text-heading-3-weight)",
 };
 
-/**
- * Tasker 테마: neutral 테마에 앱 전체에 걸친 모양 몇 가지만 더한다(AGENTS.md: 공통 변경은 화면이 아니라 테마에서).
- * 고친 뒤 `npx astryx theme build src/themes/tasker/taskerTheme.ts`로 다시 빌드한다.
- */
 export const taskerTheme = defineTheme({
   name: "tasker",
   extends: neutralTheme,
   components: {
+    text: {
+      "color:error": { color: "var(--color-text-error)" },
+      "color:warning": { color: "var(--color-text-warning)" },
+      "color:success": { color: "var(--color-text-success)" },
+    },
     layout: { base: KOREAN_LINE_BREAK },
     dialog: { base: KOREAN_LINE_BREAK },
     banner: { base: KOREAN_LINE_BREAK },

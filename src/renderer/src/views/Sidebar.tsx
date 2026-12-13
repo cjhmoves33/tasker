@@ -63,8 +63,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         key={p.id}
         label={<Text maxLines={1}>{p.name}</Text>}
         startContent={<Icon icon={Folder} size="xsm" color="tertiary" />}
-        // 사이드바는 폭이 좁아 업무 이름이 먼저 보이도록 남은 기간을 한 단계 작게(sm) 쓴다
-        endContent={<RemainingLabel remaining={p.remaining} size="sm" />}
+        endContent={<RemainingLabel remaining={p.remaining} />}
         isSelected={same(scope, { kind: "project", projectId: p.id })}
         onClick={() => onScope({ kind: "project", projectId: p.id })}
       />
@@ -139,7 +138,6 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
 
       <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} />
 
-      {/* 맨 아래: 완료 목록 다음에 휴지통 (spec-v2 "범위와 사이드바") */}
       <List density="compact">
         {item({ kind: "completed" }, CheckCircle2)}
         {item({ kind: "trash" }, Trash2)}
@@ -150,10 +148,6 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
 
 type TagNav = SidebarNav["tags"][number];
 
-/**
- * 태그 구역(미분류 다음, 완료 목록 앞). 태그는 할 일 상세에서 붙일 때 생기므로 태그가 없으면 구역을 그리지 않는다.
- * 줄의 메뉴에서 이름을 바꾸거나 지운다. 지운 태그 범위를 보고 있었으면 App의 resolveScope가 오늘로 돌린다.
- */
 function TagSection({
   tags,
   scope,
@@ -170,29 +164,22 @@ function TagSection({
   const [error, setError] = useState<string | null>(null);
   const confirm = useConfirm();
   const showToast = useToast();
-  // 저장이나 취소로 닫은 뒤 입력칸이 사라지며 오는 blur는 무시한다
-  const closed = useRef(false);
+  const ignoresBlurAfterClose = useRef(false);
   if (tags.length === 0) return null;
 
   const startRename = (tag: TagNav) => {
-    closed.current = false;
+    ignoresBlurAfterClose.current = false;
     setRenaming(tag.id);
     setName(tag.name);
     setError(null);
   };
-  /** 이름을 바꾸지 않고 닫는다. 태그는 원래 이름 그대로다 */
   const close = () => {
-    closed.current = true;
+    ignoresBlurAfterClose.current = true;
     setRenaming(null);
     setError(null);
   };
-  /**
-   * Enter나 포커스를 잃을 때 저장한다. Enter가 거부되면 입력칸을 남겨 오류를 보여 준다.
-   * 포커스를 잃을 때 거부되면 원래 이름으로 닫고, 입력칸에 이미 보인 오류가 아니면 안내로 한 번 보여 준다(입력을 조용히 버리지 않는다).
-   * Esc는 저장하지 않고 닫는다.
-   */
   const submitRename = (tag: TagNav, by: "enter" | "blur") => {
-    if (closed.current) return;
+    if (ignoresBlurAfterClose.current) return;
     const message = name === tag.name ? null : dispatch({ type: "tag.rename", id: tag.id, name });
     if (!message) return close();
     if (by === "enter") return setError(message);
@@ -261,12 +248,7 @@ type TagRowProps = {
 };
 
 /**
- * 태그 줄. 쉬는 동안은 범위·리스트 줄과 모양이 같다(아이콘·이름·끝의 개수, 개수는 같은 세로줄).
- * 줄에 마우스를 올렸거나 줄 안에 키보드 포커스가 있거나 메뉴가 열려 있으면 개수 자리에 메뉴("…") 버튼만 둔다(2026-12-11 사람 확인 뒤).
- * 마우스로 누른 포커스는 세지 않는다. 누른 뒤 포인터가 줄을 떠나면 개수로 돌아온다.
- * 개수와 버튼 가운데 하나만 그려서 둘이 함께 보이는 때가 없고, 애니메이션 없이 바로 바뀐다.
  * Astryx useContainerReveal은 투명도 전환으로 서서히 바뀌고, 뒤집은 감추기(isRevealInverted)는 포커스에 듣지 않아 쓰지 않는다.
- * Tab으로 줄에 닿으면 버튼이 생겨 다음 Tab으로 버튼에 닿는다.
  * 버튼(28px)이 줄을 높이지 않게(다른 줄과 같은 28px) 버튼 칸을 글자 한 줄 높이(spacing-5)로 두고 버튼을 줄의 위아래 여백에 겹쳐 둔다
  */
 function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
@@ -303,8 +285,6 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
 }
 
 /**
- * 요소에 마우스가 있거나 그 안에 키보드 포커스가 있는가. CSS의 :hover와 :focus-visible(안쪽 요소)처럼 DOM 기준으로 센다.
- * 마우스로 눌러 생긴 포커스(:focus-visible 아님)는 세지 않는다.
  * React의 onMouseEnter·onMouseLeave는 React 트리 기준이라, 줄 밖(List 바깥)에 그려지는 메뉴로 마우스가 옮겨 갔다가
  * 메뉴가 닫히면 줄을 떠난 것을 놓칠 수 있다
  */
@@ -314,7 +294,6 @@ function useHoverOrKeyboardFocusWithin(ref: RefObject<HTMLElement | null>): bool
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // 마우스가 이미 올라가 있거나 포커스가 이미 안에 있는 채로 그려질 때(이름 바꾸기를 마친 뒤 등)
     setIsHovered(el.matches(":hover"));
     setHasFocus(isKeyboardFocused(el, document.activeElement));
     const listeners = new AbortController();
@@ -322,11 +301,10 @@ function useHoverOrKeyboardFocusWithin(ref: RefObject<HTMLElement | null>): bool
     el.addEventListener("mouseenter", () => setIsHovered(true), { signal });
     el.addEventListener("mouseleave", () => setIsHovered(false), { signal });
     el.addEventListener("focusin", (e) => setHasFocus(isKeyboardFocused(el, e.target)), { signal });
-    // 줄 안의 다른 요소로 옮겨 가면 그 요소의 focusin이 다시 정한다
     el.addEventListener(
       "focusout",
       (e) => {
-        if (!el.contains(e.relatedTarget as Node | null)) setHasFocus(false);
+        if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) setHasFocus(false);
       },
       { signal },
     );
@@ -335,6 +313,5 @@ function useHoverOrKeyboardFocusWithin(ref: RefObject<HTMLElement | null>): bool
   return isHovered || hasFocus;
 }
 
-/** 포커스를 받은 요소가 줄 안에 있고 키보드 포커스(:focus-visible)인가 */
-const isKeyboardFocused = (row: HTMLElement, target: EventTarget | Element | null) =>
+const isKeyboardFocused = (row: HTMLElement, target: EventTarget | null) =>
   target instanceof Element && row.contains(target) && target.matches(":focus-visible");

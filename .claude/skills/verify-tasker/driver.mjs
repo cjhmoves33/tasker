@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
 // 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]   (SKILL.md "명령"·"단계" 표)
-// 설정(--seed=… 또는 환경 변수 SEED=…): seed=<표본 json>(기본 scripts/capture/seed.json), state='<첫 화면 상태 JSON>',
-//            theme=dark|light, login-item=<TASKER_LOGIN_ITEM 값>, file-dialog=<TASKER_FILE_DIALOG 값>,
-//            today=<화면의 지금, 기본 2026-12-13T10:00>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -25,38 +22,35 @@ import { runInNewContext } from "node:vm";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
+const APP_START_TIMEOUT_MS = 15_000;
+const POLL_MS = 100;
+const REPAINT_MS = 150;
+const RELAYOUT_MS = 300;
+const LATE_ERRORS_AND_SAVE_MS = 400;
 const MOVE_PARTS = 8;
+const SEED_TODAY = "2026-12-13T10:00";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const [outArg, ...restArgs] = process.argv.slice(2);
-if (!outArg) {
-  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]");
-  process.exit(2);
-}
-// 설정은 --이름=값 인자나 같은 뜻의 환경 변수로 받는다. 인자로 주면 명령이 늘 node …/driver.mjs로 시작해서
-// 샌드박스 예외(.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
-const OPTIONS = {
-  seed: "SEED",
-  state: "STATE",
-  theme: "THEME",
-  today: "TODAY",
-  "login-item": "LOGIN_ITEM",
-  "file-dialog": "FILE_DIALOG",
+if (!outArg) fail("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]", 2);
+// 설정은 --이름=값 인자로만 받는다. 명령이 늘 node …/driver.mjs로 시작해야 샌드박스 예외
+// (.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
+const APP_ENV_OPTIONS = {
+  state: "TASKER_STATE",
+  theme: "TASKER_THEME",
+  "login-item": "TASKER_LOGIN_ITEM",
+  "file-dialog": "TASKER_FILE_DIALOG",
 };
+const OPTIONS = ["seed", "today", ...Object.keys(APP_ENV_OPTIONS)];
 const given = {};
 const stepArgs = [];
 for (const arg of restArgs) {
   const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
   if (!m) stepArgs.push(arg);
-  else if (m[1] in OPTIONS) given[OPTIONS[m[1]]] = m[2];
-  else {
-    console.error(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${Object.keys(OPTIONS).join(", --")})`);
-    process.exit(2);
-  }
+  else if (OPTIONS.includes(m[1])) given[m[1]] = m[2];
+  else fail(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${OPTIONS.join(", --")})`, 2);
 }
-const option = (name) => given[name] ?? process.env[name];
-// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 시나리오가 깨진다
-const TODAY = option("TODAY") ?? "2026-12-13T10:00";
+const TODAY = given.today ?? SEED_TODAY;
 const OUT = resolve(outArg);
 
 const MODIFIERS = {
@@ -78,7 +72,6 @@ const NAMED_KEYS = {
   ArrowDown: { key: "ArrowDown", windowsVirtualKeyCode: 40 },
 };
 
-// 화면 안에서 글자로 요소를 찾는다: 보이는 요소 가운데 글자가 정확히 같은 가장 안쪽 요소
 const FIND_TEXT = `(text) => {
   const norm = (s) => s.replace(/\\s+/g, ' ').trim()
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
@@ -86,7 +79,6 @@ const FIND_TEXT = `(text) => {
   return all.find((el) => ![...el.children].some((c) => all.includes(c))) ?? null
 }`;
 
-// 이름으로 입력칸·단추를 찾는다: 연결된 <label>의 글자, aria-label, 단추·메뉴 항목이면 그 글자가 정확히 같은 보이는 요소
 const FIND_LABEL = `(text) => {
   const norm = (s) => (s ?? '').replace(/\\s+/g, ' ').trim()
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
@@ -131,8 +123,8 @@ const STEPS = {
     run: (expr) => moveToElement(`(${expr})`),
   },
   "move-by": { example: "move-by:32,0", run: (xy) => moveTo(offset(point(xy))) },
-  "mouse-down": { example: "mouse-down:left", run: () => press() },
-  "mouse-up": { example: "mouse-up:left", run: () => release() },
+  "mouse-down": { example: "mouse-down", run: () => press() },
+  "mouse-up": { example: "mouse-up", run: () => release() },
   drag: {
     example: "drag:96,0",
     run: async (xy) => {
@@ -183,7 +175,7 @@ const STEPS = {
     run: async (wh) => {
       const { x: width, y: height } = point(wh);
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });
-      await wait(300); // 화면이 새 폭을 재고 다시 그릴 때까지
+      await wait(RELAYOUT_MS);
     },
   },
 };
@@ -205,26 +197,17 @@ const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
 assertFreshBuild();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data"), { recursive: true });
-copyFileSync(
-  option("SEED") ? resolve(option("SEED")) : join(ROOT, "scripts/capture/seed.json"),
-  join(OUT, "data/data.json"),
-);
+copyFileSync(given.seed ? resolve(given.seed) : join(ROOT, "scripts/capture/seed.json"), join(OUT, "data/data.json"));
 const LOG = join(OUT, "run.log");
 writeFileSync(LOG, "");
 
 const appEnv = { ...process.env, TASKER_HIDDEN: "1", TASKER_DATA_DIR: join(OUT, "data") };
-for (const [from, to] of [
-  ["STATE", "TASKER_STATE"],
-  ["THEME", "TASKER_THEME"],
-  ["LOGIN_ITEM", "TASKER_LOGIN_ITEM"],
-  ["FILE_DIALOG", "TASKER_FILE_DIALOG"],
-]) {
-  if (option(from) !== undefined) appEnv[to] = option(from);
+for (const [name, envName] of Object.entries(APP_ENV_OPTIONS)) {
+  if (given[name] !== undefined) appEnv[envName] = given[name];
 }
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
-// 앱 메뉴를 누르거나 메인 프로세스를 볼 단계가 있을 때만 메인 프로세스의 inspector를 연다
 const needsMain = steps.some((step) => ["menu", "menu-bar", "main"].includes(step.name));
 const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
@@ -253,7 +236,7 @@ try {
   await page.send("Page.enable");
   // 숨긴 창은 포커스를 받지 못한다. 포커스가 있는 창처럼 보이게 해 :focus-visible, focus 이벤트가 실제처럼 돈다
   await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await freezeToday();
+  await startClockAtToday();
   await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0');
   say(
     `준비됨: ${await evaluate("`${innerWidth}x${innerHeight}, 화면의 지금 ${new Date().toLocaleString('sv')}`")}, 데이터 ${join(OUT, "data")}`,
@@ -262,7 +245,7 @@ try {
     const result = await withTimeout(STEPS[step.name].run(step.arg), step.text);
     say(`${String(i + 1).padStart(2)}. ok   ${step.text}${result ? `  → ${result}` : ""}`);
   }
-  await wait(400); // 단계 뒤에 늦게 나는 오류와 300ms 묶음 저장을 기다린다
+  await wait(LATE_ERRORS_AND_SAVE_MS);
   if (pageErrors.length > 0) throw new Error(`화면 오류 ${pageErrors.length}개:\n${pageErrors.join("\n")}`);
   say(`통과. 증거: ${OUT}`);
   await quit();
@@ -284,7 +267,6 @@ function fail(message, code = 1) {
   process.exit(code);
 }
 
-/** src가 out보다 새로우면 옛 빌드를 확인하게 되므로 멈춘다 */
 function assertFreshBuild() {
   const built = join(ROOT, "out/renderer/index.html");
   if (!existsSync(built)) fail("빌드가 없습니다. 먼저 pnpm build를 실행하세요.");
@@ -297,21 +279,31 @@ function assertFreshBuild() {
     fail("src가 마지막 빌드보다 새롭습니다. 먼저 pnpm build를 실행하세요.");
 }
 
-async function pageSocketUrl() {
-  for (let i = 0; i < 150; i++) {
-    if (app.exitCode !== null) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
-    if (devtoolsPort) {
+async function poll(attempt, onTimeout, limitMs = STEP_TIMEOUT_MS) {
+  const start = Date.now();
+  for (;;) {
+    const value = await attempt();
+    if (value) return value;
+    if (Date.now() - start > limitMs) throw onTimeout();
+    await wait(POLL_MS);
+  }
+}
+
+function pageSocketUrl() {
+  return poll(
+    async () => {
+      if (app.exitCode !== null) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
+      if (!devtoolsPort) return null;
       const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`)
         .then((r) => r.json())
         .catch(() => []);
-      const target = targets.find(
+      return targets.find(
         (t) => t.type === "page" && t.url.startsWith("file:") && t.url.includes("/out/renderer/index.html"),
-      );
-      if (target) return target.webSocketDebuggerUrl;
-    }
-    await wait(100);
-  }
-  throw new Error("15초 안에 앱 화면을 찾지 못했습니다");
+      )?.webSocketDebuggerUrl;
+    },
+    () => new Error(`${APP_START_TIMEOUT_MS / 1000}초 안에 앱 화면을 찾지 못했습니다`),
+    APP_START_TIMEOUT_MS,
+  );
 }
 
 function connect(url) {
@@ -320,15 +312,15 @@ function connect(url) {
   let nextId = 1;
   ws.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
-    if (message.id && pending.has(message.id)) {
+    if (pending.has(message.id)) {
       const { resolve, reject } = pending.get(message.id);
       pending.delete(message.id);
       if (message.error) reject(new Error(message.error.message));
       else resolve(message.result);
     } else if (message.method === "Runtime.exceptionThrown") {
-      const d = message.params.exceptionDetails;
-      pageErrors.push(d.exception?.description ?? d.text);
-      appendFileSync(LOG, `[page-error] ${d.exception?.description ?? d.text}\n`);
+      const error = exceptionText(message.params.exceptionDetails);
+      pageErrors.push(error);
+      appendFileSync(LOG, `[page-error] ${error}\n`);
     } else if (message.method === "Runtime.consoleAPICalled") {
       const text = message.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
       appendFileSync(LOG, `[console.${message.params.type}] ${text}\n`);
@@ -351,46 +343,49 @@ function connect(url) {
   });
 }
 
-async function evaluate(expression) {
-  const { result, exceptionDetails } = await page.send("Runtime.evaluate", {
+function exceptionText(details) {
+  return details.exception?.description ?? details.text;
+}
+
+async function evaluateIn(session, expression, errorPrefix, extra = {}) {
+  const { result, exceptionDetails } = await session.send("Runtime.evaluate", {
     expression,
     awaitPromise: true,
     returnByValue: true,
+    ...extra,
   });
-  if (exceptionDetails) throw new Error(`식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+  if (exceptionDetails) throw new Error(`${errorPrefix}: ${exceptionText(exceptionDetails)}`);
   return result.value;
+}
+
+function evaluate(expression) {
+  return evaluateIn(page, expression, "식 오류");
 }
 
 async function check(expression) {
   if (!(await evaluate(expression))) throw new Error(`참이 아님: ${expression}`);
 }
 
-/** 저장된 data.json(d)으로 식을 본다. 화면은 300ms 묶어 저장하므로 참이 될 때까지 기다린다 */
 async function checkSaved(expression) {
   const file = join(OUT, "data/data.json");
-  const start = Date.now();
   let last;
-  while (Date.now() - start < STEP_TIMEOUT_MS) {
-    try {
-      // 식은 다른 단계처럼 화면 안에서 계산한다. 파일 내용을 d로 넘긴다. 앱이 끝난 뒤(wait-exit)에는 드라이버에서 계산한다
-      const json = readFileSync(file, "utf8");
-      const ok = hasExited()
-        ? runInNewContext(`(${expression})`, { d: JSON.parse(json) })
-        : await evaluate(`((d) => (${expression}))(${json})`);
-      if (ok) return;
-    } catch (error) {
-      last = error;
-    }
-    await wait(100);
-  }
-  throw new Error(`저장된 데이터에서 참이 되지 않음: ${expression}${last ? ` (${last.message})` : ""}`);
+  await poll(
+    async () => {
+      try {
+        const json = readFileSync(file, "utf8");
+        return hasExited()
+          ? runInNewContext(`(${expression})`, { d: JSON.parse(json) })
+          : await evaluate(`((d) => (${expression}))(${json})`);
+      } catch (error) {
+        last = error;
+        return false;
+      }
+    },
+    () => new Error(`저장된 데이터에서 참이 되지 않음: ${expression}${last ? ` (${last.message})` : ""}`),
+  );
 }
 
-/**
- * 화면의 시계를 TODAY에 맞춘다. 페이지가 처음 뜰 때는 실제 시계로 떴으므로, 시계를 바꾸는 스크립트를 걸고 다시 불러온다.
- * 시계는 TODAY에서 흘러가므로 타이머와 묶음 저장은 그대로 돈다. 메인 프로세스(메뉴 막대 등)는 실제 시계다
- */
-async function freezeToday() {
+async function startClockAtToday() {
   const fixed = new Date(TODAY).getTime();
   if (Number.isNaN(fixed)) throw new Error(`TODAY를 날짜로 읽지 못함: ${TODAY}`);
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -405,32 +400,22 @@ async function freezeToday() {
       })
     })()`,
   });
+  // addScriptToEvaluateOnNewDocument는 다음에 여는 문서부터 걸린다
   await page.send("Page.reload");
   await wait(300);
 }
 
-/** 메인 프로세스(Node)에서 식을 계산한다. require를 쓸 수 있다 */
 async function mainEvaluate(expression) {
   if (!mainSession) {
-    const start = Date.now();
-    while (!mainInspectorUrl) {
-      if (Date.now() - start > STEP_TIMEOUT_MS) throw new Error("메인 프로세스의 inspector 주소를 찾지 못했습니다");
-      await wait(100);
-    }
-    mainSession = await connect(mainInspectorUrl);
+    const url = await poll(
+      () => mainInspectorUrl,
+      () => new Error("메인 프로세스의 inspector 주소를 찾지 못했습니다"),
+    );
+    mainSession = await connect(url);
   }
-  const { result, exceptionDetails } = await mainSession.send("Runtime.evaluate", {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-    includeCommandLineAPI: true,
-  });
-  if (exceptionDetails)
-    throw new Error(`메인 식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
-  return result.value;
+  return evaluateIn(mainSession, expression, "메인 식 오류", { includeCommandLineAPI: true });
 }
 
-/** 앱 메뉴에서 이름이 같은 항목을 찾아 누른다. 드라이버의 입력은 화면에만 닿아서 메뉴는 메인 프로세스에서 누른다 */
 async function clickMenu(label) {
   const clicked = await mainEvaluate(`(() => {
     const { Menu } = require("electron")
@@ -474,21 +459,18 @@ async function waitExit() {
   // 메인 프로세스 inspector가 붙어 있으면 Node는 끝나기 직전에 연결이 끊기기를 기다린다("Waiting for the debugger to disconnect"). 먼저 끊는다
   mainSession?.close();
   mainSession = null;
-  const start = Date.now();
-  while (!hasExited()) {
-    if (Date.now() - start > STEP_TIMEOUT_MS) throw new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 앱이 끝나지 않음`);
-    await wait(100);
-  }
+  await poll(
+    () => hasExited(),
+    () => new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 앱이 끝나지 않음`),
+  );
   return `종료 코드 ${app.exitCode ?? app.signalCode}`;
 }
 
 async function waitUntil(expression) {
-  const start = Date.now();
-  while (Date.now() - start < STEP_TIMEOUT_MS) {
-    if (await evaluate(expression).catch(() => false)) return;
-    await wait(100);
-  }
-  throw new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 참이 되지 않음: ${expression}`);
+  await poll(
+    () => evaluate(expression).catch(() => false),
+    () => new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 참이 되지 않음: ${expression}`),
+  );
 }
 
 function withTimeout(promise, label) {
@@ -502,20 +484,21 @@ function withTimeout(promise, label) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-async function shoot(name) {
-  await wait(150); // 마지막 입력의 다시 그리기를 기다린다
+async function captureScreenshot() {
+  await wait(REPAINT_MS);
   const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  return data;
+}
+
+async function shoot(name) {
   const file = join(OUT, `${name}.png`);
-  writeFileSync(file, Buffer.from(data, "base64"));
+  writeFileSync(file, Buffer.from(await captureScreenshot(), "base64"));
   return file;
 }
 
-/** 지금 화면을 찍어 밝은 픽셀(밝기 200 이상)이 몇 %인지 센다. 다크 모드에 밝은 덩어리가 생겼는지 볼 때 쓴다 */
 async function brightShare() {
-  await wait(150);
-  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  const data = await captureScreenshot();
   return evaluate(`(async () => {
-    // 앱의 CSP가 data: 주소의 fetch를 막으므로 직접 바이트로 바꾼다
     const bytes = Uint8Array.from(atob("${data}"), (c) => c.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
     const w = Math.round(bitmap.width / 4), h = Math.round(bitmap.height / 4)
@@ -538,21 +521,16 @@ function offset(by) {
   return { x: mouse.x + by.x, y: mouse.y + by.y };
 }
 
-/**
- * 요소의 가운데를 찾는다. 요소가 없으면 생길 때까지 기다린다. 누를 때(forClick)는 꺼져 있거나 다른 요소가 덮고 있어도
- * 사람이 누를 수 없으므로 그렇지 않게 될 때까지 기다리고, 끝내 그대로면 실패한다(불러오는 중에 잠깐 꺼진 단추, 열리는 중인 대화상자).
- * 마우스를 올리기만 할 때는 덮여 있어도 된다(끄는 동안 끌리는 요소가 그 자리를 덮는다)
- */
-async function centerOf(find, forClick) {
-  const start = Date.now();
-  for (;;) {
-    try {
-      return await centerNow(find, forClick);
-    } catch (error) {
-      if (Date.now() - start > STEP_TIMEOUT_MS) throw error;
-      await wait(100);
-    }
-  }
+function centerOf(find, forClick) {
+  let last;
+  return poll(
+    () =>
+      centerNow(find, forClick).catch((error) => {
+        last = error;
+        return null;
+      }),
+    () => last,
+  );
 }
 
 async function centerNow(find, forClick) {

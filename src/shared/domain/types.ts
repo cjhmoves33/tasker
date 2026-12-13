@@ -3,10 +3,8 @@ export type ISODate = string;
 /** 'yyyy-MM-ddTHH:mm:ss' 로컬 시각 */
 export type LocalDateTime = string;
 
-/** 리스트 */
 export type Area = { id: string; name: string; createdAt: LocalDateTime };
 
-/** 업무 */
 export type Project = {
   id: string;
   name: string;
@@ -20,10 +18,9 @@ export type Project = {
   deletedAt: LocalDateTime | null;
 };
 
-/** 우선순위. 'none'은 고르지 않은 것이다 */
-export type Priority = "high" | "medium" | "low" | "none";
-/** 우선순위를 높은 것부터. 정렬 순서이자 상세 패널의 선택지 순서다 */
-export const PRIORITIES: readonly Priority[] = ["high", "medium", "low", "none"];
+/** 우선순위를 높은 것부터. 정렬 순서다 */
+export const PRIORITIES = ["high", "medium", "low", "none"] as const;
+export type Priority = (typeof PRIORITIES)[number];
 
 type RecurrenceBase = {
   /** n일·n주·n개월·n년마다 */
@@ -32,7 +29,6 @@ type RecurrenceBase = {
   until: ISODate | null;
 };
 
-/** 반복 규칙(docs/spec-v2.md "반복 규칙의 동작"). 늘 열린 반복 할 일 하나만 가진다 */
 export type Recurrence = RecurrenceBase &
   (
     | { kind: "daily" }
@@ -44,14 +40,15 @@ export type Recurrence = RecurrenceBase &
     | { kind: "yearly"; month: number; monthDay: number }
   );
 
-/** 반복 규칙의 종류. 상세 패널의 선택지 순서다 */
 export const RECURRENCE_KINDS: readonly Recurrence["kind"][] = ["daily", "weekly", "monthly", "yearly"];
+
+/** 요일 이름. 매주 반복의 요일 번호 n은 WEEKDAY_NAMES[n - 1]이다 */
+export const WEEKDAY_NAMES: readonly string[] = ["월", "화", "수", "목", "금", "토", "일"];
 
 /**
  * 반복 규칙을 정할 때 넣는 값. 기준 날짜(매월의 날짜, 매년의 월·일)는 도메인이 예정일에서 정한다.
  * 매주의 요일을 빼면 예정일의 요일 하나다.
- * 매월의 날짜(monthDay, 1~31)를 주면 예정일 대신 그 날짜를 기준으로 삼는다. 빠른 추가 문장의 "매월 D일"이 쓴다.
- * 첫 예정일이 그 날짜가 아닐 수 있어서다(11월의 "매월 31일"은 11/30, "12/14 매월 25일"은 12/14).
+ * 매월의 날짜(monthDay, 1~31)를 주면 예정일 대신 그 날짜를 기준으로 삼는다.
  */
 export type RecurrenceInput = RecurrenceBase &
   (
@@ -61,7 +58,6 @@ export type RecurrenceInput = RecurrenceBase &
     | { kind: "yearly" }
   );
 
-/** 할 일 */
 export type Task = {
   id: string;
   title: string;
@@ -80,7 +76,6 @@ export type Task = {
   deletedWithProject: boolean;
 };
 
-/** 태그 */
 export type Tag = { id: string; name: string };
 
 /** 공휴일 목록에 더하거나 뺀 날. 쉬는 날 = 공휴일 + added − removed */
@@ -97,13 +92,9 @@ export const emptyData = (): Data => ({
   daysOff: { added: [], removed: [] },
 });
 
-/** 공휴일 하나 */
-export type Holiday = { date: ISODate; name: string };
+type Holiday = { date: ISODate; name: string };
 
-/**
- * 앱에 넣은 공휴일 목록. 시계처럼 도메인 바깥에서 넣는다(docs/spec-v2.md "모듈과 경계").
- * years는 목록이 있는 해다. 그 밖의 해는 공휴일 없이 주말만 빼고 "공휴일 정보 없음"으로 알린다.
- */
+/** years는 목록이 있는 해다. 그 밖의 해는 공휴일 없이 주말만 빼고 "공휴일 정보 없음"으로 알린다. */
 export type HolidayList = { years: number[]; holidays: Holiday[] };
 
 /** 시계와 ID 생성기. 바깥에서 넣는다. */

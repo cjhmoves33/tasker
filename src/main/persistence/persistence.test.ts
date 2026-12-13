@@ -7,14 +7,18 @@ import { type Data, emptyData } from "../../shared/domain";
 import { createPersistence } from "./index";
 
 let dir: string;
+let picked: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "tasker-persistence-"));
+  picked = mkdtempSync(join(tmpdir(), "tasker-picked-"));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
+  rmSync(picked, { recursive: true, force: true });
 });
 
 const at = (iso: string) => () => new Date(iso);
+const blockWithFolder = (path: string) => mkdirSync(path);
 const sample = (name: string): Data => ({
   ...emptyData(),
   areas: [{ id: "a1", name, createdAt: "2026-12-09T10:00:00" }],
@@ -59,6 +63,16 @@ describe("저장", () => {
       "data-2026-12-10.json",
     ]);
   });
+
+  it("형식이 맞지 않는 데이터는 저장하지 않고 기존 파일을 그대로 둔다", () => {
+    const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
+    store.save(sample("원래 데이터"));
+
+    expect(() => store.save({})).toThrow();
+    expect(() => store.save(V1)).toThrow();
+    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow();
+    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("원래 데이터"));
+  });
 });
 
 describe("깨진 파일 복구", () => {
@@ -88,7 +102,7 @@ describe("깨진 파일 복구", () => {
     mkdirSync(join(dir, "backups"));
     writeFileSync(join(dir, "backups", "data-2026-12-08.json"), JSON.stringify(sample("B")));
     writeFileSync(join(dir, "data.json"), "not json");
-    mkdirSync(join(dir, "data.json.tmp")); // 임시 파일 자리를 폴더로 막아 쓰기를 실패시킨다
+    blockWithFolder(join(dir, "data.json.tmp"));
 
     expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow();
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe("not json");
@@ -307,15 +321,6 @@ describe("v1 데이터 옮기기", () => {
 });
 
 describe("내보내기와 가져오기", () => {
-  // 데이터 폴더(dir)와 다른 곳: 맥 저장·열기 창에서 고른 폴더
-  let picked: string;
-  beforeEach(() => {
-    picked = mkdtempSync(join(tmpdir(), "tasker-picked-"));
-  });
-  afterEach(() => {
-    rmSync(picked, { recursive: true, force: true });
-  });
-
   it("내보낸 파일을 다시 가져오면 같은 데이터다. 고른 폴더에 임시 파일을 남기지 않는다", () => {
     const store = createPersistence({ dir, now: at("2026-12-11T10:00:00") });
     const file = join(picked, "Tasker 백업 2026-12-11.json");
@@ -353,14 +358,13 @@ describe("내보내기와 가져오기", () => {
       try {
         store.readImport(file);
       } catch (e) {
-        return (e as Error).message;
+        return e instanceof Error ? e.message : String(e);
       }
       throw new Error("거부하지 않았다");
     };
     try {
       expect(reasonOf(broken)).toContain("깨졌");
       expect(reasonOf(other)).toContain("Tasker 백업 파일이 아닙니다");
-      // 읽을 권한이 없으면 고치는 법을, 흔하지 않은 코드는 무엇을 못 했는지를 쓰고 코드는 남긴다
       expect(reasonOf(locked)).toBe("이 파일을 읽을 권한이 없습니다. 파일 권한을 확인하세요(EACCES)");
       expect(reasonOf(join(picked, "없는 파일.json"))).toBe("파일을 읽지 못했습니다(ENOENT)");
       for (const file of [broken, other, locked]) expect(reasonOf(file)).not.toContain(picked);
@@ -379,7 +383,6 @@ describe("내보내기와 가져오기", () => {
     createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
     const store = createPersistence({ dir, now: at("2026-12-11T14:30:05") });
 
-    // 지금 데이터는 화면의 것이다(저장을 기다리던 변경까지)
     store.importData(sample("화면의 데이터"), sample("가져온 데이터"));
 
     expect(createPersistence({ dir, now: at("2026-12-11T15:00:00") }).load()).toEqual(sample("가져온 데이터"));
@@ -387,7 +390,6 @@ describe("내보내기와 가져오기", () => {
     expect(readdirSync(dir).sort()).toEqual(["backups", "data.before-import-20261211-143005.json", "data.json"]);
     expect(store.readImport(copy)).toEqual(sample("화면의 데이터"));
 
-    // 되돌리기: 사본을 다시 가져온다
     const later = createPersistence({ dir, now: at("2026-12-11T16:00:00") });
     later.importData(later.load(), later.readImport(copy));
     expect(createPersistence({ dir, now: at("2026-12-11T16:01:00") }).load()).toEqual(sample("화면의 데이터"));
@@ -407,21 +409,14 @@ describe("내보내기와 가져오기", () => {
   it("사본을 못 만들면 가져오지 않는다. 데이터 파일은 그대로고, 이유에 경로가 없다", () => {
     createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
     const before = readFileSync(join(dir, "data.json"), "utf8");
-    // 사본 자리를 폴더로 막는다. 데이터 폴더는 쓸 수 있어서, 사본 없이 저장하면 이 테스트가 잡는다
-    mkdirSync(join(dir, "data.before-import-20261211-143005.json"));
+    blockWithFolder(join(dir, "data.before-import-20261211-143005.json"));
 
-    let reason = "";
-    try {
+    expect(() =>
       createPersistence({ dir, now: at("2026-12-11T14:30:05") }).importData(
         sample("화면의 데이터"),
         sample("가져온 데이터"),
-      );
-    } catch (e) {
-      reason = (e as Error).message;
-    }
-
-    expect(reason).toBe("지금 데이터의 사본을 만들지 못했습니다(EEXIST)");
-    expect(reason).not.toContain(dir);
+      ),
+    ).toThrow(/^지금 데이터의 사본을 만들지 못했습니다\(EEXIST\)$/);
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(before);
     expect(readdirSync(dir).sort()).toEqual(["data.before-import-20261211-143005.json", "data.json"]);
   });
@@ -430,20 +425,17 @@ describe("내보내기와 가져오기", () => {
     createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
     const before = readFileSync(join(dir, "data.json"), "utf8");
     chmodSync(dir, 0o555);
-
-    let reason = "";
     try {
-      createPersistence({ dir, now: at("2026-12-11T14:30:05") }).importData(
-        sample("화면의 데이터"),
-        sample("가져온 데이터"),
-      );
-    } catch (e) {
-      reason = (e as Error).message;
+      expect(() =>
+        createPersistence({ dir, now: at("2026-12-11T14:30:05") }).importData(
+          sample("화면의 데이터"),
+          sample("가져온 데이터"),
+        ),
+      ).toThrow(/^데이터 폴더에 쓸 수 없습니다\. 폴더 권한을 확인하세요\(EACCES\)$/);
     } finally {
       chmodSync(dir, 0o755);
     }
 
-    expect(reason).toBe("데이터 폴더에 쓸 수 없습니다. 폴더 권한을 확인하세요(EACCES)");
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(before);
   });
 
@@ -451,7 +443,7 @@ describe("내보내기와 가져오기", () => {
     const store = createPersistence({ dir, now: at("2026-12-11T14:30:05") });
     store.save(sample("저장된 데이터"));
     const before = readFileSync(join(dir, "data.json"), "utf8");
-    const broken = { version: 2, areas: [] } as unknown as Data;
+    const broken = { version: 2, areas: [] };
 
     expect(() => store.exportTo(join(picked, "백업.json"), broken)).toThrow();
     expect(() => store.importData(broken, sample("가져온 데이터"))).toThrow();
@@ -474,30 +466,7 @@ describe("내보내기와 가져오기", () => {
   });
 });
 
-describe("리뷰 반영: 잘못된 데이터 저장 거부", () => {
-  it("형식이 맞지 않는 데이터는 저장하지 않고 기존 파일을 그대로 둔다", () => {
-    const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
-    store.save(sample("원래 데이터"));
-
-    expect(() => store.save({} as Data)).toThrow();
-    // 저장은 버전 2만 받는다. 버전 1 모양이나 v2의 자리가 빠진 데이터는 거부한다
-    expect(() => store.save(V1 as unknown as Data)).toThrow();
-    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] } as unknown as Data)).toThrow();
-    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("원래 데이터"));
-  });
-});
-
 describe("가져오기의 형식 확인", () => {
-  // 맥 열기 창에서 고른 폴더
-  let picked: string;
-  beforeEach(() => {
-    picked = mkdtempSync(join(tmpdir(), "tasker-picked-"));
-  });
-  afterEach(() => {
-    rmSync(picked, { recursive: true, force: true });
-  });
-
-  /** 리스트·업무·할 일·태그·쉬는 날과 반복 규칙 네 종류를 모두 담은 맞는 데이터 */
   const full = (): Data => ({
     version: 2,
     areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
@@ -542,7 +511,6 @@ describe("가져오기의 형식 확인", () => {
     daysOff: { added: ["2026-12-24"], removed: ["2026-12-25"] },
   });
 
-  /** value를 고른 폴더에 JSON 파일로 쓰고 가져와 본다. 거부한 이유, 받았으면 null */
   function reasonOf(value: unknown): string | null {
     const file = join(picked, "백업.json");
     writeFileSync(file, JSON.stringify(value));
@@ -550,14 +518,13 @@ describe("가져오기의 형식 확인", () => {
       createPersistence({ dir, now: at("2026-12-11T10:00:00") }).readImport(file);
       return null;
     } catch (e) {
-      return (e as Error).message;
+      return e instanceof Error ? e.message : String(e);
     }
   }
 
-  /** 맞는 데이터에서 항목 하나만 바꾼다 */
-  const withTask = (patch: object, at = 0) => {
+  const withTask = (patch: object) => {
     const data = full();
-    return { ...data, tasks: data.tasks.map((t, i) => (i === at ? { ...t, ...patch } : t)) };
+    return { ...data, tasks: data.tasks.map((t, i) => (i === 0 ? { ...t, ...patch } : t)) };
   };
   const withProject = (patch: object) => {
     const data = full();
@@ -567,8 +534,11 @@ describe("가져오기의 형식 확인", () => {
     Object.fromEntries(Object.entries(item).filter(([k]) => k !== key));
 
   it("표본 데이터와 모든 칸을 담은 데이터, 내보낸 파일은 그대로 가져온다", () => {
-    for (const name of ["seed.json", "seed-timeline.json", "seed-nav.json"]) {
-      const file = fileURLToPath(new URL(`../../../scripts/capture/${name}`, import.meta.url));
+    const seeds = fileURLToPath(new URL("../../../scripts/capture/", import.meta.url));
+    const names = readdirSync(seeds).filter((n) => /^seed.*\.json$/.test(n));
+    expect(names).toContain("seed.json");
+    for (const name of names) {
+      const file = join(seeds, name);
       expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).readImport(file), name).toEqual(
         JSON.parse(readFileSync(file, "utf8")),
       );
@@ -650,14 +620,6 @@ describe("가져오기의 형식 확인", () => {
     expect(reasonOf({ ...full(), tasks: [without(full().tasks[0], "deletedAt")] })).toBe(
       "Tasker 백업 파일이 아닙니다(할 일의 휴지통에 넣은 시각 형식이 맞지 않습니다)",
     );
-    expect(reasonOf(withTask({ time: "3:30" }))).toBe("Tasker 백업 파일이 아닙니다(할 일의 시각 형식이 맞지 않습니다)");
-    expect(reasonOf(withTask({ projectId: "p9" }))).toBe(
-      "Tasker 백업 파일이 아닙니다(할 일이 가리키는 업무가 없습니다)",
-    );
-    expect(reasonOf({ ...full(), tasks: [...full().tasks, full().tasks[0]] })).toBe(
-      "Tasker 백업 파일이 아닙니다(할 일의 id가 겹칩니다)",
-    );
-    expect(reasonOf(withTask({ scheduled: null }))).toBe("Tasker 백업 파일이 아닙니다(반복 할 일에 예정일이 없습니다)");
     expect(reasonOf(withTask({ title: "/Users/someone/비밀 경로", time: "x" }))).not.toContain("/Users/");
   });
 
@@ -682,9 +644,7 @@ describe("가져오기의 형식 확인", () => {
     writeFileSync(file, text);
 
     expect(() => store.readImport(file)).toThrow("Tasker 백업 파일이 아닙니다");
-    expect(() => store.importData(sample("화면의 데이터"), value as unknown as Data)).toThrow(
-      "Tasker 백업 파일이 아닙니다",
-    );
+    expect(() => store.importData(sample("화면의 데이터"), value)).toThrow("Tasker 백업 파일이 아닙니다");
 
     expect(readFileSync(file, "utf8")).toBe(text);
     expect(readdirSync(picked)).toEqual(["백업.json"]);

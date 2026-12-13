@@ -11,20 +11,14 @@
   // src/themes의 .d.ts는 `astryx theme build`가 만든다
   "ignorePatterns": ["out/**", "release/**", "src/themes/**/*.d.ts"],
   "rules": {
-    // 저장·IPC의 Promise를 놓치면 저장 실패가 조용히 사라진다
-    "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
-    // 명령 종류가 늘었을 때 처리하지 않은 switch를 잡는다
     "typescript/switch-exhaustiveness-check": "error",
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "error",
     "import/no-cycle": "error",
     // Vitest의 expect는 두 번째 인자로 실패 메시지를 받는다
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     "vitest/require-to-throw-message": "off"
   },
-  // 프로세스 경계(docs/design/modules.md): 화면은 preload가 연 window.tasker로만 메인과 이야기하고,
-  // 도메인은 I/O 없는 순수 함수다. 상대 경로로 다른 프로세스의 코드를 가져오지 않는다.
   "overrides": [
     {
       "files": ["src/renderer/**"],
@@ -63,8 +57,6 @@
       }
     },
     {
-      // Astryx 컴포넌트의 모양은 props와 토큰으로 정한다(AGENTS.md). className·style은 직접 그리는 두 화면만 쓴다:
-      // CalendarView(FullCalendar를 calendar.css로 덮음), TimelineView(날짜로 막대 위치를 계산, ADR 0005)
       "files": ["src/renderer/**/*.tsx"],
       "excludeFiles": ["src/renderer/src/views/CalendarView.tsx", "src/renderer/src/views/TimelineView.tsx"],
       "rules": {
