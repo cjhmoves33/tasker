@@ -323,6 +323,8 @@ type Props = {
   /** 상세 패널에 열린 항목. 그 업무의 이름 칸과 막대를 고른 모양으로 그린다 */
   selected: DetailRef | null;
   onSelect: (ref: DetailRef) => void;
+  /** 빈 안내의 [마감 임박으로 가기]: 체크리스트 뷰의 마감 임박 범위로 가서 빠른 추가 입력칸에 포커스를 둔다 */
+  onGoToDeadlines: () => void;
   dispatch: Dispatch;
 };
 
@@ -330,7 +332,7 @@ type Props = {
  * 타임라인 뷰(spec-v3 "타임라인 뷰 화면"): 진행 중인 업무를 리스트별로 묶어 가로 시간축(한 칸 하루) 위에 한 줄씩 막대로 그린다.
  * 왼쪽 업무 이름 칸과 위쪽 날짜 머리줄은 스크롤해도 남는다(position: sticky). 막대를 끌어 기간을 바꾼다.
  */
-export function TimelineView({ data, today, selected, onSelect, dispatch }: Props) {
+export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines, dispatch }: Props) {
   const view = useMemo(() => timeline(data, today, KOREAN_HOLIDAYS), [data, today]);
   const { from, to } = view.range;
   const scale = useMemo(() => timelineScale({ from, to }), [from, to]);
@@ -445,6 +447,7 @@ export function TimelineView({ data, today, selected, onSelect, dispatch }: Prop
               title="진행 중인 업무가 없습니다"
               description="체크리스트 뷰의 리스트·마감 임박·미분류에서 업무를 마감과 함께 추가하면 여기에 기간이 막대로 보입니다."
               isCompact
+              actions={<Button label="마감 임박으로 가기" variant="secondary" onClick={onGoToDeadlines} />}
             />
           </LayoutContent>
         ) : (
