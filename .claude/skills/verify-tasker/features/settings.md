@@ -10,12 +10,13 @@
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-add \
-  'click-label:설정 (⌘,)' 'click-label:쉬는 날로 더할 날짜' 'type:2026-12-24' 'click-text:더하기' \
+  'click-label:설정 (⌘,)' 'check:getComputedStyle(document.querySelector(".astryx-dialog-header h2")).fontSize === "17px"' \
+  'click-label:쉬는 날로 더할 날짜' 'type:2026-12-24' 'click-text:더하기' \
   'data:d.daysOff.added.includes("2026-12-24")' 'hover-text:12월 24일 (목)' 'shot:더한뒤' \
   'key:Meta+KeyZ' 'data:d.daysOff.added.length === 0' 'shot:되돌린뒤'
 ```
 
-보여야 할 것: `더한뒤.png`에서 목록 끝 쪽에 12월 24일 줄이 보인다(`hover-text`가 그 줄까지 대화상자를 스크롤한다). ⌘Z 뒤에는 그 줄이 사라진다.
+보여야 할 것: 대화상자 제목 "설정"은 페이지 제목과 같은 17px이고 닫기 단추와 같은 높이에 있다(#2 4번). `더한뒤.png`에서 목록 끝 쪽에 12월 24일 줄이 보인다(`hover-text`가 그 줄까지 대화상자를 스크롤한다). ⌘Z 뒤에는 그 줄이 사라진다.
 
 ## 여정 2: 공휴일을 쉬는 날에서 빼기
 

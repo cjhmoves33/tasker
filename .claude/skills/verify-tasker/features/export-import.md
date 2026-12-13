@@ -14,13 +14,15 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip 
   'menu:내보내기…' 'see:백업 파일을 저장했습니다' \
   'main:JSON.parse(require("node:fs").readFileSync(process.env.TASKER_FILE_DIALOG, "utf8")).tasks.length === 17' \
   'click-text:스탠드업' 'click-label:삭제' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt !== null' \
-  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' 'shot:확인창' 'click-label:가져오기' 'see:가져왔습니다' \
+  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' \
+  'check:getComputedStyle(document.querySelector(".astryx-alert-dialog-title")).fontSize === "17px"' \
+  'shot:확인창' 'click-label:가져오기' 'see:가져왔습니다' \
   'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt === null' \
   'main:require("node:fs").readdirSync(process.env.TASKER_DATA_DIR).some((f) => f.startsWith("data.before-import-"))' \
   'key:Meta+KeyZ' 'wait:300' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt === null' 'shot:가져온뒤'
 ```
 
-보여야 할 것: `확인창.png`에 "백업 파일의 데이터로 바꿀까요?"와 파일에 든 리스트·업무·할 일 수가 보인다. 가져오면 지운 "스탠드업"이 돌아오고, 데이터 폴더에 가져오기 전 사본이 생기며, ⌘Z를 눌러도 가져오기 전으로 돌아가지 않는다.
+보여야 할 것: `확인창.png`에 "백업 파일의 데이터로 바꿀까요?"와 파일에 든 리스트·업무·할 일 수가 보인다. 제목은 페이지 제목과 같은 17px다(#2 4번). 가져오면 지운 "스탠드업"이 돌아오고, 데이터 폴더에 가져오기 전 사본이 생기며, ⌘Z를 눌러도 가져오기 전으로 돌아가지 않는다.
 
 ## 여정 2: 깨진 파일은 가져오지 않는다
 

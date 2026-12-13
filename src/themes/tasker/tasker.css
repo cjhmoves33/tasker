@@ -609,6 +609,18 @@
     overflow-wrap: break-word;
   }
 
+  .astryx-dialog-header {
+    --text-heading-2-size: var(--text-heading-3-size);
+    --text-heading-2-leading: var(--text-heading-3-leading);
+    --text-heading-2-weight: var(--text-heading-3-weight);
+  }
+
+  .astryx-alert-dialog-title {
+    --text-heading-2-size: var(--text-heading-3-size);
+    --text-heading-2-leading: var(--text-heading-3-leading);
+    --text-heading-2-weight: var(--text-heading-3-weight);
+  }
+
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }
