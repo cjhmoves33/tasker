@@ -47,7 +47,7 @@ export type Sidebar = {
   tags: { id: string; name: string; count: number }[];
 };
 
-const TODAY_GROUPS = ["slipped", "scheduled"] as const satisfies readonly GroupKind[];
+export const TODAY_GROUPS = ["slipped", "scheduled"] as const satisfies readonly GroupKind[];
 type TodayGroupKind = (typeof TODAY_GROUPS)[number];
 const isTodayGroup = (kind: GroupKind): kind is TodayGroupKind => TODAY_GROUPS.some((k) => k === kind);
 

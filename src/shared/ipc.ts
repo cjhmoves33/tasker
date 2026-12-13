@@ -1,8 +1,7 @@
 import type { Data, MenuBarView } from "./domain";
 
 /** IPC 결과. 실패는 예외 대신 이유를 담아 돌려준다(Electron이 예외 문구에 붙이는 접두어 없이). */
-export type IpcResult<T = void> =
-  ({ ok: true } & (T extends void ? unknown : { value: T })) | { ok: false; reason: string };
+export type IpcResult<T = void> = { ok: true; value: T } | { ok: false; reason: string };
 
 /** 메뉴 막대 "편집"의 실행 취소·다시 실행 */
 export type EditAction = "undo" | "redo";
@@ -78,3 +77,12 @@ export const IPC = {
   importOpen: "tasker:import-open",
   importData: "tasker:import-data",
 } as const;
+
+/** main이 앱 화면에 보내는 알림: 채널마다 보내는 값 */
+export type AppEvents = {
+  [IPC.edit]: EditAction;
+  [IPC.openSettings]: undefined;
+  [IPC.menuBarCheck]: string;
+  [IPC.menuBarOpen]: MenuBarOpenTarget;
+  [IPC.fileMenu]: FileMenuAction;
+};

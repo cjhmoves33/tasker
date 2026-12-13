@@ -46,7 +46,7 @@ describe("외부 브라우저로 열 주소", () => {
   });
 });
 
-describe("화면이 보낸 메뉴 막대 내용", () => {
+describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
   const view = {
     groups: [
       { kind: "slipped", tasks: [{ id: "t1", title: "스키마 확인", time: null }] },
@@ -75,7 +75,6 @@ describe("화면이 보낸 메뉴 막대 내용", () => {
     });
   });
 
-  // 할 일 하나짜리 맞는 메뉴에서 한 칸만 바꾼다
   const task = (patch: object) => ({
     groups: [{ kind: "scheduled", tasks: [{ id: "t2", title: "스탠드업", time: "09:30", ...patch }] }],
     more: 0,
@@ -107,7 +106,6 @@ describe("화면이 보낸 메뉴 막대 내용", () => {
   });
 
   it("질의 결과의 속(묶음 순서, 빈 묶음, 개수 산술, 시각 형식)은 다시 확인하지 않고 받은 그대로 메뉴를 만든다", () => {
-    // 질의가 바뀌어도 메뉴가 조용히 멈추지 않게 한다. 시각은 메뉴 글자일 뿐이다
     const loose = {
       groups: [view.groups[1], { kind: "slipped", tasks: [] }, view.groups[0]],
       more: 3,

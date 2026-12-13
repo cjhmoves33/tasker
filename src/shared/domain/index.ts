@@ -39,6 +39,7 @@ export {
   timeline,
   FILTER_INBOX,
   FILTER_UNCLASSIFIED,
+  TODAY_GROUPS,
   type CalendarFilterKey,
   type CalendarProject,
   type CalendarRange,
