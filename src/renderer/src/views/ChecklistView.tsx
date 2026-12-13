@@ -427,7 +427,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             label={`${what} 추가`}
             isLabelHidden
             width="100%"
-            placeholder={`${what} 추가 (⌘N)${spec.needsDue ? " · 마감을 고르거나 '금요일까지'처럼 쓰세요" : ""}`}
+            placeholder={`${what} 추가 (⌘N)${spec.creates === "project" ? " · 마감을 고르거나 '금요일까지'처럼 쓰세요" : ""}`}
             value={title}
             onChange={change}
             // TextInput의 onEnter는 조합 중 Enter를 넘겨 버리므로 쓰지 않는다. keydown과 조합 이벤트를 모두 판정에 넣는다
@@ -451,7 +451,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             status={errorStatus(error)}
           />
         </StackItem>
-        {spec.needsDue && (
+        {spec.creates === "project" && (
           <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
         )}
         <Button label="추가" variant="secondary" onClick={() => submit(title)} />

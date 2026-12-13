@@ -1,4 +1,3 @@
-// 도메인 모듈의 공개 인터페이스 (docs/design/modules.md 1장)
 export * from "./types";
 export {
   apply,
@@ -20,6 +19,7 @@ export {
   homeScopeOf,
   resolveScope,
   scopeView,
+  type DetailRef,
   type Group,
   type ProjectRow,
   type QuickAddSpec,
@@ -33,7 +33,6 @@ export {
   dataCounts,
   detail,
   menuBar,
-  MENU_BAR_LIMIT,
   nextTaskOf,
   search,
   sidebar,
@@ -47,14 +46,12 @@ export {
   type CalendarUpcoming,
   type DataCounts,
   type Detail,
-  type DetailRef,
   type MenuBarGroup,
   type MenuBarTask,
   type MenuBarView,
   type ProjectNav,
   type Sidebar,
-  type TimelineGroup,
   type TimelineRow,
   type TimelineView,
 } from "./queries";
-export { parseQuickAdd, type ParsedQuickAdd, type QuickAddRecurrence, type TextSpan } from "./quickAddSentence";
+export { parseQuickAdd, type ParsedQuickAdd, type QuickAddRecurrence } from "./quickAddSentence";

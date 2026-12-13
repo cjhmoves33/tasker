@@ -437,8 +437,8 @@ describe("빠른 추가", () => {
 
   it("범위 보기는 입력창이 무엇을 만드는지 알려준다", () => {
     const spec = (scope: Scope) => scopeView(base, scope, TODAY, NO_HOLIDAYS).quickAdd;
-    expect(spec({ kind: "today" })).toEqual({ creates: "task", needsDue: false });
-    expect(spec({ kind: "area", areaId: "id1" })).toEqual({ creates: "project", needsDue: true });
+    expect(spec({ kind: "today" })).toEqual({ creates: "task" });
+    expect(spec({ kind: "area", areaId: "id1" })).toEqual({ creates: "project" });
     expect(spec({ kind: "completed" })).toBeNull();
   });
 });
@@ -640,8 +640,8 @@ describe("빠른 추가 문장으로 만들기", () => {
   });
 });
 
-describe("사이드바 개수와 진행률", () => {
-  it("범위별 개수와 업무별 진행률을 보여준다", () => {
+describe("범위별 개수와 업무 진행률", () => {
+  it("사이드바는 범위별 개수를, 미분류 범위의 업무 줄은 진행률을 보여준다", () => {
     const d = run([
       { type: "project.create", name: "급한 업무", areaId: null, start: null, due: "2026-12-10" },
       { type: "project.create", name: "여유 업무", areaId: null, start: null, due: "2026-12-30" },
@@ -655,7 +655,10 @@ describe("사이드바 개수와 진행률", () => {
     const nav = sidebar(data, TODAY, NO_HOLIDAYS);
 
     expect(nav.counts).toEqual({ today: 1, next7: 2, deadlines: 1, inbox: 2 });
-    expect(nav.unclassified[0]).toMatchObject({ name: "급한 업무", progress: { done: 1, total: 2 } });
+    expect(scopeView(data, { kind: "unclassified" }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({
+      title: "급한 업무",
+      progress: { done: 1, total: 2 },
+    });
   });
 });
 
@@ -1592,7 +1595,6 @@ describe("리뷰 반영: 완료된 업무와 날짜 검증", () => {
     expect(scopeView(data, { kind: "project", projectId: "id1" }, TODAY, NO_HOLIDAYS).quickAdd).toBeNull();
     expect(scopeView(data, { kind: "project", projectId: "id2" }, TODAY, NO_HOLIDAYS).quickAdd).toEqual({
       creates: "task",
-      needsDue: false,
     });
   });
 
@@ -2070,7 +2072,7 @@ describe("태그", () => {
       c,
     );
     const scope: Scope = { kind: "tag", tagId: tagIdOf(base, "보고") };
-    expect(scopeView(base, scope, TODAY, NO_HOLIDAYS).quickAdd).toEqual({ creates: "task", needsDue: false });
+    expect(scopeView(base, scope, TODAY, NO_HOLIDAYS).quickAdd).toEqual({ creates: "task" });
 
     const data = apply(base, { type: "quickAdd", scope, title: "월간 보고" }, c);
 
@@ -2934,7 +2936,7 @@ describe("휴지통", () => {
     expect(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 리뉴얼"]);
   });
 
-  it("휴지통에 있는 것은 다른 모든 범위, 사이드바 개수·진행률, 캘린더, 검색, 상세, 옮길 업무 목록에서 빠진다", () => {
+  it("휴지통에 있는 것은 다른 모든 범위, 사이드바 개수, 업무 줄의 진행률, 캘린더, 검색, 상세, 옮길 업무 목록에서 빠진다", () => {
     const c = ctx();
     const base = run(
       [
@@ -2960,7 +2962,10 @@ describe("휴지통", () => {
 
     const nav = sidebar(data, TODAY, NO_HOLIDAYS);
     expect(nav.counts).toEqual({ today: 0, next7: 0, deadlines: 0, inbox: 1 });
-    expect(nav.unclassified.map((p) => [p.name, p.progress])).toEqual([["쿠폰 연동", { done: 0, total: 0 }]]);
+    expect(nav.unclassified.map((p) => p.name)).toEqual(["쿠폰 연동"]);
+    expect(scopeView(data, { kind: "unclassified" }, TODAY, NO_HOLIDAYS).groups.flatMap((g) => g.rows)).toMatchObject([
+      { title: "쿠폰 연동", progress: { done: 0, total: 0 } },
+    ]);
     expect(nav.tags).toEqual([{ id: "id6", name: "회의", count: 0 }]);
     expect(outline(data, { kind: "today" })).toEqual([]);
     expect(outline(data, { kind: "completed" })).toEqual([]);
@@ -3511,7 +3516,6 @@ describe("설정 화면의 쉬는 날", () => {
     ]);
 
     expect(daysOffYear(data, 2026, HOLIDAYS)).toEqual({
-      year: 2026,
       noHolidayInfo: false,
       days: [
         { date: "2026-05-01", holiday: "노동절", dayOff: false, mark: "removed" },
@@ -3530,11 +3534,10 @@ describe("설정 화면의 쉬는 날", () => {
     const data = run([{ type: "dayOff.add", date: "2028-03-02" }]);
 
     expect(daysOffYear(data, 2028, HOLIDAYS)).toEqual({
-      year: 2028,
       noHolidayInfo: true,
       days: [{ date: "2028-03-02", holiday: null, dayOff: true, mark: "added" }],
     });
-    expect(daysOffYear(emptyData(), 2025, HOLIDAYS)).toEqual({ year: 2025, noHolidayInfo: true, days: [] });
+    expect(daysOffYear(emptyData(), 2025, HOLIDAYS)).toEqual({ noHolidayInfo: true, days: [] });
   });
 
   it("더하고 뺀 것을 취소하면 그 날은 공휴일 목록 그대로가 된다", () => {
