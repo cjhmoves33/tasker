@@ -3,7 +3,7 @@ import type { Command } from "./apply";
 import { addISODays, isISODate, toISODate, yearOf } from "./dates";
 import { nextOccurrence } from "./recurrence";
 import { type Scope, quickAddSpec } from "./scopes";
-import type { ISODate, RecurrenceInput } from "./types";
+import { type ISODate, type RecurrenceInput, WEEKDAY_NAMES } from "./types";
 
 /** 문장 속 위치. end는 그 글자를 포함하지 않는다 */
 type TextSpan = { start: number; end: number };
@@ -32,9 +32,8 @@ export type ParsedQuickAdd =
 const PARTICLE = "(?:에는|에|까지는|까지|부터|은|는|엔)?";
 const BOUNDARY = "(?=$|\\s|[,.!?])";
 const END = PARTICLE + BOUNDARY;
-const WEEKDAY_CHARS = "월화수목금토일";
-const WEEKDAY = `[${WEEKDAY_CHARS}]`;
-const weekdayNumber = (char: string) => WEEKDAY_CHARS.indexOf(char) + 1;
+const WEEKDAY = `[${WEEKDAY_NAMES.join("")}]`;
+const weekdayNumber = (char: string) => WEEKDAY_NAMES.indexOf(char) + 1;
 
 const WEEKDAY_WORD = `${WEEKDAY}(?:요일)?`;
 const AFTER_COMMA = `\\s*,\\s*${WEEKDAY_WORD}`;

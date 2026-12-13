@@ -10,7 +10,7 @@ import { loginItemStatusFrom } from "./security";
  */
 export const LOGIN_ITEMS_SETTINGS_URL = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension";
 
-export type LoginItem = {
+type LoginItem = {
   read(): LoginItemStatus;
   /** 켜거나(등록) 끄고(해제) 곧바로 다시 읽은 상태를 돌려준다 */
   set(on: boolean): LoginItemStatus;

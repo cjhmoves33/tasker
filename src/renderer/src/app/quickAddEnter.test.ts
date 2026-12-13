@@ -15,7 +15,6 @@ const enter13 = (value: string): QuickAddInputEvent => ({
   type: "keydown",
   key: "Enter",
   code: "Enter",
-  keyCode: 13,
   isComposing: false,
   value,
 });
@@ -24,7 +23,6 @@ const enter229 = (value: string): QuickAddInputEvent => ({
   type: "keydown",
   key: "Enter",
   code: "Enter",
-  keyCode: 229,
   isComposing: true,
   value,
 });
@@ -45,7 +43,7 @@ describe("빠른 추가 Enter 한 번에 추가 한 번 (createQuickAddEnter)", 
     expect(enter(enter13("내일까지 리ㅂ"))).toBeNull();
   });
 
-  it("② compositionend → keydown 13: 조합 중 Enter가 오지 않으면 keydown 13에서 한 번 추가한다", () => {
+  it("② compositionend → keydown: 조합 중 Enter가 오지 않으면 뒤따른 Enter에서 한 번 추가한다(Safari는 이 Enter를 keyCode 229로 보낸다)", () => {
     expect(addsOf([start, end("내일 오후 4시 리뷰하기"), enter13("내일 오후 4시 리뷰하기")])).toEqual([
       "내일 오후 4시 리뷰하기",
     ]);
@@ -63,24 +61,11 @@ describe("빠른 추가 Enter 한 번에 추가 한 번 (createQuickAddEnter)", 
     ]);
   });
 
-  it("조합이 끝난 뒤의 Enter는 keyCode 229여도 바로 추가한다(Safari처럼 compositionend가 먼저 오는 경우)", () => {
-    const safariEnter: QuickAddInputEvent = {
-      type: "keydown",
-      key: "Enter",
-      code: "Enter",
-      keyCode: 229,
-      isComposing: false,
-      value: "리뷰",
-    };
-    expect(addsOf([start, end("리뷰"), safariEnter])).toEqual(["리뷰"]);
-  });
-
   it('조합 중 Enter가 key "Process"로 와도 눌린 자리(code)가 Enter면 Enter로 본다', () => {
     const processEnter: QuickAddInputEvent = {
       type: "keydown",
       key: "Process",
       code: "Enter",
-      keyCode: 229,
       isComposing: true,
       value: "리뷰",
     };
@@ -101,7 +86,6 @@ describe("빠른 추가 Enter 한 번에 추가 한 번 (createQuickAddEnter)", 
       type: "keydown",
       key: k,
       code: `Key${k.toUpperCase()}`,
-      keyCode: k.toUpperCase().charCodeAt(0),
       value: "",
     });
     const input: QuickAddInputEvent = { type: "input" };

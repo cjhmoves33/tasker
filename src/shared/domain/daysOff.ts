@@ -65,7 +65,7 @@ export type DayOffEntry = CalendarDay & {
 };
 
 /** 설정 화면 "쉬는 날"에서 고른 해 */
-export type DaysOffYear = {
+type DaysOffYear = {
   /** 이 해의 공휴일 목록이 없다 */
   noHolidayInfo: boolean;
   /** 그 해의 공휴일과 직접 더하거나 뺀 날, 날짜 순 */

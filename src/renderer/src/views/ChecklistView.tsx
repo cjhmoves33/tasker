@@ -424,7 +424,6 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
                   type: "keydown",
                   key: e.key,
                   code: e.code,
-                  keyCode: e.keyCode,
                   isComposing: e.nativeEvent.isComposing,
                   value: e.currentTarget.value,
                 }),

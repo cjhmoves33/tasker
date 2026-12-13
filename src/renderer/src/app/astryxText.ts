@@ -10,18 +10,14 @@ export const ASTRYX_MESSAGES: ProviderMessagesByLocale = { [ASTRYX_LOCALE]: koKR
 
 /**
  * 문구집에 없는 키와 앱에 맞게 바꾼 문구. 이 앱이 쓰는 컴포넌트의 것만 채운다.
- * 빠진 키는 영어로 떨어진다(@astryxdesign/core/locales/en.json과 ko-KR.json을 견줘 찾음, v0.7.21).
+ * 빠진 키는 영어로 떨어진다.
  * ICU 문법이라 작은따옴표(')는 이스케이프 문자다. 따옴표는 큰따옴표를 쓴다.
  */
 export const ASTRYX_OVERRIDES: Overrides = {
   [ASTRYX_LOCALE]: {
-    // 검색 팔레트 아래 안내(문구집: 탐색 · 선택 · 닫기). 고르면 상세를 연다
     "@astryx.commandPalette.footer.navigate": "이동",
     "@astryx.commandPalette.footer.select": "열기",
-    "@astryx.commandPalette.footer.close": "닫기",
 
-    // 날짜·시각 입력 오류. "달력에 없는 날짜"는 앱 오류 문구(format.ts invalid-date)와 맞춘다.
-    // 고치는 법을 함께 말한다(문구집: 유효하지 않은 날짜/시간)
     "@astryx.dateInput.invalidDate": "없는 날짜입니다. 달력에서 고르세요",
     "@astryx.timeInput.invalidTime": "시각은 09:30처럼 입력하세요",
     "@astryx.dateInput.nonexistentDate":
@@ -53,7 +49,6 @@ export const ASTRYX_OVERRIDES: Overrides = {
     "@astryx.tokenizer.selectedCount": "{count, number}개 고름",
     "@astryx.tokenizer.clearSelection": "고른 것 지우기",
 
-    // 켜기 칸이 바꾸는 동안 화면 낭독기가 읽는 말(설정 "맥 켤 때 자동 실행", v3). 문구집에 없어 "Loading"으로 읽혔다
     "@astryx.switch.loading": "바꾸는 중",
 
     "@astryx.typeahead.selectionCleared": "{label} 지움",
@@ -68,7 +63,6 @@ export const ASTRYX_OVERRIDES: Overrides = {
     "@astryx.markdownHeadingLinks.copied": "링크를 복사했습니다",
     "@astryx.markdownHeadingLinks.copyFailed": "클립보드에 복사하지 못했습니다.",
 
-    // 키 이름(검색 팔레트 아래 안내의 키 모양을 화면 낭독기가 읽는 이름)
     "@astryx.kbd.key.up": "위쪽 화살표",
     "@astryx.kbd.key.down": "아래쪽 화살표",
     "@astryx.kbd.key.left": "왼쪽 화살표",

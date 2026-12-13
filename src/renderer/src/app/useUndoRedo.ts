@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import type { EditAction } from "../../../shared/ipc";
 
-/** 글자를 고칠 수 있는 입력칸. 체크박스나 읽기 전용 칸은 아니다. */
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
 
 function isTextField(el: Element | null): boolean {
@@ -10,12 +9,6 @@ function isTextField(el: Element | null): boolean {
   return el instanceof HTMLElement && el.isContentEditable;
 }
 
-/**
- * ⌘Z·⇧⌘Z와 메뉴 막대 "편집"의 실행 취소·다시 실행(docs/spec-v2.md 휴지통·실행 취소의 화면 동작).
- * 입력칸에 포커스가 있으면 그 칸의 글자만 실행 취소·다시 실행하고, 아니면 앱 데이터를 실행 취소·다시 실행한다.
- * 확인창 같은 대화상자에 포커스가 있으면 앱 데이터는 건드리지 않는다. 열린 확인창 뒤에서 데이터가 바뀌지 않게 하기 위해서다.
- * 설정 화면처럼 바꾼 것이 그 대화상자에 바로 보이는 곳(data-app-undo)은 예외로, 앱 데이터를 실행 취소·다시 실행한다.
- */
 export function useUndoRedo(undo: () => void, redo: () => void): void {
   useEffect(() => {
     const run = (action: EditAction) => {

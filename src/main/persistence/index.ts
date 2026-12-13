@@ -13,7 +13,7 @@ import { format } from "date-fns";
 import { type Data, type ISODate, type LocalDateTime, dataProblem, emptyData, toISODate } from "../../shared/domain";
 import { isRecord } from "../../shared/isRecord";
 
-export type Persistence = {
+type Persistence = {
   load(): Data;
   save(data: unknown): void;
   /** 내보내기: data를 맥 저장 창에서 고른 경로에 저장 파일과 같은 형식으로 원자적으로 쓴다 */

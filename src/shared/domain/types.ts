@@ -42,6 +42,9 @@ export type Recurrence = RecurrenceBase &
 
 export const RECURRENCE_KINDS: readonly Recurrence["kind"][] = ["daily", "weekly", "monthly", "yearly"];
 
+/** 요일 이름. 매주 반복의 요일 번호 n은 WEEKDAY_NAMES[n - 1]이다 */
+export const WEEKDAY_NAMES: readonly string[] = ["월", "화", "수", "목", "금", "토", "일"];
+
 /**
  * 반복 규칙을 정할 때 넣는 값. 기준 날짜(매월의 날짜, 매년의 월·일)는 도메인이 예정일에서 정한다.
  * 매주의 요일을 빼면 예정일의 요일 하나다.
@@ -89,7 +92,7 @@ export const emptyData = (): Data => ({
   daysOff: { added: [], removed: [] },
 });
 
-export type Holiday = { date: ISODate; name: string };
+type Holiday = { date: ISODate; name: string };
 
 /** years는 목록이 있는 해다. 그 밖의 해는 공휴일 없이 주말만 빼고 "공휴일 정보 없음"으로 알린다. */
 export type HolidayList = { years: number[]; holidays: Holiday[] };

@@ -128,7 +128,7 @@ export type CalendarUpcoming = {
 /** 캘린더에 보이는 기간: 첫날과 마지막 날(둘 다 포함) */
 export type CalendarRange = { from: ISODate; to: ISODate };
 
-export type CalendarQuery = {
+type CalendarQuery = {
   hidden: CalendarFilterKey[];
   /** 없으면 앞으로의 반복 일정을 계산하지 않는다 */
   range?: CalendarRange;

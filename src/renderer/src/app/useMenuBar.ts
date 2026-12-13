@@ -10,12 +10,6 @@ type Handlers = {
   onOpen(target: MenuBarOpenTarget): void;
 };
 
-/**
- * 메뉴 막대 아이콘과 화면을 잇는다(spec-v3 "메뉴 막대 아이콘", ADR 0006).
- * - 데이터나 오늘이 바뀔 때마다 도메인 menuBar 질의 결과를 main에 보낸다. 창이 숨은 동안에도 1분마다 오늘을 다시 계산하므로
- *   자정이 지나면 메뉴와 숫자가 바뀐다. 보낸 것과 내용이 같으면 다시 보내지 않는다.
- * - 메뉴에서 체크한 할 일과 창 열기는 그대로 넘긴다. 이미 끝낸 할 일의 체크는 App이 보내는 명령(task.toggle의 done: true)이 걸러 준다
- */
 export function useMenuBar(data: Data | null, today: ISODate, handlers: Handlers): void {
   const sent = useRef<string | null>(null);
 

@@ -10,7 +10,7 @@ const ICON_PATH = join(__dirname, "../../resources/trayTemplate.png");
 const GUID = "28D843A8-797D-4EC8-A97F-AD5C5DF05FDE";
 const TITLE_MAX = 40;
 
-export type MenuBarActions = {
+type MenuBarActions = {
   /** 할 일을 체크했다: 화면에 알린다 */
   check(taskId: string): void;
   /** "n개 더 보기"·"빠른 추가…": 창을 보이고 화면에 열 곳을 알린다 */

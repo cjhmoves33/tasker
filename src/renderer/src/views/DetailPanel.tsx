@@ -33,6 +33,7 @@ import {
   type Recurrence,
   type RecurrenceInput,
   type Task,
+  WEEKDAY_NAMES,
 } from "../../../shared/domain";
 import {
   INBOX_LABEL,
@@ -40,7 +41,6 @@ import {
   PRIORITY_LABEL,
   RECURRENCE_LABEL,
   UNCLASSIFIED_LABEL,
-  WEEKDAY_LABEL,
   anchorText,
   asDate,
   asTime,
@@ -496,7 +496,7 @@ function RecurrenceEditor({
                   if (weekdays.length) recur({ ...rule, weekdays });
                 }}
               >
-                {WEEKDAY_LABEL.map((label, i) => (
+                {WEEKDAY_NAMES.map((label, i) => (
                   <ToggleButton key={label} value={String(i + 1)} label={label}>
                     {label}
                   </ToggleButton>

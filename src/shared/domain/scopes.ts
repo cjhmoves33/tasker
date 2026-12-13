@@ -93,7 +93,7 @@ export type Group =
   | { kind: Exclude<GroupKind, DatedGroupKind>; date?: never; rows: Row[] }
   | { kind: DatedGroupKind; date: ISODate; rows: Row[] };
 export type QuickAddSpec = { creates: "task" | "project" };
-export type ScopeView = { groups: Group[]; quickAdd: QuickAddSpec | null };
+type ScopeView = { groups: Group[]; quickAdd: QuickAddSpec | null };
 
 /** 범위의 입력창이 무엇을 만드는지. null이면 입력창이 없다. */
 export function quickAddSpec(scope: Scope): QuickAddSpec | null {

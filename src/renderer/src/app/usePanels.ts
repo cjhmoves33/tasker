@@ -10,7 +10,7 @@ import {
 } from "./panelLayout";
 import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCollapsed } from "./uiPrefs";
 
-export type Panels = {
+type Panels = {
   /** 사이드바·가운데 칸·상세 패널을 담는 Layout에 단다. 이 폭을 세 칸이 나눈다 */
   layoutRef: (el: HTMLDivElement | null) => void;
   sidebar: ResizableRegion;
@@ -24,9 +24,7 @@ export type Panels = {
   isCompactRows: boolean;
 };
 
-/** 사이드바·상세 패널의 폭 조절과 접기, 좁은 창에서 자리 내주기(app/panelLayout) */
 export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
-  // 콜백 ref: 데이터를 불러오기 전에는 Layout이 없어서, 생긴 뒤에 재기 시작한다
   const [layoutEl, layoutRef] = useState<HTMLDivElement | null>(null);
   const [available, setAvailable] = useState<number | null>(null);
   useEffect(() => {
@@ -48,7 +46,6 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   });
 
   const input = {
-    // 처음 재기 전에는 넉넉하다고 본다(첫 화면은 사이드바를 둔 채 그린다)
     available: available ?? Number.POSITIVE_INFINITY,
     view,
     sidebar: sidebarExpanded,
@@ -62,10 +59,13 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     setSidebarCollapsed(value);
     saveSidebarCollapsed(value);
   };
-  // 사용자가 연 사이드바는 좁더라도 바로 다시 숨기지 않는다
   const open = () => {
     if (isSidebarCollapsed) setCollapsed(false);
     if (fitPanels({ ...input, isSidebarCollapsed: false }).isSqueezed) setSidebarKept(true);
+  };
+  const collapse = () => {
+    setCollapsed(true);
+    setSidebarKept(false);
   };
   const sidebar = useResizable({
     defaultSize: SIDEBAR_SIZE.default,
@@ -73,13 +73,10 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     maxSize: SIDEBAR_SIZE.max,
     autoSaveId: SIDEBAR_SIZE_KEY,
     collapsible: true,
-    // 접기는 앱이 쥔다: 사용자가 접은 것만 기억하고, 좁아서 숨긴 것은 기억하지 않는다
     isCollapsed: isSidebarCollapsed || fit.isSidebarHidden,
     onCollapseChange: (isCollapsed) => {
-      if (isCollapsed) {
-        setCollapsed(true);
-        setSidebarKept(false);
-      } else open();
+      if (isCollapsed) collapse();
+      else open();
     },
     onSizeChange: (size) => {
       if (size > 0) setSidebarExpanded(size);
@@ -89,7 +86,6 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   // 렌더링 중에 조건을 걸어 바꾸면 React가 바로 다시 렌더링한다(react.dev "Storing information from previous renders")
   if (sidebar.size > 0 && sidebar.size !== sidebarExpanded) setSidebarExpanded(sidebar.size);
 
-  // 다시 넓어지거나 상세 패널이 닫히면 "다시 연 사이드바"는 잊는다. 다음에 좁아지면 또 숨긴다
   if (!fit.isSqueezed && isSidebarKept) setSidebarKept(false);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
@@ -99,11 +95,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     detail,
     fit,
     isSidebarShown,
-    toggleSidebar: () => {
-      if (!isSidebarShown) return open();
-      setCollapsed(true);
-      setSidebarKept(false);
-    },
+    toggleSidebar: isSidebarShown ? collapse : open,
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }
