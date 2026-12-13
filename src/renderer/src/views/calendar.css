@@ -1,21 +1,11 @@
-/* FullCalendar classic 팔레트 → Astryx 토큰 (docs/spec-v1.md 7.1).
-   FullCalendar 자체 팔레트 대신 쓰고, 다크 모드는 Astryx 토큰을 따라간다. :root가 아니라 캘린더 화면 안에서만 정의한다.
-   도구 막대 단추와 "+n개 더보기" 팝오버는 FullCalendar가 그리지 않으므로(머리글은 Astryx, 더보기는 일 뷰로, #18) 단추 팔레트는 두지 않는다 */
 .tk-calendar {
   --fc-classic-primary: var(--color-accent);
-  --fc-classic-primary-foreground: var(--color-on-accent);
-  --fc-classic-event: transparent; /* 항목 배경은 아래 .tk-*가 칠한다 */
+  --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--color-text-primary);
-  --fc-classic-background-event: var(--color-success);
-  --fc-classic-background-event-opacity: 15%;
-  --fc-classic-background-event-foreground-opacity: 50%;
   --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
   /* 오늘 칸은 칠하지 않고 .tk-today 테두리(칸 배경과 3:1 이상)로 표시한다. 칠하면 다크 모드에서 그 위 보조 글자(완료한 할 일, 시각)가 4.5:1 아래로 떨어진다 */
   --fc-classic-today: transparent;
-  /* 주·일 뷰의 현재 시각 선. 오늘 표시는 타임라인 오늘 선처럼 강조 색이고, 빨강은 쉬는 날·마감 초과에만 쓴다(#2 2번) */
   --fc-classic-now: var(--color-accent);
-  --fc-classic-small-dot-width: var(--spacing-2);
-  --fc-classic-large-dot-width: var(--spacing-2);
   --fc-classic-background: var(--color-background-surface);
   --fc-classic-faint: var(--color-overlay-hover);
   --fc-classic-muted: var(--color-background-muted);
@@ -33,18 +23,14 @@
 .tk-today {
   box-shadow: inset 0 0 0 2px var(--color-border-control);
 } /* 테두리 두께 토큰이 없어 2px를 둔다 */
-/* "+n개 더보기": 글자는 앱의 링크처럼 강조 색(CalendarView moreLinkContent)이고, 마우스를 올리면 Astryx Link처럼 밑줄을 긋는다 */
 .tk-more:hover {
   text-decoration: underline;
 }
 
-/* 쉬는 날: 날짜 숫자와 공휴일 이름을 빨갛게 (docs/spec-v2.md "캘린더") */
 .tk-day-off {
   color: var(--color-text-error);
 }
 
-/* 업무 막대: FullCalendar가 잡은 여러 날 칸을 가득 채운다.
-   리스트 색은 화면이 --tk-hue-bg / --tk-hue-edge / --tk-hue-dot / --tk-hue-text 변수로 넘긴다. */
 .tk-bar {
   display: flex;
   align-items: center;
@@ -54,7 +40,7 @@
   height: var(--spacing-5);
   padding: 0 var(--spacing-1-5);
   border-radius: var(--radius-inner);
-  font-size: var(--font-size-sm); /* 칸 안 할 일 줄(Text sm)과 같은 크기 */
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   background: var(--tk-hue-bg);
@@ -62,10 +48,6 @@
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
-}
-/* 좁은 막대(2026-12-11 UI 점검 D2): 이름이 먼저 자리를 갖고 D-n은 남긴다. "· 영업일 n"(data-more, ::after)은 다른 칸보다 훨씬 먼저 줄어들고(flex-shrink),
-   하루짜리 막대 폭(9rem 미만)에서는 빠진다. 다 들어가지 않으면 말줄임표로 줄인다 */
-.tk-bar {
   container-type: inline-size;
 }
 .tk-bar__name {
@@ -74,7 +56,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 막대 위 보조 글자는 리스트 색 바탕에 맞춘 글자 색(common.tsx hueVars --tk-hue-text). 보조 글자 토큰은 다크 막대 위 4.09~4.31:1이었다(2026-12-11 v3 UI 점검 A1) */
 .tk-bar__due,
 .tk-bar[data-more]::after {
   font-variant-numeric: tabular-nums;
@@ -96,7 +77,7 @@
     display: none;
   }
 }
-/* D-3 이내 노랑, 마감 초과 빨강. 막대 바탕 위라 같은 색의 진한 글자 토큰을 쓴다(경고·오류 글자 토큰은 라이트 막대 위 3.53~4.59:1) */
+/* 막대 바탕 위라 같은 색의 진한 글자 토큰을 쓴다(경고·오류 글자 토큰은 라이트 막대 위 3.53~4.59:1) */
 .tk-bar[data-tone="soon"] .tk-bar__due,
 .tk-bar[data-tone="soon"]::after {
   color: var(--color-text-yellow);
@@ -108,7 +89,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* 할 일 줄 */
 .tk-dot {
   flex: none;
   width: var(--spacing-1-5);
@@ -121,7 +101,7 @@
   display: inline-flex;
 }
 
-/* 앞으로의 반복 일정: 저장하지 않은 예고라 흐리게 그린다 (docs/spec-v2.md "반복 규칙의 동작"). 불투명도 토큰이 없어 값을 둔다 */
+/* 불투명도 토큰이 없어 값을 둔다 */
 .tk-upcoming {
   opacity: 0.55;
 }

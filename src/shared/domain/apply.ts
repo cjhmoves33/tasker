@@ -415,7 +415,7 @@ export function recurBlockedBy(data: Data, task: Task): DomainErrorCode | null {
 }
 
 /** 캘린더 주·일 뷰의 시간 칸 길이(분) */
-const TIME_SLOT_MINUTES = 30;
+export const TIME_SLOT_MINUTES = 30;
 
 function timeSlotStart(time: string): string {
   const [hours, minutes] = time.split(":");

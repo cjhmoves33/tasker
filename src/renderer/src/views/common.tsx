@@ -157,7 +157,7 @@ export function hueVars(data: Data, areaId: string | null): CSSProperties {
     // 막대(--tk-hue-bg) 위 보조 글자(진행률·D-n·영업일). 보조 글자 토큰은 다크 막대 위에서 4.09~4.31:1이라 본문 기준 4.5:1에 못 미친다.
     // 그 바탕에 맞춘 글자 토큰은 라이트 7.42~13.3, 다크 5.76~8.9:1이다(2026-12-11 v3 UI 점검 A1)
     "--tk-hue-text": `var(--color-text-${hue})`,
-  } as CSSProperties;
+  };
 }
 
 /** 입력칸의 오류 표시(Astryx status). 오류가 없으면 undefined. */

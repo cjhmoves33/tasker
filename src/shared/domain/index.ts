@@ -4,6 +4,7 @@ export {
   DomainError,
   periodProblem,
   shiftedPeriod,
+  TIME_SLOT_MINUTES,
   TRASH_KEEP_DAYS,
   type Command,
   type DomainErrorCode,

@@ -103,13 +103,19 @@ export const NO_HOLIDAY_INFO_HINT =
   "마감이 있는 해의 공휴일 정보가 없어 주말과 직접 더한 쉬는 날만 뺐습니다. 실제 영업일은 더 적을 수 있습니다.";
 
 /**
- * D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만).
+ * 영업일 3 (마감이 지났거나 오늘이면 null).
  * 마감이 있는 해의 공휴일 목록이 없으면 공휴일을 빼지 못한 값이라 "영업일 최대 270"으로 쓴다.
  */
+export function businessDaysText(r: Remaining): string | null {
+  if (r.days <= 0) return null;
+  return r.noHolidayInfo ? `영업일 최대 ${r.businessDays}` : `영업일 ${r.businessDays}`;
+}
+
+/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만) */
 export function remainingText(r: Remaining, { withReason = false }: { withReason?: boolean } = {}): string {
-  if (r.days <= 0) return r.label;
-  if (!r.noHolidayInfo) return `${r.label} · 영업일 ${r.businessDays}`;
-  return `${r.label} · 영업일 최대 ${r.businessDays}${withReason ? " · 공휴일 정보 없음" : ""}`;
+  const businessDays = businessDaysText(r);
+  if (!businessDays) return r.label;
+  return `${r.label} · ${businessDays}${withReason && r.noHolidayInfo ? " · 공휴일 정보 없음" : ""}`;
 }
 
 export function groupTitle(group: Group, today: ISODate): string {
