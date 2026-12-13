@@ -1,6 +1,6 @@
 # v3 사람 확인과 결정 목록
 
-2026-12-11. v3 티켓 01~09, 코드 리뷰 반영(`.scratch/v3/review-fixes.md`), simplify, UI 점검(`.scratch/v3/ui-review.md`)을 마치고 `/Applications/Tasker.app`을 v3로 바꿨다(커밋 08bbc96 기준 빌드, v2 앱 사본은 스크래치 폴더). 자동 테스트 283개, typecheck, `npx astryx doctor --built out/renderer` 통과.
+2026-12-11. v3 티켓 01~09, 코드 리뷰 반영(`.scratch/v3/review-fixes.md`), simplify, UI 점검(`.scratch/v3/ui-review.md`)을 마치고 `/Applications/Tasker.app`을 v3로 바꿨다(커밋 031ef97 기준 빌드, v2 앱 사본은 스크래치 폴더). 자동 테스트 283개, typecheck, `npx astryx doctor --built out/renderer` 통과.
 
 ## 정할 것
 
