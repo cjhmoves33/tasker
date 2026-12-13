@@ -502,6 +502,20 @@ export const taskerTheme = {
         "wordBreak": "keep-all",
         "overflowWrap": "break-word"
       }
+    },
+    "dialog-header": {
+      "base": {
+        "--text-heading-2-size": "var(--text-heading-3-size)",
+        "--text-heading-2-leading": "var(--text-heading-3-leading)",
+        "--text-heading-2-weight": "var(--text-heading-3-weight)"
+      }
+    },
+    "alert-dialog-title": {
+      "base": {
+        "--text-heading-2-size": "var(--text-heading-3-size)",
+        "--text-heading-2-leading": "var(--text-heading-3-leading)",
+        "--text-heading-2-weight": "var(--text-heading-3-weight)"
+      }
     }
   },
   __onDark: {

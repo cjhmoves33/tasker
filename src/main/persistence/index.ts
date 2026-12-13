@@ -110,12 +110,32 @@ function writeJsonAtomically(path: string, data: Data): void {
   renameSync(tmp, path);
 }
 
+/** 흔한 코드일 때 "무엇을 못 했다" 대신 보일 고치는 법 */
+type FileFix = { codes: readonly string[]; text: string };
+
+const PICKED_FOLDER_DENIED: FileFix = {
+  codes: ["EACCES", "EPERM", "EROFS"],
+  text: "이 폴더에 쓸 수 없습니다. 폴더 권한을 확인하거나 다른 폴더를 고르세요",
+};
+const PICKED_FILE_DENIED: FileFix = {
+  codes: ["EACCES", "EPERM"],
+  text: "이 파일을 읽을 권한이 없습니다. 파일 권한을 확인하세요",
+};
+const DATA_FOLDER_DENIED: FileFix = {
+  codes: ["EACCES", "EPERM"],
+  text: "데이터 폴더에 쓸 수 없습니다. 폴더 권한을 확인하세요",
+};
+/** 어디서 났든 같은 고치는 법. 디스크를 채워 시험할 수 없어 테스트가 없다(#2 12번) */
+const NO_SPACE: FileFix = { codes: ["ENOSPC"], text: "디스크 공간이 모자랍니다. 공간을 비운 뒤 다시 하세요" };
+
 /**
- * 파일 오류의 코드(EACCES 등). 화면에 보일 이유에 쓴다.
+ * 파일 오류를 화면에 보일 이유로 바꾼다. 흔한 코드는 고치는 법을, 그 밖은 무엇을 못 했는지를 쓰고 코드는 괄호에 남긴다(#2 11번).
  * Node 오류 문구에는 파일 경로가 들어 있어서, 내보내기·가져오기의 경로를 화면에 넘기지 않으려고 코드만 쓴다.
  */
-function errorCode(e: unknown): string {
-  return (e as NodeJS.ErrnoException | null)?.code ?? "알 수 없는 오류";
+function fileFailure(e: unknown, failed: string, denied: FileFix): Error {
+  const code = (e as NodeJS.ErrnoException | null)?.code ?? "알 수 없는 오류";
+  const fix = [denied, NO_SPACE].find((f) => f.codes.includes(code));
+  return new Error(`${fix?.text ?? failed}(${code})`);
 }
 
 /** 읽은 값을 v2 Data로 돌려준다. 버전 2는 그대로, 버전 1은 옮긴다. 형식이 틀렸으면 null. 불러오기와 가져오기가 같은 규칙을 쓴다 */
@@ -227,7 +247,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       try {
         writeJsonAtomically(path, data);
       } catch (e) {
-        throw new Error(`파일을 쓰지 못했습니다(${errorCode(e)})`);
+        throw fileFailure(e, "파일을 쓰지 못했습니다", PICKED_FOLDER_DENIED);
       }
     },
     readImport(path) {
@@ -235,7 +255,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
       try {
         text = readFileSync(path, "utf8");
       } catch (e) {
-        throw new Error(`파일을 읽지 못했습니다(${errorCode(e)})`);
+        throw fileFailure(e, "파일을 읽지 못했습니다", PICKED_FILE_DENIED);
       }
       let value: unknown;
       try {
@@ -258,13 +278,13 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
         // 새 파일로만 만든다(wx). 같은 이름이 있으면 덮어쓰지 않고 실패한다. 사본 없이는 바꾸지 않는다
         writeFileSync(copy, JSON.stringify(current, null, 2), { flag: "wx" });
       } catch (e) {
-        throw new Error(`지금 데이터의 사본을 만들지 못했습니다(${errorCode(e)})`);
+        throw fileFailure(e, "지금 데이터의 사본을 만들지 못했습니다", DATA_FOLDER_DENIED);
       }
       try {
         save(incoming);
       } catch (e) {
         // 원자적 쓰기라 data.json은 가져오기 전 그대로다. 사본은 남지만 해가 없다
-        throw new Error(`가져온 데이터를 저장하지 못했습니다(${errorCode(e)})`);
+        throw fileFailure(e, "가져온 데이터를 저장하지 못했습니다", DATA_FOLDER_DENIED);
       }
       return copy;
     },

@@ -360,8 +360,9 @@ describe("내보내기와 가져오기", () => {
     try {
       expect(reasonOf(broken)).toContain("깨졌");
       expect(reasonOf(other)).toContain("Tasker 백업 파일이 아닙니다");
-      expect(reasonOf(locked)).toContain("읽지 못했습니다");
-      expect(reasonOf(join(picked, "없는 파일.json"))).toContain("읽지 못했습니다");
+      // 읽을 권한이 없으면 고치는 법을, 흔하지 않은 코드는 무엇을 못 했는지를 쓰고 코드는 남긴다
+      expect(reasonOf(locked)).toBe("이 파일을 읽을 권한이 없습니다. 파일 권한을 확인하세요(EACCES)");
+      expect(reasonOf(join(picked, "없는 파일.json"))).toBe("파일을 읽지 못했습니다(ENOENT)");
       for (const file of [broken, other, locked]) expect(reasonOf(file)).not.toContain(picked);
     } finally {
       chmodSync(locked, 0o644);
@@ -425,6 +426,27 @@ describe("내보내기와 가져오기", () => {
     expect(readdirSync(dir).sort()).toEqual(["data.before-import-20261211-143005.json", "data.json"]);
   });
 
+  it("데이터 폴더에 쓸 권한이 없으면 가져오지 않고 고치는 법을 알린다", () => {
+    createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
+    const before = readFileSync(join(dir, "data.json"), "utf8");
+    chmodSync(dir, 0o555);
+
+    let reason = "";
+    try {
+      createPersistence({ dir, now: at("2026-12-11T14:30:05") }).importData(
+        sample("화면의 데이터"),
+        sample("가져온 데이터"),
+      );
+    } catch (e) {
+      reason = (e as Error).message;
+    } finally {
+      chmodSync(dir, 0o755);
+    }
+
+    expect(reason).toBe("데이터 폴더에 쓸 수 없습니다. 폴더 권한을 확인하세요(EACCES)");
+    expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(before);
+  });
+
   it("형식이 틀린 데이터는 내보내지도 가져오지도 않는다. 지금 데이터가 틀렸으면 쓸모없는 사본으로 가져오지 않는다", () => {
     const store = createPersistence({ dir, now: at("2026-12-11T14:30:05") });
     store.save(sample("저장된 데이터"));
@@ -440,12 +462,12 @@ describe("내보내기와 가져오기", () => {
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(before);
   });
 
-  it("내보낼 곳에 쓰지 못하면 이유에 경로가 없다", () => {
+  it("내보낼 폴더에 쓸 권한이 없으면 고치는 법을 알린다. 이유에 경로가 없고 코드는 남긴다", () => {
     chmodSync(picked, 0o555);
     try {
       expect(() =>
         createPersistence({ dir, now: at("2026-12-11T10:00:00") }).exportTo(join(picked, "백업.json"), sample("A")),
-      ).toThrow(/^파일을 쓰지 못했습니다\(EACCES\)$/);
+      ).toThrow(/^이 폴더에 쓸 수 없습니다\. 폴더 권한을 확인하거나 다른 폴더를 고르세요\(EACCES\)$/);
     } finally {
       chmodSync(picked, 0o755);
     }

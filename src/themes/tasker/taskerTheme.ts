@@ -9,6 +9,17 @@ import { neutralTheme } from "@astryxdesign/theme-neutral";
 const KOREAN_LINE_BREAK = { wordBreak: "keep-all", overflowWrap: "break-word" };
 
 /**
+ * 대화상자 제목을 페이지 제목(Heading level 3, 17px)과 같은 크기로 둔다. Astryx 기본은 heading-2(20px)라 앱의 글자 크기 12·14·17 밖이다(#2 4번).
+ * 두 대화상자의 제목은 h2라 heading-2 토큰을 읽으므로, 제목 둘레에서만 그 토큰을 heading-3 값으로 바꾼다.
+ * Dialog는 머리글이 닫기 단추 높이 맞춤(--_dialog-header-title-offset)도 같은 토큰으로 계산하므로 머리글에 둔다
+ */
+const DIALOG_TITLE = {
+  "--text-heading-2-size": "var(--text-heading-3-size)",
+  "--text-heading-2-leading": "var(--text-heading-3-leading)",
+  "--text-heading-2-weight": "var(--text-heading-3-weight)",
+};
+
+/**
  * Tasker 테마: neutral 테마에 앱 전체에 걸친 모양 몇 가지만 더한다(AGENTS.md: 공통 변경은 화면이 아니라 테마에서).
  * 고친 뒤 `npx astryx theme build src/themes/tasker/taskerTheme.ts`로 다시 빌드한다.
  */
@@ -35,5 +46,7 @@ export const taskerTheme = defineTheme({
     item: {
       base: { outlineOffset: "calc(-1 * var(--focus-outline-width))" },
     },
+    "dialog-header": { base: DIALOG_TITLE },
+    "alert-dialog-title": { base: DIALOG_TITLE },
   },
 });

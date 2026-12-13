@@ -14,13 +14,15 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip 
   'menu:내보내기…' 'see:백업 파일을 저장했습니다' \
   'main:JSON.parse(require("node:fs").readFileSync(process.env.TASKER_FILE_DIALOG, "utf8")).tasks.length === 17' \
   'click-text:스탠드업' 'click-label:삭제' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt !== null' \
-  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' 'shot:확인창' 'click-label:가져오기' 'see:가져왔습니다' \
+  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' \
+  'check:getComputedStyle(document.querySelector(".astryx-alert-dialog-title")).fontSize === "17px"' \
+  'shot:확인창' 'click-label:가져오기' 'see:가져왔습니다' \
   'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt === null' \
   'main:require("node:fs").readdirSync(process.env.TASKER_DATA_DIR).some((f) => f.startsWith("data.before-import-"))' \
   'key:Meta+KeyZ' 'wait:300' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt === null' 'shot:가져온뒤'
 ```
 
-보여야 할 것: `확인창.png`에 "백업 파일의 데이터로 바꿀까요?"와 파일에 든 리스트·업무·할 일 수가 보인다. 가져오면 지운 "스탠드업"이 돌아오고, 데이터 폴더에 가져오기 전 사본이 생기며, ⌘Z를 눌러도 가져오기 전으로 돌아가지 않는다.
+보여야 할 것: `확인창.png`에 "백업 파일의 데이터로 바꿀까요?"와 파일에 든 리스트·업무·할 일 수가 보인다. 제목은 페이지 제목과 같은 17px다(#2 4번). 가져오면 지운 "스탠드업"이 돌아오고, 데이터 폴더에 가져오기 전 사본이 생기며, ⌘Z를 눌러도 가져오기 전으로 돌아가지 않는다.
 
 ## 여정 2: 깨진 파일은 가져오지 않는다
 
@@ -33,6 +35,20 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-fil
 ```
 
 보여야 할 것: 확인 창 없이 오류 알림만 뜨고 데이터는 그대로다.
+
+## 여정 3: 쓸 수 없는 폴더로 내보내면 고치는 법을 알린다
+
+흔한 파일 오류(권한, 디스크 공간)는 코드만 보이지 않고 고치는 법을 쓴다(#2 11번). 고른 폴더를 읽기 전용으로 만들어 권한 오류를 낸다. 문구는 저장 모듈 테스트(`persistence.test.ts`)가 지키고, 여기서는 그 문구가 알림까지 가는지 본다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/denied-folder \
+  --file-dialog=out/verify/export-import/denied-folder/locked/backup.json \
+  'main:((fs, dir) => (fs.mkdirSync(dir), fs.chmodSync(dir, 0o555), true))(require("node:fs"), require("node:path").dirname(process.env.TASKER_FILE_DIALOG))' \
+  'menu:내보내기…' 'see:내보내지 못했습니다. 이 폴더에 쓸 수 없습니다. 폴더 권한을 확인하거나 다른 폴더를 고르세요(EACCES).' 'shot:권한없음' \
+  'main:(require("node:fs").chmodSync(require("node:path").dirname(process.env.TASKER_FILE_DIALOG), 0o755), true)'
+```
+
+보여야 할 것: `권한없음.png`의 오류 알림에 고치는 법과 괄호 안의 코드가 보인다.
 
 ## 함정
 

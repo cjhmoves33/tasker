@@ -44,7 +44,7 @@ import {
 } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
-import { StatusText, hueVars } from "./common";
+import { RemainingText, hueVars } from "./common";
 import {
   type DragEdge,
   type TimelineScale,
@@ -59,7 +59,7 @@ import "./timeline.css";
 /** 처음 열 때와 [오늘]에서 오늘 앞에 보이게 둘 날 수 */
 const DAYS_BEFORE_TODAY = 3;
 
-/** 막대가 이 날 수보다 짧으면 진행률과 D-n을 막대 바로 오른쪽 바깥에 쓴다(긴 경우인 "12/14 D+120"도 하루 칸 4개 안에 들어간다) */
+/** 막대가 이 날 수보다 짧으면 진행률(끄는 동안은 놓으면 될 날짜)을 막대 바로 오른쪽 바깥에 쓴다 */
 const LABEL_INSIDE_DAYS = 4;
 
 /** 막대를 누른 채 이만큼(px) 움직여야 끌기가 시작된다. 그보다 적게 움직이고 떼면 누르기(상세 패널 열기)다. 캘린더(FullCalendar eventDragMinDistance 기본값)와 같다 */
@@ -206,8 +206,8 @@ const Lane = memo(function Lane({ row, scale, hue, isSelected, drag, onSelect, o
         <Text maxLines={1} color="inherit">
           {row.name}
         </Text>
-        {/* 마감 초과는 이름 칸에도 붙인다. 오늘 앞 며칠만 보이게 열어서, 마감이 지난 막대는 왼쪽 밖에 있을 때가 많다 */}
-        {row.overdue && <StatusText tone="error">{row.remaining.label}</StatusText>}
+        {/* D-n은 이름 칸 끝에 늘 둔다(#2 3·10번). 막대의 마감 쪽 끝은 화면 밖일 때가 많다: 마감이 지난 막대는 왼쪽 밖, 먼 마감은 오른쪽 밖 */}
+        <RemainingText remaining={row.remaining} />
       </HStack>
       <HStack className="tk-tl-track" style={{ width: cells(scale.days) }}>
         <Tooltip content={text}>
@@ -221,7 +221,6 @@ const Lane = memo(function Lane({ row, scale, hue, isSelected, drag, onSelect, o
             // 마름모(시작일 없음)는 늘 바깥에 쓴다
             data-shape={isMark ? "mark" : "bar"}
             data-label={isMark || span < LABEL_INSIDE_DAYS ? "outside" : "inside"}
-            data-tone={row.remaining.state}
             data-selected={isSelected || undefined}
             data-drag={drag?.edge}
             data-invalid={isInvalid || undefined}
@@ -241,19 +240,8 @@ const Lane = memo(function Lane({ row, scale, hue, isSelected, drag, onSelect, o
           >
             {hasEdges && <HStack as="span" className="tk-tl-handle" data-edge="start" aria-hidden />}
             <HStack as="span" className="tk-tl-label">
-              {drag ? (
-                // 끄는 동안에는 진행률·D-n 대신 놓으면 될 날짜를 쓴다
-                periodText(drag.period, { datesOnly: true })
-              ) : (
-                <>
-                  <HStack as="span" className="tk-tl-progress">
-                    {progressText(row.progress)}
-                  </HStack>
-                  <HStack as="span" className="tk-tl-due">
-                    {row.remaining.label}
-                  </HStack>
-                </>
-              )}
+              {/* 끄는 동안에는 진행률 대신 놓으면 될 날짜를 쓴다 */}
+              {drag ? periodText(drag.period, { datesOnly: true }) : progressText(row.progress)}
             </HStack>
             {hasEdges && <HStack as="span" className="tk-tl-handle" data-edge="end" aria-hidden />}
           </HStack>
@@ -335,6 +323,8 @@ type Props = {
   /** 상세 패널에 열린 항목. 그 업무의 이름 칸과 막대를 고른 모양으로 그린다 */
   selected: DetailRef | null;
   onSelect: (ref: DetailRef) => void;
+  /** 빈 안내의 [마감 임박으로 가기]: 체크리스트 뷰의 마감 임박 범위로 가서 빠른 추가 입력칸에 포커스를 둔다 */
+  onGoToDeadlines: () => void;
   dispatch: Dispatch;
 };
 
@@ -342,7 +332,7 @@ type Props = {
  * 타임라인 뷰(spec-v3 "타임라인 뷰 화면"): 진행 중인 업무를 리스트별로 묶어 가로 시간축(한 칸 하루) 위에 한 줄씩 막대로 그린다.
  * 왼쪽 업무 이름 칸과 위쪽 날짜 머리줄은 스크롤해도 남는다(position: sticky). 막대를 끌어 기간을 바꾼다.
  */
-export function TimelineView({ data, today, selected, onSelect, dispatch }: Props) {
+export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines, dispatch }: Props) {
   const view = useMemo(() => timeline(data, today, KOREAN_HOLIDAYS), [data, today]);
   const { from, to } = view.range;
   const scale = useMemo(() => timelineScale({ from, to }), [from, to]);
@@ -457,6 +447,7 @@ export function TimelineView({ data, today, selected, onSelect, dispatch }: Prop
               title="진행 중인 업무가 없습니다"
               description="체크리스트 뷰의 리스트·마감 임박·미분류에서 업무를 마감과 함께 추가하면 여기에 기간이 막대로 보입니다."
               isCompact
+              actions={<Button label="마감 임박으로 가기" variant="secondary" onClick={onGoToDeadlines} />}
             />
           </LayoutContent>
         ) : (
@@ -504,8 +495,8 @@ export function TimelineView({ data, today, selected, onSelect, dispatch }: Prop
                     );
                   })}
 
-                  {/* 오늘 선: 막대 위, 이름 칸 아래. 머리줄의 오늘 동그라미에서 이어진다 */}
-                  <VStack className="tk-tl-layer" data-over aria-hidden>
+                  {/* 오늘 선: 막대와 이름 칸 아래(#2 1번). 머리줄의 오늘 동그라미에서 이어진다 */}
+                  <VStack className="tk-tl-layer" aria-hidden>
                     <VStack className="tk-tl-today" style={{ left: cells(todayIndex + 0.5) }} />
                   </VStack>
                 </VStack>

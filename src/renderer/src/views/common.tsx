@@ -93,6 +93,31 @@ export function RecurringMark({ label = "반복 할 일" }: { label?: string }) 
 }
 
 /**
+ * 남은 기간 글자: D-3 이내 노랑, 마감 초과 빨강(점과 함께), 그 밖은 보조 글자색. 툴팁은 없다.
+ * 툴팁을 겹쳐 둘 수 없는 자리(타임라인의 업무 이름 칸 단추 안)는 이것을 바로 쓴다
+ */
+export function RemainingText({
+  remaining,
+  text = remaining.label,
+  size = "sm",
+}: {
+  remaining: Remaining;
+  text?: string;
+  size?: "base" | "sm";
+}) {
+  const tone = toneOf(remaining);
+  return tone ? (
+    <StatusText tone={tone} size={size}>
+      {text}
+    </StatusText>
+  ) : (
+    <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
+      {text}
+    </Text>
+  );
+}
+
+/**
  * 남은 기간 (명세 2장). 공휴일 정보가 없어 "영업일 최대 n"이면 그 이유를 툴팁으로 알린다.
  * 체크리스트의 핵심 정보라 줄에서는 본문 크기(base)로 쓴다. 폭이 좁은 사이드바·상세 패널은 sm.
  * isShort: 가운데 칸이 좁을 때 D-n만 쓰고 영업일은 툴팁으로 돌린다(제목이 먼저 자리를 갖게)
@@ -106,17 +131,8 @@ export function RemainingLabel({
   size?: "base" | "sm";
   isShort?: boolean;
 }) {
-  const tone = toneOf(remaining);
   const text = isShort ? remaining.label : remainingText(remaining);
-  const label = tone ? (
-    <StatusText tone={tone} size={size}>
-      {text}
-    </StatusText>
-  ) : (
-    <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
-      {text}
-    </Text>
-  );
+  const label = <RemainingText remaining={remaining} text={text} size={size} />;
   const hint = [
     isShort && text !== remainingText(remaining) ? remainingText(remaining) : null,
     remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null,

@@ -128,6 +128,11 @@ export function App() {
   useEffect(() => {
     if (quickAddFocus > 0) quickAddRef.current?.focus();
   }, [quickAddFocus]);
+  // 빈 타임라인의 [마감 임박으로 가기]: 마감과 함께 업무를 추가하는 범위로 가서 바로 입력하게 한다(2026-12-11 v3 UI 점검 H6)
+  const goToDeadlines = () => {
+    setScope({ kind: "deadlines" });
+    focusQuickAdd();
+  };
 
   // ⌘K: 검색, ⌘N: 빠른 추가 (입력 중에도 동작)
   useHotkeys([
@@ -375,6 +380,7 @@ export function App() {
                   today={today}
                   selected={ui.selected}
                   onSelect={select}
+                  onGoToDeadlines={goToDeadlines}
                   dispatch={dispatchAndFollow}
                 />
               ) : (
