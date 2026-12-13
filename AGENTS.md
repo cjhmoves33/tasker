@@ -1,6 +1,37 @@
-# AGENTS.md
+# Tasker 작업 안내
 
-Project-specific guidance for AI coding agents.
+혼자 쓰는 macOS 업무 일정 체크리스트다(Electron, React, Astryx). 모듈 경계는 [docs/design/modules.md](docs/design/modules.md), 용어는 [GLOSSARY.md](GLOSSARY.md), 되돌리기 어려운 결정은 [docs/adr/](docs/adr/), 기능은 `docs/spec-<버전>.md`에 있다. 이름을 짓거나 문서를 쓰기 전에 용어집을 읽는다.
+
+## 명령
+
+- 설치: `pnpm install`. Electron 실행 파일까지 받는다([ADR 0007](docs/adr/0007-pnpm-as-package-manager.md)).
+- 검사: `pnpm check`(타입, lint, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 `oxlint-disable` 주석을 달아야겠으면 먼저 이유를 말하고 묻는다.
+- 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
+- 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`.
+- 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
+
+## 지킬 것
+
+- **실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 읽지도 고치지도 않는다.** `pnpm dev`도 `TASKER_DATA_DIR` 없이 켜면 이 폴더를 쓴다. 앱을 켜 볼 때는 `verify-tasker`나 `shot.sh`를 쓴다. 둘 다 표본 데이터의 사본으로 켠다.
+- 데이터를 바꾸는 길은 도메인의 `apply` 하나다. 화면은 도메인 질의 결과를 그리기만 하고 계산하지 않는다. 테스트도 `apply`와 질의로 한다(modules.md 1장).
+- 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
+- 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`과 새 CSS 파일은 lint가 막는다. 꼭 필요하면 먼저 묻는다.
+- 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 확인 여정이 실패하는지 본다.
+- 문서, 주석, 커밋 메시지는 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`, 티켓이면 끝에 `(v3 티켓 NN)`)을 따른다.
+- 버전 하나의 진행 방식(그릴링 → 명세 → 티켓 → 티켓마다 tdd·code-review·커밋 → 마무리 리뷰·사람 확인)은 `.scratch/v3/kickoff.md` "진행 방식"을 따른다. `/to-spec`, `/to-tickets`, `/implement`는 사용자만 입력한다.
+
+## 따라 할 예시
+
+새 코드를 쓰기 전에 같은 종류의 예시를 먼저 읽는다.
+
+| 만들 것 | 예시 |
+|---|---|
+| 도메인 명령 | `src/shared/domain/apply.ts`의 `case 'task.toggle'`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 체크" |
+| 도메인 질의 | `src/shared/domain/queries.ts`의 `menuBar`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 메뉴" |
+| 화면과 메인 사이의 IPC | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
+| 저장 형식과 옮기기 | `src/main/persistence/index.ts`, `persistence.test.ts` |
+| 화면에서 쓰는 순수 계산과 테스트 | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts` |
+| 화면 확인 여정 | `.claude/skills/verify-tasker/features/timeline.md` |
 
 <!-- ASTRYX:START -->
 Astryx v0.7.21 · 178 components
