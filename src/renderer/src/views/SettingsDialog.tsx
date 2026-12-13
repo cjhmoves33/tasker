@@ -115,6 +115,12 @@ const GUIDE_TEXT: Record<LoginItemGuide, { status: "info" | "warning"; title: st
  * 그려질 때(설정 화면을 열 때마다)와 창이 다시 포커스를 받을 때(시스템 설정에 다녀왔을 때) OS에서 읽는다.
  * 켜고 끌 때도 main이 등록·해제한 뒤 곧바로 다시 읽은 상태를 그대로 보인다. 무엇을 보일지는 app/loginItem의 loginItemView가 정한다.
  */
+/** OS에서 로그인 항목 상태를 읽는다. 읽지 못하면 "unreadable" */
+async function readLoginItem(): Promise<LoginItemRead> {
+  const result = await window.tasker.getLoginItem();
+  return result.ok ? result.value : "unreadable";
+}
+
 function LoginItemSettings() {
   // null: 아직 읽는 중
   const [status, setStatus] = useState<LoginItemRead | null>(null);
@@ -128,25 +134,28 @@ function LoginItemSettings() {
     setLastTry((t) => lastTryAfterRead(t, next));
   }, []);
 
-  const read = useCallback(async () => {
-    const result = await window.tasker.getLoginItem();
-    show(result.ok ? result.value : "unreadable");
-  }, [show]);
-
+  // OS의 로그인 항목은 React 밖의 상태라 Effect로 맞춘다. 설정 화면이 닫힌 뒤에 온 답은 버린다(react.dev "Fetching data")
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- read는 await 뒤에 상태를 바꾼다(창에 포커스가 올 때 OS 설정을 다시 읽는다)
-    void read();
-    const onFocus = () => void read();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [read]);
+    let isClosed = false;
+    const refresh = () => {
+      void readLoginItem().then((next) => {
+        if (!isClosed) show(next);
+      });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      isClosed = true;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [show]);
 
   const change = async (on: boolean) => {
     setPending(on);
     setLastTry(on ? "on" : "off");
     const result = await window.tasker.setLoginItem(on);
     if (result.ok) show(result.value);
-    else await read();
+    else show(await readLoginItem());
     setPending(null);
   };
 

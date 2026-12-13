@@ -29,6 +29,32 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/wide-detail \
 
 보여야 할 것: 1320px 창에서는 사이드바와 상세 패널이 함께 보이고, 숨기기를 누르면 사이드바만 사라진다.
 
+## 여정 3: 다시 넓어지면 "다시 연 사이드바"를 잊는다
+
+좁은 창에서 다시 연 사이드바는 창이 넓어지면 잊는다. 그 뒤 다시 좁아지면 또 숨긴다. 이 규칙(`usePanels`의 `isSidebarKept`)을 빼면 마지막 `wait-for`가 실패한다(2026-12-13 확인).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/panels/widen-forgets \
+  'viewport:960,600' 'click-text:스탠드업' 'wait-for:!!document.querySelector("[aria-label=\"사이드바 보이기\"]")' \
+  'click-label:사이드바 보이기' 'wait-for:!!document.querySelector("[aria-label=\"사이드바 숨기기\"]")' \
+  'viewport:1320,828' 'viewport:960,600' \
+  'wait-for:!!document.querySelector("[aria-label=\"사이드바 보이기\"]")' 'shot:다시좁힌뒤'
+```
+
+보여야 할 것: `다시좁힌뒤.png`에서 상세 패널이 열린 채 사이드바가 다시 숨어 있다.
+
+## 여정 4: 숨겼다 다시 보인 사이드바는 끌어서 바꾼 폭을 기억한다
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/panels/width-memory \
+  'hover:[aria-label="사이드바 폭 조절"]' 'drag:60,0' \
+  'check:document.querySelector("[aria-label=\"사이드바 폭 조절\"]").getAttribute("aria-valuenow") === "332"' \
+  'click-label:사이드바 숨기기' 'click-label:사이드바 보이기' \
+  'wait-for:document.querySelector("[aria-label=\"사이드바 폭 조절\"]")?.getAttribute("aria-valuenow") === "332"' 'shot:다시보인뒤'
+```
+
+보여야 할 것: 기본 폭 272에서 60을 늘린 332가 숨겼다 다시 보인 뒤에도 그대로다.
+
 ## 함정
 
 - `viewport:`는 화면의 폭을 흉내 낼 뿐 창 크기를 바꾸지 않는다. 최소 창 크기(960×600)보다 작게 두지 않는다.
