@@ -37,8 +37,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.21",
-    "@astryxdesign/theme-neutral": "0.7.21",
+    "@astryxdesign/core": "0.7.22",
+    "@astryxdesign/theme-neutral": "0.7.22",
     "@fullcalendar/react": "^7.1.5",
     "@hyunbinseo/holidays-kr": "5.2027.2",
     "@stylexjs/stylex": "^0.19.2",
