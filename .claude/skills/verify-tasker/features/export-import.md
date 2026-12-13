@@ -4,13 +4,13 @@
 
 - 명세: `docs/spec-v3.md` "내보내기", 티켓 `.scratch/v3/issues/09-export-import.md`
 - 코드: `src/renderer/src/app/useExportImport.tsx`, `src/main/index.ts`(`chooseBackupFile`, 앱 메뉴), `src/main/persistence`(`exportTo`·`readImport`·`importData`)
-- 앱 메뉴는 화면 밖이라 `menu:` 단계가 메인 프로세스에서 누른다. 맥 저장·열기 창 대신 `FILE_DIALOG`의 경로를 고른 것으로 본다. 상대 경로는 저장소 루트에서 센다
+- 앱 메뉴는 화면 밖이라 `menu:` 단계가 메인 프로세스에서 누른다. 맥 저장·열기 창 대신 `--file-dialog`의 경로를 고른 것으로 본다. 상대 경로는 저장소 루트에서 센다
 
 ## 여정 1: 내보내고, 지우고, 가져와서 되돌리기
 
 ```bash
-FILE_DIALOG=out/verify/export-import/roundtrip/backup.json \
 node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip \
+  --file-dialog=out/verify/export-import/roundtrip/backup.json \
   'menu:내보내기…' 'see:백업 파일을 저장했습니다' \
   'main:JSON.parse(require("node:fs").readFileSync(process.env.TASKER_FILE_DIALOG, "utf8")).tasks.length === 17' \
   'click-text:스탠드업' 'click-label:삭제' 'data:d.tasks.find((t) => t.title === "스탠드업").deletedAt !== null' \
@@ -25,8 +25,8 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip 
 ## 여정 2: 깨진 파일은 가져오지 않는다
 
 ```bash
-FILE_DIALOG=out/verify/export-import/broken-file/broken.json \
 node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-file \
+  --file-dialog=out/verify/export-import/broken-file/broken.json \
   'main:(require("node:fs").writeFileSync(process.env.TASKER_FILE_DIALOG, "{ 깨진 파일"), true)' \
   'menu:가져오기…' 'see:가져오지 못했습니다. 파일이 깨졌거나 JSON 파일이 아닙니다' \
   'not-see:백업 파일의 데이터로 바꿀까요?' 'data:d.tasks.length === 17' 'shot:깨진파일'
@@ -37,4 +37,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-fil
 ## 함정
 
 - `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 여정의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.
-- 가져오기 전 사본의 이름에 든 시각은 메인 프로세스의 실제 시계다(`TODAY`와 다르다).
+- 가져오기 전 사본의 이름에 든 시각은 메인 프로세스의 실제 시계다(`--today`와 다르다).

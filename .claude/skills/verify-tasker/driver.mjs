@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
-// 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]   (단계는 SKILL.md "단계" 표)
-// 환경 변수: SEED=<표본 json>(기본 scripts/capture/seed.json), STATE='<첫 화면 상태 JSON>', THEME=dark|light,
-//            LOGIN_ITEM=<TASKER_LOGIN_ITEM 값>, FILE_DIALOG=<TASKER_FILE_DIALOG 값>,
-//            TODAY=<화면의 지금, 기본 2026-12-13T10:00>
+// 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]   (SKILL.md "명령"·"단계" 표)
+// 설정(--seed=… 또는 환경 변수 SEED=…): seed=<표본 json>(기본 scripts/capture/seed.json), state='<첫 화면 상태 JSON>',
+//            theme=dark|light, login-item=<TASKER_LOGIN_ITEM 값>, file-dialog=<TASKER_FILE_DIALOG 값>,
+//            today=<화면의 지금, 기본 2026-12-13T10:00>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -24,16 +24,38 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
-// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
-const TODAY = process.env.TODAY ?? "2026-12-13T10:00";
 const MOVE_PARTS = 8;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const [outArg, ...stepArgs] = process.argv.slice(2);
+const [outArg, ...restArgs] = process.argv.slice(2);
 if (!outArg) {
-  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]");
+  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]");
   process.exit(2);
 }
+// 설정은 --이름=값 인자나 같은 뜻의 환경 변수로 받는다. 인자로 주면 명령이 늘 node …/driver.mjs로 시작해서
+// 샌드박스 예외(.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
+const OPTIONS = {
+  seed: "SEED",
+  state: "STATE",
+  theme: "THEME",
+  today: "TODAY",
+  "login-item": "LOGIN_ITEM",
+  "file-dialog": "FILE_DIALOG",
+};
+const given = {};
+const stepArgs = [];
+for (const arg of restArgs) {
+  const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
+  if (!m) stepArgs.push(arg);
+  else if (m[1] in OPTIONS) given[OPTIONS[m[1]]] = m[2];
+  else {
+    console.error(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${Object.keys(OPTIONS).join(", --")})`);
+    process.exit(2);
+  }
+}
+const option = (name) => given[name] ?? process.env[name];
+// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
+const TODAY = option("TODAY") ?? "2026-12-13T10:00";
 const OUT = resolve(outArg);
 
 const MODIFIERS = {
@@ -181,7 +203,7 @@ assertFreshBuild();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data"), { recursive: true });
 copyFileSync(
-  process.env.SEED ? resolve(process.env.SEED) : join(ROOT, "scripts/capture/seed.json"),
+  option("SEED") ? resolve(option("SEED")) : join(ROOT, "scripts/capture/seed.json"),
   join(OUT, "data/data.json"),
 );
 const LOG = join(OUT, "run.log");
@@ -194,7 +216,7 @@ for (const [from, to] of [
   ["LOGIN_ITEM", "TASKER_LOGIN_ITEM"],
   ["FILE_DIALOG", "TASKER_FILE_DIALOG"],
 ]) {
-  if (process.env[from] !== undefined) appEnv[to] = process.env[from];
+  if (option(from) !== undefined) appEnv[to] = option(from);
 }
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;

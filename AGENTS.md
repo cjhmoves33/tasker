@@ -10,6 +10,7 @@
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
 - 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 기능 하나는 `pnpm verify timeline`, 화면을 크게 바꿨거나 버전을 마무리하기 전에는 `pnpm verify`(여정 전체, 약 1분). 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`.
 - 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
+- 샌드박스: Claude Code의 셸 명령은 샌드박스에서 돈다(`.claude/settings.json`). 실제 데이터 폴더를 읽지 못하고, `.claude/skills`·`.claude/settings.json`은 셸로 고치지 못한다(편집 도구로 고친다). Electron은 샌드박스에서 뜨지 못해서 `pnpm verify`, `node .claude/skills/verify-tasker/driver.mjs`, `scripts/capture/shot.sh`, `pnpm dev`·`pnpm dist`, `pnpm install`·`pnpm add`만 밖에서 돈다. 이 명령은 다른 명령과 `&&`·`|`로 잇거나 앞에 환경 변수를 붙이지 않는다. 그러면 예외에 맞지 않는다.
 
 ## 지킬 것
 

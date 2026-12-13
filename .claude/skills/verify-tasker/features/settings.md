@@ -4,7 +4,7 @@
 
 - 명세: `docs/spec-v2.md` "쉬는 날과 남은 영업일"·"공휴일과 쉬는 날", `docs/spec-v3.md` "맥 켤 때 자동 실행", 티켓 `.scratch/v3/issues/08-launch-at-login.md`
 - 코드: `src/renderer/src/views/SettingsDialog.tsx`, 도메인 `dayOff.add`·`dayOff.remove`·`daysOffYear`, `src/main/loginItem.ts`
-- 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다. 켰을 때 OS가 돌려줄 상태는 `LOGIN_ITEM`으로 정한다(`docs/design/modules.md` 5장)
+- 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다. 켰을 때 OS가 돌려줄 상태는 `--login-item`으로 정한다(`docs/design/modules.md` 5장)
 
 ## 여정 1: 쉬는 날을 더하고 ⌘Z
 
@@ -30,11 +30,11 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-remove 
 ## 여정 3: 자동 실행 켜기
 
 ```bash
-LOGIN_ITEM=enabled node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-enabled \
+node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-enabled --login-item=enabled \
   'click-label:설정 (⌘,)' 'click-label:맥 켤 때 자동 실행' \
   'wait-for:[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked' 'shot:켠뒤'
 
-LOGIN_ITEM=requires-approval node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-approval \
+node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-approval --login-item=requires-approval \
   'click-label:설정 (⌘,)' 'click-label:맥 켤 때 자동 실행' \
   'see:macOS의 승인이 필요합니다' 'click-text:로그인 항목 설정 열기' 'shot:승인필요'
 ```

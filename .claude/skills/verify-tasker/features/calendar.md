@@ -9,7 +9,7 @@
 ## 여정 1: 할 일을 하루 뒤로 옮기고 ⌘Z
 
 ```bash
-STATE='{"view":"calendar"}' node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move \
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move --state='{"view":"calendar"}' \
   'hover-text:스크린리더 테스트' 'mouse-down:left' 'move-by:20,0' 'move-by:84,0' 'shot:끄는중' 'mouse-up:left' \
   'data:d.tasks.find((t) => t.title === "스크린리더 테스트").scheduled === "2026-12-16"' 'shot:옮긴뒤' \
   'key:Meta+KeyZ' 'data:d.tasks.find((t) => t.title === "스크린리더 테스트").scheduled === "2026-12-15"'
@@ -20,7 +20,7 @@ STATE='{"view":"calendar"}' node .claude/skills/verify-tasker/driver.mjs out/ver
 ## 여정 2: 업무 막대를 하루 뒤로 옮기기
 
 ```bash
-STATE='{"view":"calendar"}' node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move \
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --state='{"view":"calendar"}' \
   'hover-text:접근성 점검' 'mouse-down:left' 'move-by:20,0' 'move-by:84,0' 'mouse-up:left' \
   'data:(p => p.start === "2026-12-15" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:옮긴뒤'
 ```
@@ -32,7 +32,7 @@ STATE='{"view":"calendar"}' node .claude/skills/verify-tasker/driver.mjs out/ver
 주 뷰(12월 7일~13일)에서 시각 없는 할 일을 시간 칸에 놓으면 그 칸의 시각이 생긴다. 시간 칸 줄(`[data-time="11:00:00"]`의 마지막, 일곱 날을 가로지름)의 가운데는 목요일(12월 10일) 칸이다.
 
 ```bash
-STATE='{"view":"calendar"}' node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot \
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot --state='{"view":"calendar"}' \
   'click-label:주 보기' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
   'hover-js:[...document.querySelectorAll("[data-time=\"11:00:00\"]")].at(-1)' 'shot:끄는중' 'mouse-up:left' \
   'data:(t => t.scheduled === "2026-12-10" && t.time === "11:00")(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))' 'shot:놓은뒤' \
