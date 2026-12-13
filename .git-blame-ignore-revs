@@ -1,0 +1,5 @@
+# git blame이 건너뛸 커밋: 서식만 바꾼 커밋을 적는다. GitHub는 이 파일을 자동으로 읽는다.
+# 로컬 git blame에도 쓰려면: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: Prettier 기본 설정(한 줄 120자)으로 저장소 서식을 맞춤
+5efad4f58d6ffc3ea2a19376afb536d35bd7c481
