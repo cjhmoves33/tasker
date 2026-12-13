@@ -25,7 +25,8 @@
       "pnpm dev",
       "node .claude/skills/verify-tasker/driver.mjs *",
       "scripts/capture/shot.sh *",
-      "gh *"
+      "gh *",
+      "git switch *"
     ],
     "network": {
       "allowedDomains": ["registry.npmjs.org", "github.com", "api.github.com", "*.githubusercontent.com"]
@@ -41,6 +42,11 @@
             "command": "c=$(jq -r '.tool_input.command // \"\"'); printf '%s' \"$c\" | grep -Eq '(^|[;&|(]|[[:space:]])git[[:space:]]+commit([[:space:]]|$)' || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && out=$(pnpm check 2>&1) || { printf '%s\\n' \"$out\" | tail -40 >&2; echo 'pnpm check가 실패해 커밋을 막았습니다. 고친 뒤 다시 커밋하세요.' >&2; exit 2; }",
             "timeout": 300,
             "statusMessage": "커밋 전 pnpm check"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/excluded-alone.mjs\"",
+            "timeout": 10
           }
         ]
       }

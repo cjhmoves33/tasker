@@ -26,7 +26,7 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] 
 
 증거 폴더는 `out/verify/<기능>/<여정>`으로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
 
-명령은 늘 `node .claude/skills/verify-tasker/driver.mjs`로 시작하게 쓰고, 다른 명령과 `&&`·`|`로 잇지 않는다. Electron은 Claude Code 샌드박스 안에서 뜨지 못해서, 이 명령과 `pnpm verify`만 샌드박스 밖에서 돌게 해 두었다(`.claude/settings.json`의 `sandbox.excludedCommands`). 앞에 환경 변수를 붙이거나 다른 명령과 이으면 이 예외에 맞지 않는다. 그래서 설정은 아래 인자로 준다.
+명령은 늘 `node .claude/skills/verify-tasker/driver.mjs`로 시작하게 쓰고, 다른 명령과 `&&`·`|`로 잇지 않는다. Electron은 Claude Code 샌드박스 안에서 뜨지 못해서, 이 명령과 `pnpm verify`만 샌드박스 밖에서 돌게 해 두었다(`.claude/settings.json`의 `sandbox.excludedCommands`). 앞에 환경 변수를 붙이거나 다른 명령과 이으면 이 예외에 맞지 않고, hook이 돌리기 전에 막는다. 그래서 설정은 아래 인자로 준다.
 
 | 설정                   | 하는 일                                                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
@@ -80,7 +80,7 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] 
 화면이 바뀌는 PR에는 고치기 전·후 스크린샷을 한 쌍씩 올린다(#16). 바뀐 화면마다 전·후 한 쌍이 PR 본문 표에 있고 올리기 전에 모두 열어 보았으면 끝이다.
 
 1. **찍을 화면과 단계를 정한다.** 바뀐 화면마다 그 화면을 띄우는 단계만 쓴다(`see:`, `click-*:`, `wait:`, `shot:`). 전·후에 같은 단계를 써서 화면을 맞추고, 고치기 전 코드에서도 끝까지 돌게 `check:`·`data:`는 넣지 않는다. 증거 폴더는 `out/pr-shots/<before|after>/<이름>`이고 색이 바뀌었으면 `--theme=dark`로 한 번 더 찍는다.
-2. **고치기 전을 찍는다.** 브랜치를 바꾸지 않고 `src`만 기준 커밋으로 돌린다. 샌드박스가 `.claude/skills`를 셸에서 고치지 못하게 막아서, 기능 파일이 바뀐 브랜치로 옮기면 일부만 바뀐다.
+2. **고치기 전을 찍는다.** 브랜치를 바꾸지 않고 `src`만 기준 커밋으로 돌린다. 그래야 전·후가 PR의 기능 파일과 표본 데이터를 함께 쓴다.
    ```bash
    git restore --source=main --worktree -- src
    pnpm build
