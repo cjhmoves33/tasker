@@ -1,4 +1,5 @@
 import { addDays, getISODay, parseISO, startOfISOWeek } from "date-fns";
+import type { Command } from "./apply";
 import { addISODays, isISODate, toISODate, yearOf } from "./dates";
 import { nextOccurrence } from "./recurrence";
 import { type Scope, quickAddSpec } from "./scopes";
@@ -165,4 +166,21 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate): Parse
   const recurrence = pick("recurrence");
   const scheduled = date ?? recurrence?.first ?? (time ? today : null);
   return { creates: "task", title, scheduled, time, recurrence: recurrence?.recurrence ?? null, matched };
+}
+
+/**
+ * 빠른 추가 명령을 만든다. 해석 결과(parsed)가 없으면 쓴 글자 그대로 보낸다.
+ * 업무의 마감은 문장에서 알아들은 것이 마감 칸에서 고른 것(pickedDue)보다 앞선다.
+ */
+export function quickAddCommand(
+  scope: Scope,
+  text: string,
+  parsed: ParsedQuickAdd | null,
+  pickedDue: ISODate | undefined,
+): Command {
+  if (!parsed) return { type: "quickAdd", scope, title: text, due: pickedDue };
+  if (parsed.creates === "project")
+    return { type: "quickAdd", scope, title: parsed.title, due: parsed.due ?? pickedDue };
+  const { title, scheduled, time, recurrence } = parsed;
+  return { type: "quickAdd", scope, title, scheduled, time, recurrence };
 }

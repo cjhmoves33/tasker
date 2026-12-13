@@ -54,4 +54,4 @@ export {
   type TimelineRow,
   type TimelineView,
 } from "./queries";
-export { parseQuickAdd, type ParsedQuickAdd, type QuickAddRecurrence } from "./quickAddSentence";
+export { parseQuickAdd, quickAddCommand, type ParsedQuickAdd, type QuickAddRecurrence } from "./quickAddSentence";

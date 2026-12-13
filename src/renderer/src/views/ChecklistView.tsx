@@ -17,13 +17,13 @@ import {
   type Data,
   type DetailRef,
   type ISODate,
-  type ParsedQuickAdd,
   type QuickAddSpec,
   type Row,
   type Scope,
   TRASH_KEEP_DAYS,
   detail,
   parseQuickAdd,
+  quickAddCommand,
   scopeView,
 } from "../../../shared/domain";
 import {
@@ -342,23 +342,6 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
   }
 
   return <Heading level={3}>{title}</Heading>;
-}
-
-/**
- * 빠른 추가 명령(spec-v3 "도메인: 명령"). 문장 해석 결과가 있으면 그 값을 넘기고, 없으면(✕로 무시) 쓴 글자 그대로 v2와 같다.
- * 업무의 마감은 문장에서 알아들은 것이 마감 칸에서 고른 것보다 앞선다(spec-v3 "명세를 쓰며 채운 것")
- */
-function quickAddCommand(
-  scope: Scope,
-  text: string,
-  parsed: ParsedQuickAdd | null,
-  pickedDue: ISODate | undefined,
-): Command {
-  if (!parsed) return { type: "quickAdd", scope, title: text, due: pickedDue };
-  if (parsed.creates === "project")
-    return { type: "quickAdd", scope, title: parsed.title, due: parsed.due ?? pickedDue };
-  const { title, scheduled, time, recurrence } = parsed;
-  return { type: "quickAdd", scope, title, scheduled, time, recurrence };
 }
 
 type QuickAddProps = {

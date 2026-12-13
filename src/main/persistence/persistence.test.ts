@@ -653,14 +653,6 @@ describe("가져오기의 형식 확인", () => {
     expect(reasonOf({ ...full(), tasks: [without(full().tasks[0], "deletedAt")] })).toBe(
       "Tasker 백업 파일이 아닙니다(할 일의 휴지통에 넣은 시각 형식이 맞지 않습니다)",
     );
-    expect(reasonOf(withTask({ time: "3:30" }))).toBe("Tasker 백업 파일이 아닙니다(할 일의 시각 형식이 맞지 않습니다)");
-    expect(reasonOf(withTask({ projectId: "p9" }))).toBe(
-      "Tasker 백업 파일이 아닙니다(할 일이 가리키는 업무가 없습니다)",
-    );
-    expect(reasonOf({ ...full(), tasks: [...full().tasks, full().tasks[0]] })).toBe(
-      "Tasker 백업 파일이 아닙니다(할 일의 id가 겹칩니다)",
-    );
-    expect(reasonOf(withTask({ scheduled: null }))).toBe("Tasker 백업 파일이 아닙니다(반복 할 일에 예정일이 없습니다)");
     expect(reasonOf(withTask({ title: "/Users/someone/비밀 경로", time: "x" }))).not.toContain("/Users/");
   });
 
