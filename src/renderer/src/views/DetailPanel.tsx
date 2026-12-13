@@ -19,7 +19,7 @@ import { ToggleButton, ToggleButtonGroup } from "@astryxdesign/core/ToggleButton
 import { Tokenizer } from "@astryxdesign/core/Tokenizer";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
 import { VStack } from "@astryxdesign/core/VStack";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import {
   type Command,
   type Data,
@@ -85,24 +85,27 @@ export function DetailPanel({
  * 도메인이 거부하면(예: 이름을 비움, 가져오는 중) 칸을 원래 값으로 되돌리고 그 사실을 알림으로 한 번 알린다.
  * 칸 아래에 오류를 남기지 않는다. 값은 이미 원래대로라 남은 오류 문구가 틀린 말이 된다.
  * 초안은 ref에도 든다. 시각 칸(Astryx TimeInput)은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음
- * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다
+ * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다.
+ * ref에는 어느 값을 고친 초안인지도 함께 둔다. 그 뒤 값이 바뀌었으면(다른 항목을 열었거나 실행 취소) 그 초안은 저장하지 않는다
  */
 function useDraft<T>(value: T, commit: (v: T) => string | null) {
   const [draft, setDraftState] = useState(value);
-  const latest = useRef(value);
-  const showToast = useToast();
-  useEffect(() => {
-    latest.current = value;
-    // oxlint-disable-next-line react/set-state-in-effect -- lint 도입 전 코드. 고치면 입력 중 다른 항목으로 바꿀 때와 실행 취소를 화면으로 확인한다
+  // 값이 바뀌면 초안도 새 값으로 맞춘다. 렌더링 중에 지난 값과 견주어 바꾼다(react.dev "Adjusting some state when a prop changes")
+  const [shownValue, setShownValue] = useState(value);
+  if (value !== shownValue) {
+    setShownValue(value);
     setDraftState(value);
-  }, [value]);
+  }
+  const latest = useRef<{ base: T; draft: T } | null>(null);
+  const showToast = useToast();
   const setDraft = (v: T) => {
-    latest.current = v;
+    latest.current = { base: value, draft: v };
     setDraftState(v);
   };
   const save = () => {
-    if (latest.current === value) return;
-    const e = commit(latest.current);
+    const edit = latest.current;
+    if (edit === null || edit.base !== value || edit.draft === value) return;
+    const e = commit(edit.draft);
     if (!e) return;
     setDraft(value);
     showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: "error", uniqueID: "draft-revert" });

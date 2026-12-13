@@ -3,3 +3,5 @@ pnpm-lock.yaml
 src/themes/tasker/tasker.js
 src/themes/tasker/tasker.css
 src/themes/tasker/*.d.ts
+# `astryx theme use`가 만드는 파일. astryx doctor가 생성한 내용과 글자까지 같은지 본다
+src/astryx-themes.ts

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
-// 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]   (단계는 SKILL.md "단계" 표)
-// 환경 변수: SEED=<표본 json>(기본 scripts/capture/seed.json), STATE='<첫 화면 상태 JSON>', THEME=dark|light,
-//            LOGIN_ITEM=<TASKER_LOGIN_ITEM 값>, FILE_DIALOG=<TASKER_FILE_DIALOG 값>,
-//            TODAY=<화면의 지금, 기본 2026-12-13T10:00>
+// 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]   (SKILL.md "명령"·"단계" 표)
+// 설정(--seed=… 또는 환경 변수 SEED=…): seed=<표본 json>(기본 scripts/capture/seed.json), state='<첫 화면 상태 JSON>',
+//            theme=dark|light, login-item=<TASKER_LOGIN_ITEM 값>, file-dialog=<TASKER_FILE_DIALOG 값>,
+//            today=<화면의 지금, 기본 2026-12-13T10:00>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -24,16 +24,38 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
-// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
-const TODAY = process.env.TODAY ?? "2026-12-13T10:00";
 const MOVE_PARTS = 8;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const [outArg, ...stepArgs] = process.argv.slice(2);
+const [outArg, ...restArgs] = process.argv.slice(2);
 if (!outArg) {
-  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]");
+  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]");
   process.exit(2);
 }
+// 설정은 --이름=값 인자나 같은 뜻의 환경 변수로 받는다. 인자로 주면 명령이 늘 node …/driver.mjs로 시작해서
+// 샌드박스 예외(.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
+const OPTIONS = {
+  seed: "SEED",
+  state: "STATE",
+  theme: "THEME",
+  today: "TODAY",
+  "login-item": "LOGIN_ITEM",
+  "file-dialog": "FILE_DIALOG",
+};
+const given = {};
+const stepArgs = [];
+for (const arg of restArgs) {
+  const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
+  if (!m) stepArgs.push(arg);
+  else if (m[1] in OPTIONS) given[OPTIONS[m[1]]] = m[2];
+  else {
+    console.error(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${Object.keys(OPTIONS).join(", --")})`);
+    process.exit(2);
+  }
+}
+const option = (name) => given[name] ?? process.env[name];
+// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
+const TODAY = option("TODAY") ?? "2026-12-13T10:00";
 const OUT = resolve(outArg);
 
 const MODIFIERS = {
@@ -135,6 +157,15 @@ const STEPS = {
     },
   },
   key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
+  menu: { example: "menu:내보내기…", run: (label) => clickMenu(label) },
+  main: {
+    example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
+    run: async (expr) => {
+      const value = await mainEvaluate(expr);
+      if (!value) throw new Error(`메인 프로세스에서 참이 아님: ${expr}`);
+      return JSON.stringify(value);
+    },
+  },
   data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
   "bright-under": {
     example: "bright-under:5",
@@ -172,7 +203,7 @@ assertFreshBuild();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data"), { recursive: true });
 copyFileSync(
-  process.env.SEED ? resolve(process.env.SEED) : join(ROOT, "scripts/capture/seed.json"),
+  option("SEED") ? resolve(option("SEED")) : join(ROOT, "scripts/capture/seed.json"),
   join(OUT, "data/data.json"),
 );
 const LOG = join(OUT, "run.log");
@@ -185,23 +216,28 @@ for (const [from, to] of [
   ["LOGIN_ITEM", "TASKER_LOGIN_ITEM"],
   ["FILE_DIALOG", "TASKER_FILE_DIALOG"],
 ]) {
-  if (process.env[from] !== undefined) appEnv[to] = process.env[from];
+  if (option(from) !== undefined) appEnv[to] = option(from);
 }
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
-const app = spawn(ELECTRON, [".", "--remote-debugging-port=0"], {
+// 앱 메뉴를 누르거나 메인 프로세스를 볼 단계가 있을 때만 메인 프로세스의 inspector를 연다
+const needsMain = steps.some((step) => step.name === "menu" || step.name === "main");
+const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
   stdio: ["ignore", "pipe", "pipe"],
 });
 const pageErrors = [];
 let devtoolsPort = null;
+let mainInspectorUrl = null;
+let mainSession = null;
 for (const stream of [app.stdout, app.stderr]) {
   stream.setEncoding("utf8");
   stream.on("data", (chunk) => {
     appendFileSync(LOG, chunk.replace(/^/gm, "[app] "));
     devtoolsPort ??= /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(chunk)?.[1] ?? null;
+    mainInspectorUrl ??= /Debugger listening on (ws:\/\/\S+)/.exec(chunk)?.[1] ?? null;
   });
 }
 
@@ -363,6 +399,47 @@ async function freezeToday() {
   });
   await page.send("Page.reload");
   await wait(300);
+}
+
+/** 메인 프로세스(Node)에서 식을 계산한다. require를 쓸 수 있다 */
+async function mainEvaluate(expression) {
+  if (!mainSession) {
+    const start = Date.now();
+    while (!mainInspectorUrl) {
+      if (Date.now() - start > STEP_TIMEOUT_MS) throw new Error("메인 프로세스의 inspector 주소를 찾지 못했습니다");
+      await wait(100);
+    }
+    mainSession = await connect(mainInspectorUrl);
+  }
+  const { result, exceptionDetails } = await mainSession.send("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+    includeCommandLineAPI: true,
+  });
+  if (exceptionDetails)
+    throw new Error(`메인 식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+  return result.value;
+}
+
+/** 앱 메뉴에서 이름이 같은 항목을 찾아 누른다. 드라이버의 입력은 화면에만 닿아서 메뉴는 메인 프로세스에서 누른다 */
+async function clickMenu(label) {
+  const clicked = await mainEvaluate(`(() => {
+    const { Menu } = require("electron")
+    const find = (items) => {
+      for (const item of items) {
+        if (item.label === ${JSON.stringify(label)}) return item
+        const inner = item.submenu ? find(item.submenu.items) : null
+        if (inner) return inner
+      }
+      return null
+    }
+    const item = find(Menu.getApplicationMenu()?.items ?? [])
+    if (!item || !item.enabled) return false
+    item.click()
+    return true
+  })()`);
+  if (!clicked) throw new Error(`앱 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
 }
 
 async function waitUntil(expression) {
@@ -549,6 +626,7 @@ function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers, co
 
 async function quit() {
   page?.close();
+  mainSession?.close();
   if (app.exitCode === null && app.signalCode === null) {
     const exited = once(app, "exit");
     const force = setTimeout(() => app.kill("SIGKILL"), 5000);

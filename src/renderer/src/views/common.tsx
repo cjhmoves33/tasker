@@ -29,6 +29,7 @@ export const toneOf = (r: Remaining): Tone | null =>
  */
 export function ToneText({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
+    // oxlint-disable-next-line react/forbid-component-props -- Text의 color에 상태 색이 없어 토큰(TONE_COLOR)으로 칠한다
     <HStack gap={1} align="center" style={{ color: TONE_COLOR[tone] }}>
       {children}
     </HStack>

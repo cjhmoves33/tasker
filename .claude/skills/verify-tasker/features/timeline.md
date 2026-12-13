@@ -9,8 +9,8 @@
 ## 여정 1: 막대를 이틀 뒤로 옮기고 ⌘Z
 
 ```bash
-SEED=scripts/capture/seed-timeline.json STATE='{"view":"timeline"}' \
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
   'see:접근성 점검' 'shot:처음' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'drag:64,0' 'shot:끈뒤' \
   'data:(p => p.start === "2026-12-16" && p.due === "2026-12-18")(d.projects.find((p) => p.name === "접근성 점검"))' \
@@ -23,8 +23,8 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/move-undo \
 ## 여정 2: 마감 쪽 끝만 늘이기
 
 ```bash
-SEED=scripts/capture/seed-timeline.json STATE='{"view":"timeline"}' \
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
   'see:접근성 점검' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="end"]' 'drag:32,0' \
   'data:(p => p.start === "2026-12-14" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:늘인뒤'
@@ -37,8 +37,8 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/resize-end \
 시작일 쪽 끝을 마감보다 뒤로 끌면 기간이 맞지 않아(`start-after-due`) 놓아도 바뀌지 않는다.
 
 ```bash
-SEED=scripts/capture/seed-timeline.json STATE='{"view":"timeline"}' \
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
   'see:접근성 점검' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="start"]' \
   'mouse-down:left' 'move-by:128,0' 'wait-for:!!document.querySelector("button.tk-tl-bar[data-invalid]")' 'shot:빨간미리보기' 'mouse-up:left' \
@@ -46,6 +46,22 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
 ```
 
 보여야 할 것: `빨간미리보기.png`에서 막대가 오류 색이고, 놓은 뒤에는 처음 기간 그대로다.
+
+## 여정 4: 처음 열면 오늘 근처, 앞쪽 기간이 늘어도 보던 자리
+
+타임라인을 열면 오늘이 시간축 왼쪽 가까이(오늘 앞 며칠이 보이게) 온다. 가장 이른 업무를 앞으로 끌어 보이는 기간의 첫날이 바뀌면 칸이 통째로 밀리는데, 스크롤을 그만큼 옮겨 보던 날짜가 제자리에 남는다. 스크롤을 옮기는 코드(`keepPlace`)를 빼면 오늘 칸이 224px 밀려 마지막 `check`가 실패한다(2026-12-13 확인).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/scroll-place \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
+  'check:(() => { const t = document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x; const n = document.querySelector(".tk-tl-name").getBoundingClientRect().right; return t - n >= 0 && t - n <= 6 * 32 })()' 'shot:처음' \
+  'hover:button.tk-tl-bar[aria-label^="관리자 주문 목록 개선"]' \
+  'eval:window.todayX = Math.round(document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x)' 'drag:-224,0' \
+  'data:(p => p.start === "2026-11-17" && p.due === "2026-12-01")(d.projects.find((p) => p.name === "관리자 주문 목록 개선"))' \
+  'check:Math.abs(Math.round(document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x) - window.todayX) <= 1' 'shot:앞으로끈뒤'
+```
+
+보여야 할 것: `처음.png`에서 오늘 선이 이름 칸 바로 오른쪽 며칠 뒤에 있고, `앞으로끈뒤.png`에서 막대만 일주일 앞으로 갔을 뿐 오늘 선은 같은 자리다.
 
 ## 함정
 

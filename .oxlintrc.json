@@ -63,6 +63,30 @@
       }
     },
     {
+      // Astryx 컴포넌트의 모양은 props와 토큰으로 정한다(AGENTS.md). className·style은 직접 그리는 두 화면만 쓴다:
+      // CalendarView(FullCalendar를 calendar.css로 덮음), TimelineView(날짜로 막대 위치를 계산, ADR 0005)
+      "files": ["src/renderer/**/*.tsx"],
+      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx", "src/renderer/src/views/TimelineView.tsx"],
+      "rules": {
+        "react/forbid-component-props": [
+          "error",
+          {
+            "forbid": [
+              {
+                "propName": "className",
+                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다(AGENTS.md)."
+              },
+              {
+                "propName": "style",
+                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다(AGENTS.md)."
+              }
+            ]
+          }
+        ],
+        "react/forbid-dom-props": ["error", { "forbid": ["className", "style"] }]
+      }
+    },
+    {
       "files": ["src/renderer/**/*.tsx"],
       "excludeFiles": ["src/renderer/src/views/CalendarView.tsx"],
       "rules": {

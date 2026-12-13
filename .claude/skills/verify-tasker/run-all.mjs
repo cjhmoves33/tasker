@@ -34,7 +34,7 @@ for (const feature of chosen) {
     // 한 블록에 여정이 여럿이면 앞의 여정이 실패한 곳에서 멈춘다(bash -e)
     const run = spawnSync("bash", ["-e", "-c", block], { cwd: ROOT, encoding: "utf8" });
     const output = `${run.stdout}${run.stderr}`;
-    const journeys = [...block.matchAll(/out\/verify\/(\S+)/g)].map((m) => m[1]);
+    const journeys = [...block.matchAll(/driver\.mjs\s+out\/verify\/(\S+)/g)].map((m) => m[1]);
     const done = [...output.matchAll(/통과\. 증거: (\S+)/g)].map((m) => m[1]);
     let failedInBlock = false;
     for (const journey of journeys) {

@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   memo,
   useCallback,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -363,19 +364,22 @@ export function TimelineView({ data, today, selected, onSelect, dispatch }: Prop
     if (el) scrollWhenReady(el, (todayIndex - DAYS_BEFORE_TODAY) * dayWidth());
   };
 
-  // 처음 열 때(빈 안내에서 업무가 생겼을 때도) 오늘로 간다. 그 뒤에는 사용자가 스크롤한 자리를 지킨다
+  // 처음 열 때(빈 안내에서 업무가 생겼을 때도) 오늘로 간다. 그 뒤에는 사용자가 스크롤한 자리를 지킨다.
+  // 오늘 자리는 그때의 값으로 계산하되, 그 값이 바뀐다고 다시 옮기지는 않는다(Effect Event)
+  const goToToday = useEffectEvent(scrollToToday);
   useLayoutEffect(() => {
-    if (!isEmpty) scrollToToday();
-    // oxlint-disable-next-line react/exhaustive-deps -- 처음 열 때만 오늘로 간다(위 주석). 함수가 바뀔 때마다 돌리면 사용자가 스크롤한 자리를 잃는다
+    if (!isEmpty) goToToday();
   }, [isEmpty]);
 
   // 보이는 기간의 첫날이 바뀌면(업무 날짜가 바뀌어 앞쪽 여유가 늘거나 줆) 칸이 통째로 밀리므로, 보던 날짜가 그 자리에 남게 스크롤을 옮긴다
   const shownFrom = useRef(from);
-  useLayoutEffect(() => {
+  const keepPlace = useEffectEvent((nextFrom: ISODate) => {
     const el = scrollerRef.current;
-    if (el && shownFrom.current !== from) el.scrollLeft += scale.indexOf(shownFrom.current) * dayWidth();
-    shownFrom.current = from;
-    // oxlint-disable-next-line react/exhaustive-deps -- 보이는 기간의 첫날이 바뀔 때만 옮긴다(scale은 from과 함께 바뀌고 dayWidth는 바뀌지 않는다)
+    if (el && shownFrom.current !== nextFrom) el.scrollLeft += scale.indexOf(shownFrom.current) * dayWidth();
+    shownFrom.current = nextFrom;
+  });
+  useLayoutEffect(() => {
+    keepPlace(from);
   }, [from]);
 
   const isSel = (id: string) => selected?.kind === "project" && selected.id === id;

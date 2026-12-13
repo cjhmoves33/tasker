@@ -10,13 +10,14 @@
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
 - 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 기능 하나는 `pnpm verify timeline`, 화면을 크게 바꿨거나 버전을 마무리하기 전에는 `pnpm verify`(여정 전체, 약 1분). 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`.
 - 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
+- 샌드박스: Claude Code의 셸 명령은 샌드박스에서 돈다(`.claude/settings.json`). 실제 데이터 폴더를 읽지 못하고, `.claude/skills`·`.claude/settings.json`은 셸로 고치지 못한다(편집 도구로 고친다). Electron은 샌드박스에서 뜨지 못해서 `pnpm verify`, `node .claude/skills/verify-tasker/driver.mjs`, `scripts/capture/shot.sh`, `pnpm dev`·`pnpm dist`, `pnpm install`·`pnpm add`만 밖에서 돈다. 이 명령은 다른 명령과 `&&`·`|`로 잇거나 앞에 환경 변수를 붙이지 않는다. 그러면 예외에 맞지 않는다.
 
 ## 지킬 것
 
 - **실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 읽지도 고치지도 않는다.** `pnpm dev`도 `TASKER_DATA_DIR` 없이 켜면 이 폴더를 쓴다. 앱을 켜 볼 때는 `verify-tasker`나 `shot.sh`를 쓴다. 둘 다 표본 데이터의 사본으로 켠다.
 - 데이터를 바꾸는 길은 도메인의 `apply` 하나다. 화면은 도메인 질의 결과를 그리기만 하고 계산하지 않는다. 테스트도 `apply`와 질의로 한다(modules.md 1장).
 - 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
-- 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`과 새 CSS 파일은 lint가 막는다. 꼭 필요하면 먼저 묻는다.
+- 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`, `className`·`style`, 새 CSS 파일은 lint가 막는다. 예외는 직접 그리는 두 화면, 캘린더(`CalendarView`, FullCalendar를 `calendar.css`로 덮음)와 타임라인(`TimelineView`, ADR 0005)뿐이다. 그 밖에 꼭 필요하면 먼저 묻는다.
 - 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 확인 여정이 실패하는지 본다.
 - 문서, 주석, 커밋 메시지는 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`, 티켓이면 끝에 `(v3 티켓 NN)`)을 따른다.
 - 버전 하나의 진행 방식(그릴링 → 명세 → 티켓 → 티켓마다 tdd·code-review·커밋 → 마무리 리뷰·사람 확인)은 `.scratch/v3/kickoff.md` "진행 방식"을 따른다. `/to-spec`, `/to-tickets`, `/implement`는 사용자만 입력한다.

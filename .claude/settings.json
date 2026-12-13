@@ -8,12 +8,27 @@
       "Bash(pnpm test *)",
       "Bash(pnpm exec vitest run *)",
       "Bash(pnpm build)",
-      "Bash(pnpm doctor)",
+      "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(scripts/capture/shot.sh *)",
       "Bash(pnpm verify *)"
     ],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
+  },
+  "sandbox": {
+    "enabled": true,
+    "excludedCommands": [
+      "pnpm install *",
+      "pnpm add *",
+      "pnpm verify *",
+      "pnpm dist",
+      "pnpm dev",
+      "node .claude/skills/verify-tasker/driver.mjs *",
+      "scripts/capture/shot.sh *"
+    ],
+    "network": {
+      "allowedDomains": ["registry.npmjs.org", "github.com", "api.github.com", "*.githubusercontent.com"]
+    }
   },
   "hooks": {
     "PreToolUse": [

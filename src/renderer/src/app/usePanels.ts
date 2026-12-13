@@ -1,5 +1,5 @@
 import { type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   COMPACT_ROWS_BELOW,
   type CenterView,
@@ -39,7 +39,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [isSidebarKept, setSidebarKept] = useState(false);
   // 접히거나 숨겨진 동안 훅의 size는 0이다. 넓어졌을 때 다시 펼칠지 정하려면 펼친 폭을 알아야 해서 따로 둔다
-  const sidebarExpanded = useRef(SIDEBAR_SIZE.default);
+  const [sidebarExpanded, setSidebarExpanded] = useState(SIDEBAR_SIZE.default);
   const detail = useResizable({
     defaultSize: DETAIL_SIZE.default,
     minSize: DETAIL_SIZE.min,
@@ -51,8 +51,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     // 처음 재기 전에는 넉넉하다고 본다(첫 화면은 사이드바를 둔 채 그린다)
     available: available ?? Number.POSITIVE_INFINITY,
     view,
-    // oxlint-disable-next-line react/refs -- lint 도입 전 코드. 고치면 사이드바 접기·펼치기와 폭 기억을 화면으로 확인한다
-    sidebar: sidebarExpanded.current,
+    sidebar: sidebarExpanded,
     isSidebarCollapsed,
     isSidebarKept,
     detail: isDetailOpen ? detail.size : null,
@@ -83,17 +82,15 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       } else open();
     },
     onSizeChange: (size) => {
-      if (size > 0) sidebarExpanded.current = size;
+      if (size > 0) setSidebarExpanded(size);
     },
   });
-  // oxlint-disable-next-line react/refs -- lint 도입 전 코드. 고치면 사이드바 접기·펼치기와 폭 기억을 화면으로 확인한다
-  if (sidebar.size > 0) sidebarExpanded.current = sidebar.size;
+  // 저장해 둔 폭을 되살릴 때처럼 onSizeChange 없이 폭이 바뀌어도 펼친 폭을 맞춘다.
+  // 렌더링 중에 조건을 걸어 바꾸면 React가 바로 다시 렌더링한다(react.dev "Storing information from previous renders")
+  if (sidebar.size > 0 && sidebar.size !== sidebarExpanded) setSidebarExpanded(sidebar.size);
 
   // 다시 넓어지거나 상세 패널이 닫히면 "다시 연 사이드바"는 잊는다. 다음에 좁아지면 또 숨긴다
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- lint 도입 전 코드. 고치면 좁은 창에서 사이드바를 다시 여는 동작을 화면으로 확인한다
-    if (!fit.isSqueezed && isSidebarKept) setSidebarKept(false);
-  }, [fit.isSqueezed, isSidebarKept]);
+  if (!fit.isSqueezed && isSidebarKept) setSidebarKept(false);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
   return {

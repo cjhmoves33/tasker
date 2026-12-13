@@ -21,19 +21,21 @@ description: Tasker 앱을 화면에 띄우지 않고 켜서 실제 키보드·�
 ## 명령
 
 ```bash
-node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]
+node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]
 ```
 
 증거 폴더는 `out/verify/<기능>/<여정>`으로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
 
-| 환경 변수     | 하는 일                                                                                        |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| `SEED`        | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json` |
-| `STATE`       | 첫 화면 상태(JSON). 예: `'{"view":"timeline"}'`, `'{"view":"calendar"}'`                       |
-| `THEME`       | `dark` 또는 `light`                                                                            |
-| `LOGIN_ITEM`  | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`)                                       |
-| `FILE_DIALOG` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`)                                 |
-| `TODAY`       | 화면의 지금(기본 `2026-12-13T10:00`). 표본 데이터가 이 날을 기준으로 쓰였다                    |
+명령은 늘 `node .claude/skills/verify-tasker/driver.mjs`로 시작하게 쓰고, 다른 명령과 `&&`·`|`로 잇지 않는다. Electron은 Claude Code 샌드박스 안에서 뜨지 못해서, 이 명령과 `pnpm verify`만 샌드박스 밖에서 돌게 해 두었다(`.claude/settings.json`의 `sandbox.excludedCommands`). 앞에 환경 변수를 붙이거나 다른 명령과 이으면 이 예외에 맞지 않는다. 그래서 설정은 아래 인자로 준다.
+
+| 설정                   | 하는 일                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `--seed=<경로>`        | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json`   |
+| `--state=<JSON>`       | 첫 화면 상태. 예: `--state='{"view":"timeline"}'`, `--state='{"view":"calendar"}'`               |
+| `--theme=dark`         | `dark` 또는 `light`                                                                              |
+| `--login-item=<상태>`  | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`)                                         |
+| `--file-dialog=<경로>` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`). 상대 경로는 저장소 루트에서 센다 |
+| `--today=<날짜시각>`   | 화면의 지금(기본 `2026-12-13T10:00`). 표본 데이터가 이 날을 기준으로 쓰였다                      |
 
 ## 단계
 
@@ -47,6 +49,8 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]
 | `check:<JS 식>`                                                                 | 지금 참이어야 한다                                                                                                                                                                                        |
 | `eval:<JS 식>`                                                                  | 값을 기록만 한다                                                                                                                                                                                          |
 | `data:<JS 식>`                                                                  | 저장된 `data.json`을 `d`로 받아 참이 될 때까지 기다린다(300ms 묶음 저장)                                                                                                                                  |
+| `menu:<항목 이름>`                                                              | 앱 메뉴에서 이름이 같은 항목을 메인 프로세스에서 누른다(예: `menu:내보내기…`)                                                                                                                             |
+| `main:<JS 식>`                                                                  | 메인 프로세스(Node)에서 식을 계산해 참이어야 한다. `require`를 쓸 수 있다                                                                                                                                 |
 | `click:<CSS 선택자>` · `click-text:<글자>` · `click-label:<이름표>`             | 요소의 가운데를 실제 마우스로 누른다. 요소가 없거나 꺼져 있거나 덮여 있으면 그렇지 않게 될 때까지 기다리고(10초), 끝내 그대로면 실패한다. `click-label`은 입력칸의 `<label>` 글자나 `aria-label`로 찾는다 |
 | `hover:<CSS 선택자>` · `hover-text:<글자>` · `hover-js:<요소를 돌려주는 JS 식>` | 마우스를 요소의 가운데로 옮긴다. 누른 채 옮기면 끌기가 된다. 덮여 있어도 옮긴다                                                                                                                           |
 | `click-at:x,y` · `move-by:dx,dy` · `drag:dx,dy`                                 | 좌표로 누르기, 지금 자리에서 옮기기, 지금 자리에서 눌러 끌기                                                                                                                                              |
@@ -73,13 +77,13 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]
 
 ## 닿지 않는 것
 
-드라이버는 화면(renderer)에만 입력을 보낸다. 다음은 이 방법으로 확인할 수 없다.
+드라이버의 키보드·마우스 입력은 화면(renderer)에만 닿는다. 앱 메뉴는 `menu:`가 메인 프로세스에서 누른다. 다음은 이 방법으로 확인할 수 없다.
 
-- **앱 메뉴(파일 > 내보내기·가져오기 등)와 메뉴 단축키만 있는 동작:** `scripts/capture/shot.sh`의 `TASKER_MENU`로 누르고 찍는다(`docs/design/modules.md` 5장). ⌘Z·⇧⌘Z는 화면이 먼저 받으므로 `key:`로 된다.
+- **메뉴 단축키만 있는 동작(⌘, 등):** `key:`는 화면에 닿고 앱 메뉴의 단축키를 부르지 않는다. 같은 일을 하는 `menu:`나 화면의 단추를 쓴다. ⌘Z·⇧⌘Z는 화면이 먼저 받으므로 `key:`로 된다.
 - **메뉴 막대 아이콘, Dock, 창 닫기·다시 열기, 맥 저장·열기 창, OS 로그인 항목 등록:** 사람이 설치본에서 확인한다(`.scratch/<버전>/human-review.md`).
 
 ## 함정
 
-- **화면의 오늘은 `TODAY`로 고정된다(기본 2026-12-13 10:00).** 드라이버가 화면의 `Date`를 바꾸고 다시 불러온다. 그래서 날이 지나도 D-n, "밀린 할 일", 캘린더의 달이 같다. 메인 프로세스(메뉴 막대 아이콘, 저장 파일의 시각)는 실제 시계다. 새 표본 데이터를 만들면 그 날짜에 맞는 `TODAY`를 함께 적는다.
+- **화면의 오늘은 `--today`로 고정된다(기본 2026-12-13 10:00).** 드라이버가 화면의 `Date`를 바꾸고 다시 불러온다. 그래서 날이 지나도 D-n, "밀린 할 일", 캘린더의 달이 같다. 메인 프로세스(메뉴 막대 아이콘, 저장 파일의 시각)는 실제 시계다. 새 표본 데이터를 만들면 그 날짜에 맞는 `--today`를 함께 적는다.
 - **조합 중 Enter.** 실제 macOS는 조합 중 Enter에서 `keydown`(isComposing) → `compositionend` 순서로 보낸다. 드라이버로는 `compose:` → `key:Enter` → `type:`(조합을 끝냄) 순서로 흉내 낸다. 화면은 조합이 시작된 뒤의 Enter를 조합이 끝날 때까지 기다리므로(`quickAddEnter.ts`) 같은 길을 탄다.
 - **포커스.** 숨긴 창은 실제로 포커스를 받지 못하므로 드라이버가 포커스를 흉내 낸다(DevTools `Emulation.setFocusEmulationEnabled`). 마우스로 누른 포커스와 키보드 포커스(`:focus-visible`)는 실제처럼 갈린다.
