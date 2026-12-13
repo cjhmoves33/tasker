@@ -63,16 +63,19 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/toolbar --state
 
 ## 여정 5: "+n개 더보기"는 그날의 일 뷰로
 
-월 뷰에서 하루에 일정이 5개를 넘으면 "+n개 더보기"가 보인다. 누르면 팝오버 없이 그날의 일 뷰로 가고, 일 뷰는 일정을 줄이지 않고 모두 보인다(#18). 표본 `seed-calendar-more.json`은 12월 15일에 할 일 7개만 있다.
+월 뷰만 하루 칸을 일정 5개로 줄이고 "+n개 더보기"를 보인다. 누르면 팝오버 없이 그날의 일 뷰로 간다. 일 뷰와 주 뷰는 일정을 줄이지 않고 모두 보인다(넘친 일정은 주 뷰에서 다른 날로 끈다, #18). 표본 `seed-calendar-more.json`은 12월 15일에 할 일 7개만 있다. 칸 안 체크 상자도 눌러 본다(끌기를 막으려고 mousedown을 멈추는 자리다).
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/more-day \
   --seed=scripts/capture/seed-calendar-more.json --state='{"view":"calendar"}' \
-  'see:+2개 더보기' 'shot:월뷰' 'click-text:+2개 더보기' \
-  'wait-for:document.querySelector("h3").textContent === "2026년 12월 15일"' 'see:할 일 7' 'not-see:더보기' 'shot:일뷰'
+  'see:+2개 더보기' 'shot:월뷰' \
+  'click-label:할 일 1 완료' 'data:d.tasks.find((t) => t.title === "할 일 1").completedAt !== null' \
+  'click-text:+2개 더보기' \
+  'wait-for:document.querySelector("h3").textContent === "2026년 12월 15일"' 'see:할 일 7' 'not-see:더보기' 'shot:일뷰' \
+  'click-label:주' 'see:할 일 7' 'not-see:더보기' 'shot:주뷰'
 ```
 
-보여야 할 것: `월뷰.png`에서 "+2개 더보기"가 강조 색 글자이고, `일뷰.png`에서 할 일 1~7이 모두 보인다.
+보여야 할 것: `월뷰.png`에서 "+2개 더보기"가 강조 색 글자이고, `일뷰.png`와 `주뷰.png`에서 할 일 1~7이 모두 보인다(할 일 1은 완료로 줄이 그어져 있다).
 
 ## 함정
 

@@ -11,6 +11,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
 import FullCalendar, {
+  type CalendarController,
   type EventApi,
   type EventDropInfo,
   type EventResizeDoneInfo,
@@ -211,10 +212,69 @@ export const CALENDAR_PERIODS: readonly CalendarPeriod[] = ["month", "week", "da
 const FC_VIEW: Record<CalendarPeriod, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
 const periodOf = (viewType: string): CalendarPeriod | undefined =>
   CALENDAR_PERIODS.find((p) => FC_VIEW[p] === viewType);
-/** 머리글의 [월|주|일]과 [‹][›]의 이름("이전 월", "다음 주"). FullCalendar 한국어 로케일의 단추 글자와 같다 */
-const PERIOD_UNIT: Record<CalendarPeriod, string> = { month: "월", week: "주", day: "일" };
-/** [오늘]이 가는 곳 */
-const TODAY_TOOLTIP: Record<CalendarPeriod, string> = { month: "이번 달로", week: "이번 주로", day: "오늘로" };
+/**
+ * 머리글의 글자. unit은 [월|주|일]과 [‹][›]의 이름("이전 월", "다음 주")이고, FullCalendar 도구 막대가 쓰던 화면 낭독기 이름을 지킨다(#18).
+ * toToday는 [오늘]의 툴팁이다
+ */
+const PERIOD_TEXT: Record<CalendarPeriod, { unit: string; toToday: string }> = {
+  month: { unit: "월", toToday: "이번 달로" },
+  week: { unit: "주", toToday: "이번 주로" },
+  day: { unit: "일", toToday: "오늘로" },
+};
+
+/**
+ * 캘린더 머리글: 제목, [월|주|일], [‹][오늘][›]. FullCalendar 도구 막대 대신 Astryx로 그린다(#18).
+ * 체크리스트·타임라인과 같은 LayoutHeader이고, 단추는 앱의 다른 곳과 같은 컴포넌트다:
+ * [월|주|일]은 상세 패널 [편집|보기]처럼, [‹][›]는 설정의 해 넘기기처럼, [오늘]은 타임라인 [오늘]처럼.
+ * 제목과 [오늘]을 끌지는 FullCalendar 컨트롤러가 주고, 날짜가 바뀌면 컨트롤러가 다시 그리게 한다
+ */
+function CalendarHeader({ controller, period }: { controller: CalendarController; period: CalendarPeriod }) {
+  const { unit, toToday } = PERIOD_TEXT[period];
+  return (
+    <LayoutHeader hasDivider padding={4}>
+      <HStack gap={3} align="center" hAlign="between" minHeight="var(--size-element-sm)">
+        <Heading level={3}>{controller.view?.title ?? ""}</Heading>
+        <HStack gap={3} align="center">
+          <SegmentedControl
+            label="보기"
+            size="sm"
+            value={period}
+            onChange={(p) => controller.changeView(FC_VIEW[p as CalendarPeriod])}
+          >
+            {CALENDAR_PERIODS.map((p) => (
+              <SegmentedControlItem key={p} value={p} label={PERIOD_TEXT[p].unit} />
+            ))}
+          </SegmentedControl>
+          <HStack gap={1} align="center">
+            <IconButton
+              label={`이전 ${unit}`}
+              icon={<Icon icon={ChevronLeft} />}
+              variant="ghost"
+              size="sm"
+              onClick={() => controller.prev()}
+            />
+            <Button
+              label="오늘"
+              size="sm"
+              variant="secondary"
+              tooltip={toToday}
+              // 오늘이 지금 기간 안이면 꺼진다(FullCalendar 도구 막대와 같은 기준)
+              isDisabled={controller.getButtonState().today.isDisabled}
+              onClick={() => controller.today()}
+            />
+            <IconButton
+              label={`다음 ${unit}`}
+              icon={<Icon icon={ChevronRight} />}
+              variant="ghost"
+              size="sm"
+              onClick={() => controller.next()}
+            />
+          </HStack>
+        </HStack>
+      </HStack>
+    </LayoutHeader>
+  );
+}
 
 type Props = {
   data: Data;
@@ -230,7 +290,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
   const showToast = useToast();
   // 지금 보이는 기간(첫날과 마지막 날). 앞으로의 반복 일정은 이 안에서만 계산한다. FullCalendar가 처음 그린 뒤 datesSet으로 알려 준다
   const [range, setRange] = useState<CalendarRange | undefined>(undefined);
-  // 머리글은 FullCalendar 도구 막대 대신 Astryx로 그린다(#18). 컨트롤러가 FullCalendar의 제목·[오늘] 상태를 주고 날짜가 바뀌면 다시 그린다
+  // 머리글(CalendarHeader)이 FullCalendar를 움직이고 그 상태를 읽는 통로
   const controller = useCalendarController();
   // FullCalendar는 일정 묶음(event source)이 바뀌었는지를 배열의 객체 동일성으로 보고, 바뀐 묶음만 다시 읽는다.
   // 그래서 업무·할 일과 앞으로의 반복 일정을 두 묶음으로 나눈다. 날짜를 옮기면(이전·다음, 뷰 바꾸기) 앞으로의 반복 일정만 새로 만들고,
@@ -298,52 +358,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
   return (
     <Layout
       height="fill"
-      header={
-        // 체크리스트·타임라인과 같은 머리글. 단추는 앱의 다른 곳과 같은 컴포넌트다: [월|주|일]은 상세 패널 [편집|보기]처럼,
-        // [‹][›]는 설정의 해 넘기기처럼, [오늘]은 타임라인 [오늘]처럼(#18)
-        <LayoutHeader hasDivider padding={4}>
-          <HStack gap={3} align="center" hAlign="between" minHeight="var(--size-element-sm)">
-            <Heading level={3}>{controller.view?.title ?? ""}</Heading>
-            <HStack gap={3} align="center">
-              <SegmentedControl
-                label="보기"
-                size="sm"
-                value={period}
-                onChange={(p) => controller.changeView(FC_VIEW[p as CalendarPeriod])}
-              >
-                {CALENDAR_PERIODS.map((p) => (
-                  <SegmentedControlItem key={p} value={p} label={PERIOD_UNIT[p]} />
-                ))}
-              </SegmentedControl>
-              <HStack gap={1} align="center">
-                <IconButton
-                  label={`이전 ${PERIOD_UNIT[period]}`}
-                  icon={<Icon icon={ChevronLeft} />}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => controller.prev()}
-                />
-                <Button
-                  label="오늘"
-                  size="sm"
-                  variant="secondary"
-                  tooltip={TODAY_TOOLTIP[period]}
-                  // 오늘이 지금 기간 안이면 꺼진다(FullCalendar 도구 막대와 같은 기준)
-                  isDisabled={controller.getButtonState().today.isDisabled}
-                  onClick={() => controller.today()}
-                />
-                <IconButton
-                  label={`다음 ${PERIOD_UNIT[period]}`}
-                  icon={<Icon icon={ChevronRight} />}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => controller.next()}
-                />
-              </HStack>
-            </HStack>
-          </HStack>
-        </LayoutHeader>
-      }
+      header={<CalendarHeader controller={controller} period={period} />}
       content={
         <LayoutContent padding={4} className="tk-calendar" isScrollable={!isTimeGrid}>
           <FullCalendar
@@ -362,7 +377,6 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             slotHeaderFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
             firstDay={1}
             fixedWeekCount={false}
-            // 도구 막대는 위 머리글이 Astryx로 그린다(#18)
             headerToolbar={false}
             // 월 뷰는 내용만큼 늘인다. 주·일 뷰는 높이를 정해야 시간 칸에 스크롤이 생기고 scrollTime이 듣는다(조사 1.5)
             height={isTimeGrid ? "100%" : "auto"}
@@ -378,10 +392,10 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             // 시간 칸 30분은 도메인이 끌어 놓은 시각을 맞추는 칸 길이와 같다(apply.ts TIME_SLOT_MINUTES)
             slotDuration="00:30:00"
             defaultTimedEventDuration="00:30:00"
-            dayMaxEvents={5}
-            // 일 뷰는 줄이지 않는다. "+n개 더보기"가 가는 곳이라, 거기서도 줄이면 남은 일정을 볼 길이 없다
-            views={{ [FC_VIEW.day]: { dayMaxEvents: false } }}
-            // "+n개 더보기"는 팝오버 대신 그날의 일 뷰로 간다. 글자는 앱의 링크처럼 강조 색으로 쓴다(#18).
+            // 월 뷰만 하루 칸을 일정 5개로 줄인다. 주·일 뷰는 모두 보인다: 일 뷰는 "+n개 더보기"가 가는 곳이고,
+            // 넘친 일정을 다른 날로 끌어 옮기는 곳은 주 뷰다(#18)
+            views={{ [FC_VIEW.month]: { dayMaxEvents: 5 } }}
+            // "+n개 더보기"는 팝오버 대신 그날의 일 뷰로 간다. 글자는 앱의 링크처럼 강조 색으로 쓴다.
             // 감싼 요소는 FullCalendar가 누르기·키보드를 받는 단추(role=button)라 안에는 글자만 둔다
             moreLinkClick={FC_VIEW.day}
             moreLinkClass="tk-more"
@@ -494,13 +508,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                     <span
                       className="tk-check"
                       // FullCalendar는 일정 요소의 네이티브 mousedown으로 끌기를 시작한다. 체크박스를 누른 채 끌어도 옮겨지지 않게 여기서 멈춘다.
-                      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다(조사 4.1·4.2). 멈추면 document의 mousedown 리스너에도 닿지 않으므로
-                      // document에 따로 알린다. 바깥을 누르면 닫히는 것(FullCalendar의 선택 등)이 이것으로 닫힌다
-                      onMouseDownCapture={(e) => {
-                        e.stopPropagation();
-                        // 대상은 body로 둔다. document 자신을 대상으로 보내면 FullCalendar의 document 리스너가 대상의 closest를 불러 오류가 난다
-                        document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-                      }}
+                      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다(조사 4.1·4.2)
+                      onMouseDownCapture={(e) => e.stopPropagation()}
                       // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다(조사 4.1). 그래서 체크박스의 이 두 키는
                       // 거기까지 올려 보내지 않는다(v1 버그). 다른 키(⌘Z·⌘K 등 window의 단축키)는 그대로 올려 보낸다
                       onKeyDown={(e) => {
