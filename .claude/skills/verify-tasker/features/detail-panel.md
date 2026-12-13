@@ -54,7 +54,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/edit-then-s
 
 ## 시나리오 4: 거부된 메모 고치기는 되돌리고 알린다
 
-메모 칸도 이름·시각 칸처럼 도메인이 고치기를 거부하면 원래 값으로 돌아가고 "… 원래대로 되돌렸습니다." 알림이 뜬다(`docs/design/modules.md` 4장, #31). 화면에서 메모 고치기가 거부되는 일은 드물어서 거부되는 데이터를 가져온다. 가져오기 검사(`dataProblem`)는 할 일이 가리키는 업무가 있는지만 보고 휴지통에 있는지는 보지 않는다. 그래서 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업 파일을 가져올 수 있고, 그 할 일을 고치면 `task.update`가 "not-found"로 거부한다.
+메모 칸도 이름·시각 칸처럼 도메인이 고치기를 거부하면 원래 값으로 돌아가고 "… 원래대로 돌렸습니다." 알림이 뜬다(`docs/design/modules.md` 4장, #31). 화면에서 메모 고치기가 거부되는 일은 드물어서 거부되는 데이터를 가져온다. 가져오기 검사(`dataProblem`)는 할 일이 가리키는 업무가 있는지만 보고 휴지통에 있는지는 보지 않는다. 그래서 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업 파일을 가져올 수 있고, 그 할 일을 고치면 `task.update`가 "not-found"로 거부한다.
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/memo-rejected \
@@ -62,12 +62,12 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/memo-reject
   'main:((fs, path) => { const d = JSON.parse(fs.readFileSync(path.join(process.env.TASKER_DATA_DIR, "data.json"), "utf8")); d.projects.find((p) => p.name === "결제 페이지 리뉴얼").deletedAt = "2026-12-12T09:00:00"; fs.writeFileSync(process.env.TASKER_FILE_DIALOG, JSON.stringify(d)); return true })(require("node:fs"), require("node:path"))' \
   'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' 'click-label:가져오기' 'see:가져왔습니다' \
   'click-text:스탠드업' 'click-label:메모' 'type:회의록 링크' 'click-at:700,760' \
-  'see:이미 삭제되어 찾을 수 없습니다. 원래대로 되돌렸습니다.' \
+  'see:이미 삭제되어 찾을 수 없습니다. 원래대로 돌렸습니다.' \
   'check:[...document.querySelectorAll("textarea")].find((t) => t.labels?.[0]?.textContent === "메모")?.value === ""' \
   'data:d.tasks.find((t) => t.title === "스탠드업").memo === ""' 'shot:거부뒤'
 ```
 
-보여야 할 것: `거부뒤.png`에 "이미 삭제되어 찾을 수 없습니다. 원래대로 되돌렸습니다." 알림이 뜨고, 메모 칸은 입력한 "회의록 링크" 없이 빈 칸(자리 표시 글자)으로 돌아와 있다.
+보여야 할 것: `거부뒤.png`에 "이미 삭제되어 찾을 수 없습니다. 원래대로 돌렸습니다." 알림이 뜨고, 메모 칸은 입력한 "회의록 링크" 없이 빈 칸(자리 표시 글자)으로 돌아와 있다.
 
 ## 함정
 

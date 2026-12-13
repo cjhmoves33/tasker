@@ -29,11 +29,10 @@ import {
   MAX_INTERVAL,
   PRIORITIES,
   RECURRENCE_KINDS,
-  type Priority,
-  type Recurrence,
   type RecurrenceInput,
   type Task,
   WEEKDAY_NAMES,
+  dateOf,
 } from "../../../shared/domain";
 import {
   INBOX_LABEL,
@@ -57,10 +56,8 @@ type TaskPatch = Extract<Command, { type: "task.update" }>["patch"];
 const INBOX = "__inbox";
 const NO_AREA = "__none";
 
-/** 휴지통으로 보내고 안내를 띄운다(App의 useTrash). 확인창은 띄우지 않는다. 도메인이 거부하면 오류 문구를 돌려준다 */
 type OnDelete = (ref: DetailRef) => string | null;
 
-/** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 휴지통으로 가면 App이 패널을 닫는다. */
 export function DetailPanel({
   d,
   data,
@@ -80,13 +77,8 @@ export function DetailPanel({
 }
 
 /**
- * 입력 중에는 칸의 초안만 바꾸고, 포커스를 잃거나 Enter를 누를 때 한 번 저장한다. 바뀐 값이 없으면 보내지 않는다.
- * 그래서 칸 하나를 고친 것이 실행 취소 한 단계다.
- * 도메인이 거부하면(예: 이름을 비움, 가져오는 중) 칸을 원래 값으로 되돌리고 그 사실을 알림으로 한 번 알린다.
- * 칸 아래에 오류를 남기지 않는다. 값은 이미 원래대로라 남은 오류 문구가 틀린 말이 된다.
  * 초안은 ref에도 든다. 시각 칸(Astryx TimeInput)은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음
  * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다.
- * ref에는 어느 값을 고친 초안인지도 함께 둔다. 그 뒤 값이 바뀌었으면(다른 항목을 열었거나 실행 취소) 그 초안은 저장하지 않는다
  */
 function useDraft<T>(value: T, commit: (v: T) => string | null) {
   const [draft, setDraftState] = useState(value);
@@ -108,7 +100,7 @@ function useDraft<T>(value: T, commit: (v: T) => string | null) {
     const e = commit(edit.draft);
     if (!e) return;
     setDraft(value);
-    showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: "error", uniqueID: "draft-revert" });
+    showToast({ body: `${e} 원래대로 돌렸습니다.`, type: "error", uniqueID: "draft-revert" });
   };
   return { draft, setDraft, save };
 }
@@ -146,8 +138,6 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
           onBlur={save}
         />
       ) : draft.trim() ? (
-        // 링크를 누르면 main이 앱 창 이동을 막고 기본 브라우저로 연다(src/main/security.ts)
-        // 메모의 #은 h3(범위 제목과 같은 크기)부터 쓴다. 메모 제목이 페이지 제목보다 커지지 않게
         <Markdown density="compact" contentWidth="100%" headingLevelStart={3}>
           {draft}
         </Markdown>
@@ -158,17 +148,12 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
   );
 }
 
-/**
- * 패널 맨 아래의 삭제 버튼 줄. 왼쪽에 다른 버튼(start)을 함께 둘 수 있다.
- * 도메인이 삭제를 거부하면 줄 아래에 오류를 보여 준다. 패널은 항목마다 key로 새로 만들어서 오류도 항목마다 새로 시작한다
- */
 function DeleteRow({ target, onDelete, start }: { target: DetailRef; onDelete: OnDelete; start?: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
       <HStack gap={2} justify={start ? "between" : "end"}>
         {start}
-        {/* 휴지통으로 보낼 뿐이라 빨간 강조를 쓰지 않는다. 빨간 강조(destructive)는 휴지통의 영구 삭제·비우기에만 쓴다 */}
         <Button label="삭제" variant="secondary" onClick={() => setError(onDelete(target))} />
       </HStack>
       {error && <StatusText tone="error">{error}</StatusText>}
@@ -211,7 +196,7 @@ function ProjectDetail({
       </VStack>
 
       {project.completedAt ? (
-        <StatusText tone="success">{`${shortDate(project.completedAt.slice(0, 10))} 완료`}</StatusText>
+        <StatusText tone="success">{`${shortDate(dateOf(project.completedAt))} 완료`}</StatusText>
       ) : (
         <VStack gap={2}>
           <RemainingLabel remaining={row.remaining} />
@@ -234,7 +219,7 @@ function ProjectDetail({
             { value: NO_AREA, label: UNCLASSIFIED_LABEL },
             ...data.areas.map((a) => ({ value: a.id, label: a.name })),
           ]}
-          onChange={(v) => update({ areaId: v === NO_AREA || v === null ? null : v })}
+          onChange={(v) => update({ areaId: v === NO_AREA ? null : v })}
         />
         <DateInput
           label="시작일"
@@ -255,7 +240,6 @@ function ProjectDetail({
       <MemoEditor memo={project.memo} onCommit={(memo) => update({ memo })} />
       <Divider />
 
-      {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
       <DeleteRow
         target={{ kind: "project", id: project.id }}
         onDelete={onDelete}
@@ -340,7 +324,7 @@ function TaskDetail({
             { value: INBOX, label: `${INBOX_LABEL} (업무 없음)` },
             ...projectOptions.map((p) => ({ value: p.id, label: p.name, description: `${shortDate(p.due)} 마감` })),
           ]}
-          onChange={(v) => update({ projectId: v === INBOX || v === null ? null : v })}
+          onChange={(v) => update({ projectId: v === INBOX ? null : v })}
         />
         <DateInput
           label="예정일"
@@ -369,14 +353,16 @@ function TaskDetail({
             size="sm"
             layout="fill"
             value={task.priority}
-            onChange={(v) => update({ priority: v as Priority })}
+            onChange={(v) => {
+              const priority = PRIORITIES.find((p) => p === v);
+              if (priority) update({ priority });
+            }}
           >
             {PRIORITIES.map((p) => (
               <SegmentedControlItem key={p} value={p} label={PRIORITY_LABEL[p]} />
             ))}
           </SegmentedControl>
         </Field>
-        {/* 고르거나 새 이름을 입력하고 Enter. 없는 이름이면 도메인이 태그를 새로 만든다 */}
         <Tokenizer
           label="태그"
           placeholder="태그 이름 입력 후 Enter"
@@ -409,10 +395,6 @@ function TaskDetail({
 
 const NO_RECURRENCE = "none";
 
-/**
- * 반복 규칙 (spec-v2 "반복 규칙의 동작"). 예정일이 있는 열린 할 일에만 정한다.
- * 종류를 새로 고르면 간격은 1로 돌아가고, 매주의 요일·매월의 날짜·매년의 월·일은 도메인이 예정일에서 정한다.
- */
 function RecurrenceEditor({
   task,
   blockedBy,
@@ -431,7 +413,6 @@ function RecurrenceEditor({
   const weekdaysId = useId();
   const recur = (recurrence: RecurrenceInput | null) =>
     setError(dispatch({ type: "task.recur", id: task.id, recurrence }));
-  // 반복 규칙을 정할 수 없는 이유는 도메인이 판정한다(detail의 recurBlockedBy). 칸 아래에 풀 방법을 안내한다
   const blockedReason =
     blockedBy === null
       ? undefined
@@ -455,11 +436,8 @@ function RecurrenceEditor({
         status={errorStatus(error)}
         onChange={(v) => {
           if (v === rule?.kind) return;
-          recur(
-            v === NO_RECURRENCE || v === null
-              ? null
-              : { kind: v as Recurrence["kind"], interval: 1, until: rule?.until ?? null },
-          );
+          const kind = RECURRENCE_KINDS.find((k) => k === v);
+          recur(kind ? { kind, interval: 1, until: rule?.until ?? null } : null);
         }}
       />
       {rule && (
@@ -491,15 +469,12 @@ function RecurrenceEditor({
                 size="sm"
                 value={rule.weekdays.map(String)}
                 onChange={(v) => {
-                  // 요일은 하나 이상이어야 한다. 마지막 요일을 끄는 것은 받지 않는다
-                  const weekdays = (v as string[]).map(Number);
+                  const weekdays = v.map(Number);
                   if (weekdays.length) recur({ ...rule, weekdays });
                 }}
               >
                 {WEEKDAY_NAMES.map((label, i) => (
-                  <ToggleButton key={label} value={String(i + 1)} label={label}>
-                    {label}
-                  </ToggleButton>
+                  <ToggleButton key={label} value={String(i + 1)} label={label} />
                 ))}
               </ToggleButtonGroup>
             </Field>

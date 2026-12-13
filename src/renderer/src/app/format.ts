@@ -24,6 +24,7 @@ import {
 import { TODAY_GROUP_LABEL } from "../../../shared/labels";
 
 export const UNCLASSIFIED_LABEL = "미분류";
+export const areaName = (area: { name: string } | null) => area?.name ?? UNCLASSIFIED_LABEL;
 export const INBOX_LABEL = "기본함";
 
 /** 붙은 태그 이름: #회의 #대기 중 */

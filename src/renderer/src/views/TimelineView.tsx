@@ -34,14 +34,7 @@ import {
   timeline,
   yearOf,
 } from "../../../shared/domain";
-import {
-  NO_HOLIDAY_INFO_HINT,
-  UNCLASSIFIED_LABEL,
-  dayLabel,
-  periodText,
-  progressText,
-  remainingText,
-} from "../app/format";
+import { NO_HOLIDAY_INFO_HINT, areaName, dayLabel, periodText, progressText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
 import { RemainingText, hueVars } from "./common";
@@ -407,7 +400,7 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
                           <HStack className="tk-tl-name" gap={2} align="center" style={hue}>
                             <HStack as="span" className="tk-tl-dot" aria-hidden />
                             <Text type="label" color="secondary" maxLines={1}>
-                              {g.area?.name ?? UNCLASSIFIED_LABEL} · {g.rows.length}
+                              {areaName(g.area)} · {g.rows.length}
                             </Text>
                           </HStack>
                         </HStack>

@@ -28,6 +28,7 @@ import {
 } from "../../../shared/domain";
 import {
   UNCLASSIFIED_LABEL,
+  areaName,
   asDate,
   groupTitle,
   progressText,
@@ -50,7 +51,6 @@ type Props = {
   onScope: (scope: Scope) => void;
   dispatch: Dispatch;
   quickAddRef: RefObject<HTMLInputElement | null>;
-  /** 목록 자리. App의 ⌘L이 첫 줄에 포커스를 옮길 때 쓴다 */
   listRef: RefObject<HTMLDivElement | null>;
   /** 가운데 칸이 좁아 줄 끝 라벨을 줄인다(app/panelLayout) */
   isCompactRows: boolean;
@@ -73,15 +73,15 @@ export function ChecklistView({
   const dateGrouped = scope.kind === "next7";
   const completion = useProjectCompletion(dispatch);
   const confirm = useConfirm();
+  const scopeKey = JSON.stringify(scope);
 
   return (
     <Layout
       height="fill"
       header={
         <LayoutHeader hasDivider padding={4}>
-          {/* 범위가 바뀌면 이름 바꾸기 상태를 새로 시작한다(다른 리스트로 번지지 않게) */}
           <ScopeHeader
-            key={JSON.stringify(scope)}
+            key={scopeKey}
             data={data}
             today={today}
             scope={scope}
@@ -95,7 +95,7 @@ export function ChecklistView({
           <VStack gap={5}>
             {view.quickAdd && (
               <QuickAdd
-                key={JSON.stringify(scope)}
+                key={scopeKey}
                 scope={scope}
                 spec={view.quickAdd}
                 today={today}
@@ -121,7 +121,7 @@ export function ChecklistView({
                           const actions = trashActions(row);
                           confirm.ask({
                             title: `'${row.title}' ${actions.purgeTitle}`,
-                            description: [actions.purgeDescription, UNDO_WHILE_OPEN_TEXT].filter(Boolean).join(" "),
+                            description: actions.purgeDescription,
                             actionLabel: "영구 삭제",
                             onConfirm: () => dispatch(actions.purge),
                           });
@@ -133,9 +133,7 @@ export function ChecklistView({
                         row={row}
                         today={today}
                         showDate={!dateGrouped && g.kind !== "scheduled"}
-                        showProjectName={scope.kind !== "project"}
-                        showRemaining={scope.kind !== "project"}
-                        // 밀린 할 일 묶음에서 줄 설명이 원래 날짜를 쓰면(오늘 범위) 밀림 라벨은 겹친다. 다음 7일은 설명에 날짜가 없어 라벨을 둔다
+                        showProject={scope.kind !== "project"}
                         showSlipped={g.kind !== "slipped" || dateGrouped}
                         isCompact={isCompactRows}
                         isSelected={isSel({ kind: "task", id: row.id })}
@@ -165,10 +163,6 @@ export function ChecklistView({
   );
 }
 
-/**
- * 빈 범위의 안내. 범위마다 무엇이 없는지 말하고, 입력창이 있으면 거기서 무엇이 만들어지는지(빠른 추가 표: spec-v1 4.1, spec-v2 "화면에 보이는 것"),
- * 입력창이 없으면(완료 목록, 휴지통, 완료한 업무) 무엇이 모이는지나 어떻게 하면 추가할 수 있는지 말한다
- */
 function emptyText(scope: Scope, canAdd: boolean): { title: string; description: string } {
   const addProject = "업무 이름과 마감을 넣어 추가하세요.";
   switch (scope.kind) {
@@ -206,26 +200,22 @@ function emptyText(scope: Scope, canAdd: boolean): { title: string; description:
   }
 }
 
-/** 영구 삭제·휴지통 비우기 확인창(spec-v2 사용자 이야기 53)의 실행 취소 안내. 이력은 앱을 켜 둔 동안만 있다(사용자 이야기 60) */
 const UNDO_WHILE_OPEN_TEXT = "앱을 끄기 전까지는 ⌘Z로 실행 취소할 수 있습니다.";
-/** 30일 정리 안내(사용자 이야기 54). 휴지통 머리글에 둔다 */
 const TRASH_KEEP_TEXT = `휴지통에 들어간 지 ${TRASH_KEEP_DAYS}일이 지나면 저절로 영구 삭제됩니다.`;
 
-/** 휴지통 줄의 복원·영구 삭제 명령과 확인창 문구 */
 function trashActions(row: Row): { restore: Command; purge: Command; purgeTitle: string; purgeDescription: string } {
   return row.kind === "project"
     ? {
         restore: { type: "project.restore", id: row.id },
         purge: { type: "project.purge", id: row.id },
         purgeTitle: "업무를 영구 삭제할까요?",
-        purgeDescription: "함께 지운 할 일도 영구 삭제합니다.",
+        purgeDescription: `함께 지운 할 일도 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
       }
     : {
         restore: { type: "task.restore", id: row.id },
         purge: { type: "task.purge", id: row.id },
         purgeTitle: "할 일을 영구 삭제할까요?",
-        // 제목이 이미 "영구 삭제할까요?"라 실행 취소 안내만 남긴다
-        purgeDescription: "",
+        purgeDescription: UNDO_WHILE_OPEN_TEXT,
       };
 }
 
@@ -234,7 +224,6 @@ type ScopeHeaderProps = {
   today: ISODate;
   scope: Scope;
   dispatch: Dispatch;
-  /** 보여 줄 줄이 없다. 휴지통이면 비우기를 막는다 */
   isEmpty: boolean;
 };
 
@@ -284,7 +273,6 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
               confirm.ask({
                 title: `'${title}' 리스트를 삭제할까요?`,
                 description: `리스트만 삭제됩니다. 이 리스트의 업무는 ${UNCLASSIFIED_LABEL}로 옮겨 갑니다. ⌘Z로 실행 취소할 수 있습니다.`,
-                // 지운 뒤 화면은 App의 resolveScope가 오늘로 돌린다
                 onConfirm: () => dispatch({ type: "area.delete", id: scope.areaId }),
               })
             }
@@ -306,7 +294,6 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
         </VStack>
         <Button
           label="휴지통 비우기"
-          // 영구 삭제라 빨간 강조. 휴지통으로 보내는 상세 패널의 "삭제"는 secondary
           variant="destructive"
           size="sm"
           isDisabled={isEmpty}
@@ -332,9 +319,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
       <VStack gap={1}>
         <Heading level={3}>{title}</Heading>
         <Text size="sm" color="secondary">
-          {/* 업무 머리글은 "공휴일 정보 없음"을 글자로 붙이는 곳이다(줄·사이드바·막대는 툴팁, spec-v2 2026-12-10 사용자 결정) */}
-          {row.area?.name ?? UNCLASSIFIED_LABEL} ·{" "}
-          {row.done ? "완료됨" : remainingText(row.remaining, { withReason: true })} · 진행률{" "}
+          {areaName(row.area)} · {row.done ? "완료됨" : remainingText(row.remaining, { withReason: true })} · 진행률{" "}
           {progressText(row.progress)}
         </Text>
       </VStack>
@@ -356,17 +341,11 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  // ✕를 눌렀다: 이 입력을 추가하거나 입력칸이 빌 때까지 날짜로 읽지 않는다(spec-v3 사용자 이야기 55)
   const [isIgnored, setIsIgnored] = useState(false);
-  // 이 입력에서 미리보기 줄이 한 번 보였으면 입력칸이 빌 때까지 그 자리를 지킨다.
-  // 말을 이어 쓰는 동안("내일 오후 3시"에서 제목이 잠시 빔, "내일까"처럼 조사를 쓰는 중) 줄이 사라져도 아래 목록이 위아래로 흔들리지 않는다
   const [keepsLine, setKeepsLine] = useState(false);
-  // Enter 한 번 = 추가 한 번. 조합 중 Enter와 따라오는 keydown을 한곳에서 판정한다(app/quickAddEnter)
   const [enterOnce] = useState(() => createQuickAddEnter());
   const what = spec.creates === "task" ? "할 일" : "업무";
 
-  // 미리보기는 늘 지금 입력칸 글자(조합 중인 글자 포함)로 읽는다. 마지막 글자가 조합을 마칠 때까지 늦게 보이지 않게 하기 위해서다.
-  // 조합 중간("내일까ㅈ")에 해석이 잠깐 바뀌어도 줄 자리를 지키므로 아래 목록은 흔들리지 않는다(2026-12-11 사람 확인 뒤)
   const preview = useMemo(() => {
     const parsed = isIgnored ? null : parseQuickAdd(title, scope, today);
     return parsed && parsed.matched.length > 0 ? parsed : null;
@@ -374,7 +353,6 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   // 그리는 중에 맞춘다: React가 이 렌더를 버리고 바로 다시 그려서, 줄이 처음 보이는 렌더부터 자리를 지킨다
   if (preview && !keepsLine) setKeepsLine(true);
 
-  /** 입력이 끝났다(추가했거나 비웠다). ✕와 줄 자리도 처음으로 돌린다 */
   const clear = () => {
     setTitle("");
     setIsIgnored(false);
@@ -393,7 +371,6 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
     inputRef.current?.focus();
   };
 
-  /** 쓴 글자를 추가한다. Enter는 판정이 돌려준 그 순간의 입력칸 글자(마지막 글자까지 확정된 것)를, 추가 단추는 지금 글자를 넘긴다 */
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
     const message = dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due));
@@ -415,9 +392,10 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             onChange={change}
             // TextInput의 onEnter는 조합 중 Enter를 넘겨 버리므로 쓰지 않는다. keydown과 조합 이벤트를 모두 판정에 넣는다
             onCompositionStart={() => enterOnce({ type: "compositionstart" })}
-            onCompositionEnd={(e) =>
-              submit(enterOnce({ type: "compositionend", value: (e.currentTarget as HTMLInputElement).value }))
-            }
+            onCompositionEnd={(e) => {
+              if (e.currentTarget instanceof HTMLInputElement)
+                submit(enterOnce({ type: "compositionend", value: e.currentTarget.value }));
+            }}
             onKeyDown={(e) =>
               submit(
                 enterOnce({
@@ -439,7 +417,6 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         <Button label="추가" variant="secondary" onClick={() => submit(title)} />
       </HStack>
       {(preview || keepsLine) && (
-        // 알아들은 결과(spec-v3 사용자 이야기 54). 줄이 비어도 자리 높이는 ✕ 단추 높이 그대로다
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
           {preview && (
             <>
