@@ -10,7 +10,7 @@
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move --state='{"view":"calendar"}' \
-  'hover-text:스크린리더 테스트' 'mouse-down:left' 'move-by:20,0' 'move-by:84,0' 'shot:끄는중' 'mouse-up:left' \
+  'hover-text:스크린리더 테스트' 'mouse-down' 'move-by:20,0' 'move-by:84,0' 'shot:끄는중' 'mouse-up' \
   'data:d.tasks.find((t) => t.title === "스크린리더 테스트").scheduled === "2026-12-16"' 'shot:옮긴뒤' \
   'key:Meta+KeyZ' 'data:d.tasks.find((t) => t.title === "스크린리더 테스트").scheduled === "2026-12-15"'
 ```
@@ -21,7 +21,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/task-move --sta
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --state='{"view":"calendar"}' \
-  'hover-text:접근성 점검' 'mouse-down:left' 'move-by:20,0' 'move-by:84,0' 'mouse-up:left' \
+  'hover-text:접근성 점검' 'mouse-down' 'move-by:20,0' 'move-by:84,0' 'mouse-up' \
   'data:(p => p.start === "2026-12-15" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:옮긴뒤'
 ```
 
@@ -33,8 +33,8 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot --state='{"view":"calendar"}' \
-  'click-label:주' 'shot:주뷰' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
-  'hover-js:[...document.querySelectorAll("[data-time=\"11:00:00\"]")].at(-1)' 'shot:끄는중' 'mouse-up:left' \
+  'click-label:주' 'shot:주뷰' 'hover-text:결제 수단 UI 수정' 'mouse-down' 'move-by:0,20' \
+  'hover-js:[...document.querySelectorAll("[data-time=\"11:00:00\"]")].at(-1)' 'shot:끄는중' 'mouse-up' \
   'data:(t => t.scheduled === "2026-12-10" && t.time === "11:00")(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))' 'shot:놓은뒤' \
   'key:Meta+KeyZ' 'data:(t => t.scheduled === "2026-12-09" && t.time === null)(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))'
 ```

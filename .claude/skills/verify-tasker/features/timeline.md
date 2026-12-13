@@ -41,7 +41,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/reject \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
   'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
   'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="start"]' \
-  'mouse-down:left' 'move-by:128,0' 'wait-for:!!document.querySelector("button.tk-tl-bar[data-invalid]")' 'shot:빨간미리보기' 'mouse-up:left' \
+  'mouse-down' 'move-by:128,0' 'wait-for:!!document.querySelector("button.tk-tl-bar[data-invalid]")' 'shot:빨간미리보기' 'mouse-up' \
   'wait:300' 'data:(p => p.start === "2026-12-14" && p.due === "2026-12-16")(d.projects.find((p) => p.name === "접근성 점검"))' 'shot:놓은뒤'
 ```
 
@@ -124,16 +124,16 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/sticky-tooltip 
 node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/drag-threshold \
   --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
   'see:접근성 점검' 'wait-for:document.querySelector(".tk-tl-head")?.closest(".astryx-scrollable-area")?.scrollLeft > 0' \
-  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down:left' 'move-by:6,0' \
-  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "move"' 'mouse-up:left' 'wait:300' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down' 'move-by:6,0' \
+  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "move"' 'mouse-up' 'wait:300' \
   'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-selected")' \
   'data:(p => p.start === "2026-12-14" && p.due === "2026-12-16")(d.projects.find((p) => p.name === "접근성 점검"))' \
-  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down:left' 'move-by:4,0' \
-  'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-drag")' 'mouse-up:left' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down' 'move-by:4,0' \
+  'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-drag")' 'mouse-up' \
   'wait-for:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-selected")' 'shot:누른뒤' \
   'check:getComputedStyle(document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"] .tk-tl-handle[data-edge=\"end\"]")).width === "8px"' \
-  'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="end"]' 'mouse-down:left' 'move-by:6,0' \
-  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "end"' 'shot:끝손잡이' 'mouse-up:left'
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="end"]' 'mouse-down' 'move-by:6,0' \
+  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "end"' 'shot:끝손잡이' 'mouse-up'
 ```
 
 보여야 할 것: `누른뒤.png`에서 "접근성 점검" 막대가 선택되고 오른쪽에 그 업무의 상세 패널이 열려 있다. `끝손잡이.png`에서 막대의 마감 쪽 끝 손잡이가 보이고 끄는 중인 날짜가 적혀 있다.
