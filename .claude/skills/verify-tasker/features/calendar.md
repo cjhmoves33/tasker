@@ -33,13 +33,13 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/project-move --
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/week-time-slot --state='{"view":"calendar"}' \
-  'click-label:주 보기' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
+  'click-label:주 보기' 'shot:주뷰' 'hover-text:결제 수단 UI 수정' 'mouse-down:left' 'move-by:0,20' \
   'hover-js:[...document.querySelectorAll("[data-time=\"11:00:00\"]")].at(-1)' 'shot:끄는중' 'mouse-up:left' \
   'data:(t => t.scheduled === "2026-12-10" && t.time === "11:00")(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))' 'shot:놓은뒤' \
   'key:Meta+KeyZ' 'data:(t => t.scheduled === "2026-12-09" && t.time === null)(d.tasks.find((t) => t.title === "결제 수단 UI 수정"))'
 ```
 
-보여야 할 것: `놓은뒤.png`에서 "결제 수단 UI 수정"이 12월 10일(목) 11:00 칸에 있고, ⌘Z 뒤에는 12월 9일 종일 줄로 돌아간다.
+보여야 할 것: `주뷰.png`에서 12월 13일(일) 10시의 현재 시각 선이 빨강이 아닌 강조 색(라이트 검정)이다(#2 2번). `놓은뒤.png`에서 "결제 수단 UI 수정"이 12월 10일(목) 11:00 칸에 있고, ⌘Z 뒤에는 12월 9일 종일 줄로 돌아간다.
 
 ## 함정
 

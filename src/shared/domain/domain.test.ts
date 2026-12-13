@@ -1172,7 +1172,6 @@ describe("타임라인", () => {
         due: "2026-12-08",
         progress: { done: 0, total: 0 },
         remaining: { days: -1, label: "D+1", businessDays: 0, state: "overdue", noHolidayInfo: false },
-        overdue: true,
         movable: true,
       },
       {
@@ -1182,7 +1181,6 @@ describe("타임라인", () => {
         due: "2026-12-11",
         progress: { done: 0, total: 0 },
         remaining: { days: 2, label: "D-2", businessDays: 2, state: "soon", noHolidayInfo: false },
-        overdue: false,
         movable: true,
       },
       {
@@ -1192,7 +1190,6 @@ describe("타임라인", () => {
         due: "2026-12-18",
         progress: { done: 1, total: 3 },
         remaining: { days: 9, label: "D-9", businessDays: 7, state: "normal", noHolidayInfo: false },
-        overdue: false,
         movable: true,
       },
     ]);

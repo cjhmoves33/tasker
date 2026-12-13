@@ -1,6 +1,7 @@
 /* 타임라인 뷰 (docs/spec-v3.md "타임라인 뷰 화면", ADR 0005). FullCalendar 없이 Astryx Stack과 토큰으로 그린다.
    가로 위치는 칸 번호 × 하루 폭(--tk-tl-day)이고, 계산은 timelineScale.ts가 한다(cells).
-   쌓이는 순서(본문 안): 칸 칠하기 0 → 막대 1 → 오늘 선 2 → 업무 이름 칸 3. 날짜 머리줄은 본문 위(4·5)다.
+   쌓이는 순서(본문 안, 괄호는 z-index): 칸 칠하기·오늘 선(없음, 그린 순서) → 막대(1) → 업무 이름 칸(3). 날짜 머리줄은 본문 위(4·5)다.
+   오늘 선은 막대 아래라 마감이 오늘·내일인 막대의 글자를 가리지 않는다(#2 1번).
    리스트 색은 화면이 --tk-hue-bg / --tk-hue-edge / --tk-hue-dot / --tk-hue-text로 넘긴다(common.tsx hueVars, 캘린더 막대와 같다).
    이 파일은 레이어 밖 스타일이라 특이도와 상관없이 Astryx(@layer astryx-base)와 리셋(@layer reset)을 늘 이긴다
    (@astryxdesign/core/reset.css 머리 주석). 선택자를 .tk-timeline 아래로 묶은 것은 이름을 묶으려는 것이다.
@@ -68,15 +69,16 @@
 .tk-timeline .tk-tl-date[data-off] {
   color: var(--color-text-error);
 }
-/* 오늘: 숫자를 오늘 선과 같은 색의 동그라미에 넣는다. 선은 이 동그라미 아래로 이어진다 */
+/* 오늘: 숫자를 오늘 선과 같은 색의 동그라미에 넣는다. 선은 이 동그라미 아래로 이어진다.
+   오늘 표시는 강조 색이다(라이트 검정, 다크 흰색). 빨강은 쉬는 날·마감 초과·거부될 미리보기에만 쓴다(#2 2번) */
 .tk-timeline .tk-tl-date[data-today] .tk-tl-date__num {
   display: inline-grid;
   place-items: center;
   min-width: var(--spacing-6);
   height: var(--spacing-6);
   border-radius: var(--radius-full);
-  background: var(--color-error);
-  color: var(--color-on-error);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -85,14 +87,11 @@
   position: relative;
   isolation: isolate;
 }
-/* 칸 칠하기·달 경계(아래)와 오늘 선(위). 이름 칸 오른쪽부터 시간축만 덮는다 */
+/* 칸 칠하기·달 경계와 오늘 선. 이름 칸 오른쪽부터 시간축만 덮는다 */
 .tk-timeline .tk-tl-layer {
   position: absolute;
   inset: 0 auto 0 var(--tk-tl-name);
   pointer-events: none;
-}
-.tk-timeline .tk-tl-layer[data-over] {
-  z-index: 2;
 }
 .tk-timeline .tk-tl-shade {
   position: absolute;
@@ -110,7 +109,7 @@
   inset-block: 0;
   width: var(--focus-outline-width); /* 선 두께 2px. 두께 토큰이 없어 포커스 고리 두께를 빌린다 */
   margin-left: calc(var(--focus-outline-width) / -2); /* 칸 가운데에 걸친다 */
-  background: var(--color-error);
+  background: var(--color-accent);
 }
 
 .tk-timeline .tk-tl-row {
@@ -177,7 +176,7 @@
   translate: 0 -50%;
   display: flex;
   align-items: center;
-  justify-content: flex-end; /* 진행률과 D-n은 마감 쪽 끝에 */
+  justify-content: flex-end; /* 진행률은 마감 쪽 끝에. D-n은 이름 칸 끝에 있다(#2 10번) */
   height: var(--spacing-6);
   padding: 0 var(--spacing-1-5);
   border-radius: var(--radius-inner);
@@ -216,39 +215,19 @@
   box-shadow: 0 0 0 var(--focus-outline-width) var(--color-accent);
 }
 
-/* 진행률과 D-n. 막대가 짧으면(data-label=outside) 막대 바로 오른쪽 바깥에 둔다 */
+/* 진행률. 막대가 짧으면(data-label=outside) 막대 바로 오른쪽 바깥에 둔다 */
 .tk-timeline .tk-tl-label {
   display: inline-flex;
-  gap: var(--spacing-1);
   font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
 }
 .tk-timeline .tk-tl-bar[data-label="outside"] .tk-tl-label {
   position: absolute;
   left: calc(100% + var(--spacing-1-5));
 }
-.tk-timeline .tk-tl-progress,
-.tk-timeline .tk-tl-due {
-  color: var(--color-text-secondary);
-}
 /* 막대 안 글자는 리스트 색 바탕 위라 그 바탕에 맞춘 글자 색을 쓴다(common.tsx hueVars --tk-hue-text, 캘린더 막대와 같다) */
-.tk-timeline .tk-tl-bar[data-label="inside"] :is(.tk-tl-progress, .tk-tl-due) {
+.tk-timeline .tk-tl-bar[data-label="inside"] .tk-tl-label {
   color: var(--tk-hue-text);
-}
-/* 남은 기간의 색은 다른 화면과 같다: D-3 이내 노랑, 마감 초과 빨강(캘린더 막대 .tk-bar[data-tone]) */
-.tk-timeline .tk-tl-bar[data-tone="soon"] .tk-tl-due {
-  color: var(--color-text-warning);
-  font-weight: var(--font-weight-semibold);
-}
-.tk-timeline .tk-tl-bar[data-tone="overdue"] .tk-tl-due {
-  color: var(--color-text-error);
-  font-weight: var(--font-weight-bold);
-}
-/* 막대 안에서는 같은 노랑·빨강의 진한 글자 토큰을 쓴다. 경고·오류 글자 토큰은 라이트 막대 위에서 3.53~4.59:1이다(2026-12-11 v3 UI 점검 A1) */
-.tk-timeline .tk-tl-bar[data-label="inside"][data-tone="soon"] .tk-tl-due {
-  color: var(--color-text-yellow);
-}
-.tk-timeline .tk-tl-bar[data-label="inside"][data-tone="overdue"] .tk-tl-due {
-  color: var(--color-text-red);
 }
 
 /* ─── 끌기: 막대를 통째로 옮기고, 양쪽 끝 손잡이로 시작일·마감을 바꾼다(TimelineView press) ─── */
@@ -311,7 +290,7 @@
 .tk-timeline .tk-tl-bar[data-shape="mark"][data-drag] {
   box-shadow: none;
 }
-/* 끄는 동안 막대에 쓰는 날짜(진행률·D-n 대신) */
+/* 끄는 동안 막대에 쓰는 날짜(진행률 대신) */
 .tk-timeline .tk-tl-bar[data-drag] .tk-tl-label {
   color: var(--color-text-primary);
 }

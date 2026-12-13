@@ -63,6 +63,24 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/scroll-place \
 
 보여야 할 것: `처음.png`에서 오늘 선이 이름 칸 바로 오른쪽 며칠 뒤에 있고, `앞으로끈뒤.png`에서 막대만 일주일 앞으로 갔을 뿐 오늘 선은 같은 자리다.
 
+## 여정 5: 오늘 선은 막대 아래 강조 색, D-n은 이름 칸 끝
+
+오늘 선과 머리줄의 오늘 동그라미는 강조 색(라이트 `rgb(27, 27, 27)`)이고, 선은 막대 아래라 막대 글자를 가리지 않는다. 오늘 선 층은 `pointer-events: none`이라 `elementFromPoint`로는 순서를 볼 수 없어서 쌓는 순서(z-index)를 본다. 남은 기간(D-n)은 이름 칸 끝에 늘 있고(마감 초과 빨강, D-3 이내 노랑), 막대에는 진행률만 있다(#2 1·2·3·10번).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/today-due \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
+  'see:결제 페이지 리뉴얼' \
+  'check:getComputedStyle(document.querySelector(".tk-tl-today").parentElement).zIndex === "auto"' \
+  'check:getComputedStyle(document.querySelector(".tk-tl-today")).backgroundColor === "rgb(27, 27, 27)"' \
+  'check:getComputedStyle(document.querySelector(".tk-tl-date[data-today] .tk-tl-date__num")).backgroundColor === "rgb(27, 27, 27)"' \
+  'check:(n => n("결제 페이지 리뉴얼").endsWith("D-5") && n("쿠폰 API 연동").endsWith("D+2") && n("접근성 점검").endsWith("D-3"))((name) => [...document.querySelectorAll("button.tk-tl-name")].find((b) => b.textContent.startsWith(name)).textContent)' \
+  'check:[...document.querySelectorAll("button.tk-tl-bar .tk-tl-label")].every((l) => /^\d+\/\d+$/.test(l.textContent))' \
+  'shot:오늘선과D-n'
+```
+
+보여야 할 것: `오늘선과D-n.png`에서 오늘 선이 검정이고, "결제 페이지 리뉴얼"처럼 오늘을 지나는 막대 위로는 선이 보이지 않는다. 이름 칸 끝에 줄마다 D-n이 있고 "쿠폰 API 연동"은 빨강, "접근성 점검"은 노랑이다. 막대 끝에는 "1/3" 같은 진행률만 있다.
+
 ## 함정
 
 - 막대는 끌기 문턱(5px)을 넘어야 끌기로 본다. 그보다 짧게 움직이면 눌러서 상세 패널을 연 것이 된다.

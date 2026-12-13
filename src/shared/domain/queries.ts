@@ -263,8 +263,6 @@ export type TimelineRow = {
   progress: Progress;
   /** 다른 질의와 같은 남은 기간(D-n) */
   remaining: Remaining;
-  /** 마감 초과: 마감이 지났는데 완료하지 않았다(remaining.state가 'overdue'인 것과 같다) */
-  overdue: boolean;
   /** 끌어 옮길 수 있다(project.move와 같은 판정) */
   movable: boolean;
 };
@@ -293,15 +291,13 @@ export function timeline(data: Data, today: ISODate, holidays: HolidayList): Tim
   // 리스트 범위·사이드바와 같은 업무 목록(휴지통 밖, 진행 중, 마감 순)이다
   const rowsOf = (areaId: string | null): TimelineRow[] =>
     openProjectsOf(data, areaId).map((p) => {
-      const left = remaining(p.due, today, off);
       return {
         id: p.id,
         name: p.name,
         start: p.start,
         due: p.due,
         progress: progressOf(data, p.id),
-        remaining: left,
-        overdue: left.state === "overdue",
+        remaining: remaining(p.due, today, off),
         movable: isMovableProject(p),
       };
     });
