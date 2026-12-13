@@ -4,9 +4,9 @@
 
 - 명세: `docs/spec-v3.md` "빠른 추가", 티켓 `.scratch/v3/issues/02-natural-date-quick-add.md`
 - 코드: `src/shared/domain/quickAddSentence.ts`(문장 해석), `src/renderer/src/app/quickAddEnter.ts`(한글 조합과 Enter), `src/renderer/src/views/ChecklistView.tsx`
-- 고친 결함: 59da506. 조합 중인 마지막 글자가 미리보기에 늦게 보였고, 조합 중 Enter가 할 일을 만들지 않았다. 59da506 이전의 `ChecklistView.tsx`로 되돌리면 여정 1의 `see:이름: 리뷰`와 `data:`가 실패한다(2026-12-13 확인)
+- 고친 결함: 59da506. 조합 중인 마지막 글자가 미리보기에 늦게 보였고, 조합 중 Enter가 할 일을 만들지 않았다. 59da506 이전의 `ChecklistView.tsx`로 되돌리면 시나리오 1의 `see:이름: 리뷰`와 `data:`가 실패한다(2026-12-13 확인)
 
-## 여정 1: 한글 조합 중 Enter 한 번으로 한 번만 추가
+## 시나리오 1: 한글 조합 중 Enter 한 번으로 한 번만 추가
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/ime-enter \
@@ -19,7 +19,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/ime-enter \
 
 보여야 할 것: `조합중.png`에서 입력칸 끝의 "뷰"가 조합 중으로 표시되고, 미리보기 줄이 "(내일 날짜) 15:00 · 이름: 리뷰"다. 추가한 뒤 입력칸이 비고, 할 일 "리뷰"가 내일 15:00으로 하나만 저장된다(오늘 범위라 목록에는 보이지 않는다).
 
-## 여정 2: 매주 반복
+## 시나리오 2: 매주 반복
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/weekly \
@@ -29,7 +29,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/weekly \
 
 보여야 할 것: 미리보기 줄에 다음 월요일과 매주 반복이 보이고, "주간 보고"가 매주 월요일 반복으로 저장된다.
 
-## 여정 3: 리스트 범위에서 업무 마감
+## 시나리오 3: 리스트 범위에서 업무 마감
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/project-due \
@@ -39,7 +39,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/project-due \
 
 보여야 할 것: 업무 "기획서"가 샵바이 리스트에 생기고 마감이 금요일이다.
 
-## 여정 4: 날짜로 읽지 않기(✕)
+## 시나리오 4: 날짜로 읽지 않기(✕)
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/ignore \

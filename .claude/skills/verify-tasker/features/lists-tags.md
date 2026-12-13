@@ -1,11 +1,11 @@
 # 리스트와 태그 만들기·이름 바꾸기, 태그 지우기
 
-사이드바의 리스트 추가(+)로 리스트를 만들고, 리스트 범위의 머리글에서 이름을 바꾼다. 태그는 할 일에 붙일 때 생기고, 사이드바 태그 줄의 메뉴(…)에서 이름을 바꾸거나 지운다. 태그를 지우면 확인창을 띄우고, 태그는 할 일에서 떨어지기만 하고 할 일은 남는다. 그 태그 범위를 보고 있었으면 오늘 범위로 간다. 업무 만들기는 [quick-add.md](quick-add.md)의 여정 3에 있다.
+사이드바의 리스트 추가(+)로 리스트를 만들고, 리스트 범위의 머리글에서 이름을 바꾼다. 태그는 할 일에 붙일 때 생기고, 사이드바 태그 줄의 메뉴(…)에서 이름을 바꾸거나 지운다. 태그를 지우면 확인창을 띄우고, 태그는 할 일에서 떨어지기만 하고 할 일은 남는다. 그 태그 범위를 보고 있었으면 오늘 범위로 간다. 업무 만들기는 [quick-add.md](quick-add.md)의 시나리오 3에 있다.
 
 - 명세: `docs/spec-v1.md` 3장 "화면", `docs/spec-v2.md` "범위와 사이드바"·사용자 이야기 27
 - 코드: `src/renderer/src/views/Sidebar.tsx`(리스트 추가, `TagRow`), `src/renderer/src/views/ChecklistView.tsx`(리스트 머리글), 도메인 `area.*`·`tag.rename`·`tag.delete`
 
-## 여정 1: 리스트를 만들고 이름 바꾸기
+## 시나리오 1: 리스트를 만들고 이름 바꾸기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/lists-tags/list-create-rename \
@@ -17,7 +17,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/lists-tags/list-create-r
 
 보여야 할 것: 사이드바 리스트 끝에 "개인"이 생기고, "샵바이" 리스트의 머리글과 사이드바 이름이 "샵바이 운영"으로 바뀐다.
 
-## 여정 2: 태그 이름 바꾸기
+## 시나리오 2: 태그 이름 바꾸기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/lists-tags/tag-rename \
@@ -28,7 +28,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/lists-tags/tag-rename \
 
 보여야 할 것: 사이드바 태그 줄과 할 일 줄의 태그(#미팅)가 함께 바뀐다. 태그를 단 할 일 수(3)는 그대로다.
 
-## 여정 3: 보던 태그를 지우고 ⌘Z
+## 시나리오 3: 보던 태그를 지우고 ⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/lists-tags/tag-delete \

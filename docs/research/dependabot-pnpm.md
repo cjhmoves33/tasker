@@ -54,7 +54,7 @@ updates:
 ```
 
 - 메이저 업데이트와 Electron은 그룹에 넣지 않아 PR 하나에 하나씩 온다. 그룹에 맞지 않는 업데이트는 따로 PR이 된다 [3-c]. `dependency-type`은 npm에서 지원된다 [3-c].
-- `production` 그룹 PR과 Electron PR은 이슈 #12대로 병합 전에 `pnpm verify`를 돌린다.
+- `production` 그룹 PR과 Electron PR은 이슈 #12대로 병합 전에 `pnpm verify`를 돌린다. (2026-12-13 #30부터는 묶음과 상관없이 모든 Dependabot PR을 병합 전에 로컬에서 `pnpm verify`로 확인한다.)
 - 최종 설정은 `.github/dependabot.yml`이다(이 초안과 같다).
 - 요일·시각은 `day`, `time`, `timezone`으로 정할 수 있다. 적지 않으면 월요일 임의 시각에 돈다 [3-e].
 - 보안 업데이트는 저장소 설정에서 꺼져 있다(`dependabot_security_updates: disabled`) [16]. 켜려면 6절의 주의를 먼저 본다.

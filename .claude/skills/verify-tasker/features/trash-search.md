@@ -5,7 +5,7 @@
 - 명세: `docs/spec-v2.md` "휴지통과 실행 취소"·"휴지통·실행 취소의 화면 동작", `docs/spec-v1.md` 3.3 "검색"
 - 코드: `src/renderer/src/app/useTrash.tsx`, `src/renderer/src/views/ChecklistView.tsx`(휴지통 머리글, `trashActions`), `src/renderer/src/views/rows.tsx`의 `TrashRowItem`, `src/renderer/src/views/SearchPalette.tsx`, 도메인 `search`·`task.restore`·`task.purge`·`project.purge`·`trash.empty`·`purgeExpiredTrash`
 
-## 여정 1: 할 일을 지우고 휴지통에서 복원
+## 시나리오 1: 할 일을 지우고 휴지통에서 복원
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/delete-restore \
@@ -17,7 +17,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/delete-rest
 
 보여야 할 것: 지우면 아래에 실행 취소 알림이 뜨고, 휴지통 범위에 "QA 대응"이 복원·영구 삭제 단추와 함께 있다. 복원하면 휴지통에서 빠진다.
 
-## 여정 2: 검색으로 찾아 열기
+## 시나리오 2: 검색으로 찾아 열기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/search-open \
@@ -28,7 +28,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/search-open
 
 보여야 할 것: 결과에 "스크린리더 테스트 · 할 일 · 접근성 점검 · 12/15"가 보이고, 고르면 그 할 일의 상세 패널이 열린다.
 
-## 여정 3: 업무를 영구 삭제하고 ⌘Z
+## 시나리오 3: 업무를 영구 삭제하고 ⌘Z
 
 업무를 지워 그 할 일과 함께 휴지통에 넣고, 업무 줄에서 영구 삭제한다. 확인창에서 취소하면 그대로이고, 확인하면 업무와 함께 지운 할 일이 없어진다.
 
@@ -49,7 +49,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/purge-proje
 
 보여야 할 것: `확인창.png`에 "'접근성 점검' 업무를 영구 삭제할까요?"와 "함께 지운 할 일도 영구 삭제합니다. 앱을 끄기 전까지는 ⌘Z로 실행 취소할 수 있습니다.", 빨간 [영구 삭제]가 있다. 휴지통에는 업무 줄 아래에 함께 지운 "스크린리더 테스트"가 묶여 있다. 영구 삭제하면 빈 휴지통 안내가 뜨고 [휴지통 비우기]가 꺼진다. ⌘Z로 두 줄이 휴지통에 돌아온다.
 
-## 여정 4: 휴지통 비우기, ⌘Z, ⇧⌘Z
+## 시나리오 4: 휴지통 비우기, ⌘Z, ⇧⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/empty-trash \
@@ -73,7 +73,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/empty-trash
 
 - 검색 입력칸에서 Enter만 누르면 열리지 않는다. 화살표로 결과를 고른 뒤 Enter를 누르거나 결과를 누른다.
 - "QA 대응"은 오늘 범위에 없다(12월 19일). 다음 7일 범위에서 연다.
-- 표본 데이터의 휴지통은 비어 있다. 영구 삭제·비우기 여정은 먼저 상세 패널의 [삭제]로 휴지통에 넣는다.
+- 표본 데이터의 휴지통은 비어 있다. 영구 삭제·비우기 시나리오는 먼저 상세 패널의 [삭제]로 휴지통에 넣는다.
 - `click-text:영구 삭제`는 문서 순서로 첫 단추, 곧 맨 위 줄의 것을 누른다. 업무를 지우면 업무 줄이 함께 지운 할 일 줄보다 위에 있다. 어느 줄을 눌렀는지는 확인창 제목으로 본다.
 - 확인창이 열려도 휴지통 줄의 [영구 삭제]가 뒤에 남아 있어, 확인창의 [영구 삭제]는 `click:dialog[open] button[data-variant=destructive]`로 누른다. 닫힌 확인창도 문서에 남아 있으므로 `[open]`을 붙인다.
 - 꺼진 [휴지통 비우기]는 `disabled`가 아니라 `aria-disabled="true"`다.

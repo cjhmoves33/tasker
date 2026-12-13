@@ -6,7 +6,7 @@
 - 코드: `src/main/menuBarIcon.ts`, `src/renderer/src/app/useMenuBar.ts`, 도메인 `menuBar`
 - 숨긴 실행은 사용자의 메뉴 막대에 아이콘을 띄우지 않고 메뉴만 만든다. `menu-bar:<항목>`이 그 메뉴의 항목을 메인 프로세스에서 누르고, `main:taskerDev.menuBar.title()`이 아이콘 옆 숫자, `taskerDev.menuBar.menu().items`가 메뉴 항목이다(`docs/design/modules.md` 5장 `taskerDev`). 아이콘의 모양과 시스템 설정 목록은 사람이 설치본에서 본다(#8)
 
-## 여정 1: 메뉴에서 체크하고 창에서 ⌘Z
+## 시나리오 1: 메뉴에서 체크하고 창에서 ⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/menu-bar/check-undo \
@@ -20,7 +20,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/menu-bar/check-undo \
 
 보여야 할 것: 메뉴에서 "09:30 스탠드업"을 누르면 창의 그 줄이 체크되어 완료 묶음으로 가고, 메뉴에서 빠지며 숫자가 9에서 8이 된다. 창에서 ⌘Z를 누르면 `되돌린뒤.png`처럼 줄이 밀린 할 일로 돌아오고 메뉴와 숫자도 돌아온다.
 
-## 여정 2: "빠른 추가…"와 "n개 더 보기"
+## 시나리오 2: "빠른 추가…"와 "n개 더 보기"
 
 "빠른 추가…"는 다른 범위를 보고 있어도 오늘 범위로 가서 입력칸에 바로 쓰게 한다. 오늘 할 일이 10개를 넘으면 메뉴 끝에 "n개 더 보기"가 생기고, 누르면 창이 오늘 범위를 연다.
 
@@ -38,9 +38,9 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/menu-bar/quick-add-more 
 
 보여야 할 것: 할 일 둘을 더한 뒤 숫자는 11이고 메뉴에는 10개와 "1개 더 보기"가 있다. `더보기뒤.png`는 오늘 범위이고 맨 아래에 "회고 준비"·"보고서 검토"가 있다.
 
-## 여정 3: 자정이 지나면 메뉴와 숫자가 바뀐다
+## 시나리오 3: 자정이 지나면 메뉴와 숫자가 바뀐다
 
-화면의 시계를 자정 10초 전으로 두고 "내일" 할 일을 하나 넣는다. 자정이 지나 화면이 오늘을 다시 계산하면 그 할 일이 메뉴의 "오늘" 묶음에 들어가고 숫자가 하나 는다. 화면은 1분마다, 그리고 창에 포커스가 올 때 오늘을 다시 계산한다(`useTasker.ts`). 여정은 1분을 기다리지 않고 포커스 이벤트로 같은 계산을 부른다.
+화면의 시계를 자정 10초 전으로 두고 "내일" 할 일을 하나 넣는다. 자정이 지나 화면이 오늘을 다시 계산하면 그 할 일이 메뉴의 "오늘" 묶음에 들어가고 숫자가 하나 는다. 화면은 1분마다, 그리고 창에 포커스가 올 때 오늘을 다시 계산한다(`useTasker.ts`). 시나리오는 1분을 기다리지 않고 포커스 이벤트로 같은 계산을 부른다.
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/menu-bar/midnight --today=2026-12-13T23:59:50 \
@@ -57,4 +57,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/menu-bar/midnight --toda
 
 - 할 일 항목의 이름은 시각이 앞에 붙는다("09:30 스탠드업"). `menu-bar:스탠드업`은 글자가 같거나 " 스탠드업"으로 끝나는 항목을 누른다.
 - 메뉴 내용은 화면이 데이터를 바꾼 뒤 보낸다. `data:`로 저장을 기다린 뒤에도 `wait:300`을 두고 `main:`으로 메뉴를 본다.
-- 여정 3의 `--today`는 화면 시계만 바꾼다. 자정까지 남은 10초가 `wait-for`의 10초 안에 들도록 앞 단계를 짧게 둔다.
+- 시나리오 3의 `--today`는 화면 시계만 바꾼다. 자정까지 남은 10초가 `wait-for`의 10초 안에 들도록 앞 단계를 짧게 둔다.

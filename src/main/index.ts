@@ -247,12 +247,15 @@ function findMenuItem(items: MenuItem[], label: string): MenuItem | null {
 }
 
 function createWindow(): void {
+  const width = 1320;
+  const height = 860;
   const win = new BrowserWindow({
-    width: 1320,
-    height: 860,
+    width,
+    height,
     minWidth: 960,
     minHeight: 600,
     show: !isHidden,
+    enableLargerThanScreen: isHidden,
     title: "Tasker",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
@@ -261,6 +264,10 @@ function createWindow(): void {
       backgroundThrottling: false,
     },
   });
+  // 숨긴 창은 화면이 작아도 이 크기를 지킨다. 시나리오의 끌기 거리와 창 폭 조건이 이 크기를 기준으로 쓰였고,
+  // 화면이 작은 맥(#30의 GitHub 맥 시험에서는 1024×768)에서도 같은 크기로 돌아야 한다. macOS는 처음 만들 때 창을 화면에 맞춰 줄이므로,
+  // enableLargerThanScreen을 켜고 만든 뒤에 크기를 다시 정한다.
+  if (isHidden) win.setSize(width, height);
   mainWindow = win;
   hideInsteadOfClosing(win);
 

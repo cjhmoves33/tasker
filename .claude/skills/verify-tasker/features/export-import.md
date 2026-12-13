@@ -6,7 +6,7 @@
 - 코드: `src/renderer/src/app/useExportImport.tsx`, `src/main/index.ts`(`chooseBackupFile`, 앱 메뉴), `src/main/persistence`(`exportTo`·`readImport`·`importData`)
 - 앱 메뉴는 화면 밖이라 `menu:` 단계가 메인 프로세스에서 누른다. 맥 저장·열기 창 대신 `--file-dialog`의 경로를 고른 것으로 본다. 상대 경로는 저장소 루트에서 센다
 
-## 여정 1: 내보내고, 지우고, 가져와서 되돌리기
+## 시나리오 1: 내보내고, 지우고, 가져와서 되돌리기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip \
@@ -24,7 +24,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/roundtrip 
 
 보여야 할 것: `확인창.png`에 "백업 파일의 데이터로 바꿀까요?"와 파일에 든 리스트·업무·할 일 수가 보인다. 제목은 페이지 제목과 같은 17px다(#2 4번). 가져오면 지운 "스탠드업"이 돌아오고, 데이터 폴더에 가져오기 전 사본이 생기며, ⌘Z를 눌러도 가져오기 전으로 돌아가지 않는다.
 
-## 여정 2: 깨진 파일은 가져오지 않는다
+## 시나리오 2: 깨진 파일은 가져오지 않는다
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-file \
@@ -36,7 +36,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-fil
 
 보여야 할 것: 확인 창 없이 오류 알림만 뜨고 데이터는 그대로다.
 
-## 여정 3: 쓸 수 없는 폴더로 내보내면 고치는 법을 알린다
+## 시나리오 3: 쓸 수 없는 폴더로 내보내면 고치는 법을 알린다
 
 흔한 파일 오류(권한, 디스크 공간)는 코드만 보이지 않고 고치는 법을 쓴다(#2 11번). 고른 폴더를 읽기 전용으로 만들어 권한 오류를 낸다. 문구는 저장 모듈 테스트(`persistence.test.ts`)가 지키고, 여기서는 그 문구가 알림까지 가는지 본다.
 
@@ -50,7 +50,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/denied-fol
 
 보여야 할 것: `권한없음.png`의 오류 알림에 고치는 법과 괄호 안의 코드가 보인다.
 
-## 여정 4: 가져오기 전 사본을 다시 가져와 되돌아가기
+## 시나리오 4: 가져오기 전 사본을 다시 가져와 되돌아가기
 
 가져오면 데이터 폴더에 가져오기 전 사본(`data.before-import-<시각>.json`)이 생긴다. 그 사본을 다시 가져오면 가져오기 전으로 돌아간다(#10, #28). 맥 열기 창 대신, 메인 프로세스에서 사본을 찾아 `TASKER_FILE_DIALOG`를 그 파일로 바꾼다(부를 때마다 읽는다).
 
@@ -70,5 +70,5 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/reimport-c
 
 ## 함정
 
-- `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 여정의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.
+- `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 시나리오의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.
 - 가져오기 전 사본의 이름에 든 시각은 메인 프로세스의 실제 시계다(`--today`와 다르다).

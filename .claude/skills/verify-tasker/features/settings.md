@@ -6,7 +6,7 @@
 - 코드: `src/renderer/src/views/SettingsDialog.tsx`, 도메인 `dayOff.add`·`dayOff.remove`·`daysOffYear`, `src/main/loginItem.ts`
 - 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다. 켰을 때 OS가 돌려줄 상태는 `--login-item`으로 정한다(`docs/design/modules.md` 5장)
 
-## 여정 1: 쉬는 날을 더하고 ⌘Z
+## 시나리오 1: 쉬는 날을 더하고 ⌘Z
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-add \
@@ -18,7 +18,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-add \
 
 보여야 할 것: 대화상자 제목 "설정"은 페이지 제목과 같은 17px이고 닫기 단추와 같은 높이에 있다(#2 4번). `더한뒤.png`에서 목록 끝 쪽에 12월 24일 줄이 보인다(`hover-text`가 그 줄까지 대화상자를 스크롤한다). ⌘Z 뒤에는 그 줄이 사라진다.
 
-## 여정 2: 공휴일을 쉬는 날에서 빼기
+## 시나리오 2: 공휴일을 쉬는 날에서 빼기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-remove \
@@ -28,7 +28,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/settings/day-off-remove 
 
 보여야 할 것: 2026년 첫 줄(1월 1일)이 쉬는 날에서 빠진 것으로 보인다.
 
-## 여정 3: 자동 실행 켜기
+## 시나리오 3: 자동 실행 켜기
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-enabled --login-item=enabled \
@@ -42,7 +42,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-approval 
 
 보여야 할 것: `enabled`면 스위치가 켜진다. `requires-approval`이면 스위치는 꺼진 채 노란 안내("macOS의 승인이 필요합니다")와 로그인 항목 설정 열기 단추가 보인다. 그 단추는 숨긴 실행에서 시스템 설정을 열지 않고 `run.log`에 `[login-items-settings]`만 남긴다.
 
-## 여정 4: 설정을 연 채 바깥에서 자동 실행이 바뀌면 반영된다
+## 시나리오 4: 설정을 연 채 바깥에서 자동 실행이 바뀌면 반영된다
 
 사용자가 설정을 열어 둔 채 시스템 설정에서 로그인 항목을 켜거나 끄고 돌아오는 경우다. 설정 화면은 창에 포커스가 올 때 OS 상태를 다시 읽는다. 메인 프로세스의 자동 실행 흉내(`taskerDev.loginItem`)로 바깥 변경을 만들고 포커스 이벤트를 보낸다(#11, #28).
 
