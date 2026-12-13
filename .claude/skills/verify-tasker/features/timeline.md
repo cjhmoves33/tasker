@@ -95,6 +95,48 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/empty \
 
 보여야 할 것: `빈안내.png`에 안내 문구 아래 단추가 있고, `마감임박.png`는 체크리스트 뷰의 마감 임박 범위이며 빠른 추가 입력칸에 포커스가 있다(바로 업무를 쓸 수 있다).
 
+## 여정 7: 막대와 공휴일의 툴팁, 스크롤해도 남는 이름 칸과 날짜 머리줄
+
+막대에 마우스를 올리면 업무 이름·기간·진행률·남은 기간이, 공휴일 칸에 올리면 공휴일 이름이 툴팁으로 뜬다. 창을 낮춰 세로 스크롤이 생기게 한 뒤 아래로 200, 오른쪽으로 400 굴려도 날짜 머리줄과 이름 칸은 제자리에 있다(#5, #28).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/sticky-tooltip \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
+  'see:접근성 점검' 'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' \
+  'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText.startsWith("접근성 점검 · 12/14 ~ 12/16 마감"))' 'wait:300' 'shot:막대툴팁' \
+  'hover:.tk-tl-date[aria-label$="기독탄신일"]' \
+  'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText === "기독탄신일")' 'wait:300' 'shot:공휴일툴팁' \
+  'viewport:1320,500' \
+  'eval:(() => { const sc = document.querySelector(".tk-tl-head").closest(".astryx-scrollable-area"); window.tl = { sc, left: sc.scrollLeft, head: document.querySelector(".tk-tl-head").getBoundingClientRect().top, name: document.querySelector(".tk-tl-name").getBoundingClientRect().left }; return sc.scrollHeight > sc.clientHeight })()' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'wheel:0,200' 'wheel:400,0' 'wait:300' \
+  'check:tl.sc.scrollTop > 0 && tl.sc.scrollLeft > tl.left && Math.abs(document.querySelector(".tk-tl-head").getBoundingClientRect().top - tl.head) <= 1 && Math.abs(document.querySelector(".tk-tl-name").getBoundingClientRect().left - tl.name) <= 1' \
+  'shot:스크롤뒤'
+```
+
+보여야 할 것: `막대툴팁.png`에 "접근성 점검 · 12/14 ~ 12/16 마감 · 진행률 0/2 · D-3 · 영업일 3"이, `공휴일툴팁.png`에 12월 25일 칸 위로 "기독탄신일"이 뜬다. `스크롤뒤.png`에서 막대와 날짜는 움직였지만 맨 위 날짜 머리줄과 왼쪽 이름 칸은 그대로 보인다.
+
+## 여정 8: 끌기 문턱 5px과 끝 손잡이 8px
+
+막대를 누른 채 6px 움직이면 끌기가 시작된다(놓아도 하루가 안 되어 기간은 그대로이고, 끈 뒤라 상세 패널을 열지 않는다). 4px만 움직이면 끌기가 아니라 눌러서 상세 패널을 연 것이다. 끝 손잡이는 8px이고, 손잡이를 잡고 끌면 기간의 끝만 끈다(#6, #28). 이 값이 손에 맞는지는 사람이 트랙패드로 써 보고 정한다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/timeline/drag-threshold \
+  --seed=scripts/capture/seed-timeline.json --state='{"view":"timeline"}' \
+  'see:접근성 점검' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down:left' 'move-by:6,0' \
+  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "move"' 'mouse-up:left' 'wait:300' \
+  'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-selected")' \
+  'data:(p => p.start === "2026-12-14" && p.due === "2026-12-16")(d.projects.find((p) => p.name === "접근성 점검"))' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"]' 'mouse-down:left' 'move-by:4,0' \
+  'check:!document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-drag")' 'mouse-up:left' \
+  'wait-for:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").hasAttribute("data-selected")' 'shot:누른뒤' \
+  'check:getComputedStyle(document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"] .tk-tl-handle[data-edge=\"end\"]")).width === "8px"' \
+  'hover:button.tk-tl-bar[aria-label^="접근성 점검"] .tk-tl-handle[data-edge="end"]' 'mouse-down:left' 'move-by:6,0' \
+  'check:document.querySelector("button.tk-tl-bar[aria-label^=\"접근성 점검\"]").dataset.drag === "end"' 'shot:끝손잡이' 'mouse-up:left'
+```
+
+보여야 할 것: `누른뒤.png`에서 "접근성 점검" 막대가 선택되고 오른쪽에 그 업무의 상세 패널이 열려 있다. `끝손잡이.png`에서 막대의 마감 쪽 끝 손잡이가 보이고 끄는 중인 날짜가 적혀 있다.
+
 ## 함정
 
 - 막대는 끌기 문턱(5px)을 넘어야 끌기로 본다. 그보다 짧게 움직이면 눌러서 상세 패널을 연 것이 된다.

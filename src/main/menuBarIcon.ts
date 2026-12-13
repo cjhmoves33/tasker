@@ -80,22 +80,44 @@ function template(view: MenuBarView | null, actions: MenuBarActions): MenuItemCo
   ];
 }
 
-/** 메뉴 막대 아이콘을 만든다. app ready 뒤에 부른다. 돌려받은 update로 화면이 보낸 내용을 반영한다 */
-export function createMenuBarIcon(actions: MenuBarActions): { update(view: MenuBarView): void } {
+export type MenuBarIcon = {
+  /** 화면이 보낸 내용을 반영한다 */
+  update(view: MenuBarView): void;
+  /** 아이콘 옆 글자(오늘 남은 할 일 수, 0이면 빈 글자) */
+  title(): string;
+  /** 지금 메뉴. 확인 스킬이 메인 프로세스에서 항목을 눌러 본다(docs/design/modules.md 5장 `taskerDev`) */
+  menu(): Menu;
+};
+
+/**
+ * 메뉴 막대 아이콘과 메뉴를 만든다. app ready 뒤에 부른다.
+ * 화면에 띄우지 않는 실행(`hasIcon: false`)은 아이콘 없이 메뉴만 만들어 둔다. 사용자의 메뉴 막대에 아이콘을 남기지 않고 메뉴 동작을 확인하기 위해서다
+ */
+export function createMenuBarIcon(actions: MenuBarActions, { hasIcon }: { hasIcon: boolean }): MenuBarIcon {
+  const tray = hasIcon ? newTray() : null;
+  let title = "";
+  let menu = Menu.buildFromTemplate([]);
+
+  const update = (view: MenuBarView | null) => {
+    // 아이콘 옆 글자: 오늘 범위의 남은 할 일 수, 0이면 적지 않는다
+    const count = view?.total ?? 0;
+    title = count > 0 ? String(count) : "";
+    // 메뉴 항목의 글자는 나중에 바꿀 수 없어 내용이 올 때마다 메뉴를 새로 만든다
+    menu = Menu.buildFromTemplate(template(view, actions));
+    if (!tray) return;
+    // 숫자 폭을 고정해 숫자가 바뀌어도 아이콘이 흔들리지 않게 한다
+    tray.setTitle(title, { fontType: "monospacedDigit" });
+    tray.setToolTip(count > 0 ? `Tasker · 오늘 남은 할 일 ${count}개` : "Tasker");
+    tray.setContextMenu(menu);
+  };
+  update(null);
+  return { update, title: () => title, menu: () => menu };
+}
+
+function newTray(): Tray {
   const image = nativeImage.createFromPath(ICON_PATH);
   if (image.isEmpty()) console.error("[menu-bar] 아이콘 이미지를 읽지 못했습니다:", ICON_PATH);
   // 이름이 Template으로 끝나 이미 템플릿이지만, 번들러가 이름을 바꿔도 라이트·다크에 맞게 확실히 켠다
   image.setTemplateImage(true);
-  const tray = new Tray(image, GUID);
-
-  const update = (view: MenuBarView | null) => {
-    // 아이콘 옆 글자: 오늘 범위의 남은 할 일 수, 0이면 적지 않는다. 숫자 폭을 고정해 숫자가 바뀌어도 아이콘이 흔들리지 않게 한다
-    const count = view?.total ?? 0;
-    tray.setTitle(count > 0 ? String(count) : "", { fontType: "monospacedDigit" });
-    tray.setToolTip(count > 0 ? `Tasker · 오늘 남은 할 일 ${count}개` : "Tasker");
-    // 메뉴 항목의 글자는 나중에 바꿀 수 없어 내용이 올 때마다 메뉴를 새로 만든다
-    tray.setContextMenu(Menu.buildFromTemplate(template(view, actions)));
-  };
-  update(null);
-  return { update };
+  return new Tray(image, GUID);
 }

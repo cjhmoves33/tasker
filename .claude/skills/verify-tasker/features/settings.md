@@ -42,6 +42,22 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-approval 
 
 보여야 할 것: `enabled`면 스위치가 켜진다. `requires-approval`이면 스위치는 꺼진 채 노란 안내("macOS의 승인이 필요합니다")와 로그인 항목 설정 열기 단추가 보인다. 그 단추는 숨긴 실행에서 시스템 설정을 열지 않고 `run.log`에 `[login-items-settings]`만 남긴다.
 
+## 여정 4: 설정을 연 채 바깥에서 자동 실행이 바뀌면 반영된다
+
+사용자가 설정을 열어 둔 채 시스템 설정에서 로그인 항목을 켜거나 끄고 돌아오는 경우다. 설정 화면은 창에 포커스가 올 때 OS 상태를 다시 읽는다. 메인 프로세스의 자동 실행 흉내(`taskerDev.loginItem`)로 바깥 변경을 만들고 포커스 이벤트를 보낸다(#11, #28).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/settings/login-outside \
+  'click-label:설정 (⌘,)' 'wait-for:!!document.querySelector("dialog[open]")' 'wait:500' \
+  'check:![...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked' \
+  'main:taskerDev.loginItem.set(true) === "enabled"' 'eval:window.dispatchEvent(new Event("focus"))' \
+  'wait-for:[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked' 'wait:300' 'shot:바깥에서켠뒤' \
+  'main:taskerDev.loginItem.set(false) === "not-registered"' 'eval:window.dispatchEvent(new Event("focus"))' \
+  'wait-for:![...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked' 'shot:바깥에서끈뒤'
+```
+
+보여야 할 것: 설정을 닫지 않았는데도 `바깥에서켠뒤.png`에서 스위치가 켜져 있고, `바깥에서끈뒤.png`에서 꺼져 있다. 거짓 실패 안내는 뜨지 않는다.
+
 ## 함정
 
 - 설정을 열자마자 자동 실행 스위치는 OS 상태를 읽는 동안 잠깐 꺼져 있다. 드라이버는 켜질 때까지 기다렸다가 누른다.
