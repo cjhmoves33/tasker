@@ -21,7 +21,7 @@
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.21",
+    "@astryxdesign/cli": "0.7.22",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
