@@ -2,11 +2,12 @@
 // 기능 파일(features/*.md)에 적힌 시나리오를 적힌 그대로 차례로 돌리고 결과를 모아 보여 준다.
 // 사용: pnpm verify [기능 ...]   예: pnpm verify, pnpm verify timeline calendar   (빌드는 pnpm verify가 먼저 한다)
 // 시나리오는 하나씩 돈다. 앱을 겹쳐 띄우지 않는다.
-// GitHub Actions에서 돌면 결과를 검사 결과 화면의 요약(GITHUB_STEP_SUMMARY)에도 적는다(.github/workflows/verify.yml).
+// 기능을 고르지 않고 시나리오 전체가 통과하면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다(scripts/verify-gate.mjs, #30).
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startPassMark } from "../../../scripts/verify-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../..");
@@ -23,6 +24,7 @@ if (unknown.length > 0) {
   process.exit(2);
 }
 const chosen = asked.length > 0 ? asked : all;
+const passMark = asked.length === 0 ? startPassMarkOrNull() : null;
 
 const started = Date.now();
 const failures = [];
@@ -55,18 +57,19 @@ for (const feature of chosen) {
 }
 
 const seconds = Math.round((Date.now() - started) / 1000);
-const total = `${passed}개 통과, ${failures.length}개 실패 (${seconds}초)`;
-console.log(`\n${total}. 증거: out/verify/<기능>/<시나리오>/`);
-if (process.env.GITHUB_STEP_SUMMARY) {
-  const lines = [`### 시나리오: ${total}`, ""];
-  if (failures.length > 0) {
-    lines.push("| 실패한 시나리오 | 이유 |", "| --- | --- |");
-    for (const { scenario, reason } of failures) lines.push(`| ${scenario} | ${reason.replaceAll("|", "\\|")} |`);
-    lines.push("", "증거(실패.png, run.log)는 이 실행의 Artifacts에 있다.");
-  }
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
-}
+console.log(`\n${passed}개 통과, ${failures.length}개 실패 (${seconds}초). 증거: out/verify/<기능>/<시나리오>/`);
 if (failures.length > 0) {
   console.log("실패한 시나리오는 증거 폴더의 실패.png와 run.log를 본다.");
   process.exit(1);
+}
+if (passMark) console.log(passMark.finish({ scenarios: passed, seconds }));
+
+/** git을 읽지 못하면(저장소 밖 등) 통과 표시 없이 시나리오만 돈다 */
+function startPassMarkOrNull() {
+  try {
+    return startPassMark();
+  } catch (error) {
+    console.log(`앱 코드를 재지 못해 통과 표시를 남기지 않는다: ${error.message}`);
+    return null;
+  }
 }

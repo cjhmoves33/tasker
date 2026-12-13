@@ -7,6 +7,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "postinstall": "install-electron",
+    "prepare": "git config core.hooksPath .githooks",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "test": "vitest run",
@@ -16,7 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:design": "astryx doctor --built out/renderer",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:design",
+    "check": "node scripts/verify-gate.mjs check-hooks && pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:design",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },

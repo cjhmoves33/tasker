@@ -1,0 +1,4 @@
+#!/bin/sh
+# 앱 코드를 바꾼 push는 시나리오 전체(pnpm verify)를 통과한 뒤에만 된다(#30). 판정은 scripts/verify-gate.mjs에 있다.
+# git이 이 폴더의 훅을 쓰게 하는 설정(core.hooksPath)은 pnpm install이 켠다(package.json의 prepare).
+exec node scripts/verify-gate.mjs pre-push "$1"

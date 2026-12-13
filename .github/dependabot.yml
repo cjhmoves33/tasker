@@ -13,7 +13,7 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
-    # 어느 묶음이든 잠금 파일을 바꾸므로 CI의 pnpm check와 GitHub 맥의 시나리오 전체(.github/workflows/verify.yml)를 거친다.
+    # CI는 pnpm check만 돈다. 어느 묶음이든 잠금 파일을 바꾸므로 병합하기 전에 그 브랜치에서 pnpm verify를 돌린다(AGENTS.md "의존성 업데이트").
     # 마이너·패치는 묶어서 받는다. 메이저와 Electron은 하나씩 따로 PR이 된다. 의존성은 처음 맞는 묶음에 들어간다
     groups:
       # Astryx 패키지는 모두 같은 버전으로 올린 뒤 astryx upgrade를 돌려야 한다. 그래서 의존성 종류와 상관없이 메이저까지 한 묶음으로 받는다(AGENTS.md)
