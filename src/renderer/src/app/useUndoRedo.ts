@@ -28,7 +28,7 @@ export function useUndoRedo(undo: () => void, redo: () => void): void {
       else redo();
     };
     // 키보드는 메뉴 단축키보다 화면이 먼저 받는다. 여기서 처리(preventDefault)하면 메뉴 단축키는 불리지 않는다.
-    // 메뉴로만 받아도 동작은 같지만, 화면에서 받으면 캡처 클릭 테스트가 키 이벤트로 이 길을 확인할 수 있다.
+    // 메뉴로만 받아도 동작은 같지만, 화면에서 받으면 확인 스킬의 `key:` 단계로 이 길을 확인할 수 있다.
     // 다른 곳이 이미 처리한 키, 한글 조합 중인 키, z로 읽히지 않는 키(다른 자판)는 그대로 두어 메뉴 단축키가 받게 한다.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;

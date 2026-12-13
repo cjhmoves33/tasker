@@ -121,7 +121,7 @@
 
 메뉴 막대 아이콘(`createMenuBarIcon`)
 
-- 앱을 켤 때(`whenReady`, 창 다음) 만든다. 화면에 띄우지 않는 실행(`TASKER_HIDDEN`, `TASKER_SHOT`)은 아이콘(`Tray`)을 띄우지 않고 메뉴만 만들어 둔다(`hasIcon: false`). 사용자의 메뉴 막대에 아이콘을 남기지 않고 확인 스킬이 메뉴를 눌러 보기 위해서다(5장 `taskerDev`). 아이콘은 템플릿 이미지 `resources/trayTemplate.png`·`trayTemplate@2x.png`(16·32px, `scripts/tray-icon.mjs`로 만들어 커밋)이고, 패키지에서는 `app.asar/resources/`에 들어간다(`package.json` `build.files`). 읽은 뒤 `setTemplateImage(true)`도 부른다. 다시 실행해도 자리를 지키도록 고정 `guid`를 준다.
+- 앱을 켤 때(`whenReady`, 창 다음) 만든다. 화면에 띄우지 않는 실행(`TASKER_HIDDEN`)은 아이콘(`Tray`)을 띄우지 않고 메뉴만 만들어 둔다(`hasIcon: false`). 사용자의 메뉴 막대에 아이콘을 남기지 않고 확인 스킬이 메뉴를 눌러 보기 위해서다(5장 `taskerDev`). 아이콘은 템플릿 이미지 `resources/trayTemplate.png`·`trayTemplate@2x.png`(16·32px, `scripts/tray-icon.mjs`로 만들어 커밋)이고, 패키지에서는 `app.asar/resources/`에 들어간다(`package.json` `build.files`). 읽은 뒤 `setTemplateImage(true)`도 부른다. 다시 실행해도 자리를 지키도록 고정 `guid`를 준다.
 - 아이콘 옆 글자(`setTitle`, `monospacedDigit`)는 `total`이고 0이면 비운다. 툴팁은 "Tasker · 오늘 남은 할 일 n개". Dock 배지는 쓰지 않는다.
 - 메뉴(내용이 올 때마다 새로 만든다. 항목 글자는 나중에 바꿀 수 없다): 묶음 머리(`type: 'header'`, "밀린 할 일"·"오늘". 체크리스트 묶음 제목과 함께 쓰는 `src/shared/labels.ts`의 `TODAY_GROUP_LABEL`) → 할 일 체크 항목(`type: 'checkbox'`, 시각이 있으면 "09:30 제목") → `more`가 있으면 "n개 더 보기" / 할 일이 없으면 누를 수 없는 "오늘 할 일 없음" → 구분선, "빠른 추가…", "Tasker 열기" → 구분선, "종료"(`app.quit()`, ⌘Q와 같은 `before-quit` 길). 화면이 아직 내용을 보내지 않았으면(불러오는 중·불러오기 실패) 할 일 구역 없이 아래 항목만 둔다.
 - 항목 글자: macOS 메뉴는 글자 속 `&`를 Windows식 단축키 표시로 보고 지우고 `&&`를 `&` 하나로 보인다(Chromium `FixUpWindowsStyleLabel`, Electron 메뉴가 쓴다). 그래서 제목의 `&`는 두 번 써서 넘긴다. `...`가 `…`로 바뀌는 것은 막을 수 없다. 제목이 40자(자소 묶음)를 넘으면 39자 뒤에 …를 붙이고 전체 제목을 항목 툴팁으로 둔다.
@@ -132,7 +132,7 @@
 
 - `getLoginItem()`: OS에서 읽은 `LoginItemStatus`(`'enabled' | 'not-registered' | 'requires-approval' | 'not-found'`, Electron `getLoginItemSettings().status`). 켜져 있는 것은 `enabled`뿐이다. 모르는 값이면 실패로 돌려준다.
 - `setLoginItem(on)`: `setLoginItemSettings({ openAtLogin: on })`로 등록·해제하고 곧바로 다시 읽은 상태를 돌려준다. Electron은 등록 실패를 JS로 알리지 않고 로그(`Unable to set login item`)만 남기므로(조사 문서 3.1), 켜졌는지는 돌려받은 상태로만 판단한다. main은 보낸 쪽(`fromApp`)과 형식(`openAtLoginFrom`, 참·거짓만)을 확인한다.
-- `openLoginItemsSettings()`: 시스템 설정의 로그인 항목 화면을 연다(`shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension')`). Apple `SMAppService.openSystemSettingsLoginItems()`에 해당하는 API가 Electron에 없어서다. 주소의 근거: 시스템 설정 앱이 `x-apple.systempreferences` 스킴을 받고(Info.plist `CFBundleURLTypes`), 뒤의 이름은 `LoginItems.appex`의 번들 ID이며, macOS 시스템 라이브러리(dyld 공유 캐시)에도 같은 주소 글자가 있다. 화면이 주소를 정하지 않는다. 캡처 중에는 열지 않고 `[login-items-settings]` 로그만 남긴다.
+- `openLoginItemsSettings()`: 시스템 설정의 로그인 항목 화면을 연다(`shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension')`). Apple `SMAppService.openSystemSettingsLoginItems()`에 해당하는 API가 Electron에 없어서다. 주소의 근거: 시스템 설정 앱이 `x-apple.systempreferences` 스킴을 받고(Info.plist `CFBundleURLTypes`), 뒤의 이름은 `LoginItems.appex`의 번들 ID이며, macOS 시스템 라이브러리(dyld 공유 캐시)에도 같은 주소 글자가 있다. 화면이 주소를 정하지 않는다. 화면에 띄우지 않는 실행(`TASKER_HIDDEN`)에서는 열지 않고 `[login-items-settings]` 로그만 남긴다.
 - 개발 실행(`app.isPackaged`가 false)은 OS 로그인 항목을 읽지도 바꾸지도 않고 흉내 낸다(5장 `TASKER_LOGIN_ITEM`). 개발용 Electron.app(번들 ID `com.github.Electron`)을 등록하면 다른 Electron 프로젝트와 섞이기 때문이다.
 - 자동 실행으로 켜질 때도 보통 실행과 같다(`whenReady`에서 창과 메뉴 막대 아이콘). 자동 실행인지 구분하지 않는다(`wasOpenedAtLogin`을 읽지 않는다).
 
@@ -156,7 +156,7 @@
 **창 하나와 종료** (`src/main/index.ts`, [ADR 0006](../adr/0006-closing-window-hides-instead-of-quitting.md))
 
 - 앱 화면이 데이터의 유일한 주인이라 창을 없애지 않는다. 창을 닫으면(빨간 단추, ⌘W, 파일 > 윈도우 닫기) `close`를 막고 숨기기만 한다. 전체 화면이면 전체 화면을 먼저 끝내고 숨긴다. Dock 아이콘은 그대로다.
-- Dock 아이콘을 누르거나 이미 실행 중인 Tasker를 다시 실행하면(`activate`) 숨긴 그 창을 보인다(`showWindow`). 캡처 실행(`TASKER_SHOT`)의 창은 `showWindow`가 보이지 않으므로(가드 한 곳) Dock·메뉴·메뉴 막대 어느 길로 불려도 숨긴 채로 찍힌다. 화면이 그대로 살아 있으므로 범위·상세 패널·입력 중이던 글자·실행 취소 이력이 그대로다.
+- Dock 아이콘을 누르거나 이미 실행 중인 Tasker를 다시 실행하면(`activate`) 숨긴 그 창을 보인다(`showWindow`). 화면에 띄우지 않는 실행(`TASKER_HIDDEN`)의 창은 `showWindow`가 보이지 않으므로(가드 한 곳) Dock·메뉴·메뉴 막대 어느 길로 불려도 숨긴 채로 있다. 화면이 그대로 살아 있으므로 범위·상세 패널·입력 중이던 글자·실행 취소 이력이 그대로다.
 - 종료 경로(⌘Q, 앱 메뉴 "Tasker 종료", Dock의 "종료", 로그아웃·시스템 종료, `app.quit()`)는 모두 `before-quit`을 먼저 보낸다. 그때부터 오는 `close`는 막지 않아 창이 실제로 닫히고, 화면의 `beforeunload`가 남은 저장을 `saveSync`로 끝낸다.
 - `window-all-closed`에는 빈 리스너만 둔다(리스너가 없으면 Electron이 앱을 끝낸다). "창이 모두 닫히면 종료"는 없다.
 - 창은 `backgroundThrottling: false`로 만든다. 숨긴 화면의 타이머가 늦춰지지 않아 1분마다 `today`를 다시 계산하고(메뉴 막대 아이콘이 자정 뒤에 바뀜), 묶음 저장도 제때 간다. 이 설정이 켜져 있으면 숨긴 화면의 `document.visibilityState`도 `visible`로 남는다.
@@ -211,31 +211,26 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
     - 키보드 끌기는 없다. 키보드로 날짜를 바꿀 때는 이름 칸으로 상세 패널을 연다(캘린더 끌기와 같다).
   - 진행 중인 업무가 없으면 빈 안내("진행 중인 업무가 없습니다")와 [마감 임박으로 가기]를 보이고 [오늘]은 없다. 단추는 App의 `goToDeadlines`(마감 임박 범위, 빠른 추가 입력칸에 포커스)를 부른다.
 
-## 5. 개발·캡처용 장치
+## 5. 개발·확인용 장치
 
 화면을 자동으로 띄워 확인하려고 둔 장치다. **패키지 앱(`app.isPackaged`)에서는 읽지 않는다.**
 
 | 환경 변수               | 하는 일                                                                                                                                                                                                                                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TASKER_DATA_DIR`       | 데이터 폴더를 바꾼다(실제 데이터를 건드리지 않고 테스트할 때). Chromium 저장소(`localStorage`의 화면 설정 등)도 그 안 `chromium/`으로 옮긴다                                                                                                                                                                                               |
-| `TASKER_STATE`          | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다. 예: `{"view":"timeline"}`(타임라인 뷰), `{"view":"calendar"}`                                                                                                                                                                                                                        |
-| `TASKER_SHOT`           | 화면을 PNG로 한 번 찍고 종료한다(`app.quit()`이라 창을 숨기지 않고 실제로 닫는다). 찍는 동안 Dock 아이콘을 눌러도 창을 보이지 않는다. 메뉴 막대 아이콘은 띄우지 않는다(메뉴만 만든다)                                                                                                                                                      |
-| `TASKER_SCRIPT`         | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용). 스크립트가 실패하면 찍지 않고 `[capture] 실패` 로그를 남기고 끝난다                                                                                                                                                                                                                |
-| `TASKER_HIDDEN`         | `1`이면 창을 보이지 않고 메뉴 막대 아이콘을 띄우지 않는다(메뉴만 만든다). 사용자 브라우저와 시스템 설정도 열지 않고 로그만 남긴다(캡처 실행 `TASKER_SHOT`도 같다). 확인 스킬 `.claude/skills/verify-tasker`가 이것으로 켜고 DevTools로 입력을 보낸다                                                                                       |
+| `TASKER_STATE`          | 첫 화면의 뷰(JSON에서 `view`만 읽는다). main이 `?state=`로 화면에 넘긴다. 예: `{"view":"timeline"}`(타임라인 뷰), `{"view":"calendar"}`. 뷰가 아닌 값이면 화면이 오류로 멈춘다                                                                                                                                                             |
+| `TASKER_HIDDEN`         | `1`이면 창을 보이지 않고 메뉴 막대 아이콘을 띄우지 않는다(메뉴만 만든다). 사용자 브라우저와 시스템 설정도 열지 않고 로그만 남긴다. 확인 스킬 `.claude/skills/verify-tasker`가 이것으로 켜고 DevTools로 입력을 보낸다                                                                                                                       |
 | `TASKER_THEME`          | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용)                                                                                                                                                                                                                                                                                    |
 | `TASKER_LOGIN_ITEM`     | 개발 실행의 자동 실행 흉내에서, 켰을 때 OS가 돌려줄 상태: `enabled`(켜짐) · `requires-approval`(승인 필요) · `not-registered`(실패: 그대로 꺼짐) · `not-found`(실패). 없거나 모르는 값이면 `enabled`. 처음과 끈 뒤는 늘 `not-registered`이고 상태는 그 실행 동안만 기억한다. 개발 실행은 이 값과 상관없이 OS 로그인 항목을 건드리지 않는다 |
 | `TASKER_FILE_DIALOG`    | 내보내기·가져오기에서 맥 저장·열기 창을 띄우지 않고 이 경로를 고른 것으로 본다(두 창 모두 같은 값). 빈 값이면 취소한 것으로 본다. 부를 때마다 읽으므로 개발 실행 중에 inspector로 `process.env`를 바꿔 다른 파일을 고를 수 있다. 맥 파일 창은 이 셸에서 누를 수 없어서 둔다(티켓 09)                                                       |
-| `TASKER_MENU`           | 캡처 실행(`TASKER_SHOT`)에서 찍기 전, `TASKER_SCRIPT`보다 먼저 앱 메뉴에서 이 이름의 항목을 찾아 누르고 0.8초 기다린다(예: `가져오기…`). 화면 스크립트로는 앱 메뉴를 누를 수 없어서 둔다. `role` 항목은 JS에서 눌러도 동작하지 않는다(티켓 06)                                                                                             |
 | `ELECTRON_RENDERER_URL` | electron-vite 개발 서버 주소. 이것도 패키지 앱에서는 읽지 않는다                                                                                                                                                                                                                                                                           |
-
-캡처 중(`TASKER_SHOT`)에는 외부 브라우저를 열지 않고 막은 주소를 로그로만 남기고, `TASKER_SCRIPT`의 반환값을 `[script-result]` 로그로 남긴다.
 
 확인용 손잡이 `taskerDev`: 개발 실행(패키지 앱이 아닐 때)에서만 메인 프로세스의 전역에 둔다. 확인 스킬이 메인 프로세스 inspector(`main:`·`menu-bar:` 단계)로 쓴다(#28).
 
 - `taskerDev.menuBar`: 메뉴 막대 메뉴. `title()`은 아이콘 옆 글자, `menu()`는 지금 메뉴다. 항목의 `click()`이 실제 메뉴를 누른 것과 같은 길(화면에 알림, `app.quit()`)로 간다.
 - `taskerDev.loginItem`: 자동 실행 흉내(`TASKER_LOGIN_ITEM`). `set(on)`으로 시스템 설정에서 바꾼 것처럼 상태를 바꾼다. 화면은 창에 포커스가 올 때 다시 읽는다.
 
-예: 가져오기 확인 창 캡처는 `TASKER_MENU='가져오기…' TASKER_FILE_DIALOG=<백업 파일> scripts/capture/shot.sh 09-import-confirm-light '{}'`. 사본을 못 만드는 경우는 `CHMOD_RO=1`(데이터 폴더 읽기 전용)을 더한다.
+예: 가져오기 확인 창은 확인 스킬이 `--file-dialog=<백업 파일>`과 `menu:가져오기…`·`shot:` 단계로 찍는다. 폴더를 읽기 전용으로 만들 때는 `main:` 단계의 `chmod`로 하고 같은 시나리오 끝에 되돌린다(`.claude/skills/verify-tasker/features/export-import.md`).
 
 ## 일부러 두지 않은 seam
 

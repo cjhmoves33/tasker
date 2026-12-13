@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
 // 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]   (SKILL.md "명령"·"단계" 표)
-// 설정(--seed=… 또는 환경 변수 SEED=…): seed=<표본 json>(기본 scripts/capture/seed.json), state='<첫 화면 상태 JSON>',
-//            theme=dark|light, login-item=<TASKER_LOGIN_ITEM 값>, file-dialog=<TASKER_FILE_DIALOG 값>,
-//            today=<화면의 지금, 기본 2026-12-13T10:00>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -33,30 +30,28 @@ if (!outArg) {
   console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]");
   process.exit(2);
 }
-// 설정은 --이름=값 인자나 같은 뜻의 환경 변수로 받는다. 인자로 주면 명령이 늘 node …/driver.mjs로 시작해서
-// 샌드박스 예외(.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
-const OPTIONS = {
-  seed: "SEED",
-  state: "STATE",
-  theme: "THEME",
-  today: "TODAY",
-  "login-item": "LOGIN_ITEM",
-  "file-dialog": "FILE_DIALOG",
+// 설정은 --이름=값 인자로만 받는다. 명령이 늘 node …/driver.mjs로 시작해야 샌드박스 예외
+// (.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
+const APP_ENV_OPTIONS = {
+  state: "TASKER_STATE",
+  theme: "TASKER_THEME",
+  "login-item": "TASKER_LOGIN_ITEM",
+  "file-dialog": "TASKER_FILE_DIALOG",
 };
+const OPTIONS = ["seed", "today", ...Object.keys(APP_ENV_OPTIONS)];
 const given = {};
 const stepArgs = [];
 for (const arg of restArgs) {
   const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
   if (!m) stepArgs.push(arg);
-  else if (m[1] in OPTIONS) given[OPTIONS[m[1]]] = m[2];
+  else if (OPTIONS.includes(m[1])) given[m[1]] = m[2];
   else {
-    console.error(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${Object.keys(OPTIONS).join(", --")})`);
+    console.error(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${OPTIONS.join(", --")})`);
     process.exit(2);
   }
 }
-const option = (name) => given[name] ?? process.env[name];
 // 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 시나리오가 깨진다
-const TODAY = option("TODAY") ?? "2026-12-13T10:00";
+const TODAY = given.today ?? "2026-12-13T10:00";
 const OUT = resolve(outArg);
 
 const MODIFIERS = {
@@ -205,21 +200,13 @@ const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
 assertFreshBuild();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data"), { recursive: true });
-copyFileSync(
-  option("SEED") ? resolve(option("SEED")) : join(ROOT, "scripts/capture/seed.json"),
-  join(OUT, "data/data.json"),
-);
+copyFileSync(given.seed ? resolve(given.seed) : join(ROOT, "scripts/capture/seed.json"), join(OUT, "data/data.json"));
 const LOG = join(OUT, "run.log");
 writeFileSync(LOG, "");
 
 const appEnv = { ...process.env, TASKER_HIDDEN: "1", TASKER_DATA_DIR: join(OUT, "data") };
-for (const [from, to] of [
-  ["STATE", "TASKER_STATE"],
-  ["THEME", "TASKER_THEME"],
-  ["LOGIN_ITEM", "TASKER_LOGIN_ITEM"],
-  ["FILE_DIALOG", "TASKER_FILE_DIALOG"],
-]) {
-  if (option(from) !== undefined) appEnv[to] = option(from);
+for (const [name, envName] of Object.entries(APP_ENV_OPTIONS)) {
+  if (given[name] !== undefined) appEnv[envName] = given[name];
 }
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;

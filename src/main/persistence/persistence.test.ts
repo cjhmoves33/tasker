@@ -567,8 +567,11 @@ describe("가져오기의 형식 확인", () => {
     Object.fromEntries(Object.entries(item).filter(([k]) => k !== key));
 
   it("표본 데이터와 모든 칸을 담은 데이터, 내보낸 파일은 그대로 가져온다", () => {
-    for (const name of ["seed.json", "seed-timeline.json", "seed-nav.json"]) {
-      const file = fileURLToPath(new URL(`../../../scripts/capture/${name}`, import.meta.url));
+    const seeds = fileURLToPath(new URL("../../../scripts/capture/", import.meta.url));
+    const names = readdirSync(seeds).filter((n) => /^seed.*\.json$/.test(n));
+    expect(names).toContain("seed.json");
+    for (const name of names) {
+      const file = join(seeds, name);
       expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).readImport(file), name).toEqual(
         JSON.parse(readFileSync(file, "utf8")),
       );

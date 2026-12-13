@@ -33,16 +33,14 @@ import { KOREAN_HOLIDAYS } from "./holidays";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
 import { type Dispatch, useTasker } from "./useTasker";
-import { hasSidebar } from "./panelLayout";
+import { CENTER_VIEWS, type CenterView, hasSidebar } from "./panelLayout";
 import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
 import { useUndoRedo } from "./useUndoRedo";
 
-/** 가운데 칸의 뷰. 첫 화면 상태(TASKER_STATE)로도 고를 수 있다: {"view":"timeline"} */
-type View = "checklist" | "calendar" | "timeline";
 type UiState = {
-  view: View;
+  view: CenterView;
   scope: Scope;
   selected: DetailRef | null;
   hidden: CalendarFilterKey[];
@@ -56,17 +54,17 @@ const DEFAULT_UI: Omit<UiState, "calendarPeriod"> = {
   hidden: [],
 };
 
-/** 개발·캡처용: main이 TASKER_STATE를 ?state=로 넘기면 첫 화면 상태로 쓴다(패키지 앱에서는 넘기지 않는다). */
+/** 개발 실행에서 main이 TASKER_STATE를 ?state=로 넘기면 그 view로 시작한다(패키지 앱에서는 넘기지 않는다). */
 function initialUi(): UiState {
   // 캘린더의 월·주·일 뷰는 마지막에 본 것으로 시작한다(화면 설정, app/uiPrefs)
   const base: UiState = { ...DEFAULT_UI, calendarPeriod: loadCalendarPeriod() };
   const raw = new URLSearchParams(location.search).get("state");
   if (!raw) return base;
-  try {
-    return { ...base, ...(JSON.parse(raw) as Partial<UiState>) };
-  } catch {
-    return base;
-  }
+  const state: unknown = JSON.parse(raw);
+  const asked = typeof state === "object" && state !== null && "view" in state ? state.view : undefined;
+  const view = CENTER_VIEWS.find((v) => v === asked);
+  if (!view) throw new Error(`첫 화면 상태의 view는 ${CENTER_VIEWS.join("·")} 가운데 하나여야 합니다: ${raw}`);
+  return { ...base, view };
 }
 
 /** 저장·불러오기 실패의 원인(시스템이 준 원문). 고치는 법 아래에 작게 둔다. 저장 실패 배너에서는 접힌 칸 안에 둔다 */
@@ -87,7 +85,7 @@ export function App() {
   // ⌘L로 포커스를 옮길 체크리스트 목록 자리
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const setView = (view: View) => setUi((u) => ({ ...u, view }));
+  const setView = (view: CenterView) => setUi((u) => ({ ...u, view }));
   const setScope = (scope: Scope) =>
     setUi((u) => ({
       ...u,
@@ -270,7 +268,7 @@ export function App() {
   // 타임라인 뷰에는 걸러 보기 사이드바가 없다(spec-v3 "타임라인 뷰 화면")
   const isSidebarView = hasSidebar(ui.view);
 
-  const railButton = (view: View, label: string, icon: React.ComponentType) => (
+  const railButton = (view: CenterView, label: string, icon: React.ComponentType) => (
     <IconButton
       label={label}
       tooltip={label}

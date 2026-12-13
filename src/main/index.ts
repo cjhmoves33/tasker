@@ -1,11 +1,9 @@
-import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   BrowserWindow,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   Menu,
-  type MenuItem,
   type OpenDialogOptions,
   type SaveDialogOptions,
   app,
@@ -22,23 +20,21 @@ import { createMenuBarIcon } from "./menuBarIcon";
 import { createPersistence } from "./persistence";
 import { type AppLocation, externalUrl, isAppUrl, menuBarViewFrom, openAtLoginFrom } from "./security";
 
-// 개발·캡처용 환경 변수는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
+// 개발·확인용 환경 변수는 패키지 앱에서는 읽지 않는다(docs/design/modules.md 5장).
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name]);
 
 // 데이터 위치: ~/Library/Application Support/Tasker. 개발 중에는 TASKER_DATA_DIR로 바꿀 수 있다.
 const devDataDir = devEnv("TASKER_DATA_DIR");
 const dataDir = devDataDir ?? app.getPath("userData");
 // 데이터 폴더를 바꿨으면 Chromium 저장소(화면 설정을 두는 localStorage 등)도 그 안으로 옮긴다.
-// 개발·캡처 실행이 실제 앱의 화면 설정(마지막에 본 캘린더 뷰)을 바꾸지 않게 한다.
+// 개발·확인 실행이 실제 앱의 화면 설정(마지막에 본 캘린더 뷰)을 바꾸지 않게 한다.
 if (devDataDir) app.setPath("userData", join(devDataDir, "chromium"));
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 
-// 캡처용: TASKER_SHOT=/abs.png 이면 화면을 한 번 찍고 종료한다. TASKER_STATE는 첫 화면 상태(JSON).
-const shotPath = devEnv("TASKER_SHOT");
 const initialState = devEnv("TASKER_STATE");
-// 화면에 띄우지 않고 돈다: 캡처 실행과 확인 스킬(.claude/skills/verify-tasker, TASKER_HIDDEN=1).
+// 화면에 띄우지 않고 돈다: 확인 스킬(.claude/skills/verify-tasker)이 TASKER_HIDDEN=1로 켠다.
 // 창을 보이지 않고, 메뉴 막대 아이콘을 띄우지 않고(메뉴만 만든다), 사용자 브라우저·시스템 설정을 열지 않고 로그만 남긴다.
-const isHidden = shotPath !== undefined || devEnv("TASKER_HIDDEN") === "1";
+const isHidden = devEnv("TASKER_HIDDEN") === "1";
 
 const appLocation: AppLocation = {
   indexFile: join(__dirname, "../renderer/index.html"),
@@ -236,16 +232,6 @@ function hideInsteadOfClosing(win: BrowserWindow): void {
   });
 }
 
-/** 캡처용(TASKER_MENU): 앱 메뉴에서 이름이 같은 항목을 찾는다 */
-function findMenuItem(items: MenuItem[], label: string): MenuItem | null {
-  for (const item of items) {
-    if (item.label === label) return item;
-    const inner = item.submenu ? findMenuItem(item.submenu.items, label) : null;
-    if (inner) return inner;
-  }
-  return null;
-}
-
 function createWindow(): void {
   const width = 1320;
   const height = 860;
@@ -278,36 +264,6 @@ function createWindow(): void {
     void win.loadURL(url.href);
   } else {
     void win.loadFile(appLocation.indexFile, { query });
-  }
-
-  if (shotPath) {
-    win.webContents.once("did-finish-load", () => {
-      const capture = async () => {
-        // 찍기 전에 앱 메뉴 항목을 누른다(파일 메뉴의 내보내기·가져오기 캡처용). 화면에서 실행하는 스크립트로는 메뉴를 누를 수 없다
-        const menuLabel = devEnv("TASKER_MENU");
-        if (menuLabel) {
-          const item = findMenuItem(Menu.getApplicationMenu()?.items ?? [], menuLabel);
-          if (item) item.click();
-          else console.log("[menu] 없는 메뉴 항목:", menuLabel);
-          await new Promise((r) => setTimeout(r, 800));
-        }
-        const script = devEnv("TASKER_SCRIPT");
-        if (script) {
-          const result: unknown = await win.webContents.executeJavaScript(script);
-          if (result !== undefined) console.log("[script-result]", JSON.stringify(result));
-          await new Promise((r) => setTimeout(r, 800));
-        }
-        writeFileSync(shotPath, (await win.webContents.capturePage()).toPNG());
-        app.quit();
-      };
-      // 스크립트가 실패하면 찍지 않고 바로 끝낸다(shot.sh는 로그 끝을 보여 준다)
-      setTimeout(() => {
-        capture().catch((err: unknown) => {
-          console.log("[capture] 실패:", err);
-          app.quit();
-        });
-      }, 1500);
-    });
   }
 }
 
@@ -411,7 +367,7 @@ ipcMain.handle(IPC.importData, (e, current: unknown, incoming: unknown) =>
 );
 
 void app.whenReady().then(() => {
-  // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
+  // 개발·확인용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
   const theme = devEnv("TASKER_THEME");
   if (theme === "dark" || theme === "light") nativeTheme.themeSource = theme;
   setAppMenu();

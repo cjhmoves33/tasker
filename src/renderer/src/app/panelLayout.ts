@@ -9,7 +9,8 @@
 export const SIDEBAR_SIZE = { default: 272, min: 200, max: 420 };
 export const DETAIL_SIZE = { default: 360, min: 300, max: 560 };
 
-export type CenterView = "checklist" | "calendar" | "timeline";
+export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
+export type CenterView = (typeof CENTER_VIEWS)[number];
 
 /**
  * 가운데 칸이 지킬 최소 폭. 체크리스트: 줄 끝 라벨을 줄인 뒤 할 일 제목이 300px 넘게 남는 폭.
