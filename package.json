@@ -12,6 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint",
+    "doctor": "astryx doctor --built out/renderer",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm doctor",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
   "devDependencies": {
@@ -23,6 +26,8 @@
     "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

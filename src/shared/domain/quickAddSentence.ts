@@ -86,6 +86,7 @@ const RULES: Rule[] = [
   // 둘째 요일부터는 쉼표로 구분했거나("월, 수") 붙여 썼거나("월수금") "요일"이 붙었거나("월요일 수요일"),
   // 앞 요일도 홑글자일 때("월 수 금")만 읽는다. 앞에 "요일"이 붙었으면 공백만 띄운 홑글자("월요일 일 정리"의 일)는 제목에 남긴다
   rule(`매주\\s*(${WEEKDAY}(?:요일)?(?:\\s*,\\s*${WEEKDAY}(?:요일)?|${WEEKDAY}(?:요일)?|\\s+${WEEKDAY}요일|(?<!요일)\\s+${WEEKDAY})*)`, (m, today) => {
+    // oxlint-disable-next-line typescript/no-misused-spread -- 요일 글자(월~일)만 남은 문자열이라 글자 단위로 나눠도 된다
     const weekdays = [...new Set([...m[1].replaceAll('요일', '').replace(/[\s,]/g, '')].map(weekdayNumber))].sort((a, b) => a - b)
     const recurrence: QuickAddRecurrence = { kind: 'weekly', interval: 1, until: null, weekdays }
     return { kind: 'recurrence', recurrence, first: firstOccurrence(recurrence, today) }

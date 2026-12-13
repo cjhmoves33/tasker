@@ -1,0 +1,109 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // TypeScript 7에는 typescript-eslint가 쓰는 JS API가 없어 oxlint를 쓴다. 타입 규칙은 oxlint-tsgolint(TypeScript 7)가 본다.
+  "plugins": ["typescript", "unicorn", "oxc", "react", "import", "vitest"],
+  "categories": { "correctness": "error" },
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  // src/themes의 .d.ts는 `astryx theme build`가 만든다
+  "ignorePatterns": ["out/**", "release/**", "src/themes/**/*.d.ts"],
+  "rules": {
+    // 저장·IPC의 Promise를 놓치면 저장 실패가 조용히 사라진다
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    // 명령 종류가 늘었을 때 처리하지 않은 switch를 잡는다
+    "typescript/switch-exhaustiveness-check": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "import/no-cycle": "error",
+    // Vitest의 expect는 두 번째 인자로 실패 메시지를 받는다
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/require-to-throw-message": "off"
+  },
+  // 프로세스 경계(docs/design/modules.md): 화면은 preload가 연 window.tasker로만 메인과 이야기하고,
+  // 도메인은 I/O 없는 순수 함수다. 상대 경로로 다른 프로세스의 코드를 가져오지 않는다.
+  "overrides": [
+    {
+      "files": ["src/renderer/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "electron", "message": "화면은 preload가 연 window.tasker로만 메인과 이야기한다(shared/ipc.ts)." }],
+            "patterns": [
+              { "regex": "^node:", "message": "화면에서는 Node 모듈을 쓰지 않는다. 파일·OS 일은 메인에 두고 IPC로 부른다." },
+              { "regex": "^(\\.\\./)+(main|preload)(/|$)", "message": "메인·preload 코드는 화면에서 가져오지 않는다. 함께 쓸 것은 src/shared에 둔다." },
+              {
+                "group": ["*.css", "!@astryxdesign/core/*.css", "!@fullcalendar/react/**/*.css", "!./calendar.css", "!./timeline.css"],
+                "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다(AGENTS.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/**/*.tsx"],
+      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx"],
+      "rules": {
+        "react/forbid-elements": [
+          "error",
+          {
+            "forbid": [
+              { "element": "div", "message": "Astryx 컴포넌트(VStack, HStack, Layout 등)로 그린다." },
+              { "element": "span", "message": "글자는 Text, 묶음은 HStack 같은 Astryx 컴포넌트로 그린다." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "electron", "message": "shared는 메인·preload·화면이 함께 쓰므로 Electron을 쓰지 않는다." },
+              { "name": "react", "message": "shared는 화면 밖에서도 쓴다. React는 src/renderer에서만 쓴다." }
+            ],
+            "patterns": [
+              { "regex": "^node:", "message": "도메인은 I/O 없는 순수 함수다. 파일은 저장 모듈(src/main/persistence)이 다룬다." },
+              { "regex": "^(@astryxdesign|@fullcalendar|lucide-react)", "message": "화면 라이브러리는 src/renderer에서만 쓴다." },
+              { "regex": "^(\\.\\./)+(main|preload|renderer)(/|$)", "message": "shared는 다른 프로세스의 코드를 가져오지 않는다." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/preload/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "regex": "^node:", "message": "preload는 샌드박스에서 돌아 Node 모듈을 쓸 수 없다." },
+              { "regex": "^(\\.\\./)+(main|renderer)(/|$)", "message": "preload는 shared만 가져온다." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/main/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [{ "name": "react", "message": "메인 프로세스는 화면을 그리지 않는다." }],
+            "patterns": [{ "regex": "^(\\.\\./)+(renderer|preload)(/|$)", "message": "메인은 shared만 가져온다." }]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -128,6 +128,7 @@ function LoginItemSettings() {
   }, [show])
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- read는 await 뒤에 상태를 바꾼다(창에 포커스가 올 때 OS 설정을 다시 읽는다)
     void read()
     const onFocus = () => void read()
     window.addEventListener('focus', onFocus)

@@ -83,6 +83,7 @@ function useDraft<T>(value: T, commit: (v: T) => string | null) {
   const showToast = useToast()
   useEffect(() => {
     latest.current = value
+    // oxlint-disable-next-line react/set-state-in-effect -- lint 도입 전 코드. 고치면 입력 중 다른 항목으로 바꿀 때와 실행 취소를 화면으로 확인한다
     setDraftState(value)
   }, [value])
   const setDraft = (v: T) => {

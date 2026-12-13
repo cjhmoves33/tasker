@@ -58,7 +58,7 @@ const projectId = (data: Data, name: string) => data.projects.find((p) => p.name
 
 /** 범위를 [그룹 종류, 줄 제목들]로 줄여서 본다. */
 function outline(data: Data, scope: Scope, today = TODAY) {
-  return scopeView(data, scope, today, NO_HOLIDAYS).groups.map((g) => [g.kind, g.rows.map((r) => r.title)])
+  return scopeView(data, scope, today, NO_HOLIDAYS).groups.map((g) => [g.kind, g.rows.map((r) => r.title)] as const)
 }
 
 describe('사이드바', () => {
@@ -102,7 +102,7 @@ describe('잘못된 명령', () => {
     try {
       run(commands)
     } catch (e) {
-      return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+      return e instanceof DomainError ? e.code : `not-domain-error: ${String(e)}`
     }
     return 'no-error'
   }
@@ -1364,7 +1364,7 @@ describe('상세', () => {
         apply(d, { type: 'task.recur', id, recurrence: { kind: 'daily', interval: 1, until: null } }, c)
         return null
       } catch (e) {
-        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+        return e instanceof DomainError ? e.code : `not-domain-error: ${String(e)}`
       }
     }
 
@@ -1385,7 +1385,7 @@ describe('리뷰 반영: 완료된 업무와 날짜 검증', () => {
     try {
       apply(data, cmd, ctx())
     } catch (e) {
-      return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+      return e instanceof DomainError ? e.code : `not-domain-error: ${String(e)}`
     }
     return 'no-error'
   }
@@ -2366,7 +2366,7 @@ describe('반복 할 일', () => {
       try {
         apply(data, { type: 'task.recur', id: 'id1', recurrence }, c)
       } catch (e) {
-        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+        return e instanceof DomainError ? e.code : `not-domain-error: ${String(e)}`
       }
       return 'no-error'
     }
@@ -2691,7 +2691,7 @@ describe('휴지통', () => {
       try {
         apply(data, cmd, ctx())
       } catch (e) {
-        return e instanceof DomainError ? e.code : `not-domain-error: ${e}`
+        return e instanceof DomainError ? e.code : `not-domain-error: ${String(e)}`
       }
       return 'no-error'
     }

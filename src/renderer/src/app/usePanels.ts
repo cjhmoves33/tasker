@@ -44,6 +44,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     // 처음 재기 전에는 넉넉하다고 본다(첫 화면은 사이드바를 둔 채 그린다)
     available: available ?? Number.POSITIVE_INFINITY,
     view,
+    // oxlint-disable-next-line react/refs -- lint 도입 전 코드. 고치면 사이드바 접기·펼치기와 폭 기억을 화면으로 확인한다
     sidebar: sidebarExpanded.current,
     isSidebarCollapsed,
     isSidebarKept,
@@ -78,10 +79,12 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       if (size > 0) sidebarExpanded.current = size
     },
   })
+  // oxlint-disable-next-line react/refs -- lint 도입 전 코드. 고치면 사이드바 접기·펼치기와 폭 기억을 화면으로 확인한다
   if (sidebar.size > 0) sidebarExpanded.current = sidebar.size
 
   // 다시 넓어지거나 상세 패널이 닫히면 "다시 연 사이드바"는 잊는다. 다음에 좁아지면 또 숨긴다
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- lint 도입 전 코드. 고치면 좁은 창에서 사이드바를 다시 여는 동작을 화면으로 확인한다
     if (!fit.isSqueezed && isSidebarKept) setSidebarKept(false)
   }, [fit.isSqueezed, isSidebarKept])
 

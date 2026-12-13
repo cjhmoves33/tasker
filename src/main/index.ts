@@ -270,7 +270,7 @@ function createWindow(): void {
 
   if (shotPath) {
     win.webContents.once('did-finish-load', () => {
-      setTimeout(async () => {
+      const capture = async () => {
         // 찍기 전에 앱 메뉴 항목을 누른다(파일 메뉴의 내보내기·가져오기 캡처용). 화면에서 실행하는 스크립트로는 메뉴를 누를 수 없다
         const menuLabel = devEnv('TASKER_MENU')
         if (menuLabel) {
@@ -287,6 +287,13 @@ function createWindow(): void {
         }
         writeFileSync(shotPath, (await win.webContents.capturePage()).toPNG())
         app.quit()
+      }
+      // 스크립트가 실패하면 찍지 않고 바로 끝낸다(shot.sh는 로그 끝을 보여 준다)
+      setTimeout(() => {
+        capture().catch((err: unknown) => {
+          console.log('[capture] 실패:', err)
+          app.quit()
+        })
       }, 1500)
     })
   }
@@ -385,7 +392,7 @@ ipcMain.handle(IPC.importData, (e, current: unknown, incoming: unknown) =>
   }),
 )
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   // 개발·캡처용: TASKER_THEME=dark|light 로 시스템 설정과 상관없이 테마를 고정한다.
   const theme = devEnv('TASKER_THEME')
   if (theme === 'dark' || theme === 'light') nativeTheme.themeSource = theme
