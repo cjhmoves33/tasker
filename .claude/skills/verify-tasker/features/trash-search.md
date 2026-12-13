@@ -31,4 +31,4 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/trash-search/search-open
 ## 함정
 
 - 검색 입력칸에서 Enter만 누르면 열리지 않는다. 화살표로 결과를 고른 뒤 Enter를 누르거나 결과를 누른다.
-- "QA 대응"은 오늘 범위에 없다(12월 19일). 다음 7일 범위에서 연다. 실행한 날이 표본 날짜와 멀어지면 범위를 바꿔야 할 수 있다.
+- "QA 대응"은 오늘 범위에 없다(12월 19일). 다음 7일 범위에서 연다.

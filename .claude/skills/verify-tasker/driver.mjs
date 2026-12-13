@@ -2,7 +2,8 @@
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
 // 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]   (단계는 SKILL.md "단계" 표)
 // 환경 변수: SEED=<표본 json>(기본 scripts/capture/seed.json), STATE='<첫 화면 상태 JSON>', THEME=dark|light,
-//            LOGIN_ITEM=<TASKER_LOGIN_ITEM 값>, FILE_DIALOG=<TASKER_FILE_DIALOG 값>
+//            LOGIN_ITEM=<TASKER_LOGIN_ITEM 값>, FILE_DIALOG=<TASKER_FILE_DIALOG 값>,
+//            TODAY=<화면의 지금, 기본 2026-12-13T10:00>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -23,6 +24,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
+// 표본 데이터의 날짜(밀린 할 일, D-n, 이번 달)가 이 날을 기준으로 쓰였다. 실제 날짜로 돌리면 날이 지날수록 여정이 깨진다
+const TODAY = process.env.TODAY ?? "2026-12-13T10:00";
 const MOVE_PARTS = 8;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,11 +63,11 @@ const FIND_TEXT = `(text) => {
   return all.find((el) => ![...el.children].some((c) => all.includes(c))) ?? null
 }`;
 
-// 이름표로 입력칸·단추를 찾는다: 연결된 <label>의 글자나 aria-label이 정확히 같은 보이는 요소
+// 이름으로 입력칸·단추를 찾는다: 연결된 <label>의 글자, aria-label, 단추·메뉴 항목이면 그 글자가 정확히 같은 보이는 요소
 const FIND_LABEL = `(text) => {
   const norm = (s) => (s ?? '').replace(/\\s+/g, ' ').trim()
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
-  const named = (el) => norm(el.getAttribute('aria-label')) === text || [...(el.labels ?? [])].some((l) => norm(l.innerText) === text)
+  const named = (el) => norm(el.getAttribute('aria-label')) === text || [...(el.labels ?? [])].some((l) => norm(l.innerText) === text) || (el.matches('button, [role=button], [role=menuitem], [role=tab], [role=radio]') && norm(el.innerText) === text)
   return [...document.querySelectorAll('input, textarea, select, button, [role]')].find((el) => named(el) && visible(el)) ?? null
 }`;
 
@@ -100,6 +103,10 @@ const STEPS = {
     run: (selector) => moveToElement(`document.querySelector(${JSON.stringify(selector)})`),
   },
   "hover-text": { example: "hover-text:회의", run: (text) => moveToElement(`(${FIND_TEXT})(${JSON.stringify(text)})`) },
+  "hover-js": {
+    example: 'hover-js:[...document.querySelectorAll("[data-time=\\"10:00:00\\"]")].at(-1)',
+    run: (expr) => moveToElement(`(${expr})`),
+  },
   "move-by": { example: "move-by:32,0", run: (xy) => moveTo(offset(point(xy))) },
   "mouse-down": { example: "mouse-down:left", run: () => press() },
   "mouse-up": { example: "mouse-up:left", run: () => release() },
@@ -129,6 +136,14 @@ const STEPS = {
   },
   key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
   data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
+  "bright-under": {
+    example: "bright-under:5",
+    run: async (percent) => {
+      const bright = await brightShare();
+      if (bright > Number(percent)) throw new Error(`밝은 픽셀이 화면의 ${bright}% (한도 ${percent}%)`);
+      return `밝은 픽셀 ${bright}%`;
+    },
+  },
   viewport: {
     example: "viewport:960,600",
     run: async (wh) => {
@@ -199,8 +214,11 @@ try {
   await page.send("Page.enable");
   // 숨긴 창은 포커스를 받지 못한다. 포커스가 있는 창처럼 보이게 해 :focus-visible, focus 이벤트가 실제처럼 돈다
   await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await freezeToday();
   await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0');
-  say(`준비됨: ${await evaluate("`${innerWidth}x${innerHeight}`")}, 데이터 ${join(OUT, "data")}`);
+  say(
+    `준비됨: ${await evaluate("`${innerWidth}x${innerHeight}, 화면의 지금 ${new Date().toLocaleString('sv')}`")}, 데이터 ${join(OUT, "data")}`,
+  );
   for (const [i, step] of steps.entries()) {
     const result = await withTimeout(STEPS[step.name].run(step.arg), step.text);
     say(`${String(i + 1).padStart(2)}. ok   ${step.text}${result ? `  → ${result}` : ""}`);
@@ -324,6 +342,29 @@ async function checkSaved(expression) {
   throw new Error(`저장된 데이터에서 참이 되지 않음: ${expression}${last ? ` (${last.message})` : ""}`);
 }
 
+/**
+ * 화면의 시계를 TODAY에 맞춘다. 페이지가 처음 뜰 때는 실제 시계로 떴으므로, 시계를 바꾸는 스크립트를 걸고 다시 불러온다.
+ * 시계는 TODAY에서 흘러가므로 타이머와 묶음 저장은 그대로 돈다. 메인 프로세스(메뉴 막대 등)는 실제 시계다
+ */
+async function freezeToday() {
+  const fixed = new Date(TODAY).getTime();
+  if (Number.isNaN(fixed)) throw new Error(`TODAY를 날짜로 읽지 못함: ${TODAY}`);
+  await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `(() => {
+      const RealDate = Date
+      const offset = ${fixed} - RealDate.now()
+      const now = () => RealDate.now() + offset
+      window.Date = new Proxy(RealDate, {
+        construct: (target, args, newTarget) => (args.length === 0 ? new target(now()) : Reflect.construct(target, args, newTarget)),
+        apply: () => new RealDate(now()).toString(),
+        get: (target, prop, receiver) => (prop === 'now' ? now : Reflect.get(target, prop, receiver)),
+      })
+    })()`,
+  });
+  await page.send("Page.reload");
+  await wait(300);
+}
+
 async function waitUntil(expression) {
   const start = Date.now();
   while (Date.now() - start < STEP_TIMEOUT_MS) {
@@ -352,6 +393,24 @@ async function shoot(name) {
   return file;
 }
 
+/** 지금 화면을 찍어 밝은 픽셀(밝기 200 이상)이 몇 %인지 센다. 다크 모드에 밝은 덩어리가 생겼는지 볼 때 쓴다 */
+async function brightShare() {
+  await wait(150);
+  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  return evaluate(`(async () => {
+    // 앱의 CSP가 data: 주소의 fetch를 막으므로 직접 바이트로 바꾼다
+    const bytes = Uint8Array.from(atob("${data}"), (c) => c.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
+    const w = Math.round(bitmap.width / 4), h = Math.round(bitmap.height / 4)
+    const ctx = new OffscreenCanvas(w, h).getContext("2d")
+    ctx.drawImage(bitmap, 0, 0, w, h)
+    const px = ctx.getImageData(0, 0, w, h).data
+    let bright = 0
+    for (let i = 0; i < px.length; i += 4) if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] >= 200) bright++
+    return Math.round((bright / (w * h)) * 1000) / 10
+  })()`);
+}
+
 function point(text) {
   const m = /^(-?\d+),(-?\d+)$/.exec(text);
   if (!m) throw new Error(`좌표는 x,y로 씁니다: ${text}`);
@@ -363,14 +422,15 @@ function offset(by) {
 }
 
 /**
- * 요소의 가운데를 찾는다. 요소가 없거나, 꺼져 있거나, 다른 요소가 덮고 있으면 사람도 누를 수 없으므로
- * 그렇지 않게 될 때까지 기다리고, 끝내 그대로면 실패한다(불러오는 중에 잠깐 꺼진 단추, 열리는 중인 대화상자)
+ * 요소의 가운데를 찾는다. 요소가 없으면 생길 때까지 기다린다. 누를 때(forClick)는 꺼져 있거나 다른 요소가 덮고 있어도
+ * 사람이 누를 수 없으므로 그렇지 않게 될 때까지 기다리고, 끝내 그대로면 실패한다(불러오는 중에 잠깐 꺼진 단추, 열리는 중인 대화상자).
+ * 마우스를 올리기만 할 때는 덮여 있어도 된다(끄는 동안 끌리는 요소가 그 자리를 덮는다)
  */
-async function centerOf(find) {
+async function centerOf(find, forClick) {
   const start = Date.now();
   for (;;) {
     try {
-      return await centerNow(find);
+      return await centerNow(find, forClick);
     } catch (error) {
       if (Date.now() - start > STEP_TIMEOUT_MS) throw error;
       await wait(100);
@@ -378,7 +438,7 @@ async function centerOf(find) {
   }
 }
 
-async function centerNow(find) {
+async function centerNow(find, forClick) {
   const target = await evaluate(`(() => {
     const el = ${find}
     if (!el) return null
@@ -389,19 +449,19 @@ async function centerNow(find) {
     return { p, disabled: Boolean(el.disabled || el.closest('[aria-disabled="true"]')), coveredBy: hit && !el.contains(hit) && !hit.contains(el) ? hit.outerHTML.slice(0, 100) : null }
   })()`);
   if (!target) throw new Error("맞는 요소가 없음");
-  if (target.disabled) throw new Error("요소가 꺼져 있음");
-  if (target.coveredBy) throw new Error(`다른 요소가 덮고 있음: ${target.coveredBy}`);
+  if (forClick && target.disabled) throw new Error("요소가 꺼져 있음");
+  if (forClick && target.coveredBy) throw new Error(`다른 요소가 덮고 있음: ${target.coveredBy}`);
   return target.p;
 }
 
 async function clickElement(find) {
-  const p = await centerOf(find);
+  const p = await centerOf(find, true);
   await clickAt(p);
   return `${p.x},${p.y}`;
 }
 
 async function moveToElement(find) {
-  const p = await centerOf(find);
+  const p = await centerOf(find, false);
   await moveTo(p);
   return `${p.x},${p.y}`;
 }

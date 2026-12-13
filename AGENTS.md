@@ -8,7 +8,7 @@
 - 검사: `pnpm check`(서식, 타입, lint, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 `oxlint-disable` 주석을 달아야겠으면 먼저 이유를 말하고 묻는다.
 - 서식: Prettier가 맞춘다. Claude Code hook이 파일을 고칠 때마다 그 파일에 돌리고, 한꺼번에 맞출 때는 `pnpm format`.
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
-- 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`.
+- 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 기능 하나는 `pnpm verify timeline`, 화면을 크게 바꿨거나 버전을 마무리하기 전에는 `pnpm verify`(여정 전체, 약 1분). 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`.
 - 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
 
 ## 지킬 것

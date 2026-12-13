@@ -52,5 +52,5 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/ignore \
 
 ## 함정
 
-- 미리보기 줄의 날짜는 실행한 날에 따라 바뀐다. 날짜 글자 대신 "이름: …"과 저장된 값으로 확인한다.
+- "내일", "금요일까지"는 화면의 오늘(`TODAY`, 기본 2026-12-13 일요일)에서 센다. 내일은 12월 14일, 금요일까지는 12월 18일이다.
 - 조합 중 Enter를 흉내 내는 순서는 [SKILL.md](../SKILL.md) "함정"에 있다.

@@ -10,7 +10,8 @@
       "Bash(pnpm build)",
       "Bash(pnpm doctor)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
-      "Bash(scripts/capture/shot.sh *)"
+      "Bash(scripts/capture/shot.sh *)",
+      "Bash(pnpm verify *)"
     ],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
