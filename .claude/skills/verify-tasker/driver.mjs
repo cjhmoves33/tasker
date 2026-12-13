@@ -135,6 +135,15 @@ const STEPS = {
     },
   },
   key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
+  menu: { example: "menu:내보내기…", run: (label) => clickMenu(label) },
+  main: {
+    example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
+    run: async (expr) => {
+      const value = await mainEvaluate(expr);
+      if (!value) throw new Error(`메인 프로세스에서 참이 아님: ${expr}`);
+      return JSON.stringify(value);
+    },
+  },
   data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
   "bright-under": {
     example: "bright-under:5",
@@ -190,18 +199,23 @@ for (const [from, to] of [
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
-const app = spawn(ELECTRON, [".", "--remote-debugging-port=0"], {
+// 앱 메뉴를 누르거나 메인 프로세스를 볼 단계가 있을 때만 메인 프로세스의 inspector를 연다
+const needsMain = steps.some((step) => step.name === "menu" || step.name === "main");
+const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
   stdio: ["ignore", "pipe", "pipe"],
 });
 const pageErrors = [];
 let devtoolsPort = null;
+let mainInspectorUrl = null;
+let mainSession = null;
 for (const stream of [app.stdout, app.stderr]) {
   stream.setEncoding("utf8");
   stream.on("data", (chunk) => {
     appendFileSync(LOG, chunk.replace(/^/gm, "[app] "));
     devtoolsPort ??= /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(chunk)?.[1] ?? null;
+    mainInspectorUrl ??= /Debugger listening on (ws:\/\/\S+)/.exec(chunk)?.[1] ?? null;
   });
 }
 
@@ -363,6 +377,47 @@ async function freezeToday() {
   });
   await page.send("Page.reload");
   await wait(300);
+}
+
+/** 메인 프로세스(Node)에서 식을 계산한다. require를 쓸 수 있다 */
+async function mainEvaluate(expression) {
+  if (!mainSession) {
+    const start = Date.now();
+    while (!mainInspectorUrl) {
+      if (Date.now() - start > STEP_TIMEOUT_MS) throw new Error("메인 프로세스의 inspector 주소를 찾지 못했습니다");
+      await wait(100);
+    }
+    mainSession = await connect(mainInspectorUrl);
+  }
+  const { result, exceptionDetails } = await mainSession.send("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+    includeCommandLineAPI: true,
+  });
+  if (exceptionDetails)
+    throw new Error(`메인 식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+  return result.value;
+}
+
+/** 앱 메뉴에서 이름이 같은 항목을 찾아 누른다. 드라이버의 입력은 화면에만 닿아서 메뉴는 메인 프로세스에서 누른다 */
+async function clickMenu(label) {
+  const clicked = await mainEvaluate(`(() => {
+    const { Menu } = require("electron")
+    const find = (items) => {
+      for (const item of items) {
+        if (item.label === ${JSON.stringify(label)}) return item
+        const inner = item.submenu ? find(item.submenu.items) : null
+        if (inner) return inner
+      }
+      return null
+    }
+    const item = find(Menu.getApplicationMenu()?.items ?? [])
+    if (!item || !item.enabled) return false
+    item.click()
+    return true
+  })()`);
+  if (!clicked) throw new Error(`앱 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
 }
 
 async function waitUntil(expression) {
@@ -549,6 +604,7 @@ function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers, co
 
 async function quit() {
   page?.close();
+  mainSession?.close();
   if (app.exitCode === null && app.signalCode === null) {
     const exited = once(app, "exit");
     const force = setTimeout(() => app.kill("SIGKILL"), 5000);
