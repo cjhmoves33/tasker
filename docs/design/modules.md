@@ -213,6 +213,7 @@ Electron의 프로세스 경계를 넘기 위한 어댑터일 뿐이고, 동작�
 | `TASKER_STATE` | 첫 화면 상태(JSON). main이 `?state=`로 화면에 넘긴다. 예: `{"view":"timeline"}`(타임라인 뷰), `{"view":"calendar"}` |
 | `TASKER_SHOT` | 화면을 PNG로 한 번 찍고 종료한다(`app.quit()`이라 창을 숨기지 않고 실제로 닫는다). 찍는 동안 Dock 아이콘을 눌러도 창을 보이지 않는다. 메뉴 막대 아이콘은 만들지 않는다 |
 | `TASKER_SCRIPT` | 찍기 전에 화면에서 실행할 스크립트(클릭·입력 테스트용). 스크립트가 실패하면 찍지 않고 `[capture] 실패` 로그를 남기고 끝난다 |
+| `TASKER_HIDDEN` | `1`이면 창을 보이지 않고 메뉴 막대 아이콘을 만들지 않는다. 사용자 브라우저와 시스템 설정도 열지 않고 로그만 남긴다(캡처 실행 `TASKER_SHOT`도 같다). 확인 스킬 `.claude/skills/verify-tasker`가 이것으로 켜고 DevTools로 입력을 보낸다 |
 | `TASKER_THEME` | `dark` 또는 `light`로 테마를 고정한다(다크 모드 확인용) |
 | `TASKER_LOGIN_ITEM` | 개발 실행의 자동 실행 흉내에서, 켰을 때 OS가 돌려줄 상태: `enabled`(켜짐) · `requires-approval`(승인 필요) · `not-registered`(실패: 그대로 꺼짐) · `not-found`(실패). 없거나 모르는 값이면 `enabled`. 처음과 끈 뒤는 늘 `not-registered`이고 상태는 그 실행 동안만 기억한다. 개발 실행은 이 값과 상관없이 OS 로그인 항목을 건드리지 않는다 |
 | `TASKER_FILE_DIALOG` | 내보내기·가져오기에서 맥 저장·열기 창을 띄우지 않고 이 경로를 고른 것으로 본다(두 창 모두 같은 값). 빈 값이면 취소한 것으로 본다. 부를 때마다 읽으므로 개발 실행 중에 inspector로 `process.env`를 바꿔 다른 파일을 고를 수 있다. 맥 파일 창은 이 셸에서 누를 수 없어서 둔다(티켓 09) |

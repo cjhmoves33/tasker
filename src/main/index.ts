@@ -35,6 +35,9 @@ const persistence = createPersistence({ dir: dataDir, now: () => new Date() })
 // 캡처용: TASKER_SHOT=/abs.png 이면 화면을 한 번 찍고 종료한다. TASKER_STATE는 첫 화면 상태(JSON).
 const shotPath = devEnv('TASKER_SHOT')
 const initialState = devEnv('TASKER_STATE')
+// 화면에 띄우지 않고 돈다: 캡처 실행과 확인 스킬(.claude/skills/verify-tasker, TASKER_HIDDEN=1).
+// 창을 보이지 않고, 메뉴 막대 아이콘을 만들지 않고, 사용자 브라우저·시스템 설정을 열지 않고 로그만 남긴다.
+const isHidden = shotPath !== undefined || devEnv('TASKER_HIDDEN') === '1'
 
 const appLocation: AppLocation = {
   indexFile: join(__dirname, '../renderer/index.html'),
@@ -82,7 +85,7 @@ ipcMain.on(IPC.saveSync, (e, data: Data) => {
 // 다른 출처로 이동하면 그 페이지에도 preload 브리지(window.tasker)가 붙는다. http(s) 링크는 기본 브라우저로 연다.
 function openOutside(url: string, reason: string): void {
   const target = externalUrl(url)
-  if (shotPath) console.log(`[${reason}]`, url) // 캡처 중에는 사용자 브라우저를 열지 않는다
+  if (isHidden) console.log(`[${reason}]`, url)
   else if (target) void shell.openExternal(target)
 }
 
@@ -194,10 +197,10 @@ let quitting = false
 
 /**
  * 숨긴 창을 다시 보이고 앞으로 가져온다. 메뉴 막대 아이콘의 "Tasker 열기"도 이 길로 온다(티켓 07).
- * 캡처 창(TASKER_SHOT)은 숨긴 채로 찍으므로 보이지 않는다(Dock 아이콘·메뉴로 불려도).
+ * 화면에 띄우지 않는 실행(isHidden)에서는 Dock 아이콘·메뉴로 불려도 보이지 않는다.
  */
 function showWindow(): void {
-  if (shotPath || !mainWindow || mainWindow.isDestroyed()) return
+  if (isHidden || !mainWindow || mainWindow.isDestroyed()) return
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
 }
@@ -247,7 +250,7 @@ function createWindow(): void {
     height: 860,
     minWidth: 960,
     minHeight: 600,
-    show: !shotPath,
+    show: !isHidden,
     title: 'Tasker',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -326,8 +329,7 @@ ipcMain.handle(IPC.loginItemSet, (e, value: unknown) =>
 )
 ipcMain.handle(IPC.loginItemsSettingsOpen, (e) =>
   fromApp(e, () => {
-    // 캡처 중에는 시스템 설정을 열지 않고 로그만 남긴다
-    if (shotPath) console.log('[login-items-settings]', LOGIN_ITEMS_SETTINGS_URL)
+    if (isHidden) console.log('[login-items-settings]', LOGIN_ITEMS_SETTINGS_URL)
     else void shell.openExternal(LOGIN_ITEMS_SETTINGS_URL).catch((err: unknown) => console.error('[login-items-settings]', err))
   }),
 )
@@ -398,8 +400,7 @@ void app.whenReady().then(() => {
   if (theme === 'dark' || theme === 'light') nativeTheme.themeSource = theme
   setAppMenu()
   createWindow()
-  // 캡처 실행(TASKER_SHOT)은 몇 초 만에 끝나므로 메뉴 막대에 아이콘을 띄우지 않는다
-  if (!shotPath) {
+  if (!isHidden) {
     menuBarIcon = createMenuBarIcon({
       check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
       open: (target) => showAndSend(IPC.menuBarOpen, target),
