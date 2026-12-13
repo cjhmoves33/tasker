@@ -253,6 +253,9 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     show: !isHidden,
+    // 숨긴 창은 화면이 작아도 줄이지 않는다. 시나리오의 끌기 거리와 창 폭 조건이 이 크기를 기준으로 쓰였고,
+    // GitHub의 맥(화면 1024×768)에서도 같은 크기로 돌아야 한다(#30)
+    enableLargerThanScreen: isHidden,
     title: "Tasker",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
