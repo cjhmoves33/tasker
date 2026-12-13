@@ -21,7 +21,7 @@
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.21",
+    "@astryxdesign/cli": "0.7.22",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -37,8 +37,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.21",
-    "@astryxdesign/theme-neutral": "0.7.21",
+    "@astryxdesign/core": "0.7.22",
+    "@astryxdesign/theme-neutral": "0.7.22",
     "@fullcalendar/react": "^7.1.5",
     "@hyunbinseo/holidays-kr": "5.2027.2",
     "@stylexjs/stylex": "^0.19.2",
