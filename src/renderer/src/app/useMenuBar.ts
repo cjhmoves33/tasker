@@ -1,14 +1,14 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
-import { type Data, type ISODate, menuBar } from '../../../shared/domain'
-import type { MenuBarOpenTarget } from '../../../shared/ipc'
-import { KOREAN_HOLIDAYS } from './holidays'
+import { useEffect, useEffectEvent, useRef } from "react";
+import { type Data, type ISODate, menuBar } from "../../../shared/domain";
+import type { MenuBarOpenTarget } from "../../../shared/ipc";
+import { KOREAN_HOLIDAYS } from "./holidays";
 
 type Handlers = {
   /** 메뉴에서 체크한 할 일 */
-  onCheck(taskId: string): void
+  onCheck(taskId: string): void;
   /** "n개 더 보기"·"빠른 추가…": main이 창을 이미 보였다 */
-  onOpen(target: MenuBarOpenTarget): void
-}
+  onOpen(target: MenuBarOpenTarget): void;
+};
 
 /**
  * 메뉴 막대 아이콘과 화면을 잇는다(spec-v3 "메뉴 막대 아이콘", ADR 0006).
@@ -17,19 +17,19 @@ type Handlers = {
  * - 메뉴에서 체크한 할 일과 창 열기는 그대로 넘긴다. 이미 끝낸 할 일의 체크는 App이 보내는 명령(task.toggle의 done: true)이 걸러 준다
  */
 export function useMenuBar(data: Data | null, today: ISODate, handlers: Handlers): void {
-  const sent = useRef<string | null>(null)
+  const sent = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!data) return
-    const view = menuBar(data, today, KOREAN_HOLIDAYS)
-    const json = JSON.stringify(view)
-    if (json === sent.current) return
-    sent.current = json
-    window.tasker.sendMenuBar(view)
-  }, [data, today])
+    if (!data) return;
+    const view = menuBar(data, today, KOREAN_HOLIDAYS);
+    const json = JSON.stringify(view);
+    if (json === sent.current) return;
+    sent.current = json;
+    window.tasker.sendMenuBar(view);
+  }, [data, today]);
 
-  const check = useEffectEvent((taskId: string) => handlers.onCheck(taskId))
-  const open = useEffectEvent((target: MenuBarOpenTarget) => handlers.onOpen(target))
-  useEffect(() => window.tasker.onMenuBarCheck((taskId) => check(taskId)), [])
-  useEffect(() => window.tasker.onMenuBarOpen((target) => open(target)), [])
+  const check = useEffectEvent((taskId: string) => handlers.onCheck(taskId));
+  const open = useEffectEvent((target: MenuBarOpenTarget) => handlers.onOpen(target));
+  useEffect(() => window.tasker.onMenuBarCheck((taskId) => check(taskId)), []);
+  useEffect(() => window.tasker.onMenuBarOpen((target) => open(target)), []);
 }

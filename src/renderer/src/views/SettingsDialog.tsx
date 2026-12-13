@@ -1,41 +1,47 @@
-import { Banner } from '@astryxdesign/core/Banner'
-import { Button } from '@astryxdesign/core/Button'
-import type { ISODateString } from '@astryxdesign/core/Calendar'
-import { DateInput } from '@astryxdesign/core/DateInput'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
-import { Divider } from '@astryxdesign/core/Divider'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { HStack } from '@astryxdesign/core/HStack'
-import { Icon } from '@astryxdesign/core/Icon'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
-import { Switch } from '@astryxdesign/core/Switch'
-import { type TableColumn, Table, pixel } from '@astryxdesign/core/Table'
-import { Heading, Text } from '@astryxdesign/core/Text'
-import { VStack } from '@astryxdesign/core/VStack'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from '../../../shared/domain'
-import { dayLabel } from '../app/format'
-import { KOREAN_HOLIDAYS } from '../app/holidays'
-import { type LoginItemGuide, type LoginItemRead, type LoginItemTry, lastTryAfterRead, loginItemView } from '../app/loginItem'
-import type { Dispatch } from '../app/useTasker'
-import { ToneText, errorStatus } from './common'
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import type { ISODateString } from "@astryxdesign/core/Calendar";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Divider } from "@astryxdesign/core/Divider";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { Switch } from "@astryxdesign/core/Switch";
+import { type TableColumn, Table, pixel } from "@astryxdesign/core/Table";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from "../../../shared/domain";
+import { dayLabel } from "../app/format";
+import { KOREAN_HOLIDAYS } from "../app/holidays";
+import {
+  type LoginItemGuide,
+  type LoginItemRead,
+  type LoginItemTry,
+  lastTryAfterRead,
+  loginItemView,
+} from "../app/loginItem";
+import type { Dispatch } from "../app/useTasker";
+import { ToneText, errorStatus } from "./common";
 
 type Props = {
-  data: Data
-  today: ISODate
-  isOpen: boolean
-  onOpenChange: (open: boolean) => void
-  dispatch: Dispatch
-}
+  data: Data;
+  today: ISODate;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  dispatch: Dispatch;
+};
 
 /** 줄의 구분: 공휴일 목록 그대로인지, 직접 더하거나 뺐는지 */
-const MARK_LABEL: Record<NonNullable<DayOffEntry['mark']> | 'holiday', string> = {
-  holiday: '공휴일',
-  added: '직접 더함',
-  removed: '쉬는 날에서 뺌',
-}
+const MARK_LABEL: Record<NonNullable<DayOffEntry["mark"]> | "holiday", string> = {
+  holiday: "공휴일",
+  added: "직접 더함",
+  removed: "쉬는 날에서 뺌",
+};
 
 /**
  * 설정 화면(⌘,, 앱 메뉴 "설정…"). 새 창을 만들지 않고 앱 화면 안에 띄운다(docs/spec-v2.md 모듈과 경계).
@@ -68,40 +74,40 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
         }
       />
     </Dialog>
-  )
+  );
 }
 
 /** 시스템 설정의 로그인 항목 화면 경로. macOS 26 한국어 화면의 이름을 따른다(LoginItems.appex 문구) */
-const LOGIN_ITEMS_PATH = '시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램'
+const LOGIN_ITEMS_PATH = "시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램";
 
 /** 자동 실행 구역의 안내 문구. 모두 시스템 설정에서 직접 하는 방법과 그 화면을 여는 버튼을 함께 둔다 */
-const GUIDE_TEXT: Record<LoginItemGuide, { status: 'info' | 'warning'; title: string; description: string }> = {
+const GUIDE_TEXT: Record<LoginItemGuide, { status: "info" | "warning"; title: string; description: string }> = {
   failedOn: {
-    status: 'warning',
-    title: '자동 실행을 켜지 못했습니다',
+    status: "warning",
+    title: "자동 실행을 켜지 못했습니다",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 직접 추가하세요.`,
   },
   approve: {
-    status: 'warning',
-    title: 'macOS의 승인이 필요합니다',
+    status: "warning",
+    title: "macOS의 승인이 필요합니다",
     description: `${LOGIN_ITEMS_PATH}에서 Tasker를 허용하세요. 허용한 뒤 이 화면으로 돌아오면 다시 읽습니다.`,
   },
   failedOff: {
-    status: 'warning',
-    title: '자동 실행을 끄지 못했습니다',
+    status: "warning",
+    title: "자동 실행을 끄지 못했습니다",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록에서 Tasker를 고르고 − 단추를 눌러 직접 빼세요.`,
   },
   unreadable: {
-    status: 'warning',
-    title: '자동 실행 상태를 읽지 못했습니다',
+    status: "warning",
+    title: "자동 실행 상태를 읽지 못했습니다",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록에서 Tasker가 있는지 확인하세요.`,
   },
   manual: {
-    status: 'info',
-    title: '시스템 설정에서 직접 추가하세요',
+    status: "info",
+    title: "시스템 설정에서 직접 추가하세요",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 추가하세요.`,
   },
-}
+};
 
 /**
  * 설정 "자동 실행": 맥 켤 때 자동 실행을 켜고 끈다(사용자 이야기 45~48).
@@ -111,48 +117,49 @@ const GUIDE_TEXT: Record<LoginItemGuide, { status: 'info' | 'warning'; title: st
  */
 function LoginItemSettings() {
   // null: 아직 읽는 중
-  const [status, setStatus] = useState<LoginItemRead | null>(null)
-  const [lastTry, setLastTry] = useState<LoginItemTry>(null)
+  const [status, setStatus] = useState<LoginItemRead | null>(null);
+  const [lastTry, setLastTry] = useState<LoginItemTry>(null);
   // 켜거나 끄는 중이면 누른 값. 그동안 칸은 누른 쪽으로 보이고 돌아가는 표시를 띄운다
-  const [pending, setPending] = useState<boolean | null>(null)
+  const [pending, setPending] = useState<boolean | null>(null);
 
   // 읽은 상태를 보이고, 마지막으로 누른 것과 맞으면 그것을 지운다(lastTryAfterRead). 시스템 설정에서 바꾸고 돌아와도 거짓 실패 안내가 뜨지 않는다
   const show = useCallback((next: LoginItemRead) => {
-    setStatus(next)
-    setLastTry((t) => lastTryAfterRead(t, next))
-  }, [])
+    setStatus(next);
+    setLastTry((t) => lastTryAfterRead(t, next));
+  }, []);
 
   const read = useCallback(async () => {
-    const result = await window.tasker.getLoginItem()
-    show(result.ok ? result.value : 'unreadable')
-  }, [show])
+    const result = await window.tasker.getLoginItem();
+    show(result.ok ? result.value : "unreadable");
+  }, [show]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- read는 await 뒤에 상태를 바꾼다(창에 포커스가 올 때 OS 설정을 다시 읽는다)
-    void read()
-    const onFocus = () => void read()
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [read])
+    void read();
+    const onFocus = () => void read();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [read]);
 
   const change = async (on: boolean) => {
-    setPending(on)
-    setLastTry(on ? 'on' : 'off')
-    const result = await window.tasker.setLoginItem(on)
-    if (result.ok) show(result.value)
-    else await read()
-    setPending(null)
-  }
+    setPending(on);
+    setLastTry(on ? "on" : "off");
+    const result = await window.tasker.setLoginItem(on);
+    if (result.ok) show(result.value);
+    else await read();
+    setPending(null);
+  };
 
-  const view = status === null ? null : loginItemView(status, lastTry)
-  const guide = view?.guide ? GUIDE_TEXT[view.guide] : null
+  const view = status === null ? null : loginItemView(status, lastTry);
+  const guide = view?.guide ? GUIDE_TEXT[view.guide] : null;
 
   return (
     <VStack gap={4}>
       <VStack gap={1}>
         <Heading level={3}>자동 실행</Heading>
         <Text size="sm" color="secondary">
-          맥에 로그인할 때 Tasker 창과 메뉴 막대 아이콘을 함께 엽니다. 이 설정은 macOS 로그인 항목에 있어서 실행 취소되지 않습니다.
+          맥에 로그인할 때 Tasker 창과 메뉴 막대 아이콘을 함께 엽니다. 이 설정은 macOS 로그인 항목에 있어서 실행
+          취소되지 않습니다.
         </Text>
       </VStack>
 
@@ -171,41 +178,48 @@ function LoginItemSettings() {
           status={guide.status}
           title={guide.title}
           description={guide.description}
-          endContent={<Button label="로그인 항목 설정 열기" size="sm" onClick={() => void window.tasker.openLoginItemsSettings()} />}
+          endContent={
+            <Button
+              label="로그인 항목 설정 열기"
+              size="sm"
+              onClick={() => void window.tasker.openLoginItemsSettings()}
+            />
+          }
         />
       )}
     </VStack>
-  )
+  );
 }
 
 /** 설정 "쉬는 날": 연도별 공휴일과 직접 더하거나 뺀 날을 보고 고친다(사용자 이야기 63~66) */
-function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOpenChange'>) {
-  const [year, setYear] = useState(() => yearOf(today))
-  const [date, setDate] = useState<ISODateString | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
-  const view = useMemo(() => daysOffYear(data, year, KOREAN_HOLIDAYS), [data, year])
+function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOpenChange">) {
+  const [year, setYear] = useState(() => yearOf(today));
+  const [date, setDate] = useState<ISODateString | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const view = useMemo(() => daysOffYear(data, year, KOREAN_HOLIDAYS), [data, year]);
 
   const add = () => {
-    if (!date) return setError('더할 날짜를 골라 주세요.')
+    if (!date) return setError("더할 날짜를 골라 주세요.");
     // 이미 쉬는 날이면 더해도 바뀌는 것이 없다. 실행 취소 단계만 생기지 않도록 알리고 만다
-    const dateYear = yearOf(date)
-    if (daysOffYear(data, dateYear, KOREAN_HOLIDAYS).days.some((d) => d.date === date && d.dayOff)) return setError('이미 쉬는 날입니다.')
-    const failed = dispatch({ type: 'dayOff.add', date })
-    setError(failed)
-    if (failed) return
+    const dateYear = yearOf(date);
+    if (daysOffYear(data, dateYear, KOREAN_HOLIDAYS).days.some((d) => d.date === date && d.dayOff))
+      return setError("이미 쉬는 날입니다.");
+    const failed = dispatch({ type: "dayOff.add", date });
+    setError(failed);
+    if (failed) return;
     // 더한 날이 보이도록 그 해로 간다
-    setYear(dateYear)
-    setDate(undefined)
-  }
+    setYear(dateYear);
+    setDate(undefined);
+  };
 
   const columns: TableColumn<DayOffEntry>[] = [
     {
-      key: 'date',
-      header: '날짜',
+      key: "date",
+      header: "날짜",
       width: pixel(140),
       renderCell: (d: DayOffEntry) => (
         // 쉬는 날은 캘린더처럼 빨갛게 보인다(calendar.css의 tk-day-off와 같은 토큰)
-        <ToneText tone={d.dayOff ? 'error' : 'neutral'}>
+        <ToneText tone={d.dayOff ? "error" : "neutral"}>
           <Text size="sm" color="inherit" hasTabularNumbers textWrap="nowrap">
             {dayLabel(d.date)}
           </Text>
@@ -213,44 +227,47 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
       ),
     },
     {
-      key: 'holiday',
-      header: '이름',
+      key: "holiday",
+      header: "이름",
       renderCell: (d: DayOffEntry) => (
-        <Text size="sm" color={d.holiday ? 'primary' : 'secondary'}>
-          {d.holiday ?? (d.mark === 'added' ? '직접 더한 쉬는 날' : '공휴일 목록에 없는 날')}
+        <Text size="sm" color={d.holiday ? "primary" : "secondary"}>
+          {d.holiday ?? (d.mark === "added" ? "직접 더한 쉬는 날" : "공휴일 목록에 없는 날")}
         </Text>
       ),
     },
     {
-      key: 'mark',
-      header: '구분',
+      key: "mark",
+      header: "구분",
       width: pixel(130),
       renderCell: (d: DayOffEntry) => (
         <Text size="sm" color="secondary" textWrap="nowrap">
-          {MARK_LABEL[d.mark ?? 'holiday']}
+          {MARK_LABEL[d.mark ?? "holiday"]}
         </Text>
       ),
     },
     {
-      key: 'action',
-      header: '',
+      key: "action",
+      header: "",
       width: pixel(150),
-      align: 'end',
+      align: "end",
       // 줄마다 되풀이되는 버튼이라 글자를 보조 글자(sm, secondary)로 옅게 둔다. 표에서 날짜·이름보다 먼저 눈에 띄지 않게
       renderCell: (d: DayOffEntry) => {
         // 공휴일은 쉬는 날에서 빼고(dayOff.remove), 직접 더하거나 뺀 날은 그 표시를 지운다(dayOff.cancel). 확인창의 "취소"나 "실행 취소"와 섞이지 않게 일어날 일을 이름으로 쓴다
-        const label = d.mark === 'removed' ? '다시 쉬는 날로' : '쉬는 날에서 빼기'
-        const command = d.mark === null ? ({ type: 'dayOff.remove', date: d.date } as const) : ({ type: 'dayOff.cancel', date: d.date } as const)
+        const label = d.mark === "removed" ? "다시 쉬는 날로" : "쉬는 날에서 빼기";
+        const command =
+          d.mark === null
+            ? ({ type: "dayOff.remove", date: d.date } as const)
+            : ({ type: "dayOff.cancel", date: d.date } as const);
         return (
           <Button label={label} size="sm" variant="ghost" onClick={() => dispatch(command)}>
             <Text size="sm" color="secondary" textWrap="nowrap">
               {label}
             </Text>
           </Button>
-        )
+        );
       },
     },
-  ]
+  ];
 
   return (
     <VStack gap={4}>
@@ -263,11 +280,23 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
 
       <HStack gap={4} align="end" justify="between">
         <HStack gap={2} align="center">
-          <IconButton label="이전 해" icon={<Icon icon={ChevronLeft} />} variant="ghost" size="sm" onClick={() => setYear((y) => y - 1)} />
+          <IconButton
+            label="이전 해"
+            icon={<Icon icon={ChevronLeft} />}
+            variant="ghost"
+            size="sm"
+            onClick={() => setYear((y) => y - 1)}
+          />
           <Text weight="semibold" hasTabularNumbers>
             {year}년
           </Text>
-          <IconButton label="다음 해" icon={<Icon icon={ChevronRight} />} variant="ghost" size="sm" onClick={() => setYear((y) => y + 1)} />
+          <IconButton
+            label="다음 해"
+            icon={<Icon icon={ChevronRight} />}
+            variant="ghost"
+            size="sm"
+            onClick={() => setYear((y) => y + 1)}
+          />
         </HStack>
         <HStack gap={2} align="end">
           <DateInput
@@ -275,8 +304,8 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
             placeholder="날짜 고르기"
             value={date}
             onChange={(v) => {
-              setDate(v ?? undefined)
-              setError(null)
+              setDate(v ?? undefined);
+              setError(null);
             }}
             status={errorStatus(error)}
           />
@@ -300,5 +329,5 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, 'isOpen' | 'onOp
         emptyState={<EmptyState title="쉬는 날이 없습니다" description="위에서 날짜를 골라 더하세요." isCompact />}
       />
     </VStack>
-  )
+  );
 }

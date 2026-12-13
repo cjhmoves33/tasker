@@ -12,10 +12,7 @@
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(scripts/capture/shot.sh *)"
     ],
-    "deny": [
-      "Read(~/Library/Application Support/Tasker/**)",
-      "Edit(~/Library/Application Support/Tasker/**)"
-    ]
+    "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
   "hooks": {
     "PreToolUse": [

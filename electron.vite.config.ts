@@ -1,5 +1,5 @@
-import { defineConfig } from 'electron-vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from "electron-vite";
+import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   main: {},
@@ -7,4 +7,4 @@ export default defineConfig({
   renderer: {
     plugins: [react()],
   },
-})
+});

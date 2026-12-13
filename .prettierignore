@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+# `astryx theme build`가 만드는 파일
+src/themes/tasker/tasker.js
+src/themes/tasker/tasker.css
+src/themes/tasker/*.d.ts

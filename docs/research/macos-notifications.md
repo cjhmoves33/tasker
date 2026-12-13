@@ -25,12 +25,12 @@
 
 ### 1.2 서명: ad-hoc으로 되는가
 
-| 근거 | 내용 |
-|---|---|
-| PR #47817 작성자(Apple의 `Developer-Ecosystem-Engineering` 계정) | "`requestAuthorizationWithOptions` in the new UserNotifications framework requires the caller be code signed." [7-a] |
-| 같은 PR, 문서 리뷰 | 초안 문구 "If an application is not code-signed (including ad-hoc signed)"에 erickzhao가 "ad-hoc signed apps will _not_ show notifs?"라고 묻자, VerteDinde가 **"Unfortunately no, they need to be fully signed."**라고 답했다. 이후 문구를 "not code-signed"로 줄였다 [7-b] [7-c]. |
-| Electron CI | 테스트용 `Electron.app`을 **Apple이 발급하지 않은 자체 서명(self-signed) 인증서**로 서명한다. 해당 단계의 주석은 "so that macOS system integrations (UNNotifications, dock bounce, etc.) work in tests"이다 [8]. 이 인증서는 `openssl`로 만들어 사용자 키체인에 넣는다 [9]. |
-| Electron 코드서명 튜토리얼 | "an unsigned or ad-hoc signed app may behave inconsistently" (이 목록에 Notification은 빠져 있다) [1-d] |
+| 근거                                                             | 내용                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR #47817 작성자(Apple의 `Developer-Ecosystem-Engineering` 계정) | "`requestAuthorizationWithOptions` in the new UserNotifications framework requires the caller be code signed." [7-a]                                                                                                                                                               |
+| 같은 PR, 문서 리뷰                                               | 초안 문구 "If an application is not code-signed (including ad-hoc signed)"에 erickzhao가 "ad-hoc signed apps will _not_ show notifs?"라고 묻자, VerteDinde가 **"Unfortunately no, they need to be fully signed."**라고 답했다. 이후 문구를 "not code-signed"로 줄였다 [7-b] [7-c]. |
+| Electron CI                                                      | 테스트용 `Electron.app`을 **Apple이 발급하지 않은 자체 서명(self-signed) 인증서**로 서명한다. 해당 단계의 주석은 "so that macOS system integrations (UNNotifications, dock bounce, etc.) work in tests"이다 [8]. 이 인증서는 `openssl`로 만들어 사용자 키체인에 넣는다 [9].        |
+| Electron 코드서명 튜토리얼                                       | "an unsigned or ad-hoc signed app may behave inconsistently" (이 목록에 Notification은 빠져 있다) [1-d]                                                                                                                                                                            |
 
 정리: 1차 자료가 말하는 조건은 "ad-hoc이 아닌, 인증서로 한 서명"이다. Electron CI 근거로 보면 Apple Developer ID(유료)일 필요는 없고 자체 서명 인증서로도 되는 듯하다. 다만 Tasker에서 직접 잰 결과는 아니다.
 
@@ -65,15 +65,15 @@ node_modules/electron/dist/Electron.app (dev 실행에 쓰는 앱)
 
 ### 1.5 알림이 조용히 안 뜨는 경우
 
-| 상황 | 결과 | 근거 |
-|---|---|---|
-| 서명 없음 또는 ad-hoc | `failed` 이벤트, 화면에 안 뜸 | [1-a] [7-c] |
-| LaunchServices 미등록 | 그 프로세스가 끝날 때까지 권한 거부, `failed` | [10] |
-| 사용자가 거부했거나 설정에서 끔 | `addNotificationRequest` 오류 → `failed` (소스 해석) | [2-a] `ScheduleNotification` |
-| 집중 모드, 화면 잠김, 디스플레이 미러링·공유 | 화면 표시가 멈출 수 있음. Electron `show` 이벤트는 그래도 발생 | [12] [13], 아래 설명 |
-| JS `Notification` 객체가 GC됨 | 이벤트가 전달되지 않음, 알림센터에서도 사라질 수 있음 | 4.1 참고 |
-| 아이콘 첨부 생성 실패 | 42.x에서는 메인 프로세스가 크래시. 45 소스에는 수정이 들어 있음(아이콘 없이 전달) | 이슈 #52295, PR #53131 [10] [2-a] |
-| 문구가 길 때 | 튜토리얼: "notifications are limited to 256 bytes in size and will be truncated". 한글은 글자당 3바이트(UTF-8)라 약 85자. 구 API 시절 문구인지는 미확인 | [1-e] |
+| 상황                                         | 결과                                                                                                                                                    | 근거                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 서명 없음 또는 ad-hoc                        | `failed` 이벤트, 화면에 안 뜸                                                                                                                           | [1-a] [7-c]                       |
+| LaunchServices 미등록                        | 그 프로세스가 끝날 때까지 권한 거부, `failed`                                                                                                           | [10]                              |
+| 사용자가 거부했거나 설정에서 끔              | `addNotificationRequest` 오류 → `failed` (소스 해석)                                                                                                    | [2-a] `ScheduleNotification`      |
+| 집중 모드, 화면 잠김, 디스플레이 미러링·공유 | 화면 표시가 멈출 수 있음. Electron `show` 이벤트는 그래도 발생                                                                                          | [12] [13], 아래 설명              |
+| JS `Notification` 객체가 GC됨                | 이벤트가 전달되지 않음, 알림센터에서도 사라질 수 있음                                                                                                   | 4.1 참고                          |
+| 아이콘 첨부 생성 실패                        | 42.x에서는 메인 프로세스가 크래시. 45 소스에는 수정이 들어 있음(아이콘 없이 전달)                                                                       | 이슈 #52295, PR #53131 [10] [2-a] |
+| 문구가 길 때                                 | 튜토리얼: "notifications are limited to 256 bytes in size and will be truncated". 한글은 글자당 3바이트(UTF-8)라 약 85자. 구 API 시절 문구인지는 미확인 | [1-e]                             |
 
 - `show` 이벤트의 뜻: `addNotificationRequest`가 오류 없이 끝나면 `NotificationDisplayed()`가 불린다 [2-a]. 즉 "OS가 요청을 받았다"는 뜻일 뿐, "사용자가 배너를 봤다"는 뜻이 아니다.
 - 앱이 맨 앞에 있을 때도 배너를 띄운다. delegate의 `willPresentNotification`이 `List | Banner | Sound`를 돌려준다 [2-f].
@@ -106,10 +106,12 @@ fired after 1 ms (requested 2**31 ms)
 ```
 
 **(b) 잠자기·깨어남.** macOS의 libuv 시계는 `mach_continuous_time()`이다 [14-b]. Apple 문서는 이 시계를 "increments monotonically … including while the system is asleep"이라고 설명한다 [11-d]. libuv가 이 시계로 바꾼 이유는 `mach_absolute_time()`이 잠자기 뒤에 거꾸로 가는 문제였다 [14-c]. 결과는 다음과 같다(소스 해석).
+
 - 잠든 동안은 코드가 돌지 않으므로 정시에 울릴 수 없다. 잠든 사이 마감이 지난 타이머는 깨어난 직후 발화하므로 늦게 울린다.
 - `powerMonitor`의 `suspend`·`resume`("Emitted when system is resuming.")과 `unlock-screen` 이벤트로 깨어난 시점을 알 수 있다 [1-f] [3-c].
 
 **(c) 시스템 시계·시간대 변경.** 타이머는 단조 시계 기준이라, 걸어 둔 지연은 벽시계 변경을 따라가지 않는다(소스 해석, [14-b]). 사용자가 시각을 바꾸거나 시간대가 바뀌면(출장, 서머타임) 정시가 어긋난다.
+
 - macOS는 이때 `NSSystemClockDidChange`("posted whenever the system clock is changed")와 `NSSystemTimeZoneDidChange`를 보낸다 [11-e] [11-f]. Electron에서는 `systemPreferences.subscribeLocalNotification(event, cb)`로 로컬 `NSNotificationCenter` 이벤트를 구독할 수 있다 [1-g]. 이 이름으로 실제 전달되는지는 확인하지 못했다.
 - (설계 제안) 짧은 주기(예: 30~60초)로 `Date.now()`와 다음 마감을 비교하는 확인 루프를 두면 (b)·(c)·(a)를 한꺼번에 견딘다.
 
@@ -128,13 +130,14 @@ fired after 1 ms (requested 2**31 ms)
 
 ### 3.2 완전히 꺼졌을 때의 선택지
 
-| 방법 | 동작 | 근거·주의 |
-|---|---|---|
-| 창 없이 Dock에 남기 | `window-all-closed`에서 끄지 않는다. 사용자가 Cmd+Q로 끄면 알림이 없다 | [1-h] [1-i] |
-| 로그인 항목 | `app.setLoginItemSettings({ openAtLogin: true })` → macOS에서는 `SMAppService.mainAppService` 등록 [2-h]. Apple: 메인 앱을 등록하면 "the application launches on subsequent logins" [11-h] | 아래 참고 |
-| OS 예약 트리거 | UN 트리거나 launchd 같은 앱 밖 예약 | 네이티브 코드 필요, 범위 밖 |
+| 방법                | 동작                                                                                                                                                                                       | 근거·주의                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| 창 없이 Dock에 남기 | `window-all-closed`에서 끄지 않는다. 사용자가 Cmd+Q로 끄면 알림이 없다                                                                                                                     | [1-h] [1-i]                 |
+| 로그인 항목         | `app.setLoginItemSettings({ openAtLogin: true })` → macOS에서는 `SMAppService.mainAppService` 등록 [2-h]. Apple: 메인 앱을 등록하면 "the application launches on subsequent logins" [11-h] | 아래 참고                   |
+| OS 예약 트리거      | UN 트리거나 launchd 같은 앱 밖 예약                                                                                                                                                        | 네이티브 코드 필요, 범위 밖 |
 
 로그인 항목 세부:
+
 - Electron 44에서 macOS 12 지원이 끝나 구 API와 `openAsHidden`·`wasOpenedAsHidden`·`restoreState`가 없어졌다 [6-b] [5]. 45의 Info.plist `LSMinimumSystemVersion`은 13.0이다(실측). 그래서 로그인 시 창을 숨기려면 `getLoginItemSettings().wasOpenedAtLogin`을 보고 창을 만들지 않아야 한다 [3-d].
 - Electron 문서: "your app should be code signed and notarized for login item settings to work reliably … `openAtLogin` may silently fail to take effect." [1-j] [1-d]. ad-hoc인 Tasker에서 되는지는 확인하지 못했다.
 - 등록 오류는 로그(`Unable to set login item`)로만 남고 JS에는 오지 않는다 [2-h]. 호출한 뒤 `getLoginItemSettings().status`(`enabled`·`requires-approval`·`not-registered`·`not-found`)를 확인해야 한다 [3-d]. Apple: `requiresApproval`은 "the user needs to take action in System Settings"라는 뜻이다 [11-i].
@@ -221,6 +224,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 ## 참고 자료
 
 **[1] Electron 문서 (v45.6.2 태그 원문)**
+
 - [1-a] `docs/api/notification.md` 11–15행: https://github.com/electron/electron/blob/v45.6.2/docs/api/notification.md (웹: https://www.electronjs.org/docs/latest/api/notification)
 - [1-b] 같은 문서 `getHistory()` 노트 87–96행 (unsigned dev 빌드, GC 시 알림센터 유지)
 - [1-c] `docs/breaking-changes.md` 681–687행 "Behavior Changed: macOS notifications now use `UNNotification` API": https://github.com/electron/electron/blob/v45.6.2/docs/breaking-changes.md
@@ -236,6 +240,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 - [1-m] `docs/api/structures/notification-action.md` 11행(표), 14–20행(Button support on macOS): https://github.com/electron/electron/blob/v45.6.2/docs/api/structures/notification-action.md
 
 **[2] Electron 소스 (v45.6.2)**
+
 - [2-a] `shell/browser/notifications/mac/cocoa_notification.mm`: 소멸자의 알림센터 제거 33–42행, 버튼·카테고리 65–136행, 아이콘 첨부 nil 처리 138–187행, `trigger:nil` 195–198행, 실패→`failed` 210–227행, 성공→`show` 229–238행. https://github.com/electron/electron/blob/v45.6.2/shell/browser/notifications/mac/cocoa_notification.mm
 - [2-b] `shell/browser/notifications/mac/notification_presenter_mac.mm` 42–76행 (delegate 지정, `requestAuthorizationWithOptions`): https://github.com/electron/electron/blob/v45.6.2/shell/browser/notifications/mac/notification_presenter_mac.mm
 - [2-c] `shell/browser/electron_browser_client.cc` 1300–1303행 (지연 생성): https://github.com/electron/electron/blob/v45.6.2/shell/browser/electron_browser_client.cc
@@ -248,6 +253,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 - [2-j] `shell/browser/notifications/notification_presenter.cc` 16–19행: https://github.com/electron/electron/blob/v45.6.2/shell/browser/notifications/notification_presenter.cc
 
 **[3] 설치본 타입 정의** `node_modules/electron/electron.d.ts` (45.6.2)
+
 - [3-a] `class Notification` 11038–11405행 (정적 메서드 11246–11290행)
 - [3-b] `NotificationConstructorOptions` 23785–23891행 (`id` 23786–23795행)
 - [3-c] `PowerMonitor` 11572행~ (`resume`, `suspend` 11702행)
@@ -259,10 +265,12 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 **[5] Electron 42 릴리스 블로그** https://www.electronjs.org/blog/electron-42-0#behavior-changed-macos-notifications-now-use-unnotification-api
 
 **[6] PR**
+
 - [6] #47817 https://github.com/electron/electron/pull/47817
 - [6-b] #52351 "chore!: remove deprecated macOS login item API" https://github.com/electron/electron/pull/52351
 
 **[7] PR #47817 리뷰·댓글**
+
 - [7-a] https://github.com/electron/electron/pull/47817#issuecomment-3237467574
 - [7-b] https://github.com/electron/electron/pull/47817#discussion_r2887068289
 - [7-c] https://github.com/electron/electron/pull/47817#discussion_r2887167181
@@ -273,6 +281,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 **[9] 자체 서명 인증서 스크립트** https://github.com/electron/electron/blob/v45.6.2/script/codesign/generate-identity.sh , https://github.com/electron/electron/blob/v45.6.2/script/codesign/codesign.cnf
 
 **[10] Electron 이슈·PR**
+
 - #52177 LaunchServices 등록: https://github.com/electron/electron/pull/52177
 - #51885 포그라운드 배너 클릭: https://github.com/electron/electron/issues/51885
 - #52295 아이콘 첨부 실패 크래시: https://github.com/electron/electron/issues/52295 , 수정 #53131: https://github.com/electron/electron/pull/53131
@@ -280,6 +289,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 - #51559 `failed` 문서 갱신: https://github.com/electron/electron/pull/51559
 
 **[11] Apple 개발자 문서**
+
 - [11-a] requestAuthorization(options:completionHandler:): https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:)
 - [11-b] Asking permission to use notifications: https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications
 - [11-c] Scheduling a notification locally from your app: https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app
@@ -300,6 +310,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 **[13] Apple 지원 — Notifications settings on Mac (macOS 27 기준 페이지)** https://support.apple.com/guide/mac-help/change-notifications-settings-mh40583/mac
 
 **[14] Node.js·libuv 소스**
+
 - [14-a] Node v24.23.0 `doc/api/timers.md` 274–280행: https://github.com/nodejs/node/blob/v24.23.0/doc/api/timers.md
 - [14-b] Node v24.23.0 `deps/uv/src/unix/darwin.c` 60–63행 `uv__hrtime`: https://github.com/nodejs/node/blob/v24.23.0/deps/uv/src/unix/darwin.c
 - [14-c] libuv PR #2894 "darwin: use mach_continuous_time() when available", 이슈 #2891: https://github.com/libuv/libuv/pull/2894 , https://github.com/libuv/libuv/issues/2891
@@ -310,6 +321,7 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 **[16] Electron 릴리스 목록 (버전별 날짜·Node·Chromium)** https://releases.electronjs.org/releases.json (45.6.2: 2026-12-08, Node 24.23.0, Chromium 156.0.8078.129 / 42.0.0: 2026-05-05)
 
 **[17] Chromium 소스 (156.0.8078.129)**
+
 - [17-a] `content/app/mac_init.mm`: https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.129/content/app/mac_init.mm
 - [17-b] `content/app/content_main.cc` 288행: https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.129/content/app/content_main.cc
 
@@ -321,9 +333,9 @@ v3 메뉴 막대 앱과의 관계: Tray에 `app.setActivationPolicy('accessory')
 
 v2 그릴링 중 `prototype/notification` 브랜치에서 짧게 테스트했다. 테스트 코드는 `Tasker --notify-test`로 실행하면 창 없이 알림 하나를 띄우는 것이었고, 테스트 뒤 지웠다.
 
-| 서명 | 결과 |
-|---|---|
-| ad-hoc (`identity: "-"`, 지금 빌드) | 화면에 아무것도 뜨지 않았고 허용 창도 없었다(사용자 확인). `--enable-logging=stderr`로 본 Electron 로그: `Error requesting notification authorization: Notifications are not allowed for this application`. 그런데도 `Notification scheduled`·`Notification displayed`가 찍히고 `show` 이벤트가 온다. **앱은 알림이 실패한 것을 알 수 없다.** macOS 알림 설정에 Tasker 항목도 생기지 않았다 |
-| 자체 서명 인증서(키체인 접근에서 만든 "코드 서명" 인증서, 신뢰 설정 없음) | 서명 단계에서 막혔다. `codesign`이 키에 접근할 때마다 키체인 허용 창이 떠야 하고, 누르지 않으면 `errSecInternalComponent`로 실패한다. 작은 실행 파일도 허용 창을 누른 순간에만 서명됐다. 그래서 알림이 뜨는지는 재지 못했다 |
+| 서명                                                                      | 결과                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ad-hoc (`identity: "-"`, 지금 빌드)                                       | 화면에 아무것도 뜨지 않았고 허용 창도 없었다(사용자 확인). `--enable-logging=stderr`로 본 Electron 로그: `Error requesting notification authorization: Notifications are not allowed for this application`. 그런데도 `Notification scheduled`·`Notification displayed`가 찍히고 `show` 이벤트가 온다. **앱은 알림이 실패한 것을 알 수 없다.** macOS 알림 설정에 Tasker 항목도 생기지 않았다 |
+| 자체 서명 인증서(키체인 접근에서 만든 "코드 서명" 인증서, 신뢰 설정 없음) | 서명 단계에서 막혔다. `codesign`이 키에 접근할 때마다 키체인 허용 창이 떠야 하고, 누르지 않으면 `errSecInternalComponent`로 실패한다. 작은 실행 파일도 허용 창을 누른 순간에만 서명됐다. 그래서 알림이 뜨는지는 재지 못했다                                                                                                                                                                 |
 
 **결정:** 알림은 v2에서 빼고 이후 검토로 넘긴다. 다시 볼 때는 (1) 빌드할 때마다 키체인 허용 창을 누르거나 "항상 허용"을 줄지(보안 부담), (2) 유료 Apple Developer ID로 갈지부터 정한다.

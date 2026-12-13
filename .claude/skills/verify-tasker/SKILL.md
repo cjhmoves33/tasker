@@ -26,34 +26,34 @@ node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]
 
 증거 폴더는 `out/verify/<기능>/<여정>`으로 쓴다(`out/`은 git이 무시한다). 실행할 때마다 폴더를 비우고 새로 만든다.
 
-| 환경 변수 | 하는 일 |
-|---|---|
-| `SEED` | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json` |
-| `STATE` | 첫 화면 상태(JSON). 예: `'{"view":"timeline"}'`, `'{"view":"calendar"}'` |
-| `THEME` | `dark` 또는 `light` |
-| `LOGIN_ITEM` | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`) |
-| `FILE_DIALOG` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`) |
+| 환경 변수     | 하는 일                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `SEED`        | 표본 데이터(기본 `scripts/capture/seed.json`). 타임라인은 `scripts/capture/seed-timeline.json` |
+| `STATE`       | 첫 화면 상태(JSON). 예: `'{"view":"timeline"}'`, `'{"view":"calendar"}'`                       |
+| `THEME`       | `dark` 또는 `light`                                                                            |
+| `LOGIN_ITEM`  | 자동 실행 흉내에서 OS가 돌려줄 상태(`TASKER_LOGIN_ITEM`)                                       |
+| `FILE_DIALOG` | 맥 저장·열기 창 대신 고른 것으로 볼 경로(`TASKER_FILE_DIALOG`)                                 |
 
 ## 단계
 
 단계는 `이름:인자` 하나가 셸 인자 하나다. 인자에 공백이나 따옴표가 있으면 작은따옴표로 감싼다.
 
-| 단계 | 하는 일 |
-|---|---|
-| `see:<글자>` | 화면 글자에 나타날 때까지 기다린다(10초) |
-| `not-see:<글자>` | 지금 화면 글자에 없어야 한다 |
-| `wait-for:<JS 식>` | 식이 참이 될 때까지 기다린다 |
-| `check:<JS 식>` | 지금 참이어야 한다 |
-| `eval:<JS 식>` | 값을 기록만 한다 |
-| `data:<JS 식>` | 저장된 `data.json`을 `d`로 받아 참이 될 때까지 기다린다(300ms 묶음 저장) |
-| `click:<CSS 선택자>` · `click-text:<글자>` | 요소의 가운데를 실제 마우스로 누른다. 덮였거나 꺼져 있으면 실패한다 |
-| `hover:<CSS 선택자>` · `hover-text:<글자>` | 마우스를 요소의 가운데로 옮긴다 |
-| `click-at:x,y` · `move-by:dx,dy` · `drag:dx,dy` | 좌표로 누르기, 지금 자리에서 옮기기, 지금 자리에서 눌러 끌기 |
-| `mouse-down:left` · `mouse-up:left` · `wheel:dx,dy` | 누른 채 여러 단계로 옮길 때, 스크롤 |
-| `type:<글자>` | 글자를 넣는다(조합을 마친 글자, 조합 중이면 그 조합을 이 글자로 끝낸다) |
-| `compose:<글자>` | 한글 조합 중인 글자를 둔다(조합을 끝내지 않음) |
-| `key:<키>` | `Enter`, `Escape`, `Tab`, `Shift+Tab`, `Meta+KeyZ`, `Meta+Shift+KeyZ`, `ArrowDown` 등 |
-| `shot:<이름>` | 증거 폴더에 `<이름>.png`를 찍는다 |
+| 단계                                                | 하는 일                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `see:<글자>`                                        | 화면 글자에 나타날 때까지 기다린다(10초)                                              |
+| `not-see:<글자>`                                    | 지금 화면 글자에 없어야 한다                                                          |
+| `wait-for:<JS 식>`                                  | 식이 참이 될 때까지 기다린다                                                          |
+| `check:<JS 식>`                                     | 지금 참이어야 한다                                                                    |
+| `eval:<JS 식>`                                      | 값을 기록만 한다                                                                      |
+| `data:<JS 식>`                                      | 저장된 `data.json`을 `d`로 받아 참이 될 때까지 기다린다(300ms 묶음 저장)              |
+| `click:<CSS 선택자>` · `click-text:<글자>`          | 요소의 가운데를 실제 마우스로 누른다. 덮였거나 꺼져 있으면 실패한다                   |
+| `hover:<CSS 선택자>` · `hover-text:<글자>`          | 마우스를 요소의 가운데로 옮긴다                                                       |
+| `click-at:x,y` · `move-by:dx,dy` · `drag:dx,dy`     | 좌표로 누르기, 지금 자리에서 옮기기, 지금 자리에서 눌러 끌기                          |
+| `mouse-down:left` · `mouse-up:left` · `wheel:dx,dy` | 누른 채 여러 단계로 옮길 때, 스크롤                                                   |
+| `type:<글자>`                                       | 글자를 넣는다(조합을 마친 글자, 조합 중이면 그 조합을 이 글자로 끝낸다)               |
+| `compose:<글자>`                                    | 한글 조합 중인 글자를 둔다(조합을 끝내지 않음)                                        |
+| `key:<키>`                                          | `Enter`, `Escape`, `Tab`, `Shift+Tab`, `Meta+KeyZ`, `Meta+Shift+KeyZ`, `ArrowDown` 등 |
+| `shot:<이름>`                                       | 증거 폴더에 `<이름>.png`를 찍는다                                                     |
 
 `click-text`와 `hover-text`는 보이는 요소 가운데 글자가 정확히 같은 가장 안쪽 요소를 고른다.
 

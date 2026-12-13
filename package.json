@@ -13,8 +13,10 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "doctor": "astryx doctor --built out/renderer",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm doctor",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm doctor",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
   "devDependencies": {
@@ -28,6 +30,7 @@
     "electron-vite": "^6.0.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "3.10.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

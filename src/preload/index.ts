@@ -1,17 +1,17 @@
-import { type IpcRendererEvent, contextBridge, ipcRenderer } from 'electron'
-import type { Data, MenuBarView } from '../shared/domain'
-import { type EditAction, type FileMenuAction, IPC, type MenuBarOpenTarget, type TaskerApi } from '../shared/ipc'
+import { type IpcRendererEvent, contextBridge, ipcRenderer } from "electron";
+import type { Data, MenuBarView } from "../shared/domain";
+import { type EditAction, type FileMenuAction, IPC, type MenuBarOpenTarget, type TaskerApi } from "../shared/ipc";
 
 /**
  * main이 보내는 알림 하나를 듣는다. 돌려받은 함수를 부르면 그만 듣는다.
  * 화면에는 main이 보낸 값만 넘긴다. 이벤트 객체(안에 ipcRenderer가 있다)는 브리지 밖으로 내보내지 않는다.
  */
 function listen(channel: string, onMessage: (value: unknown) => void): () => void {
-  const handler = (_e: IpcRendererEvent, value: unknown) => onMessage(value)
-  ipcRenderer.on(channel, handler)
+  const handler = (_e: IpcRendererEvent, value: unknown) => onMessage(value);
+  ipcRenderer.on(channel, handler);
   return () => {
-    ipcRenderer.removeListener(channel, handler)
-  }
+    ipcRenderer.removeListener(channel, handler);
+  };
 }
 
 const api: TaskerApi = {
@@ -30,6 +30,6 @@ const api: TaskerApi = {
   exportData: (data: Data) => ipcRenderer.invoke(IPC.exportData, data),
   openImportFile: () => ipcRenderer.invoke(IPC.importOpen),
   importData: (current: Data, incoming: Data) => ipcRenderer.invoke(IPC.importData, current, incoming),
-}
+};
 
-contextBridge.exposeInMainWorld('tasker', api)
+contextBridge.exposeInMainWorld("tasker", api);

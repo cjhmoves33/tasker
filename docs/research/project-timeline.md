@@ -23,12 +23,12 @@
 
 > 업무 타임라인(v3)은 FullCalendar에서 유료(AGPL 또는 상용) 범위다. v3 때 다시 판단한다. (`docs/spec-v1.md` 7.3)
 
-| 문장의 부분 | 지금 사실 | 근거 |
-|---|---|---|
-| 타임라인은 FullCalendar의 별도 범위 | 맞다. `timeline`(리소스 없음)과 `resource-timeline` 둘 다 Premium이다 | [F7] 플러그인 표의 Premium 표시, [F8] "It's part of FullCalendar Premium" |
-| "유료" | 반만 맞다. 상용 라이선스만 유료다. AGPLv3와 CC BY-NC-ND는 돈을 내지 않는다 | [F1], [F9] `LICENSE.md` |
-| "AGPL 또는 상용" | 빠진 것이 있다. 세 번째로 CC BY-NC-ND 4.0이 있다. 무료 평가판도 이 라이선스로 기한 없이 쓸 수 있다 | [F9] `LICENSE.md`, [F6] "Free Trial" |
-| (v6 시절 GPL 키) | v7에서 GPL 대신 AGPL이 들어왔다. v6의 `'GPL-My-Project-Is-Open-Source'` 키는 v7에서 듣지 않는다 | [F1] "As of v7, AGPLv3 replaces GPLv3", [F5] "The Old GPL Key" |
+| 문장의 부분                         | 지금 사실                                                                                          | 근거                                                                      |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 타임라인은 FullCalendar의 별도 범위 | 맞다. `timeline`(리소스 없음)과 `resource-timeline` 둘 다 Premium이다                              | [F7] 플러그인 표의 Premium 표시, [F8] "It's part of FullCalendar Premium" |
+| "유료"                              | 반만 맞다. 상용 라이선스만 유료다. AGPLv3와 CC BY-NC-ND는 돈을 내지 않는다                         | [F1], [F9] `LICENSE.md`                                                   |
+| "AGPL 또는 상용"                    | 빠진 것이 있다. 세 번째로 CC BY-NC-ND 4.0이 있다. 무료 평가판도 이 라이선스로 기한 없이 쓸 수 있다 | [F9] `LICENSE.md`, [F6] "Free Trial"                                      |
+| (v6 시절 GPL 키)                    | v7에서 GPL 대신 AGPL이 들어왔다. v6의 `'GPL-My-Project-Is-Open-Source'` 키는 v7에서 듣지 않는다    | [F1] "As of v7, AGPLv3 replaces GPLv3", [F5] "The Old GPL Key"            |
 
 고쳐 쓴다면 이렇게 된다. "업무 타임라인은 FullCalendar Premium 범위다. Premium은 상용(유료)·CC BY-NC-ND(비상업)·AGPLv3 중 하나를 고르는 라이선스이고, 혼자 쓰는 업무용 로컬 앱에 그대로 맞는 것은 없다."
 
@@ -56,15 +56,16 @@ import resourceTimelinePlugin from '@fullcalendar/react-scheduler/resource-timel
 `LICENSE.md` 원문은 이렇다 [F9].
 
 > FullCalendar Premium is tri-licensed, meaning you must choose one of three licenses to use.
+>
 > - Commercial License (a paid license, intended for commercial use)
 > - Creative Commons Non-Commercial No-Derivatives (intended for trial and non-commercial use)
 > - AGPLv3 License (intended for open-source projects)
 
-| 라이선스 | 누가 쓰나 (공식 설명) | 키 | 비용 |
-|---|---|---|---|
-| 상용 | "For-profit companies and individuals intending to use FullCalendar Premium for commercial use must purchase a commercial license." 소스 수정은 되고, 수정본 재배포는 안 된다 [F1] | 구매하면 받는 키 | $480부터 [F2] |
-| CC BY-NC-ND 4.0 | "Registered non-profit organizations … are able to use FullCalendar Premium with a free, non-commercial license. Governmental entities and universities are not covered" [F1]. 평가판도 이 라이선스로 "for an unlimited amount of time" 쓸 수 있지만 "nor use in commercial production websites or products"다 [F6] | `'CC-Attribution-NonCommercial-NoDerivatives'` | 무료 |
-| AGPLv3 | "Open-source projects whose frontend and backend are fully AGPLv3-compliant"용이다. "If any part of your project is closed source, this license doesn't fit" [F1] | `'AGPL-My-Frontend-And-Backend-Are-Open-Source'` | 무료 |
+| 라이선스        | 누가 쓰나 (공식 설명)                                                                                                                                                                                                                                                                                               | 키                                               | 비용          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------- |
+| 상용            | "For-profit companies and individuals intending to use FullCalendar Premium for commercial use must purchase a commercial license." 소스 수정은 되고, 수정본 재배포는 안 된다 [F1]                                                                                                                                  | 구매하면 받는 키                                 | $480부터 [F2] |
+| CC BY-NC-ND 4.0 | "Registered non-profit organizations … are able to use FullCalendar Premium with a free, non-commercial license. Governmental entities and universities are not covered" [F1]. 평가판도 이 라이선스로 "for an unlimited amount of time" 쓸 수 있지만 "nor use in commercial production websites or products"다 [F6] | `'CC-Attribution-NonCommercial-NoDerivatives'`   | 무료          |
+| AGPLv3          | "Open-source projects whose frontend and backend are fully AGPLv3-compliant"용이다. "If any part of your project is closed source, this license doesn't fit" [F1]                                                                                                                                                   | `'AGPL-My-Frontend-And-Backend-Are-Open-Source'` | 무료          |
 
 ### 2.3 이 앱에 대입하면
 
@@ -119,15 +120,15 @@ Tasker는 원격 저장소가 없는 비공개 레포이고, `package.json`이 `
 
 npm과 GitHub에서 "timeline·gantt + React에서 쓸 수 있음 + 무료 라이선스"로 찾았다. 조회한 날은 2026-12-11이다 [R1][R2][G].
 
-| 패키지 | latest 태그 | 그 버전 날짜 | 라이선스(npm) | GitHub 별 / 열린 이슈·PR / 마지막 push |
-|---|---|---|---|---|
-| frappe-gantt | 1.2.2 | 2026-02-25 | MIT | 6,169 / 81 / 2026-06-18 |
-| @svar-ui/react-gantt | 2.8.5 | 2026-12-04 | MIT | 221 / 19 / 2026-12-04 |
-| vis-timeline | 8.6.0 | 2026-12-06 | (Apache-2.0 OR MIT) | 2,590 / 314 / 2026-12-10 |
-| dhtmlx-gantt | 10.1.1 | 2026-12-02 | MIT | 1,873 / 7 / 2026-12-02 |
-| dnd-timeline | 3.1.1 | 2026-05-16 | MIT | 252 / 5 / 2026-08-24 |
-| react-calendar-timeline (뺌) | **0.30.0-beta.4** | 2025-10-29 | MIT | 2,166 / 24 / 2026-11-18 |
-| gantt-task-react (뺌) | 0.3.9 | 2022-07-10 | MIT | – |
+| 패키지                       | latest 태그       | 그 버전 날짜 | 라이선스(npm)       | GitHub 별 / 열린 이슈·PR / 마지막 push |
+| ---------------------------- | ----------------- | ------------ | ------------------- | -------------------------------------- |
+| frappe-gantt                 | 1.2.2             | 2026-02-25   | MIT                 | 6,169 / 81 / 2026-06-18                |
+| @svar-ui/react-gantt         | 2.8.5             | 2026-12-04   | MIT                 | 221 / 19 / 2026-12-04                  |
+| vis-timeline                 | 8.6.0             | 2026-12-06   | (Apache-2.0 OR MIT) | 2,590 / 314 / 2026-12-10               |
+| dhtmlx-gantt                 | 10.1.1            | 2026-12-02   | MIT                 | 1,873 / 7 / 2026-12-02                 |
+| dnd-timeline                 | 3.1.1             | 2026-05-16   | MIT                 | 252 / 5 / 2026-08-24                   |
+| react-calendar-timeline (뺌) | **0.30.0-beta.4** | 2025-10-29   | MIT                 | 2,166 / 24 / 2026-11-18                |
+| gantt-task-react (뺌)        | 0.3.9             | 2022-07-10   | MIT                 | –                                      |
 
 - GitHub의 `open_issues_count`는 열린 PR도 함께 센다.
 - **뺀 것과 이유**
@@ -253,16 +254,16 @@ C 끝을 2칸 늘임 → eventResize endDelta 2일, 마감 01-05 로 저장
 
 "맞음 정도"는 이 앱의 조건(혼자 쓰는 로컬 앱, 업무 수십 개, 날짜 단위, Astryx 토큰, 인터넷 없음)에 대한 판단이고 추론이다.
 
-| 후보 | 라이선스 | 비용 | 옮기기·늘이기 | 리스트별 묶음 | 오늘 선 | 테마(Astryx 토큰) | 한국어 | 관리 상태 | 크기 감(압축 전) | 맞음 정도 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| FullCalendar Premium | 상용 / CC BY-NC-ND / AGPLv3 중 택1 | 상용 $480~, 나머지 무료 | 됨(기존 interaction) | `resourceGroupField` | `nowIndicator`(기존) | 기존 `calendar.css` 변수 재사용(추론) | ko 로캘 있음 | 활발(7.1.5, 2026-11-12) | 359KB 청크 추가 | 기능 최고. 라이선스가 걸림 |
-| frappe-gantt | MIT | 무료 | 됨(양끝 손잡이) | 없음 | 오늘 칸 강조 | `--g-*` 변수 약 20개 | 달 이름만(Intl), 일부 영어 고정 | 보통(2026-02 릴리스) | 64KB + CSS 7KB, 의존성 0 | 가볍고 단순. 묶음 없음 |
-| SVAR React Gantt | MIT (PRO 유료) | 무료 | 됨(`drag-task`) | 상위 작업 트리로 흉내 | PRO. 무료는 칸 칠하기 | `--wx-*` 변수 120개 | 없음(직접 번역) | 활발(2026-12) | 133KB + CSS 45KB + 의존성 17개 | 쓸 만함. 겉모습이 다름 |
-| vis-timeline | Apache-2.0 또는 MIT | 무료 | 됨(고르면 양끝 손잡이) | `nestedGroups` | `showCurrentTime` | 변수 없음, 클래스 덮어쓰기 | moment ko + 글자 3개 직접 | 활발(2026-12) | 428KB + moment 등 peer 9개 | 기능은 맞음. 무겁고 moment |
-| DHTMLX Gantt Community | MIT (10.0부터, PRO 유료) | 무료 | 됨 | Grouping은 PRO, 트리는 무료 | PRO | `--dhx-gantt-*` 변수 221개 | `kr` 내장 | 활발(2026-12) | 1.1~1.5MB + CSS 209KB | 과함. 오늘 선 없음 |
-| dnd-timeline + Astryx | MIT | 무료 | 됨(훅) | 직접 그림 | 시간 커서 있음 | 우리가 그려서 그대로 | 해당 없음(직접) | 작음(2026-05 릴리스) | 27KB + dnd-kit | 테마 최고. 화면 작업 많음 |
-| 직접 그리기(Astryx만) | – | 무료 | 직접 구현 | 직접 | 직접 | 그대로 | 직접 | – | 0 | 범위가 작아 해 볼 만함 |
-| MIT daygrid 한 줄 | MIT | 무료 | 됨(실측) | 없음, 막대가 포개짐 | 오늘 칸 | 기존 그대로 | ko | – | 0 | 부족(4.1절) |
+| 후보                   | 라이선스                           | 비용                    | 옮기기·늘이기          | 리스트별 묶음               | 오늘 선               | 테마(Astryx 토큰)                     | 한국어                          | 관리 상태               | 크기 감(압축 전)               | 맞음 정도                  |
+| ---------------------- | ---------------------------------- | ----------------------- | ---------------------- | --------------------------- | --------------------- | ------------------------------------- | ------------------------------- | ----------------------- | ------------------------------ | -------------------------- |
+| FullCalendar Premium   | 상용 / CC BY-NC-ND / AGPLv3 중 택1 | 상용 $480~, 나머지 무료 | 됨(기존 interaction)   | `resourceGroupField`        | `nowIndicator`(기존)  | 기존 `calendar.css` 변수 재사용(추론) | ko 로캘 있음                    | 활발(7.1.5, 2026-11-12) | 359KB 청크 추가                | 기능 최고. 라이선스가 걸림 |
+| frappe-gantt           | MIT                                | 무료                    | 됨(양끝 손잡이)        | 없음                        | 오늘 칸 강조          | `--g-*` 변수 약 20개                  | 달 이름만(Intl), 일부 영어 고정 | 보통(2026-02 릴리스)    | 64KB + CSS 7KB, 의존성 0       | 가볍고 단순. 묶음 없음     |
+| SVAR React Gantt       | MIT (PRO 유료)                     | 무료                    | 됨(`drag-task`)        | 상위 작업 트리로 흉내       | PRO. 무료는 칸 칠하기 | `--wx-*` 변수 120개                   | 없음(직접 번역)                 | 활발(2026-12)           | 133KB + CSS 45KB + 의존성 17개 | 쓸 만함. 겉모습이 다름     |
+| vis-timeline           | Apache-2.0 또는 MIT                | 무료                    | 됨(고르면 양끝 손잡이) | `nestedGroups`              | `showCurrentTime`     | 변수 없음, 클래스 덮어쓰기            | moment ko + 글자 3개 직접       | 활발(2026-12)           | 428KB + moment 등 peer 9개     | 기능은 맞음. 무겁고 moment |
+| DHTMLX Gantt Community | MIT (10.0부터, PRO 유료)           | 무료                    | 됨                     | Grouping은 PRO, 트리는 무료 | PRO                   | `--dhx-gantt-*` 변수 221개            | `kr` 내장                       | 활발(2026-12)           | 1.1~1.5MB + CSS 209KB          | 과함. 오늘 선 없음         |
+| dnd-timeline + Astryx  | MIT                                | 무료                    | 됨(훅)                 | 직접 그림                   | 시간 커서 있음        | 우리가 그려서 그대로                  | 해당 없음(직접)                 | 작음(2026-05 릴리스)    | 27KB + dnd-kit                 | 테마 최고. 화면 작업 많음  |
+| 직접 그리기(Astryx만)  | –                                  | 무료                    | 직접 구현              | 직접                        | 직접                  | 그대로                                | 직접                            | –                       | 0                              | 범위가 작아 해 볼 만함     |
+| MIT daygrid 한 줄      | MIT                                | 무료                    | 됨(실측)               | 없음, 막대가 포개짐         | 오늘 칸               | 기존 그대로                           | ko                              | –                       | 0                              | 부족(4.1절)                |
 
 ---
 
@@ -295,46 +296,46 @@ C 끝을 2칸 늘임 → eventResize endDelta 2일, 마감 01-05 로 저장
 
 FullCalendar (2026-12-11 조회, 사이트 표기 버전 v7.1.5):
 
-| 기호 | 자료 | 본 곳 |
-|---|---|---|
-| [F1] | 라이선스 페이지 | Standard, Commercial Use, Non-Commercial Use, AGPLv3 절 |
-| [F2] | 가격 페이지 | Premium 카드, FAQ |
-| [F3] | 구매 화면 | 상품 설명과 "that you host" 툴팁(페이지 JS 청크에서 읽음) |
-| [F4] | 상용 라이선스 약관 | 1, 2, 3, 4, 6조. 본문은 페이지가 부르는 `/api/commercial-license/terms`에서 읽음 |
-| [F5] | `schedulerLicenseKey` 문서 | Outdated, Invalid, The Old GPL Key |
-| [F6] | Premium 플러그인 문서 | Free Trial |
-| [F7] | 플러그인 목록 | Premium 표시 |
-| [F8] | Timeline View 문서 | 개요, 옵션, See Also |
-| [F9] | npm `@fullcalendar/react-scheduler@7.1.5` | `npm view` 메타데이터, tarball의 `package.json`, `LICENSE.md`, `README.md`, `chunks/b7851296.js`, `chunks/dafe904f.d.ts`, `chunks/9b17bf20.js` |
-| [F10] | 설치된 `@fullcalendar/react@7.1.5` | `node_modules/@fullcalendar/react/chunks/2e5357d6.js`, `cb566841.js`, `fa1f8f07.d.ts` |
+| 기호  | 자료                                      | 본 곳                                                                                                                                          |
+| ----- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [F1]  | 라이선스 페이지                           | Standard, Commercial Use, Non-Commercial Use, AGPLv3 절                                                                                        |
+| [F2]  | 가격 페이지                               | Premium 카드, FAQ                                                                                                                              |
+| [F3]  | 구매 화면                                 | 상품 설명과 "that you host" 툴팁(페이지 JS 청크에서 읽음)                                                                                      |
+| [F4]  | 상용 라이선스 약관                        | 1, 2, 3, 4, 6조. 본문은 페이지가 부르는 `/api/commercial-license/terms`에서 읽음                                                               |
+| [F5]  | `schedulerLicenseKey` 문서                | Outdated, Invalid, The Old GPL Key                                                                                                             |
+| [F6]  | Premium 플러그인 문서                     | Free Trial                                                                                                                                     |
+| [F7]  | 플러그인 목록                             | Premium 표시                                                                                                                                   |
+| [F8]  | Timeline View 문서                        | 개요, 옵션, See Also                                                                                                                           |
+| [F9]  | npm `@fullcalendar/react-scheduler@7.1.5` | `npm view` 메타데이터, tarball의 `package.json`, `LICENSE.md`, `README.md`, `chunks/b7851296.js`, `chunks/dafe904f.d.ts`, `chunks/9b17bf20.js` |
+| [F10] | 설치된 `@fullcalendar/react@7.1.5`        | `node_modules/@fullcalendar/react/chunks/2e5357d6.js`, `cb566841.js`, `fa1f8f07.d.ts`                                                          |
 
 라이선스 원문:
 
-| 기호 | 자료 |
-|---|---|
-| [L1] | GNU AGPLv3 원문(SPDX 사본). 0조, 2조, 13조 |
+| 기호 | 자료                                               |
+| ---- | -------------------------------------------------- |
+| [L1] | GNU AGPLv3 원문(SPDX 사본). 0조, 2조, 13조         |
 | [L2] | CC BY-NC-ND 4.0 Legal Code. 1조 i항(NonCommercial) |
 
 대안 라이브러리 (npm은 `npm view`, 패키지 파일은 jsDelivr로 읽음):
 
-| 기호 | 자료 |
-|---|---|
-| [P1] | npm `frappe-gantt@1.2.2`: `license.txt`, `README.md`, `dist/frappe-gantt.es.js`, `dist/frappe-gantt.css` |
-| [S1] | npm `@svar-ui/react-gantt@2.8.5`: `license.txt`, `readme.md`, `types/index.d.ts`, `dist/index.css`, `dist/index.es.js` |
-| [S2] | SVAR 문서 Themes and styling |
-| [S3] | SVAR 문서 `markers` |
-| [S4] | SVAR 문서 `drag-task` |
-| [S5] | npm `@svar-ui/core-locales@2.6.3`, `@svar-ui/gantt-locales@2.8.4` 파일 목록 |
-| [V1] | npm `vis-timeline@8.6.0`: `LICENSE.md`, `package.json`, `README.md`, `styles/vis-timeline-graph2d.css`, `peer/esm/vis-timeline-graph2d.min.js` |
-| [V2] | vis-timeline 문서 Timeline: Configuration Options, Editing Items, Localization, Styles |
-| [V3] | Moment.js 문서 머리말(프로젝트 상태) |
-| [D1] | npm `dhtmlx-gantt@10.1.1`: `LICENSE.md`, `README.md`, `whatsnew.md`, `codebase/` 파일. `npm view dhtmlx-gantt@9.1.4 license` |
-| [N1] | npm `dnd-timeline@3.1.1`: `package.json`, `README.md`, `dist/index.d.ts`, `dist/index.mjs` |
-| [N2] | npm `@dnd-kit/core@6.3.1` 메타데이터 |
-| [R1] | npm `react-calendar-timeline`: dist-tags, peerDependencies, `README.md`, `dist/style.css` |
-| [R2] | npm `gantt-task-react`, `@wamra/gantt-task-react`, `planby` 메타데이터 |
-| [R3] | npm `recharts@3.11.3` 메타데이터 |
-| [G] | GitHub REST API `repos/{owner}/{repo}`(별, 열린 이슈·PR, archived, pushed_at) |
+| 기호 | 자료                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [P1] | npm `frappe-gantt@1.2.2`: `license.txt`, `README.md`, `dist/frappe-gantt.es.js`, `dist/frappe-gantt.css`                                                                   |
+| [S1] | npm `@svar-ui/react-gantt@2.8.5`: `license.txt`, `readme.md`, `types/index.d.ts`, `dist/index.css`, `dist/index.es.js`                                                     |
+| [S2] | SVAR 문서 Themes and styling                                                                                                                                               |
+| [S3] | SVAR 문서 `markers`                                                                                                                                                        |
+| [S4] | SVAR 문서 `drag-task`                                                                                                                                                      |
+| [S5] | npm `@svar-ui/core-locales@2.6.3`, `@svar-ui/gantt-locales@2.8.4` 파일 목록                                                                                                |
+| [V1] | npm `vis-timeline@8.6.0`: `LICENSE.md`, `package.json`, `README.md`, `styles/vis-timeline-graph2d.css`, `peer/esm/vis-timeline-graph2d.min.js`                             |
+| [V2] | vis-timeline 문서 Timeline: Configuration Options, Editing Items, Localization, Styles                                                                                     |
+| [V3] | Moment.js 문서 머리말(프로젝트 상태)                                                                                                                                       |
+| [D1] | npm `dhtmlx-gantt@10.1.1`: `LICENSE.md`, `README.md`, `whatsnew.md`, `codebase/` 파일. `npm view dhtmlx-gantt@9.1.4 license`                                               |
+| [N1] | npm `dnd-timeline@3.1.1`: `package.json`, `README.md`, `dist/index.d.ts`, `dist/index.mjs`                                                                                 |
+| [N2] | npm `@dnd-kit/core@6.3.1` 메타데이터                                                                                                                                       |
+| [R1] | npm `react-calendar-timeline`: dist-tags, peerDependencies, `README.md`, `dist/style.css`                                                                                  |
+| [R2] | npm `gantt-task-react`, `@wamra/gantt-task-react`, `planby` 메타데이터                                                                                                     |
+| [R3] | npm `recharts@3.11.3` 메타데이터                                                                                                                                           |
+| [G]  | GitHub REST API `repos/{owner}/{repo}`(별, 열린 이슈·PR, archived, pushed_at)                                                                                              |
 | [A1] | Astryx CLI 0.7.21: `npx astryx search timeline`, `discover timeline`, `discover gantt`, `template dashboard-progress`(출력만 읽음), `component Grid`, `component GridSpan` |
 
 [F1]: https://fullcalendar.io/license

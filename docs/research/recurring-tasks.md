@@ -27,18 +27,18 @@ C  [열림] 회차3  [열림] 회차4  [열림] 회차5    ← 미래 회차 여
 
 칸이 좁아 줄여 썼다. 자세한 문구와 근거는 아래 질문별 절에 있다. 대괄호는 [참고 자료](#참고-자료)의 기호다.
 
-| 앱 | 1 완료 모양 · 완료 회차 위치 | 2 늦은 완료 | 3 체크 해제 | 4 편집 | 5 삭제 | 6 미래 회차 | 7 컨테이너 · 하위 항목 | 8 끝내기 | 9 완료 직후 실행 취소 |
-|---|---|---|---|---|---|---|---|---|---|
-| Todoist | **A**. 완료 기록은 Reporting, 보기 옵션으로 표시 [T2][T3] | `every`=원래 일정, `every!`=완료일. 늘 미래 날짜로, 지난 회차는 건너뜀 [T1][T2] | 불가 [T3] | 규칙 문구 편집=전체, 날짜 고르기=다음 회차만 [T1] | 할 일 전체만, 실행 취소 불가 [T5]. 한 회차: 공식 문서에 없음 | 기본 숨김, 캘린더 레이아웃에서 켬 [T1] | 프로젝트에 남지만 프로젝트 완료 목록엔 안 나옴. 하위 작업 초기화 옵션 [T2][T4] | 종료일·기간, Complete forever [T1][T2] | 몇 초짜리 Undo 팝업, 날짜를 되돌림 [T2] |
-| TickTick | 공식 문서에 없음. 현재 회차를 끝내야 미래 회차를 고칠 수 있음 [K2] | By Due Date / By Completion Date [K1]. 지난 회차: 공식 문서에 없음 | 공식 문서에 없음 | 캘린더에서 "Only this Recurrence" [K1] | 이번 회차 건너뛰기 [K2]. 삭제: 공식 문서에 없음 | 캘린더 "Show All Repeat Cycles" [K3] | 공식 문서에 없음 | 종료일 / 횟수 [K1] | 공식 문서에 없음 |
-| Things 3 | **템플릿+사본** [H1]. 완료 사본 위치: 공식 문서에 없음 | 정기=일정대로, 놓치면 Today에 쌓임. 완료 후=간격 유지 [H2] | 공식 문서에 없음 | 템플릿 편집=이후 사본. 3.23부터 "예외" 또는 "규칙 변경" [H1][H3] | Stop·Pause [H1]. 삭제: 공식 문서에 없음 | Upcoming에 템플릿·사본, 사본에 회색 반복 아이콘 [H1][H3] | 반복 프로젝트=템플릿, 그 안의 할 일은 따로 반복 불가 [H1] | 종료일(정기만), Stop [H1][H2] | 공식 문서에 없음 |
-| Apple 미리 알림 | 겉보기 **B**. 그날 회차는 완료 구역으로, 다음 회차가 목록에 [A1] | 공식 문서에 없음 | 미완료로 되돌릴 수 있음. 다음 회차 처리: 공식 문서에 없음 [A1] | 공식 문서에 없음 | 일반 삭제는 최근 삭제된 항목에 30일 [A3]. 회차 구분: 공식 문서에 없음 | 캘린더에서 흐리게, 현재 회차를 끝내야 완료 가능 [A4] | 공식 문서에 없음 | End Repeat: 날짜 [A2] | 공식 문서에 없음 |
-| Microsoft To Do | 공식 문서에 없음 [M1][M5] | 공식 문서에 없음 | 공식 문서에 없음 | 공식 문서에 없음 | 공식 문서에 없음 | 공식 문서에 없음 | 공식 문서에 없음 | 반복 제거만 [M2] | 공식 문서에 없음 |
-| Microsoft Planner (To Do 후속, 참고) | **B**. 회차마다 자기 작업 [M4] | 첫 작업의 기한 기준 [M4]. 지난 회차: 공식 문서에 없음 | 공식 문서에 없음 | 기한을 바꾸면 그 뒤로 원래 패턴 [M4] | 기한을 지우면 시리즈 중단 [M4] | 현재 회차만 보임 [M4] | 회차끼리 세부·설정 공유 [M4] | 기한 제거 [M4] | 공식 문서에 없음 |
-| Google Tasks · Calendar | 완료는 "Completed"에, 다음 회차는 지정일에 나타남 [G1] | 공식 문서에 없음 | 공식 문서에 없음 | Tasks: 반복 정보=전체, 날짜=다음 회차만. Calendar: 이 회차/전체 [G1] | Tasks는 전체만. 한 회차는 Calendar에서(이 회차/이후/전체) [G1][G2] | 캘린더에 다가올 회차 일부만 [G1][G3] | 하위 작업이 있으면 반복 불가 [G2][G3] | 안 끝남/날짜/횟수. 멈추면 재개 불가 [G1] | 공식 문서에 없음 |
-| Asana | **B**. 완료하면 다음 기한으로 자기를 복제 [S1] | 설정한 간격 기준. Periodically=마지막 완료일 기준 [S1]. 매일 반복의 빈 날은 "의도된 설계"(직원) [S2] | 일반 작업은 되돌릴 수 있음. 복제본 처리: 공식 문서에 없음 [S1] | 공식 문서에 없음 | 반복 제거·기한 제거로 멈춤 [S1]. 회차 삭제: 공식 문서에 없음 | 캘린더엔 다음 한 번만 [S1] | 댓글 빼고 하위 작업까지 복사. 하위도 반복이면 기하급수로 복제 [S1] | 반복 제거·기한 제거 [S1] | 공식 문서에 없음 |
-| OmniFocus 4 (추가) | **B**. 완료하면 다음 회차를 생성 [O1] | Regularly / From Completion. catch-up을 끄면 과거 회차도 생김 [O1] | 완료일을 고쳐도 다음 회차는 그대로 [O1] | 이번 조사에서 확인 안 함 | 버릴 때 "이번 회차 건너뛰기 / 전부 버리기" [O1] | 이번 조사에서 확인 안 함 | 반복 프로젝트를 완료하면 안의 할 일을 다시 진행 중으로. 중첩 반복 경고 [O1] | 안 끝남/날짜/횟수 [O1] | 이번 조사에서 확인 안 함 |
-| RFC 5545 · 8984 | 정하지 않음. COMPLETED는 하나, 회차는 RECURRENCE-ID로 가리킴 [R1]. 8984는 분할 제안 [R2] | 완료 기준 반복 문법 없음 [R1] | 해당 없음 | RECURRENCE-ID 덮어쓰기, RANGE=THISANDFUTURE [R1] | EXDATE [R1] | 해당 없음 | VTODO 중첩 불가, RELATED-TO로 연결 [R1] | UNTIL 또는 COUNT [R1] | 해당 없음 |
+| 앱                                   | 1 완료 모양 · 완료 회차 위치                                                             | 2 늦은 완료                                                                                          | 3 체크 해제                                                    | 4 편집                                                               | 5 삭제                                                                | 6 미래 회차                                              | 7 컨테이너 · 하위 항목                                                         | 8 끝내기                                 | 9 완료 직후 실행 취소                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------- |
+| Todoist                              | **A**. 완료 기록은 Reporting, 보기 옵션으로 표시 [T2][T3]                                | `every`=원래 일정, `every!`=완료일. 늘 미래 날짜로, 지난 회차는 건너뜀 [T1][T2]                      | 불가 [T3]                                                      | 규칙 문구 편집=전체, 날짜 고르기=다음 회차만 [T1]                    | 할 일 전체만, 실행 취소 불가 [T5]. 한 회차: 공식 문서에 없음          | 기본 숨김, 캘린더 레이아웃에서 켬 [T1]                   | 프로젝트에 남지만 프로젝트 완료 목록엔 안 나옴. 하위 작업 초기화 옵션 [T2][T4] | 종료일·기간, Complete forever [T1][T2]   | 몇 초짜리 Undo 팝업, 날짜를 되돌림 [T2] |
+| TickTick                             | 공식 문서에 없음. 현재 회차를 끝내야 미래 회차를 고칠 수 있음 [K2]                       | By Due Date / By Completion Date [K1]. 지난 회차: 공식 문서에 없음                                   | 공식 문서에 없음                                               | 캘린더에서 "Only this Recurrence" [K1]                               | 이번 회차 건너뛰기 [K2]. 삭제: 공식 문서에 없음                       | 캘린더 "Show All Repeat Cycles" [K3]                     | 공식 문서에 없음                                                               | 종료일 / 횟수 [K1]                       | 공식 문서에 없음                        |
+| Things 3                             | **템플릿+사본** [H1]. 완료 사본 위치: 공식 문서에 없음                                   | 정기=일정대로, 놓치면 Today에 쌓임. 완료 후=간격 유지 [H2]                                           | 공식 문서에 없음                                               | 템플릿 편집=이후 사본. 3.23부터 "예외" 또는 "규칙 변경" [H1][H3]     | Stop·Pause [H1]. 삭제: 공식 문서에 없음                               | Upcoming에 템플릿·사본, 사본에 회색 반복 아이콘 [H1][H3] | 반복 프로젝트=템플릿, 그 안의 할 일은 따로 반복 불가 [H1]                      | 종료일(정기만), Stop [H1][H2]            | 공식 문서에 없음                        |
+| Apple 미리 알림                      | 겉보기 **B**. 그날 회차는 완료 구역으로, 다음 회차가 목록에 [A1]                         | 공식 문서에 없음                                                                                     | 미완료로 되돌릴 수 있음. 다음 회차 처리: 공식 문서에 없음 [A1] | 공식 문서에 없음                                                     | 일반 삭제는 최근 삭제된 항목에 30일 [A3]. 회차 구분: 공식 문서에 없음 | 캘린더에서 흐리게, 현재 회차를 끝내야 완료 가능 [A4]     | 공식 문서에 없음                                                               | End Repeat: 날짜 [A2]                    | 공식 문서에 없음                        |
+| Microsoft To Do                      | 공식 문서에 없음 [M1][M5]                                                                | 공식 문서에 없음                                                                                     | 공식 문서에 없음                                               | 공식 문서에 없음                                                     | 공식 문서에 없음                                                      | 공식 문서에 없음                                         | 공식 문서에 없음                                                               | 반복 제거만 [M2]                         | 공식 문서에 없음                        |
+| Microsoft Planner (To Do 후속, 참고) | **B**. 회차마다 자기 작업 [M4]                                                           | 첫 작업의 기한 기준 [M4]. 지난 회차: 공식 문서에 없음                                                | 공식 문서에 없음                                               | 기한을 바꾸면 그 뒤로 원래 패턴 [M4]                                 | 기한을 지우면 시리즈 중단 [M4]                                        | 현재 회차만 보임 [M4]                                    | 회차끼리 세부·설정 공유 [M4]                                                   | 기한 제거 [M4]                           | 공식 문서에 없음                        |
+| Google Tasks · Calendar              | 완료는 "Completed"에, 다음 회차는 지정일에 나타남 [G1]                                   | 공식 문서에 없음                                                                                     | 공식 문서에 없음                                               | Tasks: 반복 정보=전체, 날짜=다음 회차만. Calendar: 이 회차/전체 [G1] | Tasks는 전체만. 한 회차는 Calendar에서(이 회차/이후/전체) [G1][G2]    | 캘린더에 다가올 회차 일부만 [G1][G3]                     | 하위 작업이 있으면 반복 불가 [G2][G3]                                          | 안 끝남/날짜/횟수. 멈추면 재개 불가 [G1] | 공식 문서에 없음                        |
+| Asana                                | **B**. 완료하면 다음 기한으로 자기를 복제 [S1]                                           | 설정한 간격 기준. Periodically=마지막 완료일 기준 [S1]. 매일 반복의 빈 날은 "의도된 설계"(직원) [S2] | 일반 작업은 되돌릴 수 있음. 복제본 처리: 공식 문서에 없음 [S1] | 공식 문서에 없음                                                     | 반복 제거·기한 제거로 멈춤 [S1]. 회차 삭제: 공식 문서에 없음          | 캘린더엔 다음 한 번만 [S1]                               | 댓글 빼고 하위 작업까지 복사. 하위도 반복이면 기하급수로 복제 [S1]             | 반복 제거·기한 제거 [S1]                 | 공식 문서에 없음                        |
+| OmniFocus 4 (추가)                   | **B**. 완료하면 다음 회차를 생성 [O1]                                                    | Regularly / From Completion. catch-up을 끄면 과거 회차도 생김 [O1]                                   | 완료일을 고쳐도 다음 회차는 그대로 [O1]                        | 이번 조사에서 확인 안 함                                             | 버릴 때 "이번 회차 건너뛰기 / 전부 버리기" [O1]                       | 이번 조사에서 확인 안 함                                 | 반복 프로젝트를 완료하면 안의 할 일을 다시 진행 중으로. 중첩 반복 경고 [O1]    | 안 끝남/날짜/횟수 [O1]                   | 이번 조사에서 확인 안 함                |
+| RFC 5545 · 8984                      | 정하지 않음. COMPLETED는 하나, 회차는 RECURRENCE-ID로 가리킴 [R1]. 8984는 분할 제안 [R2] | 완료 기준 반복 문법 없음 [R1]                                                                        | 해당 없음                                                      | RECURRENCE-ID 덮어쓰기, RANGE=THISANDFUTURE [R1]                     | EXDATE [R1]                                                           | 해당 없음                                                | VTODO 중첩 불가, RELATED-TO로 연결 [R1]                                        | UNTIL 또는 COUNT [R1]                    | 해당 없음                               |
 
 ## 질문별 상세
 
@@ -210,13 +210,13 @@ ADR 0003은 "Google Calendar는 하위 작업이 있는 할 일을 반복할 수
 
 **Todoist가 풀어야 했던 문제와 해법**
 
-| 문제 | Todoist의 해법 |
-|---|---|
-| 완료한 회차가 할 일로 남지 않는다 | Reporting에 완료일을 따로 기록하고, 보기 옵션을 켜면 완료 회차를 그 날짜에 그려 준다([T2], [T3]). 프로젝트 완료 목록에는 넣지 않는다([T2]) |
-| 체크를 풀면 무엇을 되돌리나 | 체크 해제를 막았다. 완료 회차는 "기록"이라고 정의했다([T2], [T3]). 대신 몇 초짜리 Undo로 날짜를 되돌린다([T2]) |
-| 늦게 끝내면 다음 날짜도 이미 지났을 수 있다 | 늘 미래 날짜로 보내고 지난 회차는 건너뛴다([T1], [T2]). 완료일 기준이 필요하면 `every!`([T1]) |
-| 이번 회차만 다른 날로 | 날짜 고르기는 다음 회차만 바꾸고, 완료하면 규칙으로 돌아온다([T1]) |
-| 하위 항목 | 다음 회차에 하위 작업을 다시 넣을지 옵션으로 둔다([T2], [T4]) |
+| 문제                                        | Todoist의 해법                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 완료한 회차가 할 일로 남지 않는다           | Reporting에 완료일을 따로 기록하고, 보기 옵션을 켜면 완료 회차를 그 날짜에 그려 준다([T2], [T3]). 프로젝트 완료 목록에는 넣지 않는다([T2]) |
+| 체크를 풀면 무엇을 되돌리나                 | 체크 해제를 막았다. 완료 회차는 "기록"이라고 정의했다([T2], [T3]). 대신 몇 초짜리 Undo로 날짜를 되돌린다([T2])                             |
+| 늦게 끝내면 다음 날짜도 이미 지났을 수 있다 | 늘 미래 날짜로 보내고 지난 회차는 건너뛴다([T1], [T2]). 완료일 기준이 필요하면 `every!`([T1])                                              |
+| 이번 회차만 다른 날로                       | 날짜 고르기는 다음 회차만 바꾸고, 완료하면 규칙으로 돌아온다([T1])                                                                         |
+| 하위 항목                                   | 다음 회차에 하위 작업을 다시 넣을지 옵션으로 둔다([T2], [T4])                                                                              |
 
 **Tasker에 대입하면 (추론)**
 
@@ -230,14 +230,14 @@ ADR 0003은 "Google Calendar는 하위 작업이 있는 할 일을 반복할 수
 
 **풀어야 했던 문제와 해법**
 
-| 문제 | 앱들의 해법 |
-|---|---|
-| 새 회차에 무엇을 복사하나 | Asana는 댓글만 빼고 하위 작업까지 다 복사한다([S1]). Planner는 회차끼리 세부·설정을 공유한다([M4]) |
-| 하위 항목도 반복하면 복제가 폭발한다 | Asana는 경고만 한다([S1]). OmniFocus는 "한 할 일은 한 반복에만" 넣으라고 한다([O1]). Google은 하위 작업이 있으면 반복을 막는다([G2], [G3]) |
-| 미래 회차를 실물로 둘까 | 두지 않는다. Asana는 캘린더에 다음 한 번만, Planner는 현재 회차만 보인다([S1], [M4]). 이전 Planner는 앞 회차를 완료해야 다음 회차를 만든다([M4]) |
-| 늦게 끝냈을 때 밀린 날 | Asana 직원은 매일 반복의 빈 날을 "의도된 설계"라 했다([S2]). OmniFocus는 catch-up을 옵션으로 둔다([O1]) |
-| 완료일을 고치거나 체크를 풀 때 | OmniFocus는 "완료일을 고쳐도 다음 회차는 이미 만들어졌으니 그대로"라고만 쓴다([O1]). 체크 해제 때 다음 회차를 어떻게 하는지는 아무도 문서화하지 않았다 |
-| 회차들을 한 시리즈로 묶기 | 앱 문서에는 없다. JSCalendar는 나눈 객체끼리 `next`/`first` 관계로 잇는다([R2] 4.1.3) |
+| 문제                                 | 앱들의 해법                                                                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 새 회차에 무엇을 복사하나            | Asana는 댓글만 빼고 하위 작업까지 다 복사한다([S1]). Planner는 회차끼리 세부·설정을 공유한다([M4])                                                     |
+| 하위 항목도 반복하면 복제가 폭발한다 | Asana는 경고만 한다([S1]). OmniFocus는 "한 할 일은 한 반복에만" 넣으라고 한다([O1]). Google은 하위 작업이 있으면 반복을 막는다([G2], [G3])             |
+| 미래 회차를 실물로 둘까              | 두지 않는다. Asana는 캘린더에 다음 한 번만, Planner는 현재 회차만 보인다([S1], [M4]). 이전 Planner는 앞 회차를 완료해야 다음 회차를 만든다([M4])       |
+| 늦게 끝냈을 때 밀린 날               | Asana 직원은 매일 반복의 빈 날을 "의도된 설계"라 했다([S2]). OmniFocus는 catch-up을 옵션으로 둔다([O1])                                                |
+| 완료일을 고치거나 체크를 풀 때       | OmniFocus는 "완료일을 고쳐도 다음 회차는 이미 만들어졌으니 그대로"라고만 쓴다([O1]). 체크 해제 때 다음 회차를 어떻게 하는지는 아무도 문서화하지 않았다 |
+| 회차들을 한 시리즈로 묶기            | 앱 문서에는 없다. JSCalendar는 나눈 객체끼리 `next`/`first` 관계로 잇는다([R2] 4.1.3)                                                                  |
 
 **Tasker에 대입하면 (추론)**
 
@@ -258,11 +258,11 @@ ADR 0003은 "Google Calendar는 하위 작업이 있는 할 일을 반복할 수
 
 **C에서 생기는 문제와 앱들이 쓴 해법**
 
-| 문제 | 해법 |
-|---|---|
-| 놓친 회차가 쌓인다 | Things는 매일 정기 반복을 조심하라고 경고만 한다([H2]). OmniFocus는 catch-up 옵션으로 건너뛴다([O1]) |
+| 문제                            | 해법                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 놓친 회차가 쌓인다              | Things는 매일 정기 반복을 조심하라고 경고만 한다([H2]). OmniFocus는 catch-up 옵션으로 건너뛴다([O1])                                             |
 | 규칙을 바꾸면 이미 만든 회차는? | Things 3.23은 Make Exception과 Update Rule로 가른다([H3]). Google Calendar는 이 회차/이후/전체로 가른다([G1]). RFC는 `RANGE=THISANDFUTURE`([R1]) |
-| 미래 회차를 먼저 완료하면? | Things 3.23은 일찍 완료를 허용하고 다음 사본은 기존 규칙대로 둔다([H3]). Apple·TickTick은 막는다([A4], [K2]) |
+| 미래 회차를 먼저 완료하면?      | Things 3.23은 일찍 완료를 허용하고 다음 사본은 기존 규칙대로 둔다([H3]). Apple·TickTick은 막는다([A4], [K2])                                     |
 
 **Tasker에 대입하면 (추론)**
 
@@ -292,43 +292,43 @@ ADR 0003은 "Google Calendar는 하위 작업이 있는 할 일을 반복할 수
 
 모두 2026-12-09에 읽었다.
 
-| 기호 | 자료 | 비고 |
-|---|---|---|
-| [T1] | Todoist Help, "Introduction to recurring dates" | |
-| [T2] | Todoist Help, "Complete a task with a recurring date" | |
-| [T3] | Todoist Help, "View completed tasks in Todoist" | |
-| [T4] | Todoist Help, "Reset a sub-task in Todoist" | |
-| [T5] | Todoist Help, "Introduction to tasks" | |
-| [K1] | TickTick Help, "Set Up Recurring Tasks" | |
-| [K2] | TickTick Help, "FAQ" | |
-| [K3] | TickTick Help, "Calendar View Options" | |
-| [K4] | TickTick Blog, "20 Lesser-Known TickTick Features" (2020-12-08) | 공식 블로그 |
-| [H1] | Things Support, "Using Repeating To-Dos" | |
-| [H2] | Things Support, "Choosing a Repeat Pattern" | |
-| [H3] | Things Blog, "Repeating To-Dos, Refined" (2026-08-19) | 3.23 |
-| [H4] | Things Support, "Mac Release Notes" | 3.23 항목 |
-| [A1] | Reminders User Guide for Mac, "Mark reminders as completed or incomplete on Mac" | macOS 27 |
-| [A2] | Reminders User Guide for Mac, "Add or change reminders on Mac" | End Repeat |
-| [A3] | Reminders User Guide for Mac, "Delete reminders on Mac" | |
-| [A4] | iPhone User Guide, "Use reminders in Calendar on iPhone" | |
-| [M1] | Microsoft Support, "Add due dates and reminders in Microsoft To Do" | |
-| [M2] | Microsoft Support, "Use a screen reader to work with tasks in To Do" | |
-| [M3] | Microsoft Support, "Moving from Microsoft To Do to Microsoft Planner" | To Do 은퇴 공지 |
-| [M4] | Microsoft Support, "Recurring tasks in Planner" | |
-| [M5] | Microsoft Learn, "todoTask resource type - Microsoft Graph v1.0" | |
-| [G1] | Google Tasks Help, "Manage repeating tasks in Google Tasks & Google Calendar" (Computer) | |
-| [G2] | Google Tasks Help, "Add or edit a task" (Computer) | |
-| [G3] | Google Calendar Help, "Create & manage tasks in Google Calendar" (Computer) | |
-| [G4] | Google Tasks API, "REST Resource: tasks" | |
-| [S1] | Asana Guide, "Task fields" — 2022-12-30 보관본(Wayback Machine) | 공식 문서의 보관본 |
-| [S2] | Asana Forum, "Is there a way to modify when daily recurring tasks renew?" | Asana 팀 직원 답변, 2017-03-14 |
-| [S3] | Asana Forum, "Repeat x days after completion" | Asana 팀 직원 답변, 2020-05-13 |
-| [S4] | Asana Help Center, "Schedule Asana tasks: start dates, due dates & times" | 본문을 읽지 못함 |
-| [O1] | OmniFocus 4 Reference Manual (4.10.1), "The Inspector" | Repeat 절 |
-| [R1] | RFC 5545, iCalendar (2009) | 3.3.10, 3.6.2, 3.8.1.11, 3.8.2.1, 3.8.4.4, 3.8.5.3 |
-| [R2] | RFC 8984, JSCalendar (2021) | 4.1.3, 5.2.6 |
-| [R3] | RFC 10051, Task Extensions to iCalendar (2026-10) | 반복 언급 없음 |
-| [R4] | RFC 5545 정오표 | |
+| 기호 | 자료                                                                                     | 비고                                               |
+| ---- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [T1] | Todoist Help, "Introduction to recurring dates"                                          |                                                    |
+| [T2] | Todoist Help, "Complete a task with a recurring date"                                    |                                                    |
+| [T3] | Todoist Help, "View completed tasks in Todoist"                                          |                                                    |
+| [T4] | Todoist Help, "Reset a sub-task in Todoist"                                              |                                                    |
+| [T5] | Todoist Help, "Introduction to tasks"                                                    |                                                    |
+| [K1] | TickTick Help, "Set Up Recurring Tasks"                                                  |                                                    |
+| [K2] | TickTick Help, "FAQ"                                                                     |                                                    |
+| [K3] | TickTick Help, "Calendar View Options"                                                   |                                                    |
+| [K4] | TickTick Blog, "20 Lesser-Known TickTick Features" (2020-12-08)                          | 공식 블로그                                        |
+| [H1] | Things Support, "Using Repeating To-Dos"                                                 |                                                    |
+| [H2] | Things Support, "Choosing a Repeat Pattern"                                              |                                                    |
+| [H3] | Things Blog, "Repeating To-Dos, Refined" (2026-08-19)                                    | 3.23                                               |
+| [H4] | Things Support, "Mac Release Notes"                                                      | 3.23 항목                                          |
+| [A1] | Reminders User Guide for Mac, "Mark reminders as completed or incomplete on Mac"         | macOS 27                                           |
+| [A2] | Reminders User Guide for Mac, "Add or change reminders on Mac"                           | End Repeat                                         |
+| [A3] | Reminders User Guide for Mac, "Delete reminders on Mac"                                  |                                                    |
+| [A4] | iPhone User Guide, "Use reminders in Calendar on iPhone"                                 |                                                    |
+| [M1] | Microsoft Support, "Add due dates and reminders in Microsoft To Do"                      |                                                    |
+| [M2] | Microsoft Support, "Use a screen reader to work with tasks in To Do"                     |                                                    |
+| [M3] | Microsoft Support, "Moving from Microsoft To Do to Microsoft Planner"                    | To Do 은퇴 공지                                    |
+| [M4] | Microsoft Support, "Recurring tasks in Planner"                                          |                                                    |
+| [M5] | Microsoft Learn, "todoTask resource type - Microsoft Graph v1.0"                         |                                                    |
+| [G1] | Google Tasks Help, "Manage repeating tasks in Google Tasks & Google Calendar" (Computer) |                                                    |
+| [G2] | Google Tasks Help, "Add or edit a task" (Computer)                                       |                                                    |
+| [G3] | Google Calendar Help, "Create & manage tasks in Google Calendar" (Computer)              |                                                    |
+| [G4] | Google Tasks API, "REST Resource: tasks"                                                 |                                                    |
+| [S1] | Asana Guide, "Task fields" — 2022-12-30 보관본(Wayback Machine)                          | 공식 문서의 보관본                                 |
+| [S2] | Asana Forum, "Is there a way to modify when daily recurring tasks renew?"                | Asana 팀 직원 답변, 2017-03-14                     |
+| [S3] | Asana Forum, "Repeat x days after completion"                                            | Asana 팀 직원 답변, 2020-05-13                     |
+| [S4] | Asana Help Center, "Schedule Asana tasks: start dates, due dates & times"                | 본문을 읽지 못함                                   |
+| [O1] | OmniFocus 4 Reference Manual (4.10.1), "The Inspector"                                   | Repeat 절                                          |
+| [R1] | RFC 5545, iCalendar (2009)                                                               | 3.3.10, 3.6.2, 3.8.1.11, 3.8.2.1, 3.8.4.4, 3.8.5.3 |
+| [R2] | RFC 8984, JSCalendar (2021)                                                              | 4.1.3, 5.2.6                                       |
+| [R3] | RFC 10051, Task Extensions to iCalendar (2026-10)                                        | 반복 언급 없음                                     |
+| [R4] | RFC 5545 정오표                                                                          |                                                    |
 
 [T1]: https://www.todoist.com/help/todoist/features/introduction-to-recurring-dates-YUYVJJAV
 [T2]: https://www.todoist.com/help/todoist/features/complete-a-task-with-a-recurring-date-dmI6SVqdP

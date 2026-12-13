@@ -24,15 +24,17 @@
 
 새 코드를 쓰기 전에 같은 종류의 예시를 먼저 읽는다.
 
-| 만들 것 | 예시 |
-|---|---|
-| 도메인 명령 | `src/shared/domain/apply.ts`의 `case 'task.toggle'`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 체크" |
-| 도메인 질의 | `src/shared/domain/queries.ts`의 `menuBar`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 메뉴" |
-| 화면과 메인 사이의 IPC | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
-| 저장 형식과 옮기기 | `src/main/persistence/index.ts`, `persistence.test.ts` |
-| 화면에서 쓰는 순수 계산과 테스트 | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts` |
-| 화면 확인 여정 | `.claude/skills/verify-tasker/features/timeline.md` |
+| 만들 것                          | 예시                                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 도메인 명령                      | `src/shared/domain/apply.ts`의 `case 'task.toggle'`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 체크"                                     |
+| 도메인 질의                      | `src/shared/domain/queries.ts`의 `menuBar`, 테스트 `domain.test.ts`의 "메뉴 막대 아이콘의 메뉴"                                              |
+| 화면과 메인 사이의 IPC           | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
+| 저장 형식과 옮기기               | `src/main/persistence/index.ts`, `persistence.test.ts`                                                                                       |
+| 화면에서 쓰는 순수 계산과 테스트 | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts`                                                                                 |
+| 화면 확인 여정                   | `.claude/skills/verify-tasker/features/timeline.md`                                                                                          |
 
+<!-- `astryx init`이 만드는 블록이라 서식을 맞추지 않는다 -->
+<!-- prettier-ignore-start -->
 <!-- ASTRYX:START -->
 Astryx v0.7.21 · 178 components
 CLI: run every command as `pnpm exec astryx <cmd>` (shown below as `astryx ...`).
@@ -66,6 +68,7 @@ RULES:
   upgrade --from <old version> --apply   run after a dependency bump
 To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
 <!-- ASTRYX:END -->
+<!-- prettier-ignore-end -->
 
 ## Agent skills
 

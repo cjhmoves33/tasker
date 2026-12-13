@@ -32,12 +32,29 @@
         "no-restricted-imports": [
           "error",
           {
-            "paths": [{ "name": "electron", "message": "화면은 preload가 연 window.tasker로만 메인과 이야기한다(shared/ipc.ts)." }],
-            "patterns": [
-              { "regex": "^node:", "message": "화면에서는 Node 모듈을 쓰지 않는다. 파일·OS 일은 메인에 두고 IPC로 부른다." },
-              { "regex": "^(\\.\\./)+(main|preload)(/|$)", "message": "메인·preload 코드는 화면에서 가져오지 않는다. 함께 쓸 것은 src/shared에 둔다." },
+            "paths": [
               {
-                "group": ["*.css", "!@astryxdesign/core/*.css", "!@fullcalendar/react/**/*.css", "!./calendar.css", "!./timeline.css"],
+                "name": "electron",
+                "message": "화면은 preload가 연 window.tasker로만 메인과 이야기한다(shared/ipc.ts)."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^node:",
+                "message": "화면에서는 Node 모듈을 쓰지 않는다. 파일·OS 일은 메인에 두고 IPC로 부른다."
+              },
+              {
+                "regex": "^(\\.\\./)+(main|preload)(/|$)",
+                "message": "메인·preload 코드는 화면에서 가져오지 않는다. 함께 쓸 것은 src/shared에 둔다."
+              },
+              {
+                "group": [
+                  "*.css",
+                  "!@astryxdesign/core/*.css",
+                  "!@fullcalendar/react/**/*.css",
+                  "!./calendar.css",
+                  "!./timeline.css"
+                ],
                 "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다(AGENTS.md)."
               }
             ]
@@ -71,9 +88,18 @@
               { "name": "react", "message": "shared는 화면 밖에서도 쓴다. React는 src/renderer에서만 쓴다." }
             ],
             "patterns": [
-              { "regex": "^node:", "message": "도메인은 I/O 없는 순수 함수다. 파일은 저장 모듈(src/main/persistence)이 다룬다." },
-              { "regex": "^(@astryxdesign|@fullcalendar|lucide-react)", "message": "화면 라이브러리는 src/renderer에서만 쓴다." },
-              { "regex": "^(\\.\\./)+(main|preload|renderer)(/|$)", "message": "shared는 다른 프로세스의 코드를 가져오지 않는다." }
+              {
+                "regex": "^node:",
+                "message": "도메인은 I/O 없는 순수 함수다. 파일은 저장 모듈(src/main/persistence)이 다룬다."
+              },
+              {
+                "regex": "^(@astryxdesign|@fullcalendar|lucide-react)",
+                "message": "화면 라이브러리는 src/renderer에서만 쓴다."
+              },
+              {
+                "regex": "^(\\.\\./)+(main|preload|renderer)(/|$)",
+                "message": "shared는 다른 프로세스의 코드를 가져오지 않는다."
+              }
             ]
           }
         ]

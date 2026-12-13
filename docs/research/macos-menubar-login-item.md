@@ -57,11 +57,13 @@
 ### 1.4 클릭했을 때: 메뉴와 팝오버
 
 **메뉴(`tray.setContextMenu(menu)`)**
+
 - 소스: 메뉴에 항목이 있으면 왼쪽 클릭이 바로 그 메뉴를 연다. `click` 이벤트는 그래도 발생한다 [2-a]. 대신 `mouse-up` 이벤트는 오지 않는다 [1-g].
 - `tray.popUpContextMenu(menu)`에 다른 메뉴를 넘기면 이번 한 번만 그 메뉴를 띄운다. 소스에서는 상태 항목의 메뉴를 잠시 바꿔 끼운 뒤 클릭을 흉내 낸다 [1-g] [2-a].
 - 탑 레벨 항목에는 `enabled`·`visible` 속성이 듣지 않는다(macOS Tray) [1-h].
 
 **팝오버(아이콘 아래에 작은 창)**
+
 - Electron에는 팝오버 API가 따로 없다. 흔히 쓰는 방식은 아래 API를 조립하는 것이다(설계 제안):
   - Tray에 메뉴를 붙이지 않고, `click` 이벤트의 `bounds`(아이콘 위치)나 `tray.getBounds()`로 자리를 계산한다 [1-g].
   - `frame: false`, `show: false`인 `BrowserWindow`를 그 아래에 띄우고, `blur` 이벤트("Emitted when the window loses focus.")에서 숨긴다 [1-l].
@@ -70,31 +72,33 @@
 
 ### 1.5 메뉴만으로 되는 것
 
-| 하고 싶은 것 | 메뉴로? | 근거·주의 |
-|---|---|---|
-| 오늘 할 일을 줄마다 보여 주고 체크 | 된다 | 메뉴 항목 종류에 `checkbox`가 있고, `checked`와 `click`을 쓴다 [1-j]. `header`(macOS 14+)로 "지난 일"·"오늘"처럼 묶음 제목을, `sublabel`(macOS 14.4+)로 시각이나 소속 업무를 붙일 수 있다 [1-j] |
-| 여러 개를 연달아 체크 | 한 번에 하나 | macOS 메뉴는 항목을 고르면 닫힌다. 메뉴가 닫히지 않게 하는 `closeMenuOnClick` 옵션 PR은 아직 열려 있고, PR 본문에 따르면 macOS와 Tray 메뉴에는 효과가 없다 [3-f] |
-| 목록 갱신 | 메뉴를 다시 만든다 | `enabled`·`visible`·`checked`는 바로 바꿀 수 있다고 문서에 적혀 있지만, `label`에는 그런 말이 없다 [1-j]. 데이터가 바뀔 때마다 `setContextMenu`를 다시 부르거나, 클릭할 때 새로 만들어 `popUpContextMenu(menu)`로 띄운다 [1-g]. Tray 메뉴가 열릴 때 `menu-will-show`도 발생한다(소스 해석) [2-g] [1-n] |
-| 남은 개수 표시 | 된다 | `tray.setTitle()`로 아이콘 옆에 글자를 쓴다 [1-g]. Dock 배지(`dock.setBadge`)는 알림 권한이 있어야 한다 [1-f] |
-| 빠른 추가 입력 | **안 된다** | 메뉴 항목 종류는 `normal`·`separator`·`submenu`·`checkbox`·`radio`·`header`·`palette`뿐이고 입력칸이 없다 [1-j] |
-| 창 열기·종료 | 된다 | 일반 항목과 `role: 'quit'` [1-h] |
+| 하고 싶은 것                       | 메뉴로?            | 근거·주의                                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 오늘 할 일을 줄마다 보여 주고 체크 | 된다               | 메뉴 항목 종류에 `checkbox`가 있고, `checked`와 `click`을 쓴다 [1-j]. `header`(macOS 14+)로 "지난 일"·"오늘"처럼 묶음 제목을, `sublabel`(macOS 14.4+)로 시각이나 소속 업무를 붙일 수 있다 [1-j]                                                                                                        |
+| 여러 개를 연달아 체크              | 한 번에 하나       | macOS 메뉴는 항목을 고르면 닫힌다. 메뉴가 닫히지 않게 하는 `closeMenuOnClick` 옵션 PR은 아직 열려 있고, PR 본문에 따르면 macOS와 Tray 메뉴에는 효과가 없다 [3-f]                                                                                                                                       |
+| 목록 갱신                          | 메뉴를 다시 만든다 | `enabled`·`visible`·`checked`는 바로 바꿀 수 있다고 문서에 적혀 있지만, `label`에는 그런 말이 없다 [1-j]. 데이터가 바뀔 때마다 `setContextMenu`를 다시 부르거나, 클릭할 때 새로 만들어 `popUpContextMenu(menu)`로 띄운다 [1-g]. Tray 메뉴가 열릴 때 `menu-will-show`도 발생한다(소스 해석) [2-g] [1-n] |
+| 남은 개수 표시                     | 된다               | `tray.setTitle()`로 아이콘 옆에 글자를 쓴다 [1-g]. Dock 배지(`dock.setBadge`)는 알림 권한이 있어야 한다 [1-f]                                                                                                                                                                                          |
+| 빠른 추가 입력                     | **안 된다**        | 메뉴 항목 종류는 `normal`·`separator`·`submenu`·`checkbox`·`radio`·`header`·`palette`뿐이고 입력칸이 없다 [1-j]                                                                                                                                                                                        |
+| 창 열기·종료                       | 된다               | 일반 항목과 `role: 'quit'` [1-h]                                                                                                                                                                                                                                                                       |
 
 ### 1.6 보안 경계와의 관계
 
 현재 경계(`docs/design/modules.md` 3장 "보안 경계", `src/main/security.ts`, `src/main/index.ts`):
+
 - 창은 앱 화면(`isAppUrl`) 밖으로 이동하지 못한다(`will-navigate` 차단, `index.ts` 57–67행).
 - 새 창은 만들지 않는다(`setWindowOpenHandler` → deny, 같은 곳).
 - IPC는 보낸 쪽이 앱 화면일 때만 처리한다(`fromApp`, `index.ts` 30–40행).
 
 세 가지 방식을 비교한다(코드에 비춘 소스 해석).
 
-| 방식 | 새 웹 화면 | 경계에 미치는 영향 | 데이터 |
-|---|---|---|---|
-| A. 메뉴만 | 없음 | 그대로. 메뉴의 `click`은 메인 프로세스에서 돌고 IPC를 거치지 않는다 | 메인이 데이터를 바꾸는 길이 새로 생긴다(2.4) |
-| B. 팝오버 창 | 1개 추가 | "새 창은 만들지 않는다" 규칙을 바꿔야 한다. 아래 표 참고 | 화면 두 개가 각자 저장해 서로 덮어쓴다 |
-| C. 메뉴 "빠른 추가…" → 기존 창을 띄우고 ⌘N 빠른 추가 열기 | 없음 | 그대로. `onOpenSettings`처럼 포커스된 창에 알리는 IPC 하나만 추가한다(`index.ts` 81–83행) | 화면이 그대로 주인 |
+| 방식                                                      | 새 웹 화면 | 경계에 미치는 영향                                                                        | 데이터                                       |
+| --------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |
+| A. 메뉴만                                                 | 없음       | 그대로. 메뉴의 `click`은 메인 프로세스에서 돌고 IPC를 거치지 않는다                       | 메인이 데이터를 바꾸는 길이 새로 생긴다(2.4) |
+| B. 팝오버 창                                              | 1개 추가   | "새 창은 만들지 않는다" 규칙을 바꿔야 한다. 아래 표 참고                                  | 화면 두 개가 각자 저장해 서로 덮어쓴다       |
+| C. 메뉴 "빠른 추가…" → 기존 창을 띄우고 ⌘N 빠른 추가 열기 | 없음       | 그대로. `onOpenSettings`처럼 포커스된 창에 알리는 IPC 하나만 추가한다(`index.ts` 81–83행) | 화면이 그대로 주인                           |
 
 B(팝오버)를 고를 때 코드에서 바뀌는 것:
+
 - `setWindowOpenHandler`는 화면이 `window.open`으로 여는 창을 막는 장치다. 메인 프로세스가 `new BrowserWindow`로 직접 만드는 창은 이 장치에 걸리지 않는다. 그래서 "새 창 없음"은 코드가 아니라 설계 규칙이고, 팝오버를 만들려면 명세나 ADR로 이 규칙을 고쳐야 한다.
 - `web-contents-created`에 걸어 둔 `will-navigate` 차단은 팝오버에도 자동으로 붙는다(`index.ts` 57행).
 - `isAppUrl`은 `file:` 주소의 경로만 비교하고 쿼리는 보지 않는다(`security.ts` 22행). 그래서 팝오버가 같은 `index.html`에 `?view=quick-add` 같은 쿼리를 붙여 열면 IPC가 통과한다. 다른 HTML 파일을 열면 IPC가 거부된다. 어느 쪽이든 같은 preload를 쓰면 팝오버도 `load`·`save` 전체 권한을 갖는다.
@@ -114,12 +118,12 @@ B(팝오버)를 고를 때 코드에서 바뀌는 것:
 
 ### 2.2 Dock 아이콘을 어떻게 할지
 
-| 방법 | 동작 | 근거·주의 |
-|---|---|---|
-| Dock 그대로(`regular`) | 창이 없어도 Dock 아이콘과 앱 메뉴가 남는다 | 가장 적게 바뀐다 |
-| 창을 닫을 때 `app.dock.hide()`, 열 때 `app.dock.show()` | 창이 있을 때만 Dock 아이콘과 앱 메뉴가 보인다 | 소스: `TransformProcessType`로 UIElement와 Foreground 사이를 오간다 [2-c]. 알려진 문제: 앞선 호출 1초 안에 `hide()`를 부르면 효과가 없다 [1-f] |
-| `app.setActivationPolicy('accessory')` | Dock 아이콘과 메뉴 막대(앱 메뉴)가 모두 없다 | `NSApp setActivationPolicy:`를 그대로 부른다 [2-e]. Apple: "doesn't appear in the Dock and doesn't have a menu bar", Info.plist `LSUIElement` = 1과 같다 [4-s] [1-c] |
-| Info.plist `LSUIElement` = 1 | 실행할 때부터 agent 앱이 된다. Dock 아이콘이 없다 | Apple [4-r]. electron-builder에서는 `mac.extendInfo`로 넣는다(설치본 `macOptions.d.ts`) [8]. Tasker의 앱 메뉴(편집 ⌘Z, 설정 ⌘,)가 화면에 나오지 않게 된다 |
+| 방법                                                    | 동작                                              | 근거·주의                                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dock 그대로(`regular`)                                  | 창이 없어도 Dock 아이콘과 앱 메뉴가 남는다        | 가장 적게 바뀐다                                                                                                                                                     |
+| 창을 닫을 때 `app.dock.hide()`, 열 때 `app.dock.show()` | 창이 있을 때만 Dock 아이콘과 앱 메뉴가 보인다     | 소스: `TransformProcessType`로 UIElement와 Foreground 사이를 오간다 [2-c]. 알려진 문제: 앞선 호출 1초 안에 `hide()`를 부르면 효과가 없다 [1-f]                       |
+| `app.setActivationPolicy('accessory')`                  | Dock 아이콘과 메뉴 막대(앱 메뉴)가 모두 없다      | `NSApp setActivationPolicy:`를 그대로 부른다 [2-e]. Apple: "doesn't appear in the Dock and doesn't have a menu bar", Info.plist `LSUIElement` = 1과 같다 [4-s] [1-c] |
+| Info.plist `LSUIElement` = 1                            | 실행할 때부터 agent 앱이 된다. Dock 아이콘이 없다 | Apple [4-r]. electron-builder에서는 `mac.extendInfo`로 넣는다(설치본 `macOptions.d.ts`) [8]. Tasker의 앱 메뉴(편집 ⌘Z, 설정 ⌘,)가 화면에 나오지 않게 된다            |
 
 - Tasker는 앱 메뉴에 기대는 기능이 있다(편집 메뉴의 실행 취소, "설정…" ⌘,, 오려두기·복사하기·붙여넣기 역할, `index.ts` 85–146행). `accessory`나 `LSUIElement`로 앱 메뉴가 사라졌을 때 이 단축키들이 계속 동작하는지는 확인하지 못했다(6장 D).
 
@@ -162,18 +166,19 @@ B(팝오버)를 고를 때 코드에서 바뀌는 것:
 
 ### 3.3 ad-hoc 서명에서 되는가: 근거 모음
 
-| 근거 | 내용 | 말해 주는 것 |
-|---|---|---|
-| Electron `app.md` [1-e] | "your app should be code signed and notarized for login item settings to work reliably. When an app isn't packaged, code signed, and notarized, `openAtLogin` may silently fail to take effect." | 조건을 "권장"으로만 쓴다. ad-hoc을 따로 말하지 않는다 |
-| Electron 코드서명 튜토리얼 [1-m] | "an unsigned or ad-hoc signed app may behave inconsistently", 로그인 항목은 "silently failing to register" 할 수 있다 | ad-hoc을 위험군에 넣는다 |
-| 문서화 이슈 #45802 [3-d] | 이슈 작성자(#45672에 답한 Electron 쪽 답변자): "For each of these APIs, we should figure out if it's code signing or notarization that makes a difference." | Electron 팀도 서명과 공증 중 무엇이 필요한지 가려내지 않았다. 이 이슈로 생긴 문서 PR #52336/#52337이 위 문구다 [3-e] |
-| 이슈 #45672 [3-c] | 서명·공증 없는 x64 앱에서 Electron 34는 로그인 항목이 등록되지 않았다. 같은 앱이 옛 API를 쓰던 Electron 24에서는 됐다. Electron 쪽 답변자는 "the requirements of the new API are stricter"일 수 있다고 하고, 서명·공증한 앱에서는 "works flawlessly"라고 확인했다 | 서명 없는 앱은 실패한 사례가 있다. ad-hoc 사례는 아니다 |
-| Electron CI [2-h] [2-i] | arm64 macOS 테스트용 `Electron.app`을 `openssl`로 만든 **자체 서명 인증서**로 서명하고 `lsregister`로 등록한다. 테스트 `using SMAppService › can set a login item`은 `setLoginItemSettings({ openAtLogin: true, type: 'mainAppService' })` 직후 `status: 'enabled'`를 기대한다. 이 테스트는 `disabled-tests.json`에 없다 | Apple 발급 인증서나 공증 없이, 승인 단계 없이 `enabled`가 될 수 있다는 근거다. 단 인증서 서명이지 ad-hoc은 아니다 |
-| Apple DTS(Quinn), 포럼 799910 [7-a] | 에이전트·데몬 문맥에서 "you should be signing both your embedded helper and your app with the same Apple-issued code-signing identity. If, for example, you are using ad hoc signing … then you will see problems like this." | ad-hoc에서 문제가 생긴다는 Apple 직원의 말이다. mainApp에 대한 말은 아니다 |
-| Apple TN3127 [4-q] | "Ad hoc signed code … has a DR but it's tied to that specific version of the code. In both cases macOS can't reliably track the identity of the code." | ad-hoc 앱은 다시 빌드하면 macOS가 다른 앱으로 본다 |
-| 이 Mac 실측 [9] | `/Applications/Tasker.app`: `Signature=adhoc`, `TeamIdentifier=not set`, designated requirement `cdhash H"…"`, `spctl` rejected | Tasker는 위 TN3127의 경우에 해당한다 |
+| 근거                                | 내용                                                                                                                                                                                                                                                                                                                     | 말해 주는 것                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Electron `app.md` [1-e]             | "your app should be code signed and notarized for login item settings to work reliably. When an app isn't packaged, code signed, and notarized, `openAtLogin` may silently fail to take effect."                                                                                                                         | 조건을 "권장"으로만 쓴다. ad-hoc을 따로 말하지 않는다                                                                |
+| Electron 코드서명 튜토리얼 [1-m]    | "an unsigned or ad-hoc signed app may behave inconsistently", 로그인 항목은 "silently failing to register" 할 수 있다                                                                                                                                                                                                    | ad-hoc을 위험군에 넣는다                                                                                             |
+| 문서화 이슈 #45802 [3-d]            | 이슈 작성자(#45672에 답한 Electron 쪽 답변자): "For each of these APIs, we should figure out if it's code signing or notarization that makes a difference."                                                                                                                                                              | Electron 팀도 서명과 공증 중 무엇이 필요한지 가려내지 않았다. 이 이슈로 생긴 문서 PR #52336/#52337이 위 문구다 [3-e] |
+| 이슈 #45672 [3-c]                   | 서명·공증 없는 x64 앱에서 Electron 34는 로그인 항목이 등록되지 않았다. 같은 앱이 옛 API를 쓰던 Electron 24에서는 됐다. Electron 쪽 답변자는 "the requirements of the new API are stricter"일 수 있다고 하고, 서명·공증한 앱에서는 "works flawlessly"라고 확인했다                                                        | 서명 없는 앱은 실패한 사례가 있다. ad-hoc 사례는 아니다                                                              |
+| Electron CI [2-h] [2-i]             | arm64 macOS 테스트용 `Electron.app`을 `openssl`로 만든 **자체 서명 인증서**로 서명하고 `lsregister`로 등록한다. 테스트 `using SMAppService › can set a login item`은 `setLoginItemSettings({ openAtLogin: true, type: 'mainAppService' })` 직후 `status: 'enabled'`를 기대한다. 이 테스트는 `disabled-tests.json`에 없다 | Apple 발급 인증서나 공증 없이, 승인 단계 없이 `enabled`가 될 수 있다는 근거다. 단 인증서 서명이지 ad-hoc은 아니다    |
+| Apple DTS(Quinn), 포럼 799910 [7-a] | 에이전트·데몬 문맥에서 "you should be signing both your embedded helper and your app with the same Apple-issued code-signing identity. If, for example, you are using ad hoc signing … then you will see problems like this."                                                                                            | ad-hoc에서 문제가 생긴다는 Apple 직원의 말이다. mainApp에 대한 말은 아니다                                           |
+| Apple TN3127 [4-q]                  | "Ad hoc signed code … has a DR but it's tied to that specific version of the code. In both cases macOS can't reliably track the identity of the code."                                                                                                                                                                   | ad-hoc 앱은 다시 빌드하면 macOS가 다른 앱으로 본다                                                                   |
+| 이 Mac 실측 [9]                     | `/Applications/Tasker.app`: `Signature=adhoc`, `TeamIdentifier=not set`, designated requirement `cdhash H"…"`, `spctl` rejected                                                                                                                                                                                          | Tasker는 위 TN3127의 경우에 해당한다                                                                                 |
 
 정리:
+
 - 1차 자료로는 **"ad-hoc에서 된다/안 된다"를 가를 수 없다.** 가능한 결과는 세 가지다(추론).
   - (가) 그냥 등록되고 다음 로그인에 실행된다.
   - (나) 등록 단계에서 `kSMErrorInvalidSignature`나 "Operation not permitted"(mainApp에서 이 오류를 본 보고가 있다 [7-b])로 실패한다. JS에는 아무것도 오지 않고 `status`가 `not-registered`로 남는다.
@@ -195,18 +200,18 @@ B(팝오버)를 고를 때 코드에서 바뀌는 것:
 
 ## 4. 결론 표
 
-| 기능 | 되는가 | 조건 | 보안 경계 영향 | 실측 필요 |
-|---|---|---|---|---|
-| 메뉴 막대 아이콘 표시(다크 모드 대응) | 된다(문서상 서명 조건 없음) | `ready` 뒤에 만들고 참조를 유지한다. 템플릿 이미지(`setTemplateImage(true)`) | 없음 | 예: ad-hoc 빌드에서 표시되는지, "Allow in the Menu Bar"에 항목이 생기는지, 다시 빌드한 뒤에도 설정이 유지되는지 |
-| 메뉴에서 오늘 할 일 보기·체크 | 된다 | 체크박스 항목. 데이터가 바뀌면 메뉴를 다시 만든다. 한 번 체크하면 메뉴가 닫힌다 | 새 화면 없음. 메인이 데이터를 바꾸는 길이 생긴다(2.4) | 조금: 체크 뒤 메뉴가 닫히는 쓰임새 |
-| 메뉴에서 빠른 추가 입력 | 메뉴만으로는 안 된다 | 창이 필요하다 | 아래 두 줄 | — |
-| 빠른 추가: 기존 창을 띄워 ⌘N 열기 | 된다 | IPC 하나(설정 ⌘,과 같은 방식) | 없음 | 아니오 |
-| 빠른 추가: 팝오버 창 | 된다 | `BrowserWindow` + 위치 계산 + `blur`에서 숨김 | "새 창 없음" 규칙 변경, preload 전체 권한, 데이터 주인 둘, `getFocusedWindow`·`activate` 처리 수정 | 예 |
-| 창을 닫아도 메뉴 막대에 남기 | 된다 | `window-all-closed`에서 종료하지 않는다. 메뉴에 "종료" | 없음(v1 결정을 바꿈) | 아니오 |
-| Dock 아이콘 숨기기 | 된다 | `dock.hide()`/`show()`, `accessory`, `LSUIElement` 중 하나 | 없음 | 예: 앱 메뉴가 없을 때 ⌘Z·⌘,·⌘C/⌘V |
-| 남은 개수 표시 | 아이콘 옆 글자는 된다. Dock 배지는 안 될 가능성 | `tray.setTitle` / `dock.setBadge`는 알림 권한 필요 | 없음 | 배지만 |
-| 로그인 자동 실행(앱 안 설정, `setLoginItemSettings`) | **ad-hoc에서는 미확인** | `SMAppService.mainApp`. 문서는 서명·공증을 권하고, CI는 자체 서명 인증서로 됨 | 없음 | **예(핵심)**: 등록 결과, 다시 빌드한 뒤, 로그인 때 실행 |
-| 로그인 자동 실행(사용자가 시스템 설정에서) | 문서상 조건 없음 | 사용자가 직접 추가한다 | 없음 | 예: 앱이 상태를 읽을 수 있는지, `wasOpenedAtLogin` |
+| 기능                                                 | 되는가                                          | 조건                                                                            | 보안 경계 영향                                                                                     | 실측 필요                                                                                                       |
+| ---------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 메뉴 막대 아이콘 표시(다크 모드 대응)                | 된다(문서상 서명 조건 없음)                     | `ready` 뒤에 만들고 참조를 유지한다. 템플릿 이미지(`setTemplateImage(true)`)    | 없음                                                                                               | 예: ad-hoc 빌드에서 표시되는지, "Allow in the Menu Bar"에 항목이 생기는지, 다시 빌드한 뒤에도 설정이 유지되는지 |
+| 메뉴에서 오늘 할 일 보기·체크                        | 된다                                            | 체크박스 항목. 데이터가 바뀌면 메뉴를 다시 만든다. 한 번 체크하면 메뉴가 닫힌다 | 새 화면 없음. 메인이 데이터를 바꾸는 길이 생긴다(2.4)                                              | 조금: 체크 뒤 메뉴가 닫히는 쓰임새                                                                              |
+| 메뉴에서 빠른 추가 입력                              | 메뉴만으로는 안 된다                            | 창이 필요하다                                                                   | 아래 두 줄                                                                                         | —                                                                                                               |
+| 빠른 추가: 기존 창을 띄워 ⌘N 열기                    | 된다                                            | IPC 하나(설정 ⌘,과 같은 방식)                                                   | 없음                                                                                               | 아니오                                                                                                          |
+| 빠른 추가: 팝오버 창                                 | 된다                                            | `BrowserWindow` + 위치 계산 + `blur`에서 숨김                                   | "새 창 없음" 규칙 변경, preload 전체 권한, 데이터 주인 둘, `getFocusedWindow`·`activate` 처리 수정 | 예                                                                                                              |
+| 창을 닫아도 메뉴 막대에 남기                         | 된다                                            | `window-all-closed`에서 종료하지 않는다. 메뉴에 "종료"                          | 없음(v1 결정을 바꿈)                                                                               | 아니오                                                                                                          |
+| Dock 아이콘 숨기기                                   | 된다                                            | `dock.hide()`/`show()`, `accessory`, `LSUIElement` 중 하나                      | 없음                                                                                               | 예: 앱 메뉴가 없을 때 ⌘Z·⌘,·⌘C/⌘V                                                                               |
+| 남은 개수 표시                                       | 아이콘 옆 글자는 된다. Dock 배지는 안 될 가능성 | `tray.setTitle` / `dock.setBadge`는 알림 권한 필요                              | 없음                                                                                               | 배지만                                                                                                          |
+| 로그인 자동 실행(앱 안 설정, `setLoginItemSettings`) | **ad-hoc에서는 미확인**                         | `SMAppService.mainApp`. 문서는 서명·공증을 권하고, CI는 자체 서명 인증서로 됨   | 없음                                                                                               | **예(핵심)**: 등록 결과, 다시 빌드한 뒤, 로그인 때 실행                                                         |
+| 로그인 자동 실행(사용자가 시스템 설정에서)           | 문서상 조건 없음                                | 사용자가 직접 추가한다                                                          | 없음                                                                                               | 예: 앱이 상태를 읽을 수 있는지, `wasOpenedAtLogin`                                                              |
 
 ## 5. 그릴링 질문
 
@@ -260,6 +265,7 @@ v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.task
 ## 참고 자료
 
 **[1] Electron 문서 (v45.6.2 태그 원문, `https://github.com/electron/electron/blob/v45.6.2/` 아래)**
+
 - [1-a] `docs/api/app.md` 50–59행 `window-all-closed`
 - [1-b] `docs/api/app.md` 144–153행 `activate`
 - [1-c] `docs/api/app.md` 1271–1281행 `setActivationPolicy`
@@ -276,6 +282,7 @@ v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.task
 - [1-n] `docs/api/menu.md` 191–205행 `menu-will-show`·`menu-will-close`
 
 **[2] Electron 소스·테스트 (v45.6.2)**
+
 - [2-a] `shell/browser/ui/tray_icon_cocoa.mm`: 51–60행(`NSStatusItem` 생성), 70–72행(`autosaveName`), 199–235행(클릭 시 메뉴), 245–273행(`popUpContextMenu`), 418–427행(`SetContextMenu`)
 - [2-b] `shell/common/platform_util_mac.mm`: 30–61행(오류 문구, `kSMErrorInvalidSignature` 43–45행), 63–83행(`GetServiceForType`), 197–224행(상태 변환, 등록·해제, 오류는 로그만)
 - [2-c] `shell/browser/browser_mac.mm`: 375–405행(`Get`/`SetLoginItemSettings`, 반환값 버림, `openAtLogin = status == "enabled"`), 440–505행(`DockHide`/`DockShow`)
@@ -287,6 +294,7 @@ v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.task
 - [2-i] `.github/workflows/pipeline-segment-electron-test.yml` 334–354행(자체 서명 인증서로 서명, `lsregister`), `script/codesign/generate-identity.sh`(`openssl`, 전용 키체인, `set-key-partition-list`), `script/codesign/get-trusted-identity.sh`
 
 **[3] Electron 이슈·PR**
+
 - [3-a] PR #37244 "feat: update `app.{set|get}LoginItemSettings(settings)`": https://github.com/electron/electron/pull/37244
 - [3-b] PR #52351 "chore!: remove deprecated macOS login item API": https://github.com/electron/electron/pull/52351
 - [3-c] 이슈 #45672 "setLoginItemSettings openAtLogin not working on macOS": https://github.com/electron/electron/issues/45672
@@ -295,6 +303,7 @@ v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.task
 - [3-f] PR #56251 "feat: add MenuItem closeMenuOnClick option on Linux and Windows"(열림, 2026-12-07): https://github.com/electron/electron/pull/56251
 
 **[4] Apple 개발자 문서**
+
 - [4-a] SMAppService: https://developer.apple.com/documentation/servicemanagement/smappservice
 - [4-b] mainApp: https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp
 - [4-c] register(): https://developer.apple.com/documentation/servicemanagement/smappservice/register()
@@ -315,18 +324,21 @@ v3 구현 뒤 `npm run dist`로 만든 앱(ad-hoc 서명, `Identifier=local.task
 **[5] Apple HIG — The menu bar, "Menu bar extras"** (변경 기록 마지막 2025-06-09): https://developer.apple.com/design/human-interface-guidelines/the-menu-bar
 
 **[6] Apple 지원 문서**
+
 - [6-a] Change Menu Bar settings on Mac (macOS Tahoe 26 판, "Allow in the Menu Bar"): https://support.apple.com/guide/mac-help/change-menu-bar-settings-mchlad96d366/26/mac/26 (macOS 27 판: https://support.apple.com/guide/mac-help/change-menu-bar-settings-mchlad96d366/mac)
 - [6-b] Change Login Items & Extensions settings on Mac (macOS 27 판): https://support.apple.com/guide/mac-help/change-login-items-extensions-settings-mtusr003/mac
 - [6-c] Open items automatically when you log in on Mac (macOS 27 판, 추가·제거, Shift 키): https://support.apple.com/guide/mac-help/open-items-automatically-when-you-log-in-mh15189/mac
 - [6-d] Apple Platform Deployment — Manage login items and background tasks on Mac (2025-12-17, 규칙 종류 `TeamIdentifier`·`BundleIdentifier`, `sfltool dumpbtm`·`resetbtm`): https://support.apple.com/guide/deployment/manage-login-items-background-tasks-mac-depdca572563/web
 
 **[7] Apple 개발자 포럼**
+
 - [7-a] "SMAppService Sample Code seems broken"(2025-09), DTS Engineer(Quinn)의 ad-hoc 서명 답변: https://developer.apple.com/forums/thread/799910
 - [7-b] "SMAppService: How to recover from …"(2022-06), `mainAppService` "Operation not permitted" 보고. Apple 엔지니어는 이미 launchd에 올라간 plist를 원인 예로 들었고, mainApp 사례에는 답이 없다: https://developer.apple.com/forums/thread/707482
 - [7-c] "Ghost entry remains in 'Allow in Menu Bar' after app deletion"(2025-07, 사용자 보고만 있음): https://developer.apple.com/forums/thread/792456
 - [7-d] "Getting Started with SMAppService"(Quinn, 2025-09, 데몬 중심, "Background Items Added" 알림과 `resetbtm`): https://developer.apple.com/forums/thread/802443
 
 **[8] 이 레포·설치본**
+
 - `src/main/index.ts` 30–40행(`fromApp`), 57–67행(이동·새 창 차단), 72–83행(`getFocusedWindow`), 85–146행(앱 메뉴), 191–194행(`window-all-closed`·`activate`)
 - `src/main/security.ts` 18–23행(`isAppUrl`, 쿼리를 보지 않음)
 - `src/renderer/src/app/useTasker.ts` 46행(`load`), 56행(전체 `save`), 79행(`saveSync`)

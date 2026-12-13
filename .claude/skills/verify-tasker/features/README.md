@@ -2,11 +2,11 @@
 
 바꾼 코드가 닿는 기능 파일을 고른다. 파일마다 사용자의 동작, 명령, 보여야 할 결과, 함정이 있다. 명령은 저장소 루트에서 `pnpm build` 뒤에 실행한다.
 
-| 기능 | 파일 | 닿는 코드 |
-|---|---|---|
-| 자연어 빠른 추가(한글 조합, 반복, 업무 마감, 날짜로 읽지 않기) | [quick-add.md](quick-add.md) | `quickAddSentence.ts`, `quickAddEnter.ts`, `ChecklistView.tsx` |
-| 타임라인에서 끌어서 기간 바꾸기(옮기기, 끝 늘이기, 거부, ⌘Z) | [timeline.md](timeline.md) | `TimelineView.tsx`, `timelineScale.ts`, 도메인 `timeline`·기간 규칙 |
-| 사이드바 태그 줄의 개수와 메뉴(…) | [tag-row.md](tag-row.md) | `Sidebar.tsx` |
+| 기능                                                           | 파일                         | 닿는 코드                                                           |
+| -------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
+| 자연어 빠른 추가(한글 조합, 반복, 업무 마감, 날짜로 읽지 않기) | [quick-add.md](quick-add.md) | `quickAddSentence.ts`, `quickAddEnter.ts`, `ChecklistView.tsx`      |
+| 타임라인에서 끌어서 기간 바꾸기(옮기기, 끝 늘이기, 거부, ⌘Z)   | [timeline.md](timeline.md)   | `TimelineView.tsx`, `timelineScale.ts`, 도메인 `timeline`·기간 규칙 |
+| 사이드바 태그 줄의 개수와 메뉴(…)                              | [tag-row.md](tag-row.md)     | `Sidebar.tsx`                                                       |
 
 ## 아직 기능 파일이 없는 것
 

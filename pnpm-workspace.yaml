@@ -2,8 +2,8 @@
 # pnpm은 의존성의 설치 스크립트를 기본으로 막고, 여기에 적지 않은 스크립트가 있으면 설치를 실패시킨다.
 allowBuilds:
   # `astryx init`을 하라는 안내 문구만 출력한다.
-  '@astryxdesign/core': false
-  '@astryxdesign/cli': false
+  "@astryxdesign/core": false
+  "@astryxdesign/cli": false
   # Windows 설치본용(electron-builder가 딸려 받음). 이 앱은 macOS만 만든다.
   electron-winstaller: false
   # 패키지에 미리 빌드된 fsevents.node가 들어 있어 다시 빌드할 필요가 없다.

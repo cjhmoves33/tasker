@@ -51,23 +51,23 @@ import classicThemePlugin from '@fullcalendar/react/themes/classic'
 
 기본값은 `chunks/05217201.js:2227`의 `BASE_OPTION_DEFAULTS`와 `chunks/896011a0.js:72`의 timeGrid 뷰 기본값에서 읽었다. 설명은 `chunks/fa1f8f07.d.ts`의 주석이다.
 
-| 옵션 | 기본값 | 하는 일 | 우리에게 |
-|---|---|---|---|
-| `locale={koLocale}` | – | 버튼·종일 표기 한국어 | 이미 씀 |
-| `firstDay={1}` | 로케일 값 | 주 시작 요일 | ko 로케일에는 주 시작 설정이 없다(`locales/ko.js`). v1처럼 직접 1을 준다 |
-| `allDaySlot` | timeGrid에서 `true` | 위쪽 종일 줄 표시. `false`면 종일 일정이 아예 안 보인다 | 업무 막대와 시각 없는 할 일이 여기에 놓인다 |
-| `allDayText` | ko: `'종일'` | 종일 줄 머리말 | 바꾸려면 `allDayHeaderContent` |
-| `nowIndicator` | `false` | 현재 시각 선 | 켠다. 1.5절의 `now` 함정을 본다 |
-| `nowIndicatorSnap` | `'auto'` | 선을 시간 단위 시작에 붙일지 | – |
-| `scrollTime` | `'06:00:00'` | 처음 스크롤 위치 | 시간 칸에 자체 스크롤이 있어야 듣는다(1.6절) |
-| `scrollTimeReset` | `true` | 날짜를 옮길 때마다 `scrollTime`으로 되돌림 | – |
-| `slotMinTime` / `slotMaxTime` | `'00:00:00'` / `'24:00:00'` | 하루 중 보이는 시간 범위 | 범위를 좁히면 그 밖의 시각 할 일은 안 보인다 |
-| `slotDuration` | timeGrid에서 `'00:30:00'` | 칸 하나의 길이 | – |
-| `snapDuration` | `slotDuration` | 끌 때 붙는 간격 | 할 일 시각이 30분 단위로 붙는다 |
-| `slotHeaderFormat`, `slotHeaderInterval` | – | 시간 칸 머리말 | v6의 `slotLabel*`에서 이름이 바뀌었다 |
-| `expandRows` | `false` | 칸을 늘려 높이를 채움 | – |
-| `eventMinHeight` / `eventShortHeight` | `15` / `30`(px) | 짧은 일정의 최소 높이, 짧은 모양 기준 | 2.1절 |
-| `headerToolbar` | 없음(v7은 기본으로 끔) | 제목과 버튼 | v1처럼 직접 지정한다 |
+| 옵션                                     | 기본값                      | 하는 일                                                 | 우리에게                                                                 |
+| ---------------------------------------- | --------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `locale={koLocale}`                      | –                           | 버튼·종일 표기 한국어                                   | 이미 씀                                                                  |
+| `firstDay={1}`                           | 로케일 값                   | 주 시작 요일                                            | ko 로케일에는 주 시작 설정이 없다(`locales/ko.js`). v1처럼 직접 1을 준다 |
+| `allDaySlot`                             | timeGrid에서 `true`         | 위쪽 종일 줄 표시. `false`면 종일 일정이 아예 안 보인다 | 업무 막대와 시각 없는 할 일이 여기에 놓인다                              |
+| `allDayText`                             | ko: `'종일'`                | 종일 줄 머리말                                          | 바꾸려면 `allDayHeaderContent`                                           |
+| `nowIndicator`                           | `false`                     | 현재 시각 선                                            | 켠다. 1.5절의 `now` 함정을 본다                                          |
+| `nowIndicatorSnap`                       | `'auto'`                    | 선을 시간 단위 시작에 붙일지                            | –                                                                        |
+| `scrollTime`                             | `'06:00:00'`                | 처음 스크롤 위치                                        | 시간 칸에 자체 스크롤이 있어야 듣는다(1.6절)                             |
+| `scrollTimeReset`                        | `true`                      | 날짜를 옮길 때마다 `scrollTime`으로 되돌림              | –                                                                        |
+| `slotMinTime` / `slotMaxTime`            | `'00:00:00'` / `'24:00:00'` | 하루 중 보이는 시간 범위                                | 범위를 좁히면 그 밖의 시각 할 일은 안 보인다                             |
+| `slotDuration`                           | timeGrid에서 `'00:30:00'`   | 칸 하나의 길이                                          | –                                                                        |
+| `snapDuration`                           | `slotDuration`              | 끌 때 붙는 간격                                         | 할 일 시각이 30분 단위로 붙는다                                          |
+| `slotHeaderFormat`, `slotHeaderInterval` | –                           | 시간 칸 머리말                                          | v6의 `slotLabel*`에서 이름이 바뀌었다                                    |
+| `expandRows`                             | `false`                     | 칸을 늘려 높이를 채움                                   | –                                                                        |
+| `eventMinHeight` / `eventShortHeight`    | `15` / `30`(px)             | 짧은 일정의 최소 높이, 짧은 모양 기준                   | 2.1절                                                                    |
+| `headerToolbar`                          | 없음(v7은 기본으로 끔)      | 제목과 버튼                                             | v1처럼 직접 지정한다                                                     |
 
 - 뷰 전환 버튼 글자는 `buttons[이름].text` → 로케일의 `<단위>TextLong` → `<단위>Text` 순으로 정해진다(`chunks/fead9d6f.js:476-485`). ko 로케일에는 `monthText: '월'`, `weekTextLong: '주'`, `dayText: '일'`이 있어서 `'dayGridMonth,timeGridWeek,timeGridDay'`만 써도 월·주·일로 나온다. v6의 `buttonText`는 v7에서 없어졌다(upgrading-from-v6).
 - 실측 화면에서 주 뷰 머리말은 "7일 (월)" … "13일 (일)"로 월요일부터 나왔고, 시간 머리말은 "오전 8시", 종일 줄 머리말은 "종일"이었다.
@@ -156,7 +156,7 @@ eventAllow={(span, event) => boolean}
 ### 3.3 `eventAllow`
 
 ```ts
-type AllowFunc = (span: DateSpanApi, movingEvent: EventImpl | null) => boolean
+type AllowFunc = (span: DateSpanApi, movingEvent: EventImpl | null) => boolean;
 // DateSpanApi = { start: Date; end: Date; startStr: string; endStr: string; allDay: boolean }
 ```
 
@@ -169,9 +169,25 @@ type AllowFunc = (span: DateSpanApi, movingEvent: EventImpl | null) => boolean
 
 ```ts
 // chunks/fa1f8f07.d.ts:954-966, 1044-1050
-interface EventChangeInfo { oldEvent: EventImpl; event: EventImpl; relatedEvents: EventImpl[]; revert: () => void }
-interface EventDropInfo extends EventChangeInfo { el: HTMLElement; delta: Duration; jsEvent: MouseEvent; view: ViewApi }
-interface EventResizeDoneInfo extends EventChangeInfo { el: HTMLElement; startDelta: Duration; endDelta: Duration; jsEvent: MouseEvent; view: ViewApi }
+interface EventChangeInfo {
+  oldEvent: EventImpl;
+  event: EventImpl;
+  relatedEvents: EventImpl[];
+  revert: () => void;
+}
+interface EventDropInfo extends EventChangeInfo {
+  el: HTMLElement;
+  delta: Duration;
+  jsEvent: MouseEvent;
+  view: ViewApi;
+}
+interface EventResizeDoneInfo extends EventChangeInfo {
+  el: HTMLElement;
+  startDelta: Duration;
+  endDelta: Duration;
+  jsEvent: MouseEvent;
+  view: ViewApi;
+}
 // Duration = { years: number; months: number; days: number; milliseconds: number }  (@full-ui/headless-calendar)
 ```
 
@@ -227,10 +243,10 @@ p1 끝 모서리 +1일           eventResize endDelta {days:1}  start "2026-12-0
 실측(t1을 수 09:00 → 금 14:00으로 끈 뒤):
 
 | `eventDrop`에서 한 일 | 놓은 직후 화면 | 우리 데이터 | 관계없는 다시 그리기 뒤(t2 체크) |
-|---|---|---|---|
-| 저장소 갱신 | 금 14:00 | 금 14:00 | 금 14:00 |
-| 아무것도 안 함 | **금 14:00** | 수 09:00 | 수 09:00으로 튀어 돌아감 |
-| `info.revert()` | 수 09:00 | 수 09:00 | 수 09:00 |
+| --------------------- | -------------- | ----------- | -------------------------------- |
+| 저장소 갱신           | 금 14:00       | 금 14:00    | 금 14:00                         |
+| 아무것도 안 함        | **금 14:00**   | 수 09:00    | 수 09:00으로 튀어 돌아감         |
+| `info.revert()`       | 수 09:00       | 수 09:00    | 수 09:00                         |
 
 정리:
 
@@ -280,12 +296,12 @@ mousedown 전달 순서(버블)
 
 ### 4.2 실측: 체크박스 감싸개(`.tk-check`)에 무엇을 넣었나
 
-| 감싸개에 넣은 것 | 체크박스에서 시작해 끌기 | 클릭 | 클릭 뒤 포커스 | 포커스 후 Space | 제목에서 끌기 |
-|---|---|---|---|---|---|
-| 없음(v1 그대로) | **일정이 옮겨짐** | 체크됨 | 없음(BODY) | **체크 안 됨**, `eventClick`만 불림 | 됨 |
-| `onMouseDown` + `onKeyDown` stopPropagation | **일정이 옮겨짐** | 체크됨 | 없음 | 체크됨 | 됨 |
-| `onMouseDownCapture` + `onKeyDown` stopPropagation | 안 옮겨짐 | 체크됨 | 체크박스 | 체크됨 | 됨 |
-| 네이티브 `addEventListener('mousedown', stop)` + `onKeyDown` | 안 옮겨짐 | 체크됨 | 체크박스 | 체크됨 | 됨 |
+| 감싸개에 넣은 것                                             | 체크박스에서 시작해 끌기 | 클릭   | 클릭 뒤 포커스 | 포커스 후 Space                     | 제목에서 끌기 |
+| ------------------------------------------------------------ | ------------------------ | ------ | -------------- | ----------------------------------- | ------------- |
+| 없음(v1 그대로)                                              | **일정이 옮겨짐**        | 체크됨 | 없음(BODY)     | **체크 안 됨**, `eventClick`만 불림 | 됨            |
+| `onMouseDown` + `onKeyDown` stopPropagation                  | **일정이 옮겨짐**        | 체크됨 | 없음           | 체크됨                              | 됨            |
+| `onMouseDownCapture` + `onKeyDown` stopPropagation           | 안 옮겨짐                | 체크됨 | 체크박스       | 체크됨                              | 됨            |
+| 네이티브 `addEventListener('mousedown', stop)` + `onKeyDown` | 안 옮겨짐                | 체크됨 | 체크박스       | 체크됨                              | 됨            |
 
 더 잰 것:
 
@@ -317,20 +333,20 @@ mousedown 전달 순서(버블)
 
 ## 5. v6를 기준으로 쓴 자료와 다른 점(이 앱에 걸리는 것만)
 
-| 항목 | v6 자료에 흔한 방식 | v7(설치본) | 근거 |
-|---|---|---|---|
-| 패키지 | `@fullcalendar/timegrid`, `@fullcalendar/interaction` | `@fullcalendar/react/timegrid`, `/interaction` | package.json `exports`, upgrading-from-v6 |
-| 툴바 | 기본으로 제목·버튼 표시 | 기본 꺼짐. `headerToolbar` 직접 지정 | upgrading-from-v6 |
-| 버튼 글자 | `buttonText` | 없어짐. `buttons[이름].text`, 또는 로케일의 `monthText`/`weekTextLong`/`dayText` | upgrading-from-v6, `chunks/fead9d6f.js:476-485` |
-| CSS 선택자 | `.fc-event`, `.fc-event-resizer`, `.fc-timegrid-slot` 등 | 내부 클래스는 해시(`fc-Ci`, `fc-s9` …)라 고정 이름이 없다. `eventClass`, `dayLaneClass`, `slotLaneClass`, `allDayHeaderClass`, `nowIndicatorLineClass` 같은 훅을 쓴다 | `chunks/654ef2c1.js`, upgrading-from-v6("cannot style … `.fc-event`") |
-| 훅 이름 | `slotLabel*`, `allDay*`, `nowIndicator*`, `eventClassNames`, `dayCellContent` | `slotHeader*`, `allDayHeader*`, `nowIndicatorHeader*`/`Line*`/`DotClass`, `eventClass`, `dayCellTopContent` | upgrading-from-v6 |
-| 색 | `backgroundColor`, `borderColor`, `textColor` | `color`, `contrastColor` | upgrading-from-v6 |
-| `eventContent` 위치 | 일정 요소 전체 | 안쪽 컨테이너(`eventInnerClass`). 크기 조절 손잡이는 테마가 붙이는 형제 요소 | upgrading-from-v6, `chunks/cf80de9d.js:640-653` |
-| 끄는 동안의 복제본 | `fixedMirrorParent`로 붙일 곳 지정 | 옵션 없어짐. 항상 `<body>` | upgrading-from-v6, `chunks/614d83de.js:1449` |
-| React 렌더링 | Preact 내부 렌더 + 포털 | React로 직접 렌더. `eventContent`가 앱 트리 안에 있어 Astryx Theme·i18n 컨텍스트가 닿는다 | upgrading-from-v6 |
-| 날짜 | – | `temporal-polyfill` 필수 peer. API 값은 `Date` | upgrading-from-v6 |
-| 시간 표기 | "10:00 AM – 11:00 AM" | Intl 기반으로 바뀜(실측: "오전 9:00", "오후 2:00") | upgrading-from-v6 |
-| `eventDrop` 인자 | `event`, `oldEvent`, `delta`, `revert`, `el`, `jsEvent`, `view` | 같다. delta 모양도 같다(3.4) | `chunks/fa1f8f07.d.ts:954-966` |
+| 항목                | v6 자료에 흔한 방식                                                           | v7(설치본)                                                                                                                                                            | 근거                                                                  |
+| ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 패키지              | `@fullcalendar/timegrid`, `@fullcalendar/interaction`                         | `@fullcalendar/react/timegrid`, `/interaction`                                                                                                                        | package.json `exports`, upgrading-from-v6                             |
+| 툴바                | 기본으로 제목·버튼 표시                                                       | 기본 꺼짐. `headerToolbar` 직접 지정                                                                                                                                  | upgrading-from-v6                                                     |
+| 버튼 글자           | `buttonText`                                                                  | 없어짐. `buttons[이름].text`, 또는 로케일의 `monthText`/`weekTextLong`/`dayText`                                                                                      | upgrading-from-v6, `chunks/fead9d6f.js:476-485`                       |
+| CSS 선택자          | `.fc-event`, `.fc-event-resizer`, `.fc-timegrid-slot` 등                      | 내부 클래스는 해시(`fc-Ci`, `fc-s9` …)라 고정 이름이 없다. `eventClass`, `dayLaneClass`, `slotLaneClass`, `allDayHeaderClass`, `nowIndicatorLineClass` 같은 훅을 쓴다 | `chunks/654ef2c1.js`, upgrading-from-v6("cannot style … `.fc-event`") |
+| 훅 이름             | `slotLabel*`, `allDay*`, `nowIndicator*`, `eventClassNames`, `dayCellContent` | `slotHeader*`, `allDayHeader*`, `nowIndicatorHeader*`/`Line*`/`DotClass`, `eventClass`, `dayCellTopContent`                                                           | upgrading-from-v6                                                     |
+| 색                  | `backgroundColor`, `borderColor`, `textColor`                                 | `color`, `contrastColor`                                                                                                                                              | upgrading-from-v6                                                     |
+| `eventContent` 위치 | 일정 요소 전체                                                                | 안쪽 컨테이너(`eventInnerClass`). 크기 조절 손잡이는 테마가 붙이는 형제 요소                                                                                          | upgrading-from-v6, `chunks/cf80de9d.js:640-653`                       |
+| 끄는 동안의 복제본  | `fixedMirrorParent`로 붙일 곳 지정                                            | 옵션 없어짐. 항상 `<body>`                                                                                                                                            | upgrading-from-v6, `chunks/614d83de.js:1449`                          |
+| React 렌더링        | Preact 내부 렌더 + 포털                                                       | React로 직접 렌더. `eventContent`가 앱 트리 안에 있어 Astryx Theme·i18n 컨텍스트가 닿는다                                                                             | upgrading-from-v6                                                     |
+| 날짜                | –                                                                             | `temporal-polyfill` 필수 peer. API 값은 `Date`                                                                                                                        | upgrading-from-v6                                                     |
+| 시간 표기           | "10:00 AM – 11:00 AM"                                                         | Intl 기반으로 바뀜(실측: "오전 9:00", "오후 2:00")                                                                                                                    | upgrading-from-v6                                                     |
+| `eventDrop` 인자    | `event`, `oldEvent`, `delta`, `revert`, `el`, `jsEvent`, `view`               | 같다. delta 모양도 같다(3.4)                                                                                                                                          | `chunks/fa1f8f07.d.ts:954-966`                                        |
 
 ---
 

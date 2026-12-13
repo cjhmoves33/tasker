@@ -4,43 +4,53 @@
 // 환경 변수: SEED=<표본 json>(기본 scripts/capture/seed.json), STATE='<첫 화면 상태 JSON>', THEME=dark|light,
 //            LOGIN_ITEM=<TASKER_LOGIN_ITEM 값>, FILE_DIALOG=<TASKER_FILE_DIALOG 값>
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const ELECTRON = join(ROOT, 'node_modules/.bin/electron')
-const STEP_TIMEOUT_MS = 10_000
-const MOVE_PARTS = 8
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ELECTRON = join(ROOT, "node_modules/.bin/electron");
+const STEP_TIMEOUT_MS = 10_000;
+const MOVE_PARTS = 8;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const [outArg, ...stepArgs] = process.argv.slice(2)
+const [outArg, ...stepArgs] = process.argv.slice(2);
 if (!outArg) {
-  console.error('사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]')
-  process.exit(2)
+  console.error("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [단계 ...]");
+  process.exit(2);
 }
-const OUT = resolve(outArg)
+const OUT = resolve(outArg);
 
 const MODIFIERS = {
-  Alt: { bit: 1, code: 'AltLeft', key: 'Alt', windowsVirtualKeyCode: 18 },
-  Control: { bit: 2, code: 'ControlLeft', key: 'Control', windowsVirtualKeyCode: 17 },
-  Meta: { bit: 4, code: 'MetaLeft', key: 'Meta', windowsVirtualKeyCode: 91 },
-  Shift: { bit: 8, code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 },
-}
+  Alt: { bit: 1, code: "AltLeft", key: "Alt", windowsVirtualKeyCode: 18 },
+  Control: { bit: 2, code: "ControlLeft", key: "Control", windowsVirtualKeyCode: 17 },
+  Meta: { bit: 4, code: "MetaLeft", key: "Meta", windowsVirtualKeyCode: 91 },
+  Shift: { bit: 8, code: "ShiftLeft", key: "Shift", windowsVirtualKeyCode: 16 },
+};
 const NAMED_KEYS = {
-  Enter: { key: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
-  Escape: { key: 'Escape', windowsVirtualKeyCode: 27 },
-  Tab: { key: 'Tab', windowsVirtualKeyCode: 9 },
-  Space: { key: ' ', windowsVirtualKeyCode: 32, text: ' ' },
-  Backspace: { key: 'Backspace', windowsVirtualKeyCode: 8 },
-  Delete: { key: 'Delete', windowsVirtualKeyCode: 46 },
-  ArrowLeft: { key: 'ArrowLeft', windowsVirtualKeyCode: 37 },
-  ArrowUp: { key: 'ArrowUp', windowsVirtualKeyCode: 38 },
-  ArrowRight: { key: 'ArrowRight', windowsVirtualKeyCode: 39 },
-  ArrowDown: { key: 'ArrowDown', windowsVirtualKeyCode: 40 },
-}
+  Enter: { key: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+  Escape: { key: "Escape", windowsVirtualKeyCode: 27 },
+  Tab: { key: "Tab", windowsVirtualKeyCode: 9 },
+  Space: { key: " ", windowsVirtualKeyCode: 32, text: " " },
+  Backspace: { key: "Backspace", windowsVirtualKeyCode: 8 },
+  Delete: { key: "Delete", windowsVirtualKeyCode: 46 },
+  ArrowLeft: { key: "ArrowLeft", windowsVirtualKeyCode: 37 },
+  ArrowUp: { key: "ArrowUp", windowsVirtualKeyCode: 38 },
+  ArrowRight: { key: "ArrowRight", windowsVirtualKeyCode: 39 },
+  ArrowDown: { key: "ArrowDown", windowsVirtualKeyCode: 40 },
+};
 
 // 화면 안에서 글자로 요소를 찾는다: 보이는 요소 가운데 글자가 정확히 같은 가장 안쪽 요소
 const FIND_TEXT = `(text) => {
@@ -48,219 +58,285 @@ const FIND_TEXT = `(text) => {
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
   const all = [...document.querySelectorAll('body *')].filter((el) => norm(el.textContent ?? '') === text && visible(el))
   return all.find((el) => ![...el.children].some((c) => all.includes(c))) ?? null
-}`
+}`;
 
 const STEPS = {
-  shot: { example: 'shot:처음', run: (name) => shoot(name) },
-  wait: { example: 'wait:500', run: (ms) => wait(Number(ms)) },
-  'wait-for': { example: 'wait-for:document.querySelector("dialog")', run: (expr) => waitUntil(expr) },
-  see: { example: 'see:오늘', run: (text) => waitUntil(`document.body.innerText.includes(${JSON.stringify(text)})`) },
-  'not-see': { example: 'not-see:불러오지 못했습니다', run: (text) => check(`!document.body.innerText.includes(${JSON.stringify(text)})`) },
+  shot: { example: "shot:처음", run: (name) => shoot(name) },
+  wait: { example: "wait:500", run: (ms) => wait(Number(ms)) },
+  "wait-for": { example: 'wait-for:document.querySelector("dialog")', run: (expr) => waitUntil(expr) },
+  see: { example: "see:오늘", run: (text) => waitUntil(`document.body.innerText.includes(${JSON.stringify(text)})`) },
+  "not-see": {
+    example: "not-see:불러오지 못했습니다",
+    run: (text) => check(`!document.body.innerText.includes(${JSON.stringify(text)})`),
+  },
   check: { example: 'check:document.title === "Tasker"', run: (expr) => check(expr) },
-  eval: { example: 'eval:document.activeElement?.tagName', run: async (expr) => JSON.stringify(await evaluate(expr)) },
-  click: { example: 'click:input[placeholder^="할 일 추가"]', run: (selector) => clickElement(`document.querySelector(${JSON.stringify(selector)})`) },
-  'click-text': { example: 'click-text:타임라인', run: (text) => clickElement(`(${FIND_TEXT})(${JSON.stringify(text)})`) },
-  'click-at': { example: 'click-at:640,400', run: (xy) => clickAt(point(xy)) },
-  hover: { example: 'hover:.tk-bar', run: (selector) => moveToElement(`document.querySelector(${JSON.stringify(selector)})`) },
-  'hover-text': { example: 'hover-text:회의', run: (text) => moveToElement(`(${FIND_TEXT})(${JSON.stringify(text)})`) },
-  'move-by': { example: 'move-by:32,0', run: (xy) => moveTo(offset(point(xy))) },
-  'mouse-down': { example: 'mouse-down:left', run: () => press() },
-  'mouse-up': { example: 'mouse-up:left', run: () => release() },
-  drag: { example: 'drag:96,0', run: async (xy) => { await press(); await moveTo(offset(point(xy))); await release() } },
-  wheel: { example: 'wheel:0,300', run: (xy) => sendMouse('mouseWheel', 'none', { deltaX: point(xy).x, deltaY: point(xy).y }) },
-  type: { example: 'type:내일 오후 3시 리뷰', run: async (text) => { await page.send('Input.insertText', { text }) } },
-  compose: { example: 'compose:뷰', run: async (text) => { await page.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }) } },
-  key: { example: 'key:Meta+KeyZ', run: (combo) => pressKeys(combo) },
+  eval: { example: "eval:document.activeElement?.tagName", run: async (expr) => JSON.stringify(await evaluate(expr)) },
+  click: {
+    example: 'click:input[placeholder^="할 일 추가"]',
+    run: (selector) => clickElement(`document.querySelector(${JSON.stringify(selector)})`),
+  },
+  "click-text": {
+    example: "click-text:타임라인",
+    run: (text) => clickElement(`(${FIND_TEXT})(${JSON.stringify(text)})`),
+  },
+  "click-at": { example: "click-at:640,400", run: (xy) => clickAt(point(xy)) },
+  hover: {
+    example: "hover:.tk-bar",
+    run: (selector) => moveToElement(`document.querySelector(${JSON.stringify(selector)})`),
+  },
+  "hover-text": { example: "hover-text:회의", run: (text) => moveToElement(`(${FIND_TEXT})(${JSON.stringify(text)})`) },
+  "move-by": { example: "move-by:32,0", run: (xy) => moveTo(offset(point(xy))) },
+  "mouse-down": { example: "mouse-down:left", run: () => press() },
+  "mouse-up": { example: "mouse-up:left", run: () => release() },
+  drag: {
+    example: "drag:96,0",
+    run: async (xy) => {
+      await press();
+      await moveTo(offset(point(xy)));
+      await release();
+    },
+  },
+  wheel: {
+    example: "wheel:0,300",
+    run: (xy) => sendMouse("mouseWheel", "none", { deltaX: point(xy).x, deltaY: point(xy).y }),
+  },
+  type: {
+    example: "type:내일 오후 3시 리뷰",
+    run: async (text) => {
+      await page.send("Input.insertText", { text });
+    },
+  },
+  compose: {
+    example: "compose:뷰",
+    run: async (text) => {
+      await page.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    },
+  },
+  key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
   data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
+};
+
+const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
+  const at = text.indexOf(":");
+  const name = at === -1 ? text : text.slice(0, at);
+  const arg = at === -1 ? "" : text.slice(at + 1);
+  if (!STEPS[name])
+    fail(
+      `모르는 단계: ${text}\n쓸 수 있는 단계: ${Object.values(STEPS)
+        .map((s) => s.example)
+        .join("  ")}`,
+      2,
+    );
+  return { text, name, arg };
+});
+
+assertFreshBuild();
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(join(OUT, "data"), { recursive: true });
+copyFileSync(
+  process.env.SEED ? resolve(process.env.SEED) : join(ROOT, "scripts/capture/seed.json"),
+  join(OUT, "data/data.json"),
+);
+const LOG = join(OUT, "run.log");
+writeFileSync(LOG, "");
+
+const appEnv = { ...process.env, TASKER_HIDDEN: "1", TASKER_DATA_DIR: join(OUT, "data") };
+for (const [from, to] of [
+  ["STATE", "TASKER_STATE"],
+  ["THEME", "TASKER_THEME"],
+  ["LOGIN_ITEM", "TASKER_LOGIN_ITEM"],
+  ["FILE_DIALOG", "TASKER_FILE_DIALOG"],
+]) {
+  if (process.env[from] !== undefined) appEnv[to] = process.env[from];
 }
+delete appEnv.ELECTRON_RENDERER_URL;
+delete appEnv.ELECTRON_RUN_AS_NODE;
 
-const steps = (stepArgs.length > 0 ? stepArgs : ['shot:처음']).map((text) => {
-  const at = text.indexOf(':')
-  const name = at === -1 ? text : text.slice(0, at)
-  const arg = at === -1 ? '' : text.slice(at + 1)
-  if (!STEPS[name]) fail(`모르는 단계: ${text}\n쓸 수 있는 단계: ${Object.values(STEPS).map((s) => s.example).join('  ')}`, 2)
-  return { text, name, arg }
-})
-
-assertFreshBuild()
-rmSync(OUT, { recursive: true, force: true })
-mkdirSync(join(OUT, 'data'), { recursive: true })
-copyFileSync(process.env.SEED ? resolve(process.env.SEED) : join(ROOT, 'scripts/capture/seed.json'), join(OUT, 'data/data.json'))
-const LOG = join(OUT, 'run.log')
-writeFileSync(LOG, '')
-
-const appEnv = { ...process.env, TASKER_HIDDEN: '1', TASKER_DATA_DIR: join(OUT, 'data') }
-for (const [from, to] of [['STATE', 'TASKER_STATE'], ['THEME', 'TASKER_THEME'], ['LOGIN_ITEM', 'TASKER_LOGIN_ITEM'], ['FILE_DIALOG', 'TASKER_FILE_DIALOG']]) {
-  if (process.env[from] !== undefined) appEnv[to] = process.env[from]
-}
-delete appEnv.ELECTRON_RENDERER_URL
-delete appEnv.ELECTRON_RUN_AS_NODE
-
-const app = spawn(ELECTRON, ['.', '--remote-debugging-port=0'], { cwd: ROOT, env: appEnv, stdio: ['ignore', 'pipe', 'pipe'] })
-const pageErrors = []
-let devtoolsPort = null
+const app = spawn(ELECTRON, [".", "--remote-debugging-port=0"], {
+  cwd: ROOT,
+  env: appEnv,
+  stdio: ["ignore", "pipe", "pipe"],
+});
+const pageErrors = [];
+let devtoolsPort = null;
 for (const stream of [app.stdout, app.stderr]) {
-  stream.setEncoding('utf8')
-  stream.on('data', (chunk) => {
-    appendFileSync(LOG, chunk.replace(/^/gm, '[app] '))
-    devtoolsPort ??= /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(chunk)?.[1] ?? null
-  })
+  stream.setEncoding("utf8");
+  stream.on("data", (chunk) => {
+    appendFileSync(LOG, chunk.replace(/^/gm, "[app] "));
+    devtoolsPort ??= /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(chunk)?.[1] ?? null;
+  });
 }
 
-let page
-let mouse = { x: 660, y: 430 }
-let buttons = 0
+let page;
+let mouse = { x: 660, y: 430 };
+let buttons = 0;
 try {
-  page = await connect(await pageSocketUrl())
-  await page.send('Runtime.enable')
-  await page.send('Page.enable')
+  page = await connect(await pageSocketUrl());
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
   // 숨긴 창은 포커스를 받지 못한다. 포커스가 있는 창처럼 보이게 해 :focus-visible, focus 이벤트가 실제처럼 돈다
-  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
-  await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0')
-  say(`준비됨: ${await evaluate('`${innerWidth}x${innerHeight}`')}, 데이터 ${join(OUT, 'data')}`)
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0');
+  say(`준비됨: ${await evaluate("`${innerWidth}x${innerHeight}`")}, 데이터 ${join(OUT, "data")}`);
   for (const [i, step] of steps.entries()) {
-    const result = await withTimeout(STEPS[step.name].run(step.arg), step.text)
-    say(`${String(i + 1).padStart(2)}. ok   ${step.text}${result ? `  → ${result}` : ''}`)
+    const result = await withTimeout(STEPS[step.name].run(step.arg), step.text);
+    say(`${String(i + 1).padStart(2)}. ok   ${step.text}${result ? `  → ${result}` : ""}`);
   }
-  await wait(400) // 단계 뒤에 늦게 나는 오류와 300ms 묶음 저장을 기다린다
-  if (pageErrors.length > 0) throw new Error(`화면 오류 ${pageErrors.length}개:\n${pageErrors.join('\n')}`)
-  say(`통과. 증거: ${OUT}`)
-  await quit()
+  await wait(400); // 단계 뒤에 늦게 나는 오류와 300ms 묶음 저장을 기다린다
+  if (pageErrors.length > 0) throw new Error(`화면 오류 ${pageErrors.length}개:\n${pageErrors.join("\n")}`);
+  say(`통과. 증거: ${OUT}`);
+  await quit();
 } catch (error) {
-  say(`실패: ${error instanceof Error ? error.message : String(error)}`)
-  if (page) await shoot('실패').catch(() => {})
-  await quit()
-  process.exit(1)
+  say(`실패: ${error instanceof Error ? error.message : String(error)}`);
+  if (page) await shoot("실패").catch(() => {});
+  await quit();
+  process.exit(1);
 }
 
 function say(line) {
-  console.log(line)
-  appendFileSync(LOG, `${line}\n`)
+  console.log(line);
+  appendFileSync(LOG, `${line}\n`);
 }
 
 function fail(message, code = 1) {
-  console.error(message)
-  process.exit(code)
+  console.error(message);
+  process.exit(code);
 }
 
 /** src가 out보다 새로우면 옛 빌드를 확인하게 되므로 멈춘다 */
 function assertFreshBuild() {
-  const built = join(ROOT, 'out/renderer/index.html')
-  if (!existsSync(built)) fail('빌드가 없습니다. 먼저 pnpm build를 실행하세요.')
-  const newest = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((max, e) => {
-    const path = join(dir, e.name)
-    return Math.max(max, e.isDirectory() ? newest(path) : statSync(path).mtimeMs)
-  }, 0)
-  if (newest(join(ROOT, 'src')) > statSync(built).mtimeMs) fail('src가 마지막 빌드보다 새롭습니다. 먼저 pnpm build를 실행하세요.')
+  const built = join(ROOT, "out/renderer/index.html");
+  if (!existsSync(built)) fail("빌드가 없습니다. 먼저 pnpm build를 실행하세요.");
+  const newest = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).reduce((max, e) => {
+      const path = join(dir, e.name);
+      return Math.max(max, e.isDirectory() ? newest(path) : statSync(path).mtimeMs);
+    }, 0);
+  if (newest(join(ROOT, "src")) > statSync(built).mtimeMs)
+    fail("src가 마지막 빌드보다 새롭습니다. 먼저 pnpm build를 실행하세요.");
 }
 
 async function pageSocketUrl() {
   for (let i = 0; i < 150; i++) {
-    if (app.exitCode !== null) throw new Error('앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)')
+    if (app.exitCode !== null) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
     if (devtoolsPort) {
-      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`).then((r) => r.json()).catch(() => [])
-      const target = targets.find((t) => t.type === 'page' && t.url.startsWith('file:') && t.url.includes('/out/renderer/index.html'))
-      if (target) return target.webSocketDebuggerUrl
+      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`)
+        .then((r) => r.json())
+        .catch(() => []);
+      const target = targets.find(
+        (t) => t.type === "page" && t.url.startsWith("file:") && t.url.includes("/out/renderer/index.html"),
+      );
+      if (target) return target.webSocketDebuggerUrl;
     }
-    await wait(100)
+    await wait(100);
   }
-  throw new Error('15초 안에 앱 화면을 찾지 못했습니다')
+  throw new Error("15초 안에 앱 화면을 찾지 못했습니다");
 }
 
 function connect(url) {
-  const ws = new WebSocket(url)
-  const pending = new Map()
-  let nextId = 1
-  ws.addEventListener('message', (event) => {
-    const message = JSON.parse(event.data)
+  const ws = new WebSocket(url);
+  const pending = new Map();
+  let nextId = 1;
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
     if (message.id && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id)
-      pending.delete(message.id)
-      if (message.error) reject(new Error(message.error.message))
-      else resolve(message.result)
-    } else if (message.method === 'Runtime.exceptionThrown') {
-      const d = message.params.exceptionDetails
-      pageErrors.push(d.exception?.description ?? d.text)
-      appendFileSync(LOG, `[page-error] ${d.exception?.description ?? d.text}\n`)
-    } else if (message.method === 'Runtime.consoleAPICalled') {
-      const text = message.params.args.map((a) => a.value ?? a.description ?? '').join(' ')
-      appendFileSync(LOG, `[console.${message.params.type}] ${text}\n`)
-      if (message.params.type === 'error') pageErrors.push(text)
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    } else if (message.method === "Runtime.exceptionThrown") {
+      const d = message.params.exceptionDetails;
+      pageErrors.push(d.exception?.description ?? d.text);
+      appendFileSync(LOG, `[page-error] ${d.exception?.description ?? d.text}\n`);
+    } else if (message.method === "Runtime.consoleAPICalled") {
+      const text = message.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
+      appendFileSync(LOG, `[console.${message.params.type}] ${text}\n`);
+      if (message.params.type === "error") pageErrors.push(text);
     }
-  })
+  });
   return new Promise((resolveOpen, rejectOpen) => {
-    ws.addEventListener('open', () => resolveOpen({
-      send: (method, params = {}) => new Promise((resolve, reject) => {
-        const id = nextId++
-        pending.set(id, { resolve, reject })
-        ws.send(JSON.stringify({ id, method, params }))
+    ws.addEventListener("open", () =>
+      resolveOpen({
+        send: (method, params = {}) =>
+          new Promise((resolve, reject) => {
+            const id = nextId++;
+            pending.set(id, { resolve, reject });
+            ws.send(JSON.stringify({ id, method, params }));
+          }),
+        close: () => ws.close(),
       }),
-      close: () => ws.close(),
-    }))
-    ws.addEventListener('error', () => rejectOpen(new Error('DevTools에 연결하지 못했습니다')))
-  })
+    );
+    ws.addEventListener("error", () => rejectOpen(new Error("DevTools에 연결하지 못했습니다")));
+  });
 }
 
 async function evaluate(expression) {
-  const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-  if (exceptionDetails) throw new Error(`식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
-  return result.value
+  const { result, exceptionDetails } = await page.send("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (exceptionDetails) throw new Error(`식 오류: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+  return result.value;
 }
 
 async function check(expression) {
-  if (!(await evaluate(expression))) throw new Error(`참이 아님: ${expression}`)
+  if (!(await evaluate(expression))) throw new Error(`참이 아님: ${expression}`);
 }
 
 /** 저장된 data.json(d)으로 식을 본다. 화면은 300ms 묶어 저장하므로 참이 될 때까지 기다린다 */
 async function checkSaved(expression) {
-  const file = join(OUT, 'data/data.json')
-  const start = Date.now()
-  let last
+  const file = join(OUT, "data/data.json");
+  const start = Date.now();
+  let last;
   while (Date.now() - start < STEP_TIMEOUT_MS) {
     try {
       // 식은 다른 단계처럼 화면 안에서 계산한다. 파일 내용을 d로 넘긴다
-      if (await evaluate(`((d) => (${expression}))(${readFileSync(file, 'utf8')})`)) return
+      if (await evaluate(`((d) => (${expression}))(${readFileSync(file, "utf8")})`)) return;
     } catch (error) {
-      last = error
+      last = error;
     }
-    await wait(100)
+    await wait(100);
   }
-  throw new Error(`저장된 데이터에서 참이 되지 않음: ${expression}${last ? ` (${last.message})` : ''}`)
+  throw new Error(`저장된 데이터에서 참이 되지 않음: ${expression}${last ? ` (${last.message})` : ""}`);
 }
 
 async function waitUntil(expression) {
-  const start = Date.now()
+  const start = Date.now();
   while (Date.now() - start < STEP_TIMEOUT_MS) {
-    if (await evaluate(expression).catch(() => false)) return
-    await wait(100)
+    if (await evaluate(expression).catch(() => false)) return;
+    await wait(100);
   }
-  throw new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 참이 되지 않음: ${expression}`)
+  throw new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 참이 되지 않음: ${expression}`);
 }
 
 function withTimeout(promise, label) {
-  let timer
+  let timer;
   const limit = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label}: ${STEP_TIMEOUT_MS * 2 / 1000}초 안에 끝나지 않음`)), STEP_TIMEOUT_MS * 2)
-  })
-  return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
+    timer = setTimeout(
+      () => reject(new Error(`${label}: ${(STEP_TIMEOUT_MS * 2) / 1000}초 안에 끝나지 않음`)),
+      STEP_TIMEOUT_MS * 2,
+    );
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
 async function shoot(name) {
-  await wait(150) // 마지막 입력의 다시 그리기를 기다린다
-  const { data } = await page.send('Page.captureScreenshot', { format: 'png' })
-  const file = join(OUT, `${name}.png`)
-  writeFileSync(file, Buffer.from(data, 'base64'))
-  return file
+  await wait(150); // 마지막 입력의 다시 그리기를 기다린다
+  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  const file = join(OUT, `${name}.png`);
+  writeFileSync(file, Buffer.from(data, "base64"));
+  return file;
 }
 
 function point(text) {
-  const m = /^(-?\d+),(-?\d+)$/.exec(text)
-  if (!m) throw new Error(`좌표는 x,y로 씁니다: ${text}`)
-  return { x: Number(m[1]), y: Number(m[2]) }
+  const m = /^(-?\d+),(-?\d+)$/.exec(text);
+  if (!m) throw new Error(`좌표는 x,y로 씁니다: ${text}`);
+  return { x: Number(m[1]), y: Number(m[2]) };
 }
 
 function offset(by) {
-  return { x: mouse.x + by.x, y: mouse.y + by.y }
+  return { x: mouse.x + by.x, y: mouse.y + by.y };
 }
 
 /** 요소의 가운데를 찾는다. 다른 요소가 덮고 있거나 꺼져 있으면 사람도 누를 수 없으므로 실패한다 */
@@ -273,93 +349,112 @@ async function centerOf(find) {
     const p = { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
     const hit = document.elementFromPoint(p.x, p.y)
     return { p, disabled: Boolean(el.disabled || el.closest('[aria-disabled="true"]')), coveredBy: hit && !el.contains(hit) && !hit.contains(el) ? hit.outerHTML.slice(0, 100) : null }
-  })()`)
-  if (!target) throw new Error('맞는 요소가 없음')
-  if (target.disabled) throw new Error('요소가 꺼져 있음')
-  if (target.coveredBy) throw new Error(`다른 요소가 덮고 있음: ${target.coveredBy}`)
-  return target.p
+  })()`);
+  if (!target) throw new Error("맞는 요소가 없음");
+  if (target.disabled) throw new Error("요소가 꺼져 있음");
+  if (target.coveredBy) throw new Error(`다른 요소가 덮고 있음: ${target.coveredBy}`);
+  return target.p;
 }
 
 async function clickElement(find) {
-  const p = await centerOf(find)
-  await clickAt(p)
-  return `${p.x},${p.y}`
+  const p = await centerOf(find);
+  await clickAt(p);
+  return `${p.x},${p.y}`;
 }
 
 async function moveToElement(find) {
-  const p = await centerOf(find)
-  await moveTo(p)
-  return `${p.x},${p.y}`
+  const p = await centerOf(find);
+  await moveTo(p);
+  return `${p.x},${p.y}`;
 }
 
 async function clickAt(p) {
-  await moveTo(p)
-  await press()
-  await release()
+  await moveTo(p);
+  await press();
+  await release();
 }
 
 async function moveTo(to) {
-  const from = mouse
+  const from = mouse;
   for (let i = 1; i <= MOVE_PARTS; i++) {
-    mouse = { x: from.x + ((to.x - from.x) * i) / MOVE_PARTS, y: from.y + ((to.y - from.y) * i) / MOVE_PARTS }
-    await sendMouse('mouseMoved', buttons ? 'left' : 'none')
-    await wait(16)
+    mouse = { x: from.x + ((to.x - from.x) * i) / MOVE_PARTS, y: from.y + ((to.y - from.y) * i) / MOVE_PARTS };
+    await sendMouse("mouseMoved", buttons ? "left" : "none");
+    await wait(16);
   }
 }
 
 async function press() {
-  buttons = 1
-  await sendMouse('mousePressed', 'left', { clickCount: 1 })
+  buttons = 1;
+  await sendMouse("mousePressed", "left", { clickCount: 1 });
 }
 
 async function release() {
-  buttons = 0
-  await sendMouse('mouseReleased', 'left', { clickCount: 1 })
+  buttons = 0;
+  await sendMouse("mouseReleased", "left", { clickCount: 1 });
 }
 
 function sendMouse(type, button, extra = {}) {
-  return page.send('Input.dispatchMouseEvent', { type, x: mouse.x, y: mouse.y, button, buttons, ...extra })
+  return page.send("Input.dispatchMouseEvent", { type, x: mouse.x, y: mouse.y, button, buttons, ...extra });
 }
 
 async function pressKeys(combo) {
-  const names = combo.split('+')
-  const last = names.pop()
-  const mods = names.map((n) => MODIFIERS[n] ?? (() => { throw new Error(`모르는 보조 키: ${n}`) })())
-  const key = keyOf(last)
-  let held = 0
+  const names = combo.split("+");
+  const last = names.pop();
+  const mods = names.map(
+    (n) =>
+      MODIFIERS[n] ??
+      (() => {
+        throw new Error(`모르는 보조 키: ${n}`);
+      })(),
+  );
+  const key = keyOf(last);
+  let held = 0;
   for (const m of mods) {
-    held |= m.bit
-    await sendKey('rawKeyDown', m, held)
+    held |= m.bit;
+    await sendKey("rawKeyDown", m, held);
   }
   // 글자를 넣는 키(보조 키 없는 Enter·Space·글자)는 keyDown으로 보내야 입력칸에 들어간다
-  await sendKey(key.text && held === 0 ? 'keyDown' : 'rawKeyDown', key, held)
-  await sendKey('keyUp', key, held)
+  await sendKey(key.text && held === 0 ? "keyDown" : "rawKeyDown", key, held);
+  await sendKey("keyUp", key, held);
   for (const m of mods.toReversed()) {
-    held &= ~m.bit
-    await sendKey('keyUp', m, held)
+    held &= ~m.bit;
+    await sendKey("keyUp", m, held);
   }
 }
 
 function keyOf(name) {
-  const letter = /^Key([A-Z])$/.exec(name)?.[1]
-  if (letter) return { code: name, key: letter.toLowerCase(), windowsVirtualKeyCode: letter.charCodeAt(0), text: letter.toLowerCase() }
-  const digit = /^Digit(\d)$/.exec(name)?.[1]
-  if (digit) return { code: name, key: digit, windowsVirtualKeyCode: digit.charCodeAt(0), text: digit }
-  if (NAMED_KEYS[name]) return { code: name, ...NAMED_KEYS[name] }
-  throw new Error(`모르는 키: ${name} (예: Enter, Escape, KeyZ, Digit1, ArrowDown)`)
+  const letter = /^Key([A-Z])$/.exec(name)?.[1];
+  if (letter)
+    return {
+      code: name,
+      key: letter.toLowerCase(),
+      windowsVirtualKeyCode: letter.charCodeAt(0),
+      text: letter.toLowerCase(),
+    };
+  const digit = /^Digit(\d)$/.exec(name)?.[1];
+  if (digit) return { code: name, key: digit, windowsVirtualKeyCode: digit.charCodeAt(0), text: digit };
+  if (NAMED_KEYS[name]) return { code: name, ...NAMED_KEYS[name] };
+  throw new Error(`모르는 키: ${name} (예: Enter, Escape, KeyZ, Digit1, ArrowDown)`);
 }
 
 function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers) {
-  return page.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode, modifiers, ...(type === 'keyDown' && text ? { text, unmodifiedText: text } : {}) })
+  return page.send("Input.dispatchKeyEvent", {
+    type,
+    code,
+    key,
+    windowsVirtualKeyCode,
+    modifiers,
+    ...(type === "keyDown" && text ? { text, unmodifiedText: text } : {}),
+  });
 }
 
 async function quit() {
-  page?.close()
+  page?.close();
   if (app.exitCode === null && app.signalCode === null) {
-    const exited = once(app, 'exit')
-    const force = setTimeout(() => app.kill('SIGKILL'), 5000)
-    app.kill('SIGTERM')
-    await exited
-    clearTimeout(force)
+    const exited = once(app, "exit");
+    const force = setTimeout(() => app.kill("SIGKILL"), 5000);
+    app.kill("SIGTERM");
+    await exited;
+    clearTimeout(force);
   }
 }

@@ -36,7 +36,9 @@
   border-left: var(--tk-tl-line);
   overflow: clip; /* hidden이면 이 칸이 스크롤 상자가 되어 달 이름이 칸 안에서만 붙는다(sticky) */
 }
-.tk-timeline .tk-tl-month:first-child { border-left: none; }
+.tk-timeline .tk-tl-month:first-child {
+  border-left: none;
+}
 /* 달 이름은 그 달을 지나는 동안 이름 칸 바로 오른쪽에 남는다 */
 .tk-timeline .tk-tl-month__label {
   position: sticky;
@@ -52,14 +54,20 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
-.tk-timeline .tk-tl-date[data-month-start] { border-left: var(--tk-tl-line); }
+.tk-timeline .tk-tl-date[data-month-start] {
+  border-left: var(--tk-tl-line);
+}
 .tk-timeline .tk-tl-date:focus-visible {
   outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
   outline-offset: calc(-1 * var(--focus-outline-width));
 }
 /* 주말·쉬는 날 칸은 흐리게(캘린더 .tk-weekend와 같은 색). 쉬는 날은 숫자를 빨갛게(캘린더 .tk-day-off) */
-.tk-timeline .tk-tl-date[data-shade] { background: var(--color-overlay-hover); }
-.tk-timeline .tk-tl-date[data-off] { color: var(--color-text-error); }
+.tk-timeline .tk-tl-date[data-shade] {
+  background: var(--color-overlay-hover);
+}
+.tk-timeline .tk-tl-date[data-off] {
+  color: var(--color-text-error);
+}
 /* 오늘: 숫자를 오늘 선과 같은 색의 동그라미에 넣는다. 선은 이 동그라미 아래로 이어진다 */
 .tk-timeline .tk-tl-date[data-today] .tk-tl-date__num {
   display: inline-grid;
@@ -73,21 +81,30 @@
 }
 
 /* ─── 본문 ─── */
-.tk-timeline .tk-tl-body { position: relative; isolation: isolate; }
+.tk-timeline .tk-tl-body {
+  position: relative;
+  isolation: isolate;
+}
 /* 칸 칠하기·달 경계(아래)와 오늘 선(위). 이름 칸 오른쪽부터 시간축만 덮는다 */
 .tk-timeline .tk-tl-layer {
   position: absolute;
   inset: 0 auto 0 var(--tk-tl-name);
   pointer-events: none;
 }
-.tk-timeline .tk-tl-layer[data-over] { z-index: 2; }
+.tk-timeline .tk-tl-layer[data-over] {
+  z-index: 2;
+}
 .tk-timeline .tk-tl-shade {
   position: absolute;
   inset-block: 0;
   width: var(--tk-tl-day);
   background: var(--color-overlay-hover);
 }
-.tk-timeline .tk-tl-month-line { position: absolute; inset-block: 0; border-left: var(--tk-tl-line); }
+.tk-timeline .tk-tl-month-line {
+  position: absolute;
+  inset-block: 0;
+  border-left: var(--tk-tl-line);
+}
 .tk-timeline .tk-tl-today {
   position: absolute;
   inset-block: 0;
@@ -96,12 +113,18 @@
   background: var(--color-error);
 }
 
-.tk-timeline .tk-tl-row { height: var(--size-element-lg); }
-.tk-timeline .tk-tl-row[data-kind='group'] { height: var(--size-element-md); }
-.tk-timeline .tk-tl-row[data-kind='group']:not([data-first]) { border-top: var(--tk-tl-line); } /* 묶음 사이에 선 */
+.tk-timeline .tk-tl-row {
+  height: var(--size-element-lg);
+}
+.tk-timeline .tk-tl-row[data-kind="group"] {
+  height: var(--size-element-md);
+}
+.tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) {
+  border-top: var(--tk-tl-line);
+} /* 묶음 사이에 선 */
 /* 그 선은 줄의 테두리라 이름 칸이 덮지 못한다. 가로로 스크롤해 이름 칸 밑으로 지나간 칸 칠하기·달 경계·오늘 선이 이름 칸 안의 그 1px에 비쳐
    선이 군데군데 진해진다(2026-12-11 v3 UI 점검 A6). 이름 칸이 바로 위 1px에 바탕색을 깔고 같은 선을 다시 그려 가린다(먼저 적은 그림자가 위) */
-.tk-timeline .tk-tl-row[data-kind='group']:not([data-first]) .tk-tl-name {
+.tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) .tk-tl-name {
   box-shadow:
     0 calc(-1 * var(--border-width)) 0 var(--color-border),
     0 calc(-1 * var(--border-width)) 0 var(--tk-tl-bg);
@@ -121,17 +144,30 @@
   text-align: start;
 }
 /* 목록 줄(ListItem)과 같은 색: 마우스를 올리면 덮개 색, 고르면 강조 옅은 색 */
-.tk-timeline button.tk-tl-name:hover { background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-bg); }
-.tk-timeline button.tk-tl-name[data-selected] { background: var(--color-accent-muted); }
+.tk-timeline button.tk-tl-name:hover {
+  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-bg);
+}
+.tk-timeline button.tk-tl-name[data-selected] {
+  background: var(--color-accent-muted);
+}
 .tk-timeline button.tk-tl-name:focus-visible {
   outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
   outline-offset: calc(-1 * var(--focus-outline-width));
 }
 
-.tk-timeline .tk-tl-dot { flex: none; width: var(--spacing-2); height: var(--spacing-2); border-radius: var(--radius-full); background: var(--tk-hue-dot); }
+.tk-timeline .tk-tl-dot {
+  flex: none;
+  width: var(--spacing-2);
+  height: var(--spacing-2);
+  border-radius: var(--radius-full);
+  background: var(--tk-hue-dot);
+}
 
 /* 시간축 한 줄. 막대는 칸 번호로 자리를 잡는다 */
-.tk-timeline .tk-tl-track { position: relative; flex: none; }
+.tk-timeline .tk-tl-track {
+  position: relative;
+  flex: none;
+}
 
 /* ─── 막대: 왼쪽 끝 시작일, 오른쪽 끝 마감(캘린더 막대 .tk-bar와 같은 색·띠) ─── */
 .tk-timeline .tk-tl-bar {
@@ -147,7 +183,8 @@
   border-radius: var(--radius-inner);
   /* 진행률을 막대 아래쪽의 가는 선으로도 보인다(--tk-progress: 완료 비율). 글자 아래라 글자 대비는 그대로다 */
   background:
-    linear-gradient(var(--tk-hue-dot), var(--tk-hue-dot)) left bottom / var(--tk-progress, 0%) var(--spacing-0-5) no-repeat,
+    linear-gradient(var(--tk-hue-dot), var(--tk-hue-dot)) left bottom / var(--tk-progress, 0%) var(--spacing-0-5)
+      no-repeat,
     var(--tk-hue-bg);
   box-shadow: inset 3px 0 0 var(--tk-hue-edge); /* 왼쪽 띠 3px는 대응 토큰이 없다(캘린더 막대와 같다) */
   color: var(--color-text-primary);
@@ -155,37 +192,64 @@
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
-.tk-timeline .tk-tl-bar[data-selected] { box-shadow: inset 3px 0 0 var(--tk-hue-edge), 0 0 0 var(--focus-outline-width) var(--color-accent); }
+.tk-timeline .tk-tl-bar[data-selected] {
+  box-shadow:
+    inset 3px 0 0 var(--tk-hue-edge),
+    0 0 0 var(--focus-outline-width) var(--color-accent);
+}
 /* 시작일 없는 업무: 막대 없이 마감 칸 가운데에 마름모 하나. 시작일이 있는 것처럼 보이지 않게 칸을 채우지 않는다 */
-.tk-timeline .tk-tl-bar[data-shape='mark'] {
+.tk-timeline .tk-tl-bar[data-shape="mark"] {
   justify-content: center;
   padding: 0;
   background: none;
   box-shadow: none;
 }
-.tk-timeline .tk-tl-bar[data-shape='mark']::before {
-  content: '';
+.tk-timeline .tk-tl-bar[data-shape="mark"]::before {
+  content: "";
   width: var(--spacing-3);
   height: var(--spacing-3);
   rotate: 45deg;
   border-radius: var(--radius-none);
   background: var(--tk-hue-dot);
 }
-.tk-timeline .tk-tl-bar[data-shape='mark'][data-selected] { box-shadow: 0 0 0 var(--focus-outline-width) var(--color-accent); }
+.tk-timeline .tk-tl-bar[data-shape="mark"][data-selected] {
+  box-shadow: 0 0 0 var(--focus-outline-width) var(--color-accent);
+}
 
 /* 진행률과 D-n. 막대가 짧으면(data-label=outside) 막대 바로 오른쪽 바깥에 둔다 */
-.tk-timeline .tk-tl-label { display: inline-flex; gap: var(--spacing-1); font-variant-numeric: tabular-nums; }
-.tk-timeline .tk-tl-bar[data-label='outside'] .tk-tl-label { position: absolute; left: calc(100% + var(--spacing-1-5)); }
+.tk-timeline .tk-tl-label {
+  display: inline-flex;
+  gap: var(--spacing-1);
+  font-variant-numeric: tabular-nums;
+}
+.tk-timeline .tk-tl-bar[data-label="outside"] .tk-tl-label {
+  position: absolute;
+  left: calc(100% + var(--spacing-1-5));
+}
 .tk-timeline .tk-tl-progress,
-.tk-timeline .tk-tl-due { color: var(--color-text-secondary); }
+.tk-timeline .tk-tl-due {
+  color: var(--color-text-secondary);
+}
 /* 막대 안 글자는 리스트 색 바탕 위라 그 바탕에 맞춘 글자 색을 쓴다(common.tsx hueVars --tk-hue-text, 캘린더 막대와 같다) */
-.tk-timeline .tk-tl-bar[data-label='inside'] :is(.tk-tl-progress, .tk-tl-due) { color: var(--tk-hue-text); }
+.tk-timeline .tk-tl-bar[data-label="inside"] :is(.tk-tl-progress, .tk-tl-due) {
+  color: var(--tk-hue-text);
+}
 /* 남은 기간의 색은 다른 화면과 같다: D-3 이내 노랑, 마감 초과 빨강(캘린더 막대 .tk-bar[data-tone]) */
-.tk-timeline .tk-tl-bar[data-tone='soon'] .tk-tl-due { color: var(--color-text-warning); font-weight: var(--font-weight-semibold); }
-.tk-timeline .tk-tl-bar[data-tone='overdue'] .tk-tl-due { color: var(--color-text-error); font-weight: var(--font-weight-bold); }
+.tk-timeline .tk-tl-bar[data-tone="soon"] .tk-tl-due {
+  color: var(--color-text-warning);
+  font-weight: var(--font-weight-semibold);
+}
+.tk-timeline .tk-tl-bar[data-tone="overdue"] .tk-tl-due {
+  color: var(--color-text-error);
+  font-weight: var(--font-weight-bold);
+}
 /* 막대 안에서는 같은 노랑·빨강의 진한 글자 토큰을 쓴다. 경고·오류 글자 토큰은 라이트 막대 위에서 3.53~4.59:1이다(2026-12-11 v3 UI 점검 A1) */
-.tk-timeline .tk-tl-bar[data-label='inside'][data-tone='soon'] .tk-tl-due { color: var(--color-text-yellow); }
-.tk-timeline .tk-tl-bar[data-label='inside'][data-tone='overdue'] .tk-tl-due { color: var(--color-text-red); }
+.tk-timeline .tk-tl-bar[data-label="inside"][data-tone="soon"] .tk-tl-due {
+  color: var(--color-text-yellow);
+}
+.tk-timeline .tk-tl-bar[data-label="inside"][data-tone="overdue"] .tk-tl-due {
+  color: var(--color-text-red);
+}
 
 /* ─── 끌기: 막대를 통째로 옮기고, 양쪽 끝 손잡이로 시작일·마감을 바꾼다(TimelineView press) ─── */
 /* 끝 손잡이는 막대 안 양 끝의 좁은 띠다. 올리면 커서가 좌우 화살표로 바뀌고, 막대에 올리면 가는 손잡이 모양이 보인다.
@@ -199,10 +263,18 @@
   cursor: ew-resize;
 }
 /* 손잡이 모양은 막대 바깥쪽 끝 가까이에 둔다. 막대 안 글자(마감 쪽 끝)와 겹치지 않고, 막대 여백도 04 그대로다 */
-.tk-timeline .tk-tl-handle[data-edge='start'] { left: 0; justify-content: flex-start; padding-left: var(--spacing-0-5); }
-.tk-timeline .tk-tl-handle[data-edge='end'] { right: 0; justify-content: flex-end; padding-right: var(--spacing-0-5); }
+.tk-timeline .tk-tl-handle[data-edge="start"] {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: var(--spacing-0-5);
+}
+.tk-timeline .tk-tl-handle[data-edge="end"] {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: var(--spacing-0-5);
+}
 .tk-timeline .tk-tl-handle::before {
-  content: '';
+  content: "";
   width: var(--spacing-0-5);
   height: 50%;
   border-radius: var(--radius-full);
@@ -210,29 +282,55 @@
   opacity: 0;
 }
 .tk-timeline .tk-tl-bar:hover .tk-tl-handle::before,
-.tk-timeline .tk-tl-bar[data-drag='start'] .tk-tl-handle[data-edge='start']::before,
-.tk-timeline .tk-tl-bar[data-drag='end'] .tk-tl-handle[data-edge='end']::before { opacity: 1; }
+.tk-timeline .tk-tl-bar[data-drag="start"] .tk-tl-handle[data-edge="start"]::before,
+.tk-timeline .tk-tl-bar[data-drag="end"] .tk-tl-handle[data-edge="end"]::before {
+  opacity: 1;
+}
 
 /* 끄는 동안: 안쪽 요소는 포인터를 받지 않는다. 커서는 이 상자의 것(옮기기는 잡은 손, 끝은 좌우 화살표)이고,
    지나가는 이름 칸·다른 막대에 덮개 색이나 툴팁이 뜨지 않는다. 글자도 선택되지 않는다 */
-.tk-timeline[data-dragging] { user-select: none; }
-.tk-timeline[data-dragging] * { pointer-events: none; }
-.tk-timeline[data-dragging='move'] { cursor: grabbing; }
-.tk-timeline[data-dragging='start'],
-.tk-timeline[data-dragging='end'] { cursor: ew-resize; }
+.tk-timeline[data-dragging] {
+  user-select: none;
+}
+.tk-timeline[data-dragging] * {
+  pointer-events: none;
+}
+.tk-timeline[data-dragging="move"] {
+  cursor: grabbing;
+}
+.tk-timeline[data-dragging="start"],
+.tk-timeline[data-dragging="end"] {
+  cursor: ew-resize;
+}
 /* 끄는 막대는 그림자로 띄운다 */
-.tk-timeline .tk-tl-bar[data-drag] { box-shadow: inset 3px 0 0 var(--tk-hue-edge), var(--shadow-low); }
-.tk-timeline .tk-tl-bar[data-shape='mark'][data-drag] { box-shadow: none; }
+.tk-timeline .tk-tl-bar[data-drag] {
+  box-shadow:
+    inset 3px 0 0 var(--tk-hue-edge),
+    var(--shadow-low);
+}
+.tk-timeline .tk-tl-bar[data-shape="mark"][data-drag] {
+  box-shadow: none;
+}
 /* 끄는 동안 막대에 쓰는 날짜(진행률·D-n 대신) */
-.tk-timeline .tk-tl-bar[data-drag] .tk-tl-label { color: var(--color-text-primary); }
+.tk-timeline .tk-tl-bar[data-drag] .tk-tl-label {
+  color: var(--color-text-primary);
+}
 /* 시작일이 마감보다 늦은 미리보기: 놓으면 거부된다(start-after-due). 오류 색 바탕과 테두리, 날짜도 오류 색 */
 .tk-timeline .tk-tl-bar[data-invalid] {
   background: var(--color-error-muted);
-  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-error), var(--shadow-low);
+  box-shadow:
+    inset 0 0 0 var(--border-width) var(--color-border-error),
+    var(--shadow-low);
 }
-.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-label { color: var(--color-text-error); }
+.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-label {
+  color: var(--color-text-error);
+}
 /* 막대 안이면 오류 옅은 바탕 위라 진한 빨강 글자 토큰(라이트 3.91 → 7.82:1) */
-.tk-timeline .tk-tl-bar[data-invalid][data-label='inside'] .tk-tl-label { color: var(--color-text-red); }
+.tk-timeline .tk-tl-bar[data-invalid][data-label="inside"] .tk-tl-label {
+  color: var(--color-text-red);
+}
 /* 거꾸로 된 미리보기에서는 손잡이 자리가 끝 날짜와 맞지 않아 감춘다.
    [data-edge]까지 적어 위의 "끄는 끝 손잡이 보이기"(.tk-tl-bar[data-drag] .tk-tl-handle[data-edge]::before)보다 특이도가 낮지 않게 한다 */
-.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-handle[data-edge]::before { opacity: 0; }
+.tk-timeline .tk-tl-bar[data-invalid] .tk-tl-handle[data-edge]::before {
+  opacity: 0;
+}

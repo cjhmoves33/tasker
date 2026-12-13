@@ -1,25 +1,25 @@
-import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { DateInput } from '@astryxdesign/core/DateInput'
-import { Divider } from '@astryxdesign/core/Divider'
-import { Field } from '@astryxdesign/core/Field'
-import { HStack } from '@astryxdesign/core/HStack'
-import { Markdown } from '@astryxdesign/core/Markdown'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
-import { ProgressBar } from '@astryxdesign/core/ProgressBar'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Selector } from '@astryxdesign/core/Selector'
-import { StackItem } from '@astryxdesign/core/Stack'
-import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { TimeInput } from '@astryxdesign/core/TimeInput'
-import { useToast } from '@astryxdesign/core/Toast'
-import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
-import { Tokenizer } from '@astryxdesign/core/Tokenizer'
-import { createStaticSource } from '@astryxdesign/core/Typeahead'
-import { VStack } from '@astryxdesign/core/VStack'
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Field } from "@astryxdesign/core/Field";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Markdown } from "@astryxdesign/core/Markdown";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { useToast } from "@astryxdesign/core/Toast";
+import { ToggleButton, ToggleButtonGroup } from "@astryxdesign/core/ToggleButton";
+import { Tokenizer } from "@astryxdesign/core/Tokenizer";
+import { createStaticSource } from "@astryxdesign/core/Typeahead";
+import { VStack } from "@astryxdesign/core/VStack";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   type Command,
   type Data,
@@ -33,7 +33,7 @@ import {
   type Recurrence,
   type RecurrenceInput,
   type Task,
-} from '../../../shared/domain'
+} from "../../../shared/domain";
 import {
   INBOX_LABEL,
   INTERVAL_UNIT,
@@ -47,26 +47,36 @@ import {
   errorMessage,
   progressText,
   shortDate,
-} from '../app/format'
-import type { Dispatch } from '../app/useTasker'
-import { RemainingLabel, StatusText, errorStatus, toneOf, useProjectCompletion } from './common'
+} from "../app/format";
+import type { Dispatch } from "../app/useTasker";
+import { RemainingLabel, StatusText, errorStatus, toneOf, useProjectCompletion } from "./common";
 
-type ProjectPatch = Extract<Command, { type: 'project.update' }>['patch']
-type TaskPatch = Extract<Command, { type: 'task.update' }>['patch']
+type ProjectPatch = Extract<Command, { type: "project.update" }>["patch"];
+type TaskPatch = Extract<Command, { type: "task.update" }>["patch"];
 
-const INBOX = '__inbox'
-const NO_AREA = '__none'
+const INBOX = "__inbox";
+const NO_AREA = "__none";
 
 /** 휴지통으로 보내고 안내를 띄운다(App의 useTrash). 확인창은 띄우지 않는다. 도메인이 거부하면 오류 문구를 돌려준다 */
-type OnDelete = (ref: DetailRef) => string | null
+type OnDelete = (ref: DetailRef) => string | null;
 
 /** 상세 패널. 보여줄 항목(detail)은 App이 정한다. 항목이 휴지통으로 가면 App이 패널을 닫는다. */
-export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
-  return d.kind === 'project' ? (
+export function DetailPanel({
+  d,
+  data,
+  dispatch,
+  onDelete,
+}: {
+  d: Detail;
+  data: Data;
+  dispatch: Dispatch;
+  onDelete: OnDelete;
+}) {
+  return d.kind === "project" ? (
     <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onDelete={onDelete} />
   ) : (
     <TaskDetail key={d.task.id} d={d} dispatch={dispatch} onDelete={onDelete} />
-  )
+  );
 }
 
 /**
@@ -78,34 +88,34 @@ export function DetailPanel({ d, data, dispatch, onDelete }: { d: Detail; data: 
  * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다
  */
 function useDraft<T>(value: T, commit: (v: T) => string | null) {
-  const [draft, setDraftState] = useState(value)
-  const latest = useRef(value)
-  const showToast = useToast()
+  const [draft, setDraftState] = useState(value);
+  const latest = useRef(value);
+  const showToast = useToast();
   useEffect(() => {
-    latest.current = value
+    latest.current = value;
     // oxlint-disable-next-line react/set-state-in-effect -- lint 도입 전 코드. 고치면 입력 중 다른 항목으로 바꿀 때와 실행 취소를 화면으로 확인한다
-    setDraftState(value)
-  }, [value])
+    setDraftState(value);
+  }, [value]);
   const setDraft = (v: T) => {
-    latest.current = v
-    setDraftState(v)
-  }
+    latest.current = v;
+    setDraftState(v);
+  };
   const save = () => {
-    if (latest.current === value) return
-    const e = commit(latest.current)
-    if (!e) return
-    setDraft(value)
-    showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: 'error', uniqueID: 'draft-revert' })
-  }
-  return { draft, setDraft, save }
+    if (latest.current === value) return;
+    const e = commit(latest.current);
+    if (!e) return;
+    setDraft(value);
+    showToast({ body: `${e} 원래대로 되돌렸습니다.`, type: "error", uniqueID: "draft-revert" });
+  };
+  return { draft, setDraft, save };
 }
 
 function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) => void }) {
-  const [mode, setMode] = useState(memo ? 'view' : 'edit')
+  const [mode, setMode] = useState(memo ? "view" : "edit");
   const { draft, setDraft, save } = useDraft(memo, (v) => {
-    onCommit(v)
-    return null
-  })
+    onCommit(v);
+    return null;
+  });
   return (
     <VStack gap={2}>
       <HStack justify="between" align="center">
@@ -117,16 +127,24 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
           size="sm"
           value={mode}
           onChange={(m) => {
-            save()
-            setMode(m)
+            save();
+            setMode(m);
           }}
         >
           <SegmentedControlItem value="edit" label="편집" />
           <SegmentedControlItem value="view" label="보기" />
         </SegmentedControl>
       </HStack>
-      {mode === 'edit' ? (
-        <TextArea label="메모" isLabelHidden rows={10} placeholder="마크다운으로 적을 수 있습니다." value={draft} onChange={setDraft} onBlur={save} />
+      {mode === "edit" ? (
+        <TextArea
+          label="메모"
+          isLabelHidden
+          rows={10}
+          placeholder="마크다운으로 적을 수 있습니다."
+          value={draft}
+          onChange={setDraft}
+          onBlur={save}
+        />
       ) : draft.trim() ? (
         // 링크를 누르면 main이 앱 창 이동을 막고 기본 브라우저로 연다(src/main/security.ts)
         // 메모의 #은 h3(범위 제목과 같은 크기)부터 쓴다. 메모 제목이 페이지 제목보다 커지지 않게
@@ -137,7 +155,7 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
         <Text color="placeholder">메모가 없습니다.</Text>
       )}
     </VStack>
-  )
+  );
 }
 
 /**
@@ -145,26 +163,36 @@ function MemoEditor({ memo, onCommit }: { memo: string; onCommit: (v: string) =>
  * 도메인이 삭제를 거부하면 줄 아래에 오류를 보여 준다. 패널은 항목마다 key로 새로 만들어서 오류도 항목마다 새로 시작한다
  */
 function DeleteRow({ target, onDelete, start }: { target: DetailRef; onDelete: OnDelete; start?: ReactNode }) {
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null);
   return (
     <>
-      <HStack gap={2} justify={start ? 'between' : 'end'}>
+      <HStack gap={2} justify={start ? "between" : "end"}>
         {start}
         {/* 휴지통으로 보낼 뿐이라 빨간 강조를 쓰지 않는다. 빨간 강조(destructive)는 휴지통의 영구 삭제·비우기에만 쓴다 */}
         <Button label="삭제" variant="secondary" onClick={() => setError(onDelete(target))} />
       </HStack>
       {error && <StatusText tone="error">{error}</StatusText>}
     </>
-  )
+  );
 }
 
-function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { kind: 'project' }>; data: Data; dispatch: Dispatch; onDelete: OnDelete }) {
-  const { project, row } = d
-  const update = (patch: ProjectPatch) => dispatch({ type: 'project.update', id: project.id, patch })
-  const name = useDraft(project.name, (v) => update({ name: v }))
-  const [dateError, setDateError] = useState<{ field: 'start' | 'due'; message: string } | null>(null)
-  const setDate = (field: 'start' | 'due', message: string | null) => setDateError(message ? { field, message } : null)
-  const completion = useProjectCompletion(dispatch)
+function ProjectDetail({
+  d,
+  data,
+  dispatch,
+  onDelete,
+}: {
+  d: Extract<Detail, { kind: "project" }>;
+  data: Data;
+  dispatch: Dispatch;
+  onDelete: OnDelete;
+}) {
+  const { project, row } = d;
+  const update = (patch: ProjectPatch) => dispatch({ type: "project.update", id: project.id, patch });
+  const name = useDraft(project.name, (v) => update({ name: v }));
+  const [dateError, setDateError] = useState<{ field: "start" | "due"; message: string } | null>(null);
+  const setDate = (field: "start" | "due", message: string | null) => setDateError(message ? { field, message } : null);
+  const completion = useProjectCompletion(dispatch);
 
   return (
     <VStack gap={5}>
@@ -193,7 +221,7 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
             max={Math.max(row.progress.total, 1)}
             hasValueLabel
             formatValueLabel={() => progressText(row.progress)}
-            variant={toneOf(row.remaining) ?? 'accent'}
+            variant={toneOf(row.remaining) ?? "accent"}
           />
         </VStack>
       )}
@@ -202,21 +230,24 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
         <Selector
           label="리스트"
           value={project.areaId ?? NO_AREA}
-          options={[{ value: NO_AREA, label: UNCLASSIFIED_LABEL }, ...data.areas.map((a) => ({ value: a.id, label: a.name }))]}
+          options={[
+            { value: NO_AREA, label: UNCLASSIFIED_LABEL },
+            ...data.areas.map((a) => ({ value: a.id, label: a.name })),
+          ]}
           onChange={(v) => update({ areaId: v === NO_AREA || v === null ? null : v })}
         />
         <DateInput
           label="시작일"
           value={asDate(project.start)}
           placeholder="없음"
-          onChange={(v) => setDate('start', update({ start: v ?? null }))}
-          status={errorStatus(dateError?.field === 'start' ? dateError.message : null)}
+          onChange={(v) => setDate("start", update({ start: v ?? null }))}
+          status={errorStatus(dateError?.field === "start" ? dateError.message : null)}
         />
         <DateInput
           label="마감"
           value={asDate(project.due)}
-          onChange={(v) => setDate('due', v ? update({ due: v }) : errorMessage('due-required'))}
-          status={errorStatus(dateError?.field === 'due' ? dateError.message : null)}
+          onChange={(v) => setDate("due", v ? update({ due: v }) : errorMessage("due-required"))}
+          status={errorStatus(dateError?.field === "due" ? dateError.message : null)}
         />
       </VStack>
 
@@ -226,26 +257,43 @@ function ProjectDetail({ d, data, dispatch, onDelete }: { d: Extract<Detail, { k
 
       {/* 이 업무의 할 일도 함께 휴지통으로 간다 */}
       <DeleteRow
-        target={{ kind: 'project', id: project.id }}
+        target={{ kind: "project", id: project.id }}
         onDelete={onDelete}
-        start={<Button label={row.done ? '완료 되돌리기' : '업무 완료'} variant={row.done ? 'secondary' : 'primary'} onClick={() => completion.toggle(row)} />}
+        start={
+          <Button
+            label={row.done ? "완료 되돌리기" : "업무 완료"}
+            variant={row.done ? "secondary" : "primary"}
+            onClick={() => completion.toggle(row)}
+          />
+        }
       />
       {completion.dialog}
     </VStack>
-  )
+  );
 }
 
-function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'task' }>; dispatch: Dispatch; onDelete: OnDelete }) {
-  const { task, row, projectOptions, tagOptions, recurBlockedBy } = d
-  const update = (patch: TaskPatch) => dispatch({ type: 'task.update', id: task.id, patch })
-  const title = useDraft(task.title, (v) => update({ title: v }))
+function TaskDetail({
+  d,
+  dispatch,
+  onDelete,
+}: {
+  d: Extract<Detail, { kind: "task" }>;
+  dispatch: Dispatch;
+  onDelete: OnDelete;
+}) {
+  const { task, row, projectOptions, tagOptions, recurBlockedBy } = d;
+  const update = (patch: TaskPatch) => dispatch({ type: "task.update", id: task.id, patch });
+  const title = useDraft(task.title, (v) => update({ title: v }));
   // 시각 칸(spec-v3 작은 고침): TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다. 초안으로만 두고
   // 나가거나 Enter일 때 한 번 반영한다(✕로 지우거나 글자를 지운 것, 위아래 화살표로 바꾼 것도 같다)
-  const time = useDraft(task.time, (v) => update({ time: v }))
-  const [dateError, setDateError] = useState<string | null>(null)
-  const priorityId = useId()
-  const [tagError, setTagError] = useState<string | null>(null)
-  const tagSource = useMemo(() => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))), [tagOptions])
+  const time = useDraft(task.time, (v) => update({ time: v }));
+  const [dateError, setDateError] = useState<string | null>(null);
+  const priorityId = useId();
+  const [tagError, setTagError] = useState<string | null>(null);
+  const tagSource = useMemo(
+    () => createStaticSource(tagOptions.map((t) => ({ id: t.id, label: t.name }))),
+    [tagOptions],
+  );
 
   return (
     <VStack gap={5}>
@@ -254,7 +302,12 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           할 일
         </Text>
         <HStack gap={2} align="start">
-          <CheckboxInput label="완료" isLabelHidden value={row.done} onChange={() => dispatch({ type: 'task.toggle', id: task.id })} />
+          <CheckboxInput
+            label="완료"
+            isLabelHidden
+            value={row.done}
+            onChange={() => dispatch({ type: "task.toggle", id: task.id })}
+          />
           <StackItem size="fill">
             <TextInput
               label="할 일 이름"
@@ -306,7 +359,7 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           onChange={(v) => time.setDraft(v ? v.slice(0, 5) : null)}
           onBlur={time.save}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) time.save()
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) time.save();
           }}
         />
         <RecurrenceEditor task={task} blockedBy={recurBlockedBy} dispatch={dispatch} />
@@ -335,9 +388,10 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
           searchSource={tagSource}
           value={row.tags.map((t) => ({ id: t.id, label: t.name }))}
           onChange={(_, change) => {
-            if (change.type === 'add' || change.type === 'create')
-              setTagError(dispatch({ type: 'task.tag', id: task.id, name: change.item.label }))
-            else if (change.type === 'remove') setTagError(dispatch({ type: 'task.untag', id: task.id, tagId: change.item.id }))
+            if (change.type === "add" || change.type === "create")
+              setTagError(dispatch({ type: "task.tag", id: task.id, name: change.item.label }));
+            else if (change.type === "remove")
+              setTagError(dispatch({ type: "task.untag", id: task.id, tagId: change.item.id }));
           }}
           emptySearchText="Enter로 새 태그를 만듭니다"
           status={errorStatus(tagError)}
@@ -348,35 +402,44 @@ function TaskDetail({ d, dispatch, onDelete }: { d: Extract<Detail, { kind: 'tas
       <MemoEditor memo={task.memo} onCommit={(memo) => update({ memo })} />
       <Divider />
 
-      <DeleteRow target={{ kind: 'task', id: task.id }} onDelete={onDelete} />
+      <DeleteRow target={{ kind: "task", id: task.id }} onDelete={onDelete} />
     </VStack>
-  )
+  );
 }
 
-const NO_RECURRENCE = 'none'
+const NO_RECURRENCE = "none";
 
 /**
  * 반복 규칙 (spec-v2 "반복 규칙의 동작"). 예정일이 있는 열린 할 일에만 정한다.
  * 종류를 새로 고르면 간격은 1로 돌아가고, 매주의 요일·매월의 날짜·매년의 월·일은 도메인이 예정일에서 정한다.
  */
-function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy: DomainErrorCode | null; dispatch: Dispatch }) {
-  const rule = task.recurrence
-  const [error, setError] = useState<string | null>(null)
+function RecurrenceEditor({
+  task,
+  blockedBy,
+  dispatch,
+}: {
+  task: Task;
+  blockedBy: DomainErrorCode | null;
+  dispatch: Dispatch;
+}) {
+  const rule = task.recurrence;
+  const [error, setError] = useState<string | null>(null);
   // 간격 입력칸은 포커스가 빠지거나 Enter일 때 한 번만 보낸다(NumberInput이 그때만 onChange를 부른다).
   // 빈 값은 NumberInput이 원래 값으로 돌린다. 숫자로 읽을 수 없는 값은 칸을 다시 만들어 원래 값으로 돌리고 오류를 보여 준다
-  const [intervalError, setIntervalError] = useState<string | null>(null)
-  const [intervalKey, setIntervalKey] = useState(0)
-  const weekdaysId = useId()
-  const recur = (recurrence: RecurrenceInput | null) => setError(dispatch({ type: 'task.recur', id: task.id, recurrence }))
+  const [intervalError, setIntervalError] = useState<string | null>(null);
+  const [intervalKey, setIntervalKey] = useState(0);
+  const weekdaysId = useId();
+  const recur = (recurrence: RecurrenceInput | null) =>
+    setError(dispatch({ type: "task.recur", id: task.id, recurrence }));
   // 반복 규칙을 정할 수 없는 이유는 도메인이 판정한다(detail의 recurBlockedBy). 칸 아래에 풀 방법을 안내한다
   const blockedReason =
     blockedBy === null
       ? undefined
-      : blockedBy === 'recurrence-needs-date'
-        ? '예정일을 정하면 반복할 수 있습니다.'
-        : blockedBy === 'project-completed'
-          ? '완료한 업무의 할 일은 반복할 수 없습니다. 업무를 먼저 되돌리세요.'
-          : errorMessage(blockedBy)
+      : blockedBy === "recurrence-needs-date"
+        ? "예정일을 정하면 반복할 수 있습니다."
+        : blockedBy === "project-completed"
+          ? "완료한 업무의 할 일은 반복할 수 없습니다. 업무를 먼저 되돌리세요."
+          : errorMessage(blockedBy);
 
   return (
     <VStack gap={3}>
@@ -384,15 +447,19 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
         label="반복"
         value={rule?.kind ?? NO_RECURRENCE}
         options={[
-          { value: NO_RECURRENCE, label: '안 함' },
+          { value: NO_RECURRENCE, label: "안 함" },
           ...RECURRENCE_KINDS.map((k) => ({ value: k, label: RECURRENCE_LABEL[k] })),
         ]}
         isDisabled={blockedReason !== undefined}
         description={blockedReason}
         status={errorStatus(error)}
         onChange={(v) => {
-          if (v === rule?.kind) return
-          recur(v === NO_RECURRENCE || v === null ? null : { kind: v as Recurrence['kind'], interval: 1, until: rule?.until ?? null })
+          if (v === rule?.kind) return;
+          recur(
+            v === NO_RECURRENCE || v === null
+              ? null
+              : { kind: v as Recurrence["kind"], interval: 1, until: rule?.until ?? null },
+          );
         }}
       />
       {rule && (
@@ -407,16 +474,16 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
             units={INTERVAL_UNIT[rule.kind]}
             status={errorStatus(intervalError)}
             onChange={(interval) => {
-              setIntervalError(null)
-              recur({ ...rule, interval })
+              setIntervalError(null);
+              recur({ ...rule, interval });
             }}
             onEntryErrorChange={(entry) => {
-              if (!entry) return
-              setIntervalError('간격은 정수로 입력해 주세요.')
-              setIntervalKey((k) => k + 1)
+              if (!entry) return;
+              setIntervalError("간격은 정수로 입력해 주세요.");
+              setIntervalKey((k) => k + 1);
             }}
           />
-          {rule.kind === 'weekly' && (
+          {rule.kind === "weekly" && (
             <Field label="요일" inputID={weekdaysId} isGroupLabel>
               <ToggleButtonGroup
                 label="요일"
@@ -425,8 +492,8 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
                 value={rule.weekdays.map(String)}
                 onChange={(v) => {
                   // 요일은 하나 이상이어야 한다. 마지막 요일을 끄는 것은 받지 않는다
-                  const weekdays = (v as string[]).map(Number)
-                  if (weekdays.length) recur({ ...rule, weekdays })
+                  const weekdays = (v as string[]).map(Number);
+                  if (weekdays.length) recur({ ...rule, weekdays });
                 }}
               >
                 {WEEKDAY_LABEL.map((label, i) => (
@@ -437,7 +504,7 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
               </ToggleButtonGroup>
             </Field>
           )}
-          {(rule.kind === 'monthly' || rule.kind === 'yearly') && (
+          {(rule.kind === "monthly" || rule.kind === "yearly") && (
             <Text size="sm" color="secondary">
               {anchorText(rule)}
             </Text>
@@ -453,5 +520,5 @@ function RecurrenceEditor({ task, blockedBy, dispatch }: { task: Task; blockedBy
         </>
       )}
     </VStack>
-  )
+  );
 }
