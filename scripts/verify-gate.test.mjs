@@ -41,6 +41,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       "scripts/verify-gate.mjs",
       ".githooks/pre-push",
       ".claude/hooks/no-hook-bypass.mjs",
+      ".claude/hooks/excluded-alone.mjs",
     ]) {
       expect(appChanged(["AGENTS.md", file]), file).toBe(true);
     }
@@ -51,7 +52,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       appChanged([
         ".claude/skills/verify-tasker/SKILL.md",
         ".claude/settings.json",
-        ".claude/hooks/excluded-alone.mjs",
+        ".claude/hooks/excluded-alone.test.mjs",
         "scripts/capture/shot.sh",
         "scripts/pr-shots.sh",
         ".github/workflows/check.yml",

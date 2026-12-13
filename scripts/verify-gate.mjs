@@ -34,6 +34,7 @@ const APP_PATHS = [
   "scripts/verify-gate.mjs",
   `${HOOKS_DIR}/`,
   ".claude/hooks/no-hook-bypass.mjs",
+  ".claude/hooks/excluded-alone.mjs", // no-hook-bypass가 명령을 나눌 때 쓴다
 ];
 
 const matchers = APP_PATHS.map((entry) => {

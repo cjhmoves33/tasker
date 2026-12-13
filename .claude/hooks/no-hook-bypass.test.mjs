@@ -19,10 +19,23 @@ describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
     );
   });
 
+  it("다른 명령에 실어 넘기는 건너뛰기도 막는다", () => {
+    expect(
+      bypassesGitHooks("export GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\"; git push origin feat"),
+    ).toBe(true);
+    expect(bypassesGitHooks("sh -c 'git push --no-verify origin feat'")).toBe(true);
+  });
+
   it("훅 폴더 설정을 읽기만 하는 호출은 막지 않는다", () => {
     expect(bypassesGitHooks("git config --get core.hooksPath")).toBe(false);
     expect(bypassesGitHooks("git config core.hooksPath && git status")).toBe(false);
     expect(bypassesGitHooks("git config --local --get-all core.hookspath")).toBe(false);
+  });
+
+  it("git과 함께 있어도 그 단어를 찾기만 하는 명령은 막지 않는다", () => {
+    expect(bypassesGitHooks("git config --list --local | grep -i hookspath")).toBe(false);
+    expect(bypassesGitHooks("cd /x && git log --oneline -1 && grep -n hooksPath AGENTS.md")).toBe(false);
+    expect(bypassesGitHooks("git status; rg --no-verify-cache .")).toBe(false);
   });
 
   it("평범한 git 호출과 git이 아닌 명령은 막지 않는다", () => {
