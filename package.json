@@ -15,8 +15,8 @@
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "doctor": "astryx doctor --built out/renderer",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm doctor",
+    "check:design": "astryx doctor --built out/renderer",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:design",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },

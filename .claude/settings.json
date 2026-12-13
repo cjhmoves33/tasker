@@ -8,7 +8,7 @@
       "Bash(pnpm test *)",
       "Bash(pnpm exec vitest run *)",
       "Bash(pnpm build)",
-      "Bash(pnpm doctor)",
+      "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(scripts/capture/shot.sh *)",
       "Bash(pnpm verify *)"

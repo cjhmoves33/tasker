@@ -3,12 +3,12 @@
  * @astryx-theme-record {"themes":{"tasker":"./src/themes"},"defaultThemeSlug":"tasker"}
  */
 
-import { taskerTheme as _astryxTheme0 } from "./themes/tasker/tasker.js";
+import {taskerTheme as _astryxTheme0} from "./themes/tasker/tasker.js";
 import "./themes/tasker/tasker.css";
 import "./themes/tasker/tasker.fonts.css";
 
 export const themes = {
-  tasker: _astryxTheme0,
+  "tasker": _astryxTheme0,
 } as const;
 export type ThemeSlug = keyof typeof themes;
 
