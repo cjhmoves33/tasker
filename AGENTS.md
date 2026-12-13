@@ -5,7 +5,7 @@
 ## 명령
 
 - 설치: `pnpm install`. Electron 실행 파일까지 받는다([ADR 0007](docs/adr/0007-pnpm-as-package-manager.md)).
-- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). CI는 `pnpm check`만 돌고 `pnpm verify`는 돌지 않는다. 그래서 앱에 들어가는 라이브러리 묶음(`production`)·Electron·메이저 업데이트 PR은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`를 돌린다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적어 main에 커밋한 뒤 PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
+- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). CI는 `pnpm check`만 돌고 `pnpm verify`는 돌지 않는다. 그래서 앱에 들어가는 라이브러리 묶음(`production`)·Astryx 묶음(`astryx`)·Electron·메이저 업데이트 PR은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`를 돌린다. Astryx 묶음은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적어 main에 커밋한 뒤 PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
 - 검사: `pnpm check`(서식, 타입, lint, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 `oxlint-disable` 주석을 달아야겠으면 먼저 이유를 말하고 묻는다.
 - 서식: Prettier가 맞춘다. Claude Code hook이 파일을 고칠 때마다 그 파일에 돌리고, 한꺼번에 맞출 때는 `pnpm format`.
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
