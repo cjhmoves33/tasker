@@ -1,0 +1,37 @@
+# 라이브러리와 GitHub Actions 업데이트를 Dependabot PR로 받는다(#12).
+# 설정을 고른 근거와 알려진 문제는 docs/research/dependabot-pnpm.md에 있다.
+# Dependabot은 잠금 파일만 고치고 설치 스크립트를 돌리지 않는다. 새 설치 스크립트는 CI의 pnpm install에서 드러난다.
+version: 2
+updates:
+  - package-ecosystem: "npm" # pnpm-lock.yaml을 보고 package.json의 packageManager에 적은 pnpm으로 고친다
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # 나온 지 얼마 안 된 버전은 기다린다. 모두 pnpm의 minimumReleaseAge 기본값(1일)보다 길다
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    # 마이너·패치는 묶어서 받는다. 메이저와 Electron은 하나씩 따로 PR이 된다
+    groups:
+      # 앱에 들어가는 라이브러리. 병합하기 전에 로컬에서 pnpm verify를 돌린다(AGENTS.md)
+      production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
+      # 빌드·검사 도구. CI의 pnpm check로 확인한다
+      development:
+        dependency-type: "development"
+        exclude-patterns: ["electron"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions" # .github/workflows
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # github-actions는 semver별 일수를 지원하지 않는다
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
