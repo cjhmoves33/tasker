@@ -2,11 +2,16 @@
 // PreToolUse(Bash) hook: git 훅을 건너뛰거나 끄는 호출을 돌리기 전에 막는다(#30).
 // 앱 코드를 바꾼 push는 pre-push 훅(.githooks/pre-push)이 시나리오 전체의 통과 표시와 견줘 막는다. Claude가 그 훅을
 // --no-verify나 훅 폴더 설정(core.hooksPath) 바꾸기로 건너뛰지 못하게 한다. 사용자가 직접 하는 것은 막지 않는다.
-// 명령 글자만 보므로 커밋 메시지에 이 말들을 적으면 막힌다. 그때는 메시지를 파일로 넘긴다(git commit -F).
+// 명령을 |, ;, && 등으로 나눠, git을 부르거나 git 설정 환경 변수를 다루는 부분만 본다. 그래서 grep이 그 말을 찾기만 하는 것은 막지 않는다.
+// 부분의 글자만 보므로 커밋 메시지에 이 말들을 적으면 막힌다. 그때는 메시지를 파일로 넘긴다(git commit -F).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { splitCommand } from "./excluded-alone.mjs";
 
-const GIT = /(^|[\s;&|(/`])git(\s|$)/;
+// 따옴표 안(sh -c 'git …')과 경로를 붙인 것(/usr/bin/git)도 git으로 본다
+const GIT = /(^|[\s;&|(/`'"])git(\s|$)/;
+// 다음 명령에 설정을 실어 넘기는 환경 변수(export GIT_CONFIG_PARAMETERS=…; git push)
+const GIT_CONFIG_ENV = /\bGIT_CONFIG_(?:PARAMETERS|COUNT|KEY_\d+)\b/;
 // git은 긴 옵션을 겹치지 않는 데까지 줄여 써도 받는다(--no-veri)
 const NO_VERIFY = /--no-veri(?:f|fy)?(?=[\s=]|$)/;
 const HOOKS_PATH = /hookspath/i;
@@ -19,9 +24,11 @@ const READS_HOOKS_PATH =
  * @param {string} command
  */
 export function bypassesGitHooks(command) {
-  if (!GIT.test(command)) return false;
-  if (NO_VERIFY.test(command)) return true;
-  return HOOKS_PATH.test(command.replace(READS_HOOKS_PATH, ""));
+  return splitCommand(command).parts.some((part) => {
+    const callsGit = GIT.test(part);
+    if (callsGit && NO_VERIFY.test(part)) return true;
+    return (callsGit || GIT_CONFIG_ENV.test(part)) && HOOKS_PATH.test(part.replace(READS_HOOKS_PATH, ""));
+  });
 }
 
 function main() {
