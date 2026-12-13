@@ -10,7 +10,8 @@
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
 - 화면 확인: 화면이나 메인 프로세스 동작을 바꿨으면 `verify-tasker` 스킬로 빌드한 앱에 실제 입력을 보내 확인한다. 기능 하나는 `pnpm verify timeline`, 화면을 크게 바꿨거나 버전을 마무리하기 전에는 `pnpm verify`(여정 전체, 약 1분). 화면 한 장만 찍을 때는 `scripts/capture/shot.sh`. 화면이 바뀌는 PR에는 고치기 전·후 스크린샷을 올린다(같은 스킬의 "PR에 화면 올리기").
 - 설치본 바꾸기: 사용자가 `/install-app`으로 부를 때만 한다.
-- 샌드박스: Claude Code의 셸 명령은 샌드박스에서 돈다(`.claude/settings.json`). 실제 데이터 폴더를 읽지 못하고, `.claude/skills`·`.claude/settings.json`은 셸로 고치지 못한다(편집 도구로 고친다). Electron은 샌드박스에서 뜨지 못해서 `pnpm verify`, `node .claude/skills/verify-tasker/driver.mjs`, `scripts/capture/shot.sh`, `pnpm dev`·`pnpm dist`, `pnpm install`·`pnpm add`만 밖에서 돈다. 이 명령은 다른 명령과 `&&`·`|`로 잇거나 앞에 환경 변수를 붙이지 않는다. 그러면 예외에 맞지 않는다.
+- 샌드박스: Claude Code의 셸 명령은 샌드박스에서 돈다(`.claude/settings.json`). 실제 데이터 폴더를 읽지 못하고, `.claude/skills`·`.claude/hooks`·`.claude/settings.json`과 `.git/config`·`.git/hooks`는 셸로 고치지 못한다(`.claude`는 편집 도구로 고친다). 밖에서 도는 예외는 Electron을 띄우는 `pnpm verify`, `node .claude/skills/verify-tasker/driver.mjs`, `scripts/capture/shot.sh`, `pnpm dev`·`pnpm dist`와 `pnpm install`·`pnpm add`, `gh`, `git switch`다. 예외 명령은 단독으로 실행한다. 다른 명령과 잇거나(`|`·`&&`·`;`) `cd`·파일 리다이렉트·명령 치환·앞에 붙인 환경 변수와 함께 쓰면 예외가 듣지 않으므로, hook(`.claude/hooks/excluded-alone.mjs`)이 돌리기 전에 막는다.
+- git: 브랜치는 `git switch`로만 옮긴다. 샌드박스 밖에서 돌아 `.claude` 파일까지 함께 바뀐다(`git checkout <브랜치>`는 그 파일을 바꾸지 못하고 나머지만 옮긴다). `.git/config`를 쓰는 형태는 피한다: push는 `-u` 없이 `git push origin <브랜치>`, PR은 `gh pr create --head <브랜치>`, 시작점을 주는 `git branch`에는 `--no-track`.
 
 ## 지킬 것
 
