@@ -5,7 +5,7 @@
 ## 명령
 
 - 설치: `pnpm install`. Electron 실행 파일까지 받는다([ADR 0007](docs/adr/0007-pnpm-as-package-manager.md)).
-- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). CI는 `pnpm check`만 돌고 `pnpm verify`는 돌지 않는다. 그래서 앱에 들어가는 라이브러리 묶음(`production`)·Astryx 묶음(`astryx`)·Electron·메이저 업데이트 PR은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`를 돌린다. Astryx 묶음은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적어 main에 커밋한 뒤 PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
+- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). CI는 `pnpm check`만 돌고 `pnpm verify`는 돌지 않는다. 그래서 앱에 들어가는 라이브러리 묶음(`production`)·Astryx 묶음(`astryx`)·Electron·메이저 업데이트 PR은 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`를 돌린다. Astryx 묶음은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적은 커밋을 PR로 main에 넣은 뒤 Dependabot PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
 - 검사: `pnpm check`(서식, 타입, lint, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 `oxlint-disable` 주석을 달아야겠으면 먼저 이유를 말하고 묻는다.
 - 서식: Prettier가 맞춘다. Claude Code hook이 파일을 고칠 때마다 그 파일에 돌리고, 한꺼번에 맞출 때는 `pnpm format`.
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
@@ -20,6 +20,7 @@
 - 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
 - 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`, `className`·`style`, 새 CSS 파일은 lint가 막는다. 예외는 직접 그리는 두 화면, 캘린더(`CalendarView`, FullCalendar를 `calendar.css`로 덮음)와 타임라인(`TimelineView`, ADR 0005)뿐이다. 그 밖에 꼭 필요하면 먼저 묻는다.
 - 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 확인 여정이 실패하는지 본다.
+- main은 PR로만 바뀐다(GitHub 저장소 규칙 `main`). PR은 CI의 `pnpm check`가 통과해야 병합되고, main은 지우거나 강제 push할 수 없다. 검사를 건너뛰는 병합(`gh pr merge --admin`)은 사용자가 고른다.
 - 문서, 주석, 커밋 메시지, 이슈, PR은 한국어로 쓴다. 커밋 제목은 `git log`의 형식(`feat(domain): …`)을 따르고, 이슈를 닫는 커밋이나 PR에는 `#번호`를 적는다.
 
 ## 작업 계획

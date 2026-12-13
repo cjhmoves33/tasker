@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   check:
+    # 저장소 규칙 `main`이 이 이름의 검사를 병합 조건으로 요구한다. 이름을 바꾸면 규칙의 검사 이름도 같이 바꾼다
     name: pnpm check
     runs-on: ubuntu-latest
     timeout-minutes: 15
