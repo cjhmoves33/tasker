@@ -36,6 +36,20 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/broken-fil
 
 보여야 할 것: 확인 창 없이 오류 알림만 뜨고 데이터는 그대로다.
 
+## 여정 3: 쓸 수 없는 폴더로 내보내면 고치는 법을 알린다
+
+흔한 파일 오류(권한, 디스크 공간)는 코드만 보이지 않고 고치는 법을 쓴다(#2 11번). 고른 폴더를 읽기 전용으로 만들어 권한 오류를 낸다. 문구는 저장 모듈 테스트(`persistence.test.ts`)가 지키고, 여기서는 그 문구가 알림까지 가는지 본다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/denied-folder \
+  --file-dialog=out/verify/export-import/denied-folder/locked/backup.json \
+  'main:((fs, dir) => (fs.mkdirSync(dir), fs.chmodSync(dir, 0o555), true))(require("node:fs"), require("node:path").dirname(process.env.TASKER_FILE_DIALOG))' \
+  'menu:내보내기…' 'see:내보내지 못했습니다. 이 폴더에 쓸 수 없습니다. 폴더 권한을 확인하거나 다른 폴더를 고르세요(EACCES).' 'shot:권한없음' \
+  'main:(require("node:fs").chmodSync(require("node:path").dirname(process.env.TASKER_FILE_DIALOG), 0o755), true)'
+```
+
+보여야 할 것: `권한없음.png`의 오류 알림에 고치는 법과 괄호 안의 코드가 보인다.
+
 ## 함정
 
 - `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 여정의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.
