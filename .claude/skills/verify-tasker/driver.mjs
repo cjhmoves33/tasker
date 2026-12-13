@@ -60,6 +60,17 @@ const FIND_TEXT = `(text) => {
   return all.find((el) => ![...el.children].some((c) => all.includes(c))) ?? null
 }`;
 
+// 이름표로 입력칸·단추를 찾는다: 연결된 <label>의 글자나 aria-label이 정확히 같은 보이는 요소
+const FIND_LABEL = `(text) => {
+  const norm = (s) => (s ?? '').replace(/\\s+/g, ' ').trim()
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+  const named = (el) => norm(el.getAttribute('aria-label')) === text || [...(el.labels ?? [])].some((l) => norm(l.innerText) === text)
+  return [...document.querySelectorAll('input, textarea, select, button, [role]')].find((el) => named(el) && visible(el)) ?? null
+}`;
+
+// macOS에서는 편집 단축키를 앱이 아니라 OS가 명령으로 바꿔 보낸다. DevTools로 보낼 때는 그 명령을 함께 적어야 한다
+const EDIT_COMMANDS = { "Meta+KeyA": ["selectAll"] };
+
 const STEPS = {
   shot: { example: "shot:처음", run: (name) => shoot(name) },
   wait: { example: "wait:500", run: (ms) => wait(Number(ms)) },
@@ -78,6 +89,10 @@ const STEPS = {
   "click-text": {
     example: "click-text:타임라인",
     run: (text) => clickElement(`(${FIND_TEXT})(${JSON.stringify(text)})`),
+  },
+  "click-label": {
+    example: "click-label:시각",
+    run: (text) => clickElement(`(${FIND_LABEL})(${JSON.stringify(text)})`),
   },
   "click-at": { example: "click-at:640,400", run: (xy) => clickAt(point(xy)) },
   hover: {
@@ -114,6 +129,14 @@ const STEPS = {
   },
   key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
   data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
+  viewport: {
+    example: "viewport:960,600",
+    run: async (wh) => {
+      const { x: width, y: height } = point(wh);
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });
+      await wait(300); // 화면이 새 폭을 재고 다시 그릴 때까지
+    },
+  },
 };
 
 const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
@@ -339,8 +362,23 @@ function offset(by) {
   return { x: mouse.x + by.x, y: mouse.y + by.y };
 }
 
-/** 요소의 가운데를 찾는다. 다른 요소가 덮고 있거나 꺼져 있으면 사람도 누를 수 없으므로 실패한다 */
+/**
+ * 요소의 가운데를 찾는다. 요소가 없거나, 꺼져 있거나, 다른 요소가 덮고 있으면 사람도 누를 수 없으므로
+ * 그렇지 않게 될 때까지 기다리고, 끝내 그대로면 실패한다(불러오는 중에 잠깐 꺼진 단추, 열리는 중인 대화상자)
+ */
 async function centerOf(find) {
+  const start = Date.now();
+  for (;;) {
+    try {
+      return await centerNow(find);
+    } catch (error) {
+      if (Date.now() - start > STEP_TIMEOUT_MS) throw error;
+      await wait(100);
+    }
+  }
+}
+
+async function centerNow(find) {
   const target = await evaluate(`(() => {
     const el = ${find}
     if (!el) return null
@@ -414,7 +452,7 @@ async function pressKeys(combo) {
     await sendKey("rawKeyDown", m, held);
   }
   // 글자를 넣는 키(보조 키 없는 Enter·Space·글자)는 keyDown으로 보내야 입력칸에 들어간다
-  await sendKey(key.text && held === 0 ? "keyDown" : "rawKeyDown", key, held);
+  await sendKey(key.text && held === 0 ? "keyDown" : "rawKeyDown", key, held, EDIT_COMMANDS[combo]);
   await sendKey("keyUp", key, held);
   for (const m of mods.toReversed()) {
     held &= ~m.bit;
@@ -437,7 +475,7 @@ function keyOf(name) {
   throw new Error(`모르는 키: ${name} (예: Enter, Escape, KeyZ, Digit1, ArrowDown)`);
 }
 
-function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers) {
+function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers, commands) {
   return page.send("Input.dispatchKeyEvent", {
     type,
     code,
@@ -445,6 +483,7 @@ function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers) {
     windowsVirtualKeyCode,
     modifiers,
     ...(type === "keyDown" && text ? { text, unmodifiedText: text } : {}),
+    ...(commands ? { commands } : {}),
   });
 }
 
