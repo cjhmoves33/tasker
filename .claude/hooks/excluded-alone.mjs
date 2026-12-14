@@ -107,7 +107,7 @@ export function splitCommand(command) {
  * @param {string} pattern
  * @param {string} part
  */
-export function patternMatches(pattern, part) {
+function patternMatches(pattern, part) {
   const trimmed = pattern.trim();
   const hasArgs = trimmed.endsWith(" *");
   const body = hasArgs ? trimmed.slice(0, -2) : trimmed;

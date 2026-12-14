@@ -13,7 +13,6 @@ export {
 export { dataProblem } from "./dataCheck";
 export {
   addISODays,
-  dateOf,
   dateParts,
   daysBetween,
   isISODate,
@@ -67,6 +66,5 @@ export {
   type ProjectNav,
   type Sidebar,
   type TimelineRow,
-  type TimelineView,
 } from "./queries";
 export { parseQuickAdd, quickAddCommand, type ParsedQuickAdd, type QuickAddRecurrence } from "./quickAddSentence";

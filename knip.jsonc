@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  // 기본값이면 아래 목록이 없는 경로를 가리켜도 knip은 알림(Configuration hints)만 찍고 통과한다
+  "treatConfigHintsAsErrors": true,
+  // package.json scripts와 도구 설정에 없어 knip이 찾지 못하는 진입점: node로 바로 돌리는 스크립트, astryx CLI가 읽는 테마 원본
+  "entry": [
+    ".claude/skills/verify-tasker/driver.mjs",
+    "scripts/tray-icon.mjs",
+    "src/themes/*/*Theme.ts",
+    "src/themes/*/*Theme.doc.mjs",
+  ],
+  // `astryx theme build`·`astryx theme add`가 만드는 파일은 손으로 고치지 않는다
+  "ignoreIssues": {
+    "src/astryx-themes.ts": ["types"],
+    "src/themes/*/*.js": ["exports"],
+  },
+}

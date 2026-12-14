@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:design": "astryx doctor --built out/renderer",
-    "check": "node scripts/verify-gate.mjs check-hooks && pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm check:design",
+    "check:unused": "knip || { echo 'knip 검사가 실패했다. 위 목록의 제목마다 이렇게 고친다. Unused …: 다른 파일에서 쓰지 않는 export는 export를 떼고(index.ts의 재수출이면 그 줄을 지운다), 아무도 쓰지 않는 함수·타입·파일·의존성은 지운다. node로 바로 돌리는 새 스크립트, astryx CLI가 읽는 테마 원본, astryx가 만든 파일이면 knip.jsonc의 entry나 ignoreIssues에 넣는다. 그 밖에 꼭 남겨야 하면 먼저 사용자에게 묻고, 승인받으면 묶음 위가 아니라 그 이름 바로 위에 /** @public <이유> (<YYYY-MM-DD>까지, <승인한 사람>) */를 단다(@beta·@alias는 쓰지 않는다). Unlisted dependencies·Unlisted binaries: pnpm add로 package.json에 적는다. Unresolved imports: 가져오는 경로를 고친다. Configuration hints: knip.jsonc에서 없는 경로를 지운다.' >&2; exit 1; }",
+    "check": "node scripts/verify-gate.mjs check-hooks && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
@@ -30,6 +31,7 @@
     "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "knip": "^6.55.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "prettier": "3.10.2",
