@@ -32,7 +32,6 @@ import {
   type RecurrenceInput,
   type Task,
   WEEKDAY_NAMES,
-  dateOf,
 } from "../../../shared/domain";
 import {
   INBOX_LABEL,
@@ -209,8 +208,8 @@ function ProjectDetail({
         />
       </VStack>
 
-      {project.completedAt ? (
-        <StatusText tone="success">{`${shortDate(dateOf(project.completedAt))} 완료`}</StatusText>
+      {d.completedOn ? (
+        <StatusText tone="success">{`${shortDate(d.completedOn)} 완료`}</StatusText>
       ) : (
         <VStack gap={2}>
           <RemainingLabel remaining={row.remaining} />

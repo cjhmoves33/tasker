@@ -11,7 +11,20 @@ export {
   type Period,
 } from "./apply";
 export { dataProblem } from "./dataCheck";
-export { addISODays, dateOf, dateParts, isISODate, isTime, toISODate, toLocalDateTime, yearOf } from "./dates";
+export {
+  addISODays,
+  dateOf,
+  dateParts,
+  daysBetween,
+  isISODate,
+  isTime,
+  toCompactLocalDateTime,
+  toISODate,
+  toLocalDateTime,
+  toTime,
+  weekdayOf,
+  yearOf,
+} from "./dates";
 export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from "./daysOff";
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from "./history";
 export { MAX_INTERVAL } from "./recurrence";

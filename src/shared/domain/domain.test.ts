@@ -15,6 +15,7 @@ import {
   dataCounts,
   dateParts,
   dataProblem,
+  daysBetween,
   daysOffYear,
   detail,
   emptyData,
@@ -37,7 +38,11 @@ import {
   sidebar,
   startHistory,
   timeline,
+  toCompactLocalDateTime,
+  toISODate,
+  toTime,
   undo,
+  weekdayOf,
 } from "./index";
 
 const TODAY = "2026-12-09";
@@ -814,6 +819,23 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     ]);
   });
 
+  it("캘린더가 준 놓은 자리(Date)를 toISODate·toTime으로 바꿔 보내면 그 날짜와 시각이 된다", () => {
+    const data = run([
+      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
+    ]);
+    const droppedAt = (dropped: Date) =>
+      calendar(
+        apply(data, { type: "task.move", id: "id1", scheduled: toISODate(dropped), time: toTime(dropped) }, ctx()),
+        { hidden: [] },
+        TODAY,
+        NO_HOLIDAYS,
+      ).tasks.map((t) => [t.date, t.time]);
+
+    expect(droppedAt(new Date(2026, 11, 10, 9, 5))).toEqual([["2026-12-10", "09:05"]]);
+    expect(droppedAt(new Date(2026, 11, 11, 0, 0))).toEqual([["2026-12-11", "00:00"]]);
+    expect(droppedAt(new Date(2026, 11, 11, 23, 59, 59))).toEqual([["2026-12-11", "23:59"]]);
+  });
+
   it("시간 칸에 맞춘 끌기도 실행 취소 한 단계다", () => {
     const data = run([
       { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:15" },
@@ -1497,6 +1519,18 @@ describe("상세", () => {
       project: { name: "결제 리뉴얼", areaId: "id1", due: "2026-12-18", memo: "# 배경" },
       row: { remaining: { label: "D-9" }, progress: { done: 0, total: 1 } },
     });
+  });
+
+  it("업무 상세는 완료한 날을 준다. 완료 전과 되돌린 뒤에는 null이다", () => {
+    const c = at(ctx(), "2026-12-10T18:30:00");
+    const completed = apply(data, { type: "project.complete", id: "id2" }, c);
+    const reopened = apply(completed, { type: "project.reopen", id: "id2" }, c);
+    const completedOn = (d: Data) => {
+      const result = detail(d, { kind: "project", id: "id2" }, TODAY, NO_HOLIDAYS);
+      return result?.kind === "project" ? result.completedOn : "no-detail";
+    };
+
+    expect([data, completed, reopened].map(completedOn)).toEqual([null, "2026-12-10", null]);
   });
 
   it("할 일 상세는 업무 마감 뒤 경고를 함께 준다", () => {
@@ -3871,7 +3905,7 @@ describe("빠른 추가 문장 해석", () => {
   });
 });
 
-describe("날짜·시각 술어", () => {
+describe("날짜·시각 함수", () => {
   it("날짜는 달력에 있는 yyyy-MM-dd만, 시각은 00:00~23:59의 HH:mm만 받는다", () => {
     for (const v of ["2026-12-09", "2028-02-29", "2027-01-31"]) expect(isISODate(v), v).toBe(true);
     for (const v of [
@@ -3893,6 +3927,41 @@ describe("날짜·시각 술어", () => {
   it("주말과 날짜의 연·월·일", () => {
     expect(["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"].map(isWeekend)).toEqual([false, true, true, false]);
     expect(dateParts("2027-01-05")).toEqual({ year: 2027, month: 1, day: 5 });
+  });
+
+  it("파일 이름에 붙이는 시각은 로컬 시각을 yyyyMMdd-HHmmss로 붙여 쓴다", () => {
+    expect(
+      [new Date(2026, 11, 9, 12, 34, 56), new Date(2027, 0, 5, 0, 0, 0), new Date(2026, 11, 31, 23, 59, 59)].map(
+        toCompactLocalDateTime,
+      ),
+    ).toEqual(["20261209-123456", "20270105-000000", "20261231-235959"]);
+  });
+
+  it("요일 번호는 1=월 … 7=일이고, 요일을 고르지 않은 매주 반복은 예정일의 이 번호로 반복한다", () => {
+    const dates = ["2026-12-14", "2026-12-16", "2026-12-20", "2027-01-01"];
+    const weeklyOn = (scheduled: string) => {
+      const data = run([
+        { type: "task.create", title: "점검", projectId: null, scheduled, time: null },
+        { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 1, until: null } },
+      ]);
+      const result = detail(data, { kind: "task", id: "id1" }, TODAY, NO_HOLIDAYS);
+      return result?.kind === "task" && result.task.recurrence?.kind === "weekly"
+        ? result.task.recurrence.weekdays
+        : [];
+    };
+
+    expect(dates.map(weekdayOf)).toEqual([1, 3, 7, 5]);
+    expect(dates.map(weeklyOn)).toEqual([[1], [3], [7], [5]]);
+  });
+
+  it("두 날짜 사이의 날수는 해를 넘겨도 달력의 날수이고, 업무의 남은 기간(D-n)과 같다", () => {
+    const data = run([{ type: "project.create", name: "결산", areaId: null, start: null, due: "2027-01-02" }]);
+    const result = detail(data, { kind: "project", id: "id1" }, TODAY, NO_HOLIDAYS);
+
+    expect(daysBetween(TODAY, "2027-01-02")).toBe(24);
+    expect(daysBetween("2027-01-02", TODAY)).toBe(-24);
+    expect(daysBetween(TODAY, TODAY)).toBe(0);
+    expect(result?.kind === "project" && result.row.remaining).toMatchObject({ days: 24, label: "D-24" });
   });
 });
 

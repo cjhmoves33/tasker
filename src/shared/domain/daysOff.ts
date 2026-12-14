@@ -1,5 +1,4 @@
-import { getDay, parseISO } from "date-fns";
-import { yearOf } from "./dates";
+import { weekdayOf, yearOf } from "./dates";
 import type { Data, DaysOff, HolidayList, ISODate } from "./types";
 
 /** 캘린더에 표시할 날. 공휴일이거나 쉬는 날이다 */
@@ -23,10 +22,7 @@ export type DaysOffIndex = {
   removed: ReadonlySet<ISODate>;
 };
 
-export const isWeekend = (date: ISODate) => {
-  const dow = getDay(parseISO(date));
-  return dow === 0 || dow === 6;
-};
+export const isWeekend = (date: ISODate) => weekdayOf(date) >= 6;
 
 const indexes = new WeakMap<HolidayList, WeakMap<DaysOff, DaysOffIndex>>();
 

@@ -71,8 +71,24 @@
                   "!./timeline.css"
                 ],
                 "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다(AGENTS.md)."
+              },
+              {
+                "regex": "^date-fns(/|$)",
+                "message": "화면은 날짜를 계산하지 않는다. 남은 날·묶음 날짜·기간은 도메인 질의가 준 값을 쓰고, 날짜 글자는 src/shared/domain의 날짜 함수(dateParts·weekdayOf·daysBetween·addISODays·dateOf·toISODate·toTime·isWeekend)로 만든다. 맞는 함수가 없으면 src/shared/domain/dates.ts에 더해 index.ts로 내보내고 domain.test.ts에 테스트를 둔다."
               }
             ]
+          }
+        ],
+        // 이름만 본다. 질의 결과에 같은 이름의 칸을 두지 말고 done·completedOn처럼 다른 이름을 쓴다
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "completedAt",
+            "message": "화면은 completedAt을 읽어 완료 여부나 완료일을 정하지 않는다. 도메인 질의가 준 값(줄의 done, detail()의 completedOn, 완료 목록 묶음의 날짜)을 쓰고, 필요한 값이 없으면 질의(src/shared/domain/queries.ts·scopes.ts)에 더한다."
+          },
+          {
+            "property": "deletedAt",
+            "message": "화면은 deletedAt을 읽어 휴지통 여부·개수·복원 자리를 정하지 않는다. 도메인 질의가 준 값(휴지통 범위의 줄, 줄의 restoreTo, 삭제 묶음의 날짜, dataCounts)을 쓰고, 필요한 값이 없으면 질의(src/shared/domain/queries.ts·scopes.ts)에 더한다."
           }
         ]
       }
@@ -163,7 +179,13 @@
           "error",
           {
             "paths": [{ "name": "react", "message": "메인 프로세스는 화면을 그리지 않는다." }],
-            "patterns": [{ "regex": "^(\\.\\./)+(renderer|preload)(/|$)", "message": "메인은 shared만 가져온다." }]
+            "patterns": [
+              { "regex": "^(\\.\\./)+(renderer|preload)(/|$)", "message": "메인은 shared만 가져온다." },
+              {
+                "regex": "^date-fns(/|$)",
+                "message": "메인·저장 모듈은 날짜를 계산하거나 판정하지 않는다. src/shared/domain의 날짜 함수(isISODate·toISODate·toLocalDateTime·toCompactLocalDateTime·dateOf·addISODays)를 쓴다. 그 함수가 준 글자를 문자열 치환이나 slice로 다른 꼴로 고치지 않는다. 맞는 함수가 없으면 src/shared/domain/dates.ts에 더해 index.ts로 내보내고 domain.test.ts에 테스트를 둔다."
+              }
+            ]
           }
         ]
       }

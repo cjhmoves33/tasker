@@ -1,5 +1,11 @@
-import { differenceInCalendarDays, parseISO } from "date-fns";
-import { type CalendarRange, type ISODate, type Period, addISODays, shiftedPeriod } from "../../../shared/domain";
+import {
+  type CalendarRange,
+  type ISODate,
+  type Period,
+  addISODays,
+  daysBetween,
+  shiftedPeriod,
+} from "../../../shared/domain";
 
 export type TimelineScale = {
   dayCount: number;
@@ -9,8 +15,7 @@ export type TimelineScale = {
 };
 
 export function timelineScale(range: CalendarRange): TimelineScale {
-  const start = parseISO(range.from);
-  const indexOf = (date: ISODate) => differenceInCalendarDays(parseISO(date), start);
+  const indexOf = (date: ISODate) => daysBetween(range.from, date);
   return { dayCount: indexOf(range.to) + 1, indexOf, dateAt: (index) => addISODays(range.from, index) };
 }
 

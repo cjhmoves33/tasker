@@ -9,8 +9,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { format } from "date-fns";
-import { type Data, type ISODate, type LocalDateTime, dataProblem, emptyData, toISODate } from "../../shared/domain";
+import {
+  type Data,
+  type ISODate,
+  type LocalDateTime,
+  dataProblem,
+  emptyData,
+  toCompactLocalDateTime,
+  toISODate,
+} from "../../shared/domain";
 import { isRecord } from "../../shared/isRecord";
 
 type Persistence = {
@@ -171,7 +178,7 @@ function parseJSON(text: string): unknown {
 export function createPersistence({ dir, now }: { dir: string; now: () => Date }): Persistence {
   const file = join(dir, "data.json");
   const backups = join(dir, "backups");
-  const stamp = () => format(now(), "yyyyMMdd-HHmmss");
+  const stamp = () => toCompactLocalDateTime(now());
 
   /** 파일을 읽어 v2 Data로 돌려준다. 버전 1이면 data.v1.json 사본을 남기고 옮긴다. 형식이 틀렸으면 null */
   function readAndMigrate(path: string): Data | null {

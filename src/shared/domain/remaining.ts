@@ -1,5 +1,5 @@
-import { addDays, differenceInBusinessDays, differenceInCalendarDays, parseISO } from "date-fns";
-import { yearOf } from "./dates";
+import { addDays, differenceInBusinessDays, parseISO } from "date-fns";
+import { daysBetween, yearOf } from "./dates";
 import type { DaysOffIndex } from "./daysOff";
 import type { ISODate, Remaining } from "./types";
 
@@ -8,7 +8,7 @@ export const SOON_DAYS = 3;
 export function remaining(due: ISODate, today: ISODate, off: DaysOffIndex): Remaining {
   const dueDate = parseISO(due);
   const todayDate = parseISO(today);
-  const days = differenceInCalendarDays(dueDate, todayDate);
+  const days = daysBetween(today, due);
   // (오늘, 마감] 구간의 평일 수 = [내일, 마감+1) 구간의 평일 수
   const weekdays = Math.max(0, differenceInBusinessDays(addDays(dueDate, 1), addDays(todayDate, 1)));
   const weekdaysOff = Math.max(0, countUpTo(off.weekdaysOff, due) - countUpTo(off.weekdaysOff, today));

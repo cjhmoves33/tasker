@@ -1,5 +1,4 @@
-import { differenceInCalendarDays, parseISO } from "date-fns";
-import { addISODays, dateOf, isISODate } from "./dates";
+import { addISODays, dateOf, daysBetween, isISODate } from "./dates";
 import { makeRecurrence, nextScheduled } from "./recurrence";
 import {
   type Scope,
@@ -155,7 +154,7 @@ function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due 
 
 /** 기간을 마감이 due가 되게 통째로 옮긴다. 시작일이 있으면 같은 날수만큼 옮긴다(없으면 마감만). */
 export function shiftedPeriod(period: Period, due: ISODate): Period {
-  const days = differenceInCalendarDays(parseISO(due), parseISO(period.due));
+  const days = daysBetween(period.due, due);
   return { start: period.start === null ? null : addISODays(period.start, days), due };
 }
 

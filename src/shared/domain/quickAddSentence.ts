@@ -1,6 +1,6 @@
-import { addDays, getISODay, parseISO, startOfISOWeek } from "date-fns";
+import { addDays, parseISO, startOfISOWeek } from "date-fns";
 import type { Command } from "./apply";
-import { addISODays, isISODate, toISODate, yearOf } from "./dates";
+import { addISODays, isISODate, toISODate, weekdayOf, yearOf } from "./dates";
 import { nextOccurrence } from "./recurrence";
 import { type Scope, quickAddSpec } from "./scopes";
 import { type ISODate, type RecurrenceInput, WEEKDAY_NAMES } from "./types";
@@ -52,7 +52,7 @@ const rule = (source: string, read: Rule["read"]): Rule => ({ re: new RegExp(sou
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function weekdayOnOrAfter(today: ISODate, weekday: number): ISODate {
-  return addISODays(today, (weekday - getISODay(parseISO(today)) + 7) % 7);
+  return addISODays(today, (weekday - weekdayOf(today) + 7) % 7);
 }
 
 function dateReading(today: ISODate, month: number, day: number): Reading | null {

@@ -1,6 +1,6 @@
-import { addDays, differenceInCalendarDays, getDaysInMonth, getISODay, parseISO, startOfISOWeek } from "date-fns";
+import { addDays, differenceInCalendarDays, getDaysInMonth, parseISO, startOfISOWeek } from "date-fns";
 import { isRecord } from "../isRecord";
-import { addISODays, dateParts, isISODate, toISODate } from "./dates";
+import { addISODays, dateParts, daysBetween, isISODate, toISODate, weekdayOf } from "./dates";
 import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput } from "./types";
 
 /** 반복 간격의 최댓값. 999년마다처럼 큰 값도 날짜 계산이 달력 범위를 벗어나지 않는다 */
@@ -23,7 +23,7 @@ export function makeRecurrence(
   if (!isInterval(interval)) return null;
   if (input.kind === "daily") return { kind: "daily", interval, until };
   if (input.kind === "weekly") {
-    const weekdays = input.weekdays ?? [getISODay(parseISO(scheduled))];
+    const weekdays = input.weekdays ?? [weekdayOf(scheduled)];
     if (!isWeekdays(weekdays)) return null;
     return { kind: "weekly", interval, until, weekdays: [...new Set(weekdays)].sort((a, b) => a - b) };
   }
@@ -73,7 +73,7 @@ function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate | 
     datesIn(k).find((d) => d > after) ?? datesIn(k + 1).find((d) => d > after) ?? null;
   switch (rule.kind) {
     case "daily": {
-      const k = Math.floor(differenceInCalendarDays(parseISO(after), parseISO(base)) / n);
+      const k = Math.floor(daysBetween(base, after) / n);
       return search(k, (k) => [addISODays(base, k * n)]);
     }
     case "weekly": {

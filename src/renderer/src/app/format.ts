@@ -1,7 +1,5 @@
 import type { ISODateString } from "@astryxdesign/core/Calendar";
 import { createISOTimeString } from "@astryxdesign/core/utils";
-import { format, parseISO } from "date-fns";
-import { ko } from "date-fns/locale";
 import {
   type Data,
   type DomainErrorCode,
@@ -19,7 +17,9 @@ import {
   type Scope,
   WEEKDAY_NAMES,
   addISODays,
+  dateParts,
   isISODate,
+  weekdayOf,
 } from "../../../shared/domain";
 import { TODAY_GROUP_LABEL } from "../../../shared/labels";
 
@@ -78,9 +78,15 @@ export const asTime = (hhmm: string | null | undefined) =>
   hhmm ? (createISOTimeString(hhmm) ?? undefined) : undefined;
 
 /** 12월 10일 (목) */
-export const dayLabel = (iso: ISODate) => format(parseISO(iso), "M월 d일 (EEE)", { locale: ko });
+export function dayLabel(iso: ISODate): string {
+  const { month, day } = dateParts(iso);
+  return `${month}월 ${day}일 (${WEEKDAY_NAMES[weekdayOf(iso) - 1]})`;
+}
 /** 12/10 */
-export const shortDate = (iso: ISODate) => format(parseISO(iso), "M/d");
+export function shortDate(iso: ISODate): string {
+  const { month, day } = dateParts(iso);
+  return `${month}/${day}`;
+}
 
 export function relativeDay(iso: ISODate, today: ISODate): string {
   if (iso === today) return "오늘";

@@ -1,6 +1,6 @@
 import { type DomainErrorCode, recurBlockedBy } from "./apply";
 import { type CalendarDay, daysOffOf } from "./daysOff";
-import { addISODays } from "./dates";
+import { addISODays, dateOf } from "./dates";
 import { nextOccurrence, nextScheduled } from "./recurrence";
 import { remaining } from "./remaining";
 import {
@@ -350,7 +350,13 @@ export function search(data: Data, query: string, today: ISODate, holidays: Holi
 }
 
 export type Detail =
-  | { kind: "project"; project: Project; row: ProjectRow }
+  | {
+      kind: "project";
+      project: Project;
+      row: ProjectRow;
+      /** 업무를 완료한 날. 진행 중이면 null */
+      completedOn: ISODate | null;
+    }
   | {
       kind: "task";
       task: Task;
@@ -366,7 +372,13 @@ export type Detail =
 export function detail(data: Data, ref: DetailRef, today: ISODate, holidays: HolidayList): Detail | null {
   if (ref.kind === "project") {
     const project = projectOf(data, ref.id);
-    return project ? { kind: "project", project, row: projectRow(data, project, today, holidays) } : null;
+    if (!project) return null;
+    return {
+      kind: "project",
+      project,
+      row: projectRow(data, project, today, holidays),
+      completedOn: project.completedAt === null ? null : dateOf(project.completedAt),
+    };
   }
   const { tasks, projects } = indexOf(data);
   const task = tasks.find((t) => t.id === ref.id);

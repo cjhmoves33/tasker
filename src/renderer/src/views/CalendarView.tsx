@@ -24,7 +24,6 @@ import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
-import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -46,6 +45,7 @@ import {
   calendar,
   isWeekend,
   toISODate,
+  toTime,
 } from "../../../shared/domain";
 import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, businessDaysText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
@@ -127,7 +127,7 @@ function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
         type: "task.move",
         id: entry.item.id,
         scheduled: toISODate(start),
-        ...(event.allDay ? { time: null } : { time: format(start, "HH:mm"), inTimeSlot: isTimeGrid }),
+        ...(event.allDay ? { time: null } : { time: toTime(start), inTimeSlot: isTimeGrid }),
       };
     case "upcoming":
       return null;
