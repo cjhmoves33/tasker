@@ -1,0 +1,17 @@
+[
+  {
+    "file": "src/renderer/src/views/CalendarView.tsx",
+    "rule": "typescript/no-unsafe-type-assertion",
+    "reason": "FullCalendar가 extendedProps를 Record<string, any>로 준다. 담긴 값은 이 파일이 base·upcoming에 넣은 Item뿐이다"
+  },
+  {
+    "file": "src/shared/domain/domain.test.ts",
+    "rule": "typescript/no-unsafe-type-assertion",
+    "reason": "타입이 막는 틀린 우선순위를 일부러 넣어 apply의 확인을 본다"
+  },
+  {
+    "file": "src/shared/domain/domain.test.ts",
+    "rule": "typescript/no-unsafe-type-assertion",
+    "reason": "타입이 막는 틀린 반복 종류를 일부러 넣어 apply의 확인을 본다"
+  }
+]
