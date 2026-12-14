@@ -145,7 +145,6 @@ describe("깨진 파일 복구", () => {
   });
 });
 
-// v1 앱이 쓰던 그대로의 파일 내용
 const V1 = {
   version: 1,
   areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
@@ -185,7 +184,6 @@ const V1 = {
   ],
 };
 
-// V1을 옮긴 결과: 원래 값은 그대로이고 v2의 자리는 기본값이다
 const V1_AS_V2: Data = {
   version: 2,
   areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
@@ -239,7 +237,7 @@ const V1_AS_V2: Data = {
 };
 
 describe("v1 데이터 옮기기", () => {
-  it("버전 1 파일을 읽으면 버전 2로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다", () => {
+  it("버전 1 파일을 읽으면 버전 2로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다. data.json은 첫 저장 때까지 그대로다", () => {
     const v1Text = JSON.stringify(V1, null, 2);
     writeFileSync(join(dir, "data.json"), v1Text);
 
@@ -248,7 +246,6 @@ describe("v1 데이터 옮기기", () => {
     expect(loaded).toEqual(V1_AS_V2);
     expect(readdirSync(dir).sort()).toEqual(["data.json", "data.v1.json"]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
-    // 켜기만 해서는 원래 파일을 고쳐 쓰지 않는다. 첫 저장 때 버전 2로 바뀐다
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(v1Text);
   });
 
@@ -273,7 +270,7 @@ describe("v1 데이터 옮기기", () => {
     expect(readdirSync(dir)).toEqual(["data.json"]);
   });
 
-  it("파일이 깨졌고 가장 최근 백업이 버전 1이면, 그 백업을 옮겨 읽고 사본을 남긴다", () => {
+  it("파일이 깨졌고 가장 최근 백업이 버전 1이면, 그 백업을 옮겨 읽고 사본을 남긴다. 옮긴 데이터를 data.json에 써 두어 다시 켜도 같다", () => {
     mkdirSync(join(dir, "backups"));
     const v1Text = JSON.stringify(V1);
     writeFileSync(join(dir, "backups", "data-2026-12-07.json"), JSON.stringify({ ...V1, areas: [] }));
@@ -290,7 +287,6 @@ describe("v1 데이터 옮기기", () => {
       "data.v1.json",
     ]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
-    // 옮긴 데이터가 버전 2 data.json으로 써져 있어, 다시 켜도 그대로 읽는다
     expect(createPersistence({ dir, now: at("2026-12-09T13:00:00") }).load()).toEqual(V1_AS_V2);
   });
 

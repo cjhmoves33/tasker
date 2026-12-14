@@ -1,18 +1,10 @@
 import type { Overrides, ProviderMessagesByLocale } from "@astryxdesign/core/i18n";
 import koKR from "@astryxdesign/core/locales/ko-KR.generated.js";
 
-// Astryx 컴포넌트가 스스로 쓰는 문구(닫기 버튼, 입력 오류, 빈 결과 등). 앱 문구는 각 화면이 쓴다.
-// 문구집(ko-KR)이 없으면 Astryx 기본 영어가 나온다(npx astryx docs internationalization).
-
 export const ASTRYX_LOCALE = "ko-KR";
 
 export const ASTRYX_MESSAGES: ProviderMessagesByLocale = { [ASTRYX_LOCALE]: koKR };
 
-/**
- * 문구집에 없는 키와 앱에 맞게 바꾼 문구. 이 앱이 쓰는 컴포넌트의 것만 채운다.
- * 빠진 키는 영어로 떨어진다.
- * ICU 문법이라 작은따옴표(')는 이스케이프 문자다. 따옴표는 큰따옴표를 쓴다.
- */
 export const ASTRYX_OVERRIDES: Overrides = {
   [ASTRYX_LOCALE]: {
     "@astryx.commandPalette.footer.navigate": "이동",
@@ -27,7 +19,6 @@ export const ASTRYX_OVERRIDES: Overrides = {
     "@astryx.dateInput.formatHint": "예: {example}",
     "@astryx.dateInput.calendarDescription": "{calendar} 날짜",
 
-    // 태그 칸(Tokenizer는 이 앱에서 태그에만 쓴다)
     "@astryx.tokenizer.create": '새 태그 "{value}" 만들기',
     "@astryx.tokenizer.overflowCount": "+{count, number}개",
     "@astryx.tokenizer.search": "{label} 찾기",

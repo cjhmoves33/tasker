@@ -47,7 +47,7 @@ import {
 
 const TODAY = "2026-12-09";
 
-const NO_HOLIDAYS: HolidayList = { years: [2026, 2027], holidays: [] };
+const NO_HOLIDAYS: HolidayList = { coveredYears: [2026, 2027], holidays: [] };
 
 const weeklyOnMonday: RecurrenceInput = { kind: "weekly", interval: 1, weekdays: [1], until: null };
 
@@ -800,10 +800,34 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     ]);
     const moved = run(
       [
-        { type: "task.move", id: taskId(data, "스탠드업"), scheduled: "2026-12-09", time: "09:45", inTimeSlot: true },
-        { type: "task.move", id: taskId(data, "점심 약속"), scheduled: "2026-12-10", time: "10:10", inTimeSlot: true },
-        { type: "task.move", id: taskId(data, "메일 답장"), scheduled: "2026-12-10", time: "13:30", inTimeSlot: true },
-        { type: "task.move", id: taskId(data, "같은 칸"), scheduled: "2026-12-11", time: "09:15", inTimeSlot: true },
+        {
+          type: "task.move",
+          id: taskId(data, "스탠드업"),
+          scheduled: "2026-12-09",
+          time: "09:45",
+          snapToSlotStart: true,
+        },
+        {
+          type: "task.move",
+          id: taskId(data, "점심 약속"),
+          scheduled: "2026-12-10",
+          time: "10:10",
+          snapToSlotStart: true,
+        },
+        {
+          type: "task.move",
+          id: taskId(data, "메일 답장"),
+          scheduled: "2026-12-10",
+          time: "13:30",
+          snapToSlotStart: true,
+        },
+        {
+          type: "task.move",
+          id: taskId(data, "같은 칸"),
+          scheduled: "2026-12-11",
+          time: "09:15",
+          snapToSlotStart: true,
+        },
         { type: "task.move", id: taskId(data, "월 뷰"), scheduled: "2026-12-11", time: "09:15" },
       ],
       ctx(),
@@ -844,7 +868,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
     const moved = record(
       startHistory(data),
-      { type: "task.move", id: "id1", scheduled: "2026-12-09", time: "09:45", inTimeSlot: true },
+      { type: "task.move", id: "id1", scheduled: "2026-12-09", time: "09:45", snapToSlotStart: true },
       ctx(),
     );
 
@@ -927,8 +951,8 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 });
 
 describe("캘린더의 앞으로의 반복 일정", () => {
-  function upcoming(data: Data, from: string, to: string, hidden: string[] = []) {
-    return calendar(data, { hidden, range: { from, to } }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [
+  function upcoming(data: Data, first: string, last: string, hidden: string[] = []) {
+    return calendar(data, { hidden, range: { first, last } }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [
       u.title,
       u.date,
       u.time,
@@ -946,7 +970,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
       ["주간 보고", "2026-12-28", "09:30"],
     ]);
     expect(
-      calendar(data, { hidden: [], range: { from: "2026-11-30", to: "2027-01-03" } }, TODAY, NO_HOLIDAYS).tasks.map(
+      calendar(data, { hidden: [], range: { first: "2026-11-30", last: "2027-01-03" } }, TODAY, NO_HOLIDAYS).tasks.map(
         (t) => [t.title, t.date],
       ),
     ).toEqual([["주간 보고", "2026-12-14"]]);
@@ -1115,7 +1139,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
       { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
     ]);
 
-    const cal = calendar(data, { hidden: [], range: { from: "2026-12-14", to: "2026-12-27" } }, TODAY, NO_HOLIDAYS);
+    const cal = calendar(data, { hidden: [], range: { first: "2026-12-14", last: "2026-12-27" } }, TODAY, NO_HOLIDAYS);
     expect(cal.upcoming.map((u) => [u.id, u.taskId, u.filterKey])).toEqual([["id1@2026-12-21", "id1", "inbox"]]);
     expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).upcoming).toEqual([]);
   });
@@ -1228,7 +1252,7 @@ describe("타임라인", () => {
         { type: "project.create", name: "지난달 시작", areaId: null, start: "2026-11-20", due: "2026-12-15" },
         { type: "project.create", name: "내년 마감", areaId: null, start: null, due: "2027-01-08" },
       ]);
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: "2026-11-06", to: "2027-01-22" });
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-06", last: "2027-01-22" });
     });
 
     it("오늘이 업무 날짜 밖에 있어도 담는다. 시작일 없는 업무는 마감만 본다", () => {
@@ -1236,11 +1260,11 @@ describe("타임라인", () => {
         { type: "project.create", name: "다음 달 업무", areaId: null, start: "2027-01-04", due: "2027-01-15" },
         { type: "project.create", name: "시작일 없음", areaId: null, start: null, due: "2027-01-06" },
       ]);
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: "2026-11-25", to: "2027-01-29" });
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2027-01-29" });
       const past = run([
         { type: "project.create", name: "지난 업무", areaId: null, start: "2026-11-02", due: "2026-11-30" },
       ]);
-      expect(timeline(past, TODAY, NO_HOLIDAYS).range).toEqual({ from: "2026-10-19", to: "2026-12-23" });
+      expect(timeline(past, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-10-19", last: "2026-12-23" });
     });
 
     it("완료한 업무와 휴지통의 업무 날짜는 보지 않는다. 업무가 없으면 오늘 앞뒤 2주다", () => {
@@ -1257,14 +1281,14 @@ describe("타임라인", () => {
         base,
       );
 
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ from: "2026-11-25", to: "2026-12-23" });
-      expect(timeline(emptyData(), TODAY, NO_HOLIDAYS).range).toEqual({ from: "2026-11-25", to: "2026-12-23" });
+      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2026-12-23" });
+      expect(timeline(emptyData(), TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2026-12-23" });
     });
   });
 
   it("보이는 기간 안의 쉬는 날을 캘린더와 같은 모양(쉬는 날인지, 공휴일 이름)으로 준다", () => {
     const HOLIDAYS: HolidayList = {
-      years: [2026, 2027],
+      coveredYears: [2026, 2027],
       holidays: [
         { date: "2026-11-20", name: "기간 앞 공휴일" },
         { date: "2026-12-19", name: "토요일 공휴일" },
@@ -1280,7 +1304,7 @@ describe("타임라인", () => {
 
     const view = timeline(data, TODAY, HOLIDAYS);
 
-    expect(view.range).toEqual({ from: "2026-11-25", to: "2026-12-31" });
+    expect(view.range).toEqual({ first: "2026-11-25", last: "2026-12-31" });
     expect(view.days).toEqual([
       { date: "2026-12-14", dayOff: true, holiday: null },
       { date: "2026-12-19", dayOff: true, holiday: "토요일 공휴일" },
@@ -3292,14 +3316,14 @@ describe("휴지통", () => {
 
 describe("쉬는 날을 뺀 남은 영업일", () => {
   const HOLIDAYS: HolidayList = {
-    years: [2026, 2027],
+    coveredYears: [2026, 2027],
     holidays: [
       { date: "2026-12-19", name: "토요일 공휴일" },
       { date: "2026-12-25", name: "기독탄신일" },
       { date: "2027-01-01", name: "1월 1일" },
     ],
   };
-  const ONLY_2026: HolidayList = { years: [2026], holidays: [{ date: "2026-12-25", name: "기독탄신일" }] };
+  const ONLY_2026: HolidayList = { coveredYears: [2026], holidays: [{ date: "2026-12-25", name: "기독탄신일" }] };
 
   const withDaysOff = (data: Data, added: string[], removed: string[]): Data =>
     [
@@ -3397,7 +3421,7 @@ describe("쉬는 날을 뺀 남은 영업일", () => {
 
   it("같은 날 공휴일이 겹치면 이름을 함께 적고, 남은 영업일에서는 한 번만 뺀다", () => {
     const overlap: HolidayList = {
-      years: [2026],
+      coveredYears: [2026],
       holidays: [
         { date: "2026-12-25", name: "기독탄신일" },
         { date: "2026-12-25", name: "겹친 공휴일" },
@@ -3417,7 +3441,7 @@ describe("쉬는 날을 뺀 남은 영업일", () => {
 
 describe("설정 화면의 쉬는 날", () => {
   const HOLIDAYS: HolidayList = {
-    years: [2026, 2027],
+    coveredYears: [2026, 2027],
     holidays: [
       { date: "2026-05-01", name: "노동절" },
       { date: "2026-12-25", name: "기독탄신일" },
@@ -3537,7 +3561,6 @@ describe("설정 화면의 쉬는 날", () => {
 });
 
 describe("빠른 추가 문장 해석", () => {
-  // 조사 문서(docs/research/korean-natural-date-input.md) 2장의 기준일. 2026-12-11은 금요일이다.
   const FRI = "2026-12-11";
   const SUN = "2026-12-13";
   const TODAY_SCOPE: Scope = { kind: "today" };

@@ -2,8 +2,7 @@
   --fc-classic-primary: var(--color-accent);
   --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--color-text-primary);
-  --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
-  /* 오늘 칸은 칠하지 않고 .tk-today 테두리(칸 배경과 3:1 이상)로 표시한다. 칠하면 다크 모드에서 그 위 보조 글자(완료한 할 일, 시각)가 4.5:1 아래로 떨어진다 */
+  --fc-classic-highlight: var(--color-overlay-hover);
   --fc-classic-today: transparent;
   --fc-classic-now: var(--color-accent);
   --fc-classic-background: var(--color-background-surface);
@@ -15,14 +14,16 @@
   --fc-classic-muted-foreground: var(--color-text-secondary);
   --fc-classic-border: var(--color-border);
   --fc-classic-strong-border: var(--color-border-emphasized);
+  --tk-today-line: 2px;
+  --tk-upcoming-opacity: 0.55;
 }
 
 .tk-weekend {
   background: var(--color-overlay-hover);
 }
 .tk-today {
-  box-shadow: inset 0 0 0 2px var(--color-border-control);
-} /* 테두리 두께 토큰이 없어 2px를 둔다 */
+  box-shadow: inset 0 0 0 var(--tk-today-line) var(--color-border-control);
+}
 .tk-more:hover {
   text-decoration: underline;
 }
@@ -32,6 +33,7 @@
 }
 
 .tk-bar {
+  --tk-hue-stripe: 3px;
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
@@ -44,7 +46,7 @@
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   background: var(--tk-hue-bg);
-  box-shadow: inset 3px 0 0 var(--tk-hue-edge); /* 왼쪽 띠 3px는 대응 토큰이 없다 */
+  box-shadow: inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge);
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
@@ -77,7 +79,6 @@
     display: none;
   }
 }
-/* 막대 바탕 위라 같은 색의 진한 글자 토큰을 쓴다(경고·오류 글자 토큰은 라이트 막대 위 3.53~4.59:1) */
 .tk-bar[data-tone="soon"] .tk-bar__due,
 .tk-bar[data-tone="soon"]::after {
   color: var(--color-text-yellow);
@@ -101,7 +102,6 @@
   display: inline-flex;
 }
 
-/* 불투명도 토큰이 없어 값을 둔다 */
 .tk-upcoming {
-  opacity: 0.55;
+  opacity: var(--tk-upcoming-opacity);
 }

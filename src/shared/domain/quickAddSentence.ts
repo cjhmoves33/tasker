@@ -3,21 +3,15 @@ import type { Command } from "./apply";
 import { addISODays, isISODate, toISODate, weekdayOf, yearOf } from "./dates";
 import { nextOccurrence } from "./recurrence";
 import { type Scope, quickAddSpec } from "./scopes";
-import { type ISODate, type RecurrenceInput, WEEKDAY_NAMES } from "./types";
+import { type ISODate, type IsoWeekday, type RecurrenceInput, WEEKDAY_NAMES } from "./types";
 
-/** 문장 속 위치. end는 그 글자를 포함하지 않는다 */
 type TextSpan = { start: number; end: number };
 
-/** 문장에서 읽은 반복 규칙. 반복 규칙을 정할 때 넣는 값(RecurrenceInput)이라 빠른 추가 명령에 그대로 넘긴다. */
 export type QuickAddRecurrence =
   | Extract<RecurrenceInput, { kind: "daily" }>
-  | (Extract<RecurrenceInput, { kind: "weekly" }> & { weekdays: number[] })
+  | (Extract<RecurrenceInput, { kind: "weekly" }> & { weekdays: IsoWeekday[] })
   | (Extract<RecurrenceInput, { kind: "monthly" }> & { monthDay: number });
 
-/**
- * 빠른 추가 문장을 해석한 결과. 범위가 무엇을 만드는지(creates)에 따라 모양이 다르다.
- * matched는 알아들은 말(붙은 조사 포함)의 위치이고, 문장 순서다. title은 문장에서 이 부분과 바로 뒤에 붙은 구두점을 빼고 공백을 정리한 것이다.
- */
 export type ParsedQuickAdd =
   | {
       creates: "task";
@@ -128,10 +122,6 @@ const READS: Record<"task" | "project", Reading["kind"][]> = {
   project: ["date"],
 };
 
-/**
- * 빠른 추가 문장에서 날짜·시각·반복(할 일) 또는 마감(업무)을 알아듣는다.
- * 범위가 입력창을 두지 않으면(완료·휴지통) null이다.
- */
 export function parseQuickAdd(text: string, scope: Scope, today: ISODate): ParsedQuickAdd | null {
   const spec = quickAddSpec(scope);
   if (!spec) return null;
@@ -167,10 +157,6 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate): Parse
   return { creates: "task", title, scheduled, time, recurrence: recurrence?.recurrence ?? null, matched };
 }
 
-/**
- * 빠른 추가 명령을 만든다. 해석 결과(parsed)가 없으면 쓴 글자 그대로 보낸다.
- * 업무의 마감은 문장에서 알아들은 것이 마감 칸에서 고른 것(pickedDue)보다 앞선다.
- */
 export function quickAddCommand(
   scope: Scope,
   text: string,

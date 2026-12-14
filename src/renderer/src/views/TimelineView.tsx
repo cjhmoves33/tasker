@@ -145,6 +145,9 @@ type LaneProps = {
   wasDragged: () => boolean;
 };
 
+const isKeyboardClick = (e: { detail: number }) => e.detail === 0;
+const isMacContextClick = (e: { ctrlKey: boolean }) => e.ctrlKey;
+
 const pressedEdge = (target: EventTarget): DragEdge => {
   const edge = target instanceof Element ? target.closest<HTMLElement>(".tk-tl-handle")?.dataset.edge : undefined;
   return edge === "start" || edge === "end" ? edge : "move";
@@ -189,9 +192,8 @@ const Lane = memo(function Lane({ row, scale, hue, isSelected, drag, onSelect, o
             data-invalid={isInvalid || undefined}
             style={{ ...hue, left: cells(index), width: cells(span), "--tk-progress": `${progress}%` }}
             onPointerDown={(e) => onPress(row, pressedEdge(e.target), e)}
-            // 끈 뒤에 오는 click은 버린다. 키보드(Enter·Space)로 누른 click(detail 0)은 늘 연다
             onClick={(e) => {
-              if (e.detail === 0 || !wasDragged()) open();
+              if (isKeyboardClick(e) || !wasDragged()) open();
             }}
           >
             {hasEdges && <HStack as="span" className="tk-tl-handle" data-edge="start" aria-hidden />}
@@ -280,8 +282,8 @@ type Props = {
 
 export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines, dispatch }: Props) {
   const view = useMemo(() => timeline(data, today, KOREAN_HOLIDAYS), [data, today]);
-  const { from, to } = view.range;
-  const scale = useMemo(() => timelineScale({ from, to }), [from, to]);
+  const { first, last } = view.range;
+  const scale = useMemo(() => timelineScale({ first, last }), [first, last]);
   const axis = useMemo(() => axisOf(scale, view.days, today), [scale, view.days, today]);
   const hues = useMemo(() => view.groups.map((g) => hueVars(data, g.area?.id ?? null)), [data, view.groups]);
   const todayIndex = scale.indexOf(today);
@@ -302,15 +304,15 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
     if (!isEmpty) goToToday();
   }, [isEmpty]);
 
-  const shownFrom = useRef(from);
-  const keepPlace = useEffectEvent((nextFrom: ISODate) => {
+  const shownFirst = useRef(first);
+  const keepPlace = useEffectEvent((nextFirst: ISODate) => {
     const el = scrollerRef.current;
-    if (el && shownFrom.current !== nextFrom) el.scrollLeft += scale.indexOf(shownFrom.current) * dayWidth();
-    shownFrom.current = nextFrom;
+    if (el && shownFirst.current !== nextFirst) el.scrollLeft += scale.indexOf(shownFirst.current) * dayWidth();
+    shownFirst.current = nextFirst;
   });
   useLayoutEffect(() => {
-    keepPlace(from);
-  }, [from]);
+    keepPlace(first);
+  }, [first]);
 
   const showToast = useToast();
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -320,8 +322,7 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
     (row: TimelineRow, edge: DragEdge, e: ReactPointerEvent) => {
       const scroller = scrollerRef.current;
       dragged.current = false;
-      // ctrl+누르기는 맥의 오른쪽 클릭이다
-      if (!row.movable || !scroller || e.button !== 0 || e.ctrlKey) return;
+      if (!row.movable || !scroller || e.button !== 0 || isMacContextClick(e)) return;
       const x0 = e.clientX;
       const scroll0 = scroller.scrollLeft;
       const width = dayWidth();

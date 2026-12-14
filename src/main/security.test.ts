@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { externalUrl, isAppUrl, loginItemStatusFrom, menuBarViewFrom, openAtLoginFrom } from "./security";
+import {
+  type AppLocation,
+  externalUrl,
+  isAppUrl,
+  loginItemStatusFrom,
+  menuBarViewFrom,
+  openAtLoginFrom,
+} from "./security";
 
-const packaged = { indexFile: "/Applications/Tasker.app/Contents/Resources/app.asar/out/renderer/index.html" };
-const dev = { indexFile: "/repo/out/renderer/index.html", devUrl: "http://localhost:5173" };
+const packaged: AppLocation = {
+  kind: "bundle",
+  indexFile: "/Applications/Tasker.app/Contents/Resources/app.asar/out/renderer/index.html",
+};
+const dev: AppLocation = { kind: "devServer", url: "http://localhost:5173" };
 
 describe("앱 주소 판정", () => {
   it("패키지 앱에서는 번들의 index.html만 앱 주소로 본다(쿼리·해시는 무시)", () => {

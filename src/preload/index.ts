@@ -1,7 +1,7 @@
 import { type IpcRendererEvent, contextBridge, ipcRenderer } from "electron";
 import { type AppEvents, IPC, type TaskerApi, isIpcResult } from "../shared/ipc";
 
-/** 화면에는 main이 보낸 값만 넘긴다. 이벤트 객체(안에 ipcRenderer가 있다)는 브리지 밖으로 내보내지 않는다. */
+// 이벤트 객체에는 ipcRenderer가 들어 있어 화면에 넘기지 않는다.
 function listen<C extends keyof AppEvents>(channel: C, onMessage: (value: AppEvents[C]) => void): () => void {
   const handler = (_e: IpcRendererEvent, value: AppEvents[C]) => onMessage(value);
   ipcRenderer.on(channel, handler);

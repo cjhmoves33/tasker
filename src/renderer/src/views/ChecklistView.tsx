@@ -52,9 +52,10 @@ type Props = {
   dispatch: Dispatch;
   quickAddRef: RefObject<HTMLInputElement | null>;
   listRef: RefObject<HTMLDivElement | null>;
-  /** 가운데 칸이 좁아 줄 끝 라벨을 줄인다(app/panelLayout) */
   isCompactRows: boolean;
 };
+
+export const focusFirstRow = (list: HTMLElement | null) => list?.querySelector<HTMLElement>("li button")?.focus();
 
 export function ChecklistView({
   data,
@@ -344,7 +345,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [due, setDue] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isIgnored, setIsIgnored] = useState(false);
-  const [keepsLine, setKeepsLine] = useState(false);
+  const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
   const what = spec.creates === "task" ? "할 일" : "업무";
 
@@ -352,13 +353,12 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
     const parsed = isIgnored ? null : parseQuickAdd(title, scope, today);
     return parsed && parsed.matched.length > 0 ? parsed : null;
   }, [title, isIgnored, scope, today]);
-  // 그리는 중에 맞춘다: React가 이 렌더를 버리고 바로 다시 그려서, 줄이 처음 보이는 렌더부터 자리를 지킨다
-  if (preview && !keepsLine) setKeepsLine(true);
+  if (preview && !keepsPreviewLine) setKeepsPreviewLine(true);
 
   const clear = () => {
     setTitle("");
     setIsIgnored(false);
-    setKeepsLine(false);
+    setKeepsPreviewLine(false);
   };
 
   const change = (value: string) => {
@@ -369,7 +369,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   const ignore = () => {
     setIsIgnored(true);
-    setKeepsLine(false);
+    setKeepsPreviewLine(false);
     inputRef.current?.focus();
   };
 
@@ -419,7 +419,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         )}
         <Button label="추가" variant="secondary" onClick={() => submit(title)} />
       </HStack>
-      {(preview || keepsLine) && (
+      {(preview || keepsPreviewLine) && (
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
           {preview && (
             <>

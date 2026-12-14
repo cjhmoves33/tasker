@@ -8,15 +8,14 @@ type Options = {
   data: Data | null;
   dispatch: Dispatch;
   undo: () => void;
-  /** 지금 데이터(useTasker().current) */
-  current: () => Data | null;
+  readLatestData: () => Data | null;
 };
 
 export function useTrash({
   data,
   dispatch,
   undo,
-  current,
+  readLatestData,
 }: Options): (ref: DetailRef, showRejection: ShowRejection) => void {
   const showToast = useToast();
   const shown = useRef<{ dismiss: () => void; after: Data } | null>(null);
@@ -33,19 +32,19 @@ export function useTrash({
       ref.kind === "project" ? { type: "project.delete", id: ref.id } : { type: "task.delete", id: ref.id },
       (message) => {
         showRejection(message);
-        const after = current();
+        const after = readLatestData();
         if (message || !after) return;
         const dismiss = showToast({
           body: "삭제함",
-          // 연달아 지우면 안내 하나를 새 삭제의 것으로 바꾼다
           uniqueID: "trash",
+          collisionBehavior: "overwrite",
           endContent: (
             <Button
               label="실행 취소"
               variant="secondary"
               size="sm"
               onClick={() => {
-                if (current() === after) undo();
+                if (readLatestData() === after) undo();
                 dismiss();
               }}
             />

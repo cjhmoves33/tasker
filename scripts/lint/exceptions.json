@@ -2,7 +2,7 @@
   {
     "file": "src/renderer/src/views/CalendarView.tsx",
     "rule": "typescript/no-unsafe-type-assertion",
-    "reason": "FullCalendar가 extendedProps를 Record<string, any>로 준다. 담긴 값은 이 파일이 base·upcoming에 넣은 Item뿐이다"
+    "reason": "FullCalendar가 extendedProps를 Record<string, any>로 준다. 담긴 값은 이 파일이 dataEvents·upcoming에 넣은 Item뿐이다"
   },
   {
     "file": "src/shared/domain/domain.test.ts",

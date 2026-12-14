@@ -33,6 +33,8 @@ const IMPORTING_MESSAGE = "가져오는 중입니다. 끝난 뒤 다시 해 주�
 
 type Problem = { kind: "load" | "save"; message: string };
 
+export type ImportOutcome = { ok: true } | { ok: false; reason: string };
+
 export function useTasker() {
   const [history, setHistory] = useState<UndoHistory | null>(null);
   const [today, setToday] = useState(todayISO);
@@ -59,10 +61,8 @@ export function useTasker() {
     };
   }, []);
 
-  // 창이 실제로 닫힐 때 미뤄 둔 저장을 바로 끝낸다. 창 닫기(⌘W 등)는 숨기기라 오지 않고,
-  // 앱을 끝낼 때(⌘Q·"Tasker 종료"·로그아웃 등)와 다시 로드할 때 온다(ADR 0006).
   useEffect(() => {
-    const flush = () => {
+    const flushPendingSave = () => {
       if (timer.current && historyRef.current) {
         clearTimeout(timer.current);
         timer.current = null;
@@ -70,8 +70,8 @@ export function useTasker() {
         if (!result.ok) console.error("[tasker] 끝내기 전 저장에 실패했습니다:", result.reason);
       }
     };
-    window.addEventListener("beforeunload", flush);
-    return () => window.removeEventListener("beforeunload", flush);
+    window.addEventListener("beforeunload", flushPendingSave);
+    return () => window.removeEventListener("beforeunload", flushPendingSave);
   }, []);
 
   const commit = useCallback(
@@ -140,18 +140,18 @@ export function useTasker() {
   );
   const undo = useCallback(() => moveHistory(undoHistory), [moveHistory]);
   const redo = useCallback(() => moveHistory(redoHistory), [moveHistory]);
-  /** 지금 데이터. 방금 한 dispatch의 결과를 화면이 다시 그려지기 전에 본다 */
-  const current = useCallback(() => historyRef.current?.data ?? null, []);
+  const readLatestData = useCallback(() => historyRef.current?.data ?? null, []);
 
   const importData = useCallback(
-    async (incoming: Data): Promise<string | null> => {
+    async (incoming: Data): Promise<ImportOutcome> => {
       const before = historyRef.current;
-      if (!before || replacing.current) return "데이터를 불러오는 중이거나 이미 가져오는 중입니다";
+      if (!before || replacing.current)
+        return { ok: false, reason: "데이터를 불러오는 중이거나 이미 가져오는 중입니다" };
       replacing.current = true;
       const hadPendingSave = timer.current !== null;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      // 이미 보낸 저장은 main이 받은 순서대로 이 요청보다 먼저 끝낸다(같은 창의 IPC는 순서대로 오고, 저장은 기다리지 않고 끝난다)
+      // 같은 창의 IPC는 보낸 순서대로 main에 닿아, 이미 보낸 저장은 이 요청보다 먼저 끝난다.
       let result: IpcResult;
       try {
         result = await window.tasker.importData(before.data, incoming);
@@ -162,14 +162,24 @@ export function useTasker() {
       }
       if (!result.ok) {
         if (hadPendingSave) saveNow();
-        return result.reason;
+        return { ok: false, reason: result.reason };
       }
       adopt(incoming);
       setProblem((p) => (p?.kind === "save" ? null : p));
-      return null;
+      return { ok: true };
     },
     [adopt, saveNow],
   );
 
-  return { data: history?.data ?? null, today, dispatch, undo, redo, current, importData, problem, retrySave: saveNow };
+  return {
+    data: history?.data ?? null,
+    today,
+    dispatch,
+    undo,
+    redo,
+    readLatestData,
+    importData,
+    problem,
+    retrySave: saveNow,
+  };
 }

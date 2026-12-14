@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { barCells, cells, daysMoved, draggedPeriod, timelineScale } from "./timelineScale";
 
-// 12월 1일 ~ 31일: 칸 31개, 12월 n일은 n - 1번 칸
-const scale = timelineScale({ from: "2026-12-01", to: "2026-12-31" });
+const scale = timelineScale({ first: "2026-12-01", last: "2026-12-31" });
 
 describe("시간축의 칸 (timelineScale)", () => {
   it("첫날이 0번 칸이고, 보이는 기간 밖의 날짜는 음수이거나 dayCount 이상이다", () => {

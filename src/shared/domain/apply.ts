@@ -66,50 +66,31 @@ export type Command =
       time: string | null;
       memo?: string;
     }
-  /** 할 일 체크를 켜고 끈다. done을 주면 그 상태로 맞추고, 이미 그 상태면 데이터를 그대로 돌려준다 */
   | { type: "task.toggle"; id: string; done?: boolean }
   | { type: "project.complete"; id: string }
   | { type: "project.reopen"; id: string }
   | { type: "area.rename"; id: string; name: string }
   | { type: "area.delete"; id: string }
   | { type: "project.update"; id: string; patch: Partial<Pick<Project, "name" | "areaId" | "start" | "due" | "memo">> }
-  /** 마감을 due로 옮기고, 시작일이 있으면 같은 날수만큼 옮긴다 */
   | { type: "project.move"; id: string; due: ISODate }
-  /** 휴지통으로 보낸다. 그때 휴지통 밖에 있던 소속 할 일도 함께 간다 */
   | { type: "project.delete"; id: string }
-  /** 휴지통에서 꺼낸다. 함께 지운 할 일도 돌아온다 */
   | { type: "project.restore"; id: string }
   | {
       type: "task.update";
       id: string;
       patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority">>;
     }
-  /** inTimeSlot: 주·일 뷰의 시간 칸에 놓았다. 시각을 그 시각이 든 30분 칸의 시작으로 맞춘다(09:45 → 09:30) */
-  | { type: "task.move"; id: string; scheduled: ISODate; time: string | null; inTimeSlot?: boolean }
-  /** 휴지통으로 보낸다 */
+  | { type: "task.move"; id: string; scheduled: ISODate; time: string | null; snapToSlotStart?: boolean }
   | { type: "task.delete"; id: string }
-  /** 휴지통에서 꺼내 원래 업무로 돌린다. 그 업무가 휴지통에 있거나 없으면 기본함으로 간다 */
   | { type: "task.restore"; id: string }
-  /** 휴지통의 할 일을 영구 삭제한다 */
   | { type: "task.purge"; id: string }
-  /** 휴지통의 업무를 영구 삭제한다. 함께 지운 할 일도 영구 삭제된다 */
   | { type: "project.purge"; id: string }
   | { type: "trash.empty" }
-  /** 이름으로 태그를 붙인다. 같은 이름(대소문자 무시)의 태그가 없으면 새로 만든다 */
   | { type: "task.tag"; id: string; name: string }
   | { type: "task.untag"; id: string; tagId: string }
-  /** 붙은 할 일 모두에 반영된다. 다른 태그와 같은 이름(대소문자 무시)은 거부한다 */
   | { type: "tag.rename"; id: string; name: string }
-  /** 태그만 지운다. 붙어 있던 할 일은 남고 태그만 떨어진다 */
   | { type: "tag.delete"; id: string }
-  /** 반복 규칙을 정하거나 고친다. null이면 없앤다 */
   | { type: "task.recur"; id: string; recurrence: RecurrenceInput | null }
-  /**
-   * 범위에 맞는 것을 만든다. 업무를 만드는 범위면 due가 필요하다.
-   * 할 일을 만드는 범위는 빠른 추가 문장 해석 결과(parseQuickAdd)의 예정일·시각·반복을 함께 받는다.
-   * 받은 예정일이 없으면 범위의 기본값이다.
-   * 업무를 만드는 범위는 due만 쓴다. 업무에는 예정일·시각·반복이 없다.
-   */
   | {
       type: "quickAdd";
       scope: Scope;
@@ -119,11 +100,8 @@ export type Command =
       time?: string | null;
       recurrence?: RecurrenceInput | null;
     }
-  /** 날짜를 쉬는 날로 직접 더한다(회사 휴무, 연차). 쉬는 날에서 뺀 날이었으면 그 표시를 지운다 */
   | { type: "dayOff.add"; date: ISODate }
-  /** 날짜를 쉬는 날에서 직접 뺀다(공휴일이지만 출근하는 날). 직접 더한 날이었으면 그 표시를 지운다 */
   | { type: "dayOff.remove"; date: ISODate }
-  /** 직접 더하거나 뺀 것을 취소한다. 그 날은 공휴일 목록 그대로가 된다 */
   | { type: "dayOff.cancel"; date: ISODate };
 
 type TaskCreate = Extract<Command, { type: "task.create" }>;
@@ -140,7 +118,6 @@ function requireDate(iso: string): void {
 
 export type Period = Pick<Project, "start" | "due">;
 
-/** 업무 기간이 규칙에 맞지 않는 이유. 맞으면 null이다: 마감이 있어야 하고, 날짜는 달력에 있어야 하고, 시작일은 마감보다 늦을 수 없다. */
 export function periodProblem(start: ISODate | null, due: ISODate | null): DomainErrorCode | null {
   if (!due) return "due-required";
   if (!isISODate(due) || (start !== null && !isISODate(start))) return "invalid-date";
@@ -152,7 +129,6 @@ function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due 
   if (problem) throw new DomainError(problem);
 }
 
-/** 기간을 마감이 due가 되게 통째로 옮긴다. 시작일이 있으면 같은 날수만큼 옮긴다(없으면 마감만). */
 export function shiftedPeriod(period: Period, due: ISODate): Period {
   const days = daysBetween(period.due, due);
   return { start: period.start === null ? null : addISODays(period.start, days), due };
@@ -166,7 +142,6 @@ function requireArea(data: Data, areaId: string | null): void {
   if (areaId !== null && !data.areas.some((a) => a.id === areaId)) throw new DomainError("not-found");
 }
 
-/** 명령 하나를 적용한 새 Data를 돌려준다. 모든 변경은 여기로만 들어온다. */
 export function apply(data: Data, command: Command, ctx: Ctx): Data {
   switch (command.type) {
     case "area.create": {
@@ -270,7 +245,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const task = findLive(data.tasks, command.id);
       if (!isMovableTask(task)) throw new DomainError("not-movable");
       requireDate(command.scheduled);
-      const time = command.inTimeSlot && command.time !== null ? timeSlotStart(command.time) : command.time;
+      const time = command.snapToSlotStart && command.time !== null ? timeSlotStart(command.time) : command.time;
       return replaceTask(data, { ...task, scheduled: command.scheduled, time });
     }
     case "task.delete": {
@@ -406,14 +381,12 @@ function requireOpenProject(data: Data, projectId: string | null): void {
   if (blocked) throw new DomainError(blocked);
 }
 
-/** 반복 규칙을 정할 수 없는 이유. 정할 수 있으면 null이다. */
 export function recurBlockedBy(data: Data, task: Task): DomainErrorCode | null {
   if (isDone(task)) return "task-completed";
   if (task.scheduled === null) return "recurrence-needs-date";
   return openProjectBlockedBy(data, task.projectId);
 }
 
-/** 캘린더 주·일 뷰의 시간 칸 길이(분) */
 export const TIME_SLOT_MINUTES = 30;
 
 function timeSlotStart(time: string): string {
@@ -492,7 +465,6 @@ function uncheckBoxes(memo: string): string {
 
 export const TRASH_KEEP_DAYS = 30;
 
-/** 정리할 것이 없으면 data를 그대로 돌려준다. */
 export function purgeExpired(data: Data, today: ISODate): Data {
   const isExpired = (item: Task | Project) =>
     isTrashed(item) && addISODays(dateOf(item.deletedAt), TRASH_KEEP_DAYS) < today;
@@ -504,7 +476,6 @@ function removeFromTrash(data: Data, isGone: (item: Task | Project) => boolean):
   return removeItems(data, ids(data.projects), ids(data.tasks));
 }
 
-/** 없앨 것이 없으면 data를 그대로 돌려준다. */
 export function removeItems(data: Data, projectIds: ReadonlySet<string>, taskIds: ReadonlySet<string>): Data {
   const gone = new Set(data.projects.filter((p) => projectIds.has(p.id)).map((p) => p.id));
   const isGoneTask = (t: Task) =>

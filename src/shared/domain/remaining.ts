@@ -5,12 +5,12 @@ import type { ISODate, Remaining } from "./types";
 
 export const SOON_DAYS = 3;
 
+const weekdaysAfterThrough = (start: ISODate, end: ISODate): number =>
+  Math.max(0, differenceInBusinessDays(addDays(parseISO(end), 1), addDays(parseISO(start), 1)));
+
 export function remaining(due: ISODate, today: ISODate, off: DaysOffIndex): Remaining {
-  const dueDate = parseISO(due);
-  const todayDate = parseISO(today);
   const days = daysBetween(today, due);
-  // (오늘, 마감] 구간의 평일 수 = [내일, 마감+1) 구간의 평일 수
-  const weekdays = Math.max(0, differenceInBusinessDays(addDays(dueDate, 1), addDays(todayDate, 1)));
+  const weekdays = weekdaysAfterThrough(today, due);
   const weekdaysOff = Math.max(0, countUpTo(off.weekdaysOff, due) - countUpTo(off.weekdaysOff, today));
   return {
     days,

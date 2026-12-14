@@ -36,17 +36,12 @@ export type TaskRow = {
   scheduled: ISODate | null;
   time: string | null;
   priority: Priority;
-  /** 붙은 태그, 붙인 순서 */
   tags: Tag[];
   recurring: boolean;
-  /** 업무와 함께 휴지통에 들어갔다. 휴지통 범위에서 바로 위 업무 줄에 묶인다 */
   deletedWithProject: boolean;
-  /** 밀린 할 일 */
   slipped: boolean;
-  /** 예정일이 소속 업무 마감보다 늦다 */
   afterDue: boolean;
   project: { id: string; name: string; remaining: Remaining } | null;
-  /** 휴지통 범위의 줄에만 있다: 복원하면 갈 자리 */
   restoreTo?: RestorePlace;
 };
 
@@ -60,14 +55,9 @@ export type ProjectRow = {
   due: ISODate;
   remaining: Remaining;
   progress: Progress;
-  /** 휴지통 범위의 줄에만 있다: 복원하면 갈 자리 */
   restoreTo?: RestorePlace;
 };
 
-/**
- * 휴지통의 항목을 복원하면 갈 자리. 업무는 리스트(없으면 미분류)로,
- * 할 일은 휴지통 밖의 원래 업무(휴지통에 있거나 없으면 기본함)로 간다(task.restore·project.restore와 같은 판정)
- */
 export type RestorePlace =
   | { kind: "area"; id: string; name: string }
   | { kind: "unclassified" }
@@ -77,17 +67,7 @@ export type RestorePlace =
 export type Row = TaskRow | ProjectRow;
 
 export type GroupKind =
-  | "slipped"
-  | "scheduled"
-  | "done"
-  | "date"
-  | "overdue"
-  | "soon"
-  | "later"
-  | "open"
-  | "completedOn"
-  /** 휴지통 범위: 지운 날별 묶음 */
-  | "deletedOn";
+  "slipped" | "scheduled" | "done" | "date" | "overdue" | "soon" | "later" | "open" | "completedOn" | "deletedOn";
 type DatedGroupKind = "date" | "completedOn" | "deletedOn";
 export type Group =
   | { kind: Exclude<GroupKind, DatedGroupKind>; date?: never; rows: Row[] }
@@ -95,7 +75,6 @@ export type Group =
 export type QuickAddSpec = { creates: "task" | "project" };
 type ScopeView = { groups: Group[]; quickAdd: QuickAddSpec | null };
 
-/** 범위의 입력창이 무엇을 만드는지. null이면 입력창이 없다. */
 export function quickAddSpec(scope: Scope): QuickAddSpec | null {
   switch (scope.kind) {
     case "today":
@@ -126,7 +105,6 @@ const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.scheduled !== nul
 const isAfterDue = (t: Task, project: Project | undefined) =>
   !!project && t.scheduled !== null && t.scheduled > project.due;
 export const inTagScope = (t: Task, tagId: string) => !isDone(t) && t.tagIds.includes(tagId);
-/** 캘린더에서 끌어 옮길 수 있다(task.move·project.move). 완료한 것은 기록이라 끌어서 바꾸지 않는다 */
 export const isMovableTask = (t: Task) => !isDone(t);
 export const isMovableProject = (p: Project) => isOpenProject(p);
 
@@ -141,10 +119,8 @@ const byAtDesc = (a: { at: string }, b: { at: string }) => b.at.localeCompare(a.
 const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name);
 
 type Index = {
-  /** 휴지통 밖의 업무와 할 일. 휴지통 범위 말고는 모든 질의가 이것만 본다 */
   projects: Project[];
   tasks: Task[];
-  /** 휴지통 밖의 업무 */
   projectsById: Map<string, Project>;
   tagsById: Map<string, Tag>;
   progressByProject: Map<string, Progress>;
@@ -173,7 +149,6 @@ export function indexOf(data: Data): Index {
   return index;
 }
 
-/** 휴지통 밖의 업무. 휴지통에 있거나 없으면 undefined */
 export const projectOf = (data: Data, projectId: string | null) =>
   projectId === null ? undefined : indexOf(data).projectsById.get(projectId);
 export const progressOf = (data: Data, projectId: string): Progress =>
@@ -182,11 +157,8 @@ export const tagsOf = (data: Data, t: Task): Tag[] => {
   const { tagsById } = indexOf(data);
   return t.tagIds.flatMap((id) => tagsById.get(id) ?? []);
 };
-/** 할 일을 복원하면 갈 업무: 휴지통 밖의 원래 업무. 휴지통에 있거나 없으면 undefined(기본함으로 간다) */
 export const restoredProjectOf = (data: Data, t: Task): Project | undefined => projectOf(data, t.projectId);
-/** 업무의 리스트. 없으면 undefined(미분류) */
 export const areaOf = (data: Data, p: Project): Area | undefined => data.areas.find((a) => a.id === p.areaId);
-/** 지정한 리스트(null이면 미분류)의 진행 중 업무, 마감 순 */
 export const openProjectsOf = (data: Data, areaId: string | null) =>
   indexOf(data)
     .projects.filter((p) => p.areaId === areaId && isOpenProject(p))
@@ -242,7 +214,6 @@ export function scopeView(data: Data, scope: Scope, today: ISODate, holidays: Ho
   return { groups: groupsOf(data, scope, today, holidays), quickAdd: closed ? null : quickAddSpec(scope) };
 }
 
-/** 지워진 리스트·업무·태그를 가리키는 범위는 오늘로 돌린다. 나머지는 그대로 둔다. */
 export function resolveScope(data: Data, scope: Scope): Scope {
   if (scope.kind === "area" && !data.areas.some((a) => a.id === scope.areaId)) return { kind: "today" };
   if (scope.kind === "project" && !projectOf(data, scope.projectId)) return { kind: "today" };
@@ -374,7 +345,6 @@ function byDay(kind: "completedOn" | "deletedOn", entries: { at: string; rows: R
 
 export type DetailRef = { kind: "project" | "task"; id: string };
 
-/** 항목이 속한 범위: 업무는 그 업무, 할 일은 소속 업무(없으면 기본함) */
 export function homeScopeOf(data: Data, ref: DetailRef): Scope {
   if (ref.kind === "project") return { kind: "project", projectId: ref.id };
   const task = data.tasks.find((t) => t.id === ref.id);

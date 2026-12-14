@@ -1,18 +1,17 @@
-/* 이 파일은 레이어 밖 스타일이라 특이도와 상관없이 Astryx(@layer astryx-base)와 리셋(@layer reset)을 늘 이긴다
-   (@astryxdesign/core/reset.css 머리 주석). */
 .tk-timeline {
-  --tk-tl-day: var(--spacing-8); /* 하루 칸. panelLayout의 CENTER_MIN.timeline이 이 폭(32px)으로 2주를 센다 */
-  --tk-tl-name: calc(var(--spacing-12) * 5); /* 업무 이름 칸 15rem(240px). CENTER_MIN.timeline과 같은 값 */
-  /* 가로로 스크롤해도 남는 칸(이름 칸, 머리줄)이 아래를 가리는 바탕. 앱 화면은 배경을 칠하지 않아 브라우저 바탕색(Canvas)이 보이므로 같은 색을 쓴다 */
-  --tk-tl-bg: Canvas;
+  --tk-tl-day: var(--spacing-8);
+  --tk-tl-name: calc(var(--spacing-12) * 5);
+  --tk-tl-sticky-bg: Canvas;
   --tk-tl-line: var(--border-width) solid var(--color-border);
+  --tk-hue-stripe: 3px;
+  --tk-today-line: var(--focus-outline-width);
 }
 
 .tk-timeline .tk-tl-head {
   position: sticky;
   top: 0;
   z-index: 4;
-  background: var(--tk-tl-bg);
+  background: var(--tk-tl-sticky-bg);
   border-bottom: var(--tk-tl-line);
 }
 .tk-timeline .tk-tl-corner {
@@ -21,7 +20,7 @@
   z-index: 5;
   flex: none;
   width: var(--tk-tl-name);
-  background: var(--tk-tl-bg);
+  background: var(--tk-tl-sticky-bg);
   border-right: var(--tk-tl-line);
 }
 .tk-timeline .tk-tl-month {
@@ -90,8 +89,8 @@
 .tk-timeline .tk-tl-today {
   position: absolute;
   inset-block: 0;
-  width: var(--focus-outline-width); /* 선 두께 2px. 두께 토큰이 없어 포커스 고리 두께를 빌린다 */
-  margin-left: calc(var(--focus-outline-width) / -2);
+  width: var(--tk-today-line);
+  margin-left: calc(var(--tk-today-line) / -2);
   background: var(--color-accent);
 }
 
@@ -104,12 +103,10 @@
 .tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) {
   border-top: var(--tk-tl-line);
 }
-/* 묶음 사이의 선은 줄의 테두리라 이름 칸이 덮지 못한다. 가로로 스크롤해 이름 칸 밑으로 지나간 칸 칠하기·달 경계·오늘 선이 이름 칸 안의 그 1px에 비쳐
-   선이 군데군데 진해진다. 이름 칸이 바로 위 1px에 바탕색을 깔고 같은 선을 다시 그려 가린다(먼저 적은 그림자가 위) */
 .tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) .tk-tl-name {
   box-shadow:
     0 calc(-1 * var(--border-width)) 0 var(--color-border),
-    0 calc(-1 * var(--border-width)) 0 var(--tk-tl-bg);
+    0 calc(-1 * var(--border-width)) 0 var(--tk-tl-sticky-bg);
 }
 
 .tk-timeline .tk-tl-name {
@@ -120,12 +117,12 @@
   width: var(--tk-tl-name);
   min-width: 0;
   padding-inline: var(--spacing-4);
-  background: var(--tk-tl-bg);
+  background: var(--tk-tl-sticky-bg);
   border-right: var(--tk-tl-line);
   text-align: start;
 }
 .tk-timeline button.tk-tl-name:hover {
-  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-bg);
+  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-sticky-bg);
 }
 .tk-timeline button.tk-tl-name[data-selected] {
   background: var(--color-accent-muted);
@@ -164,7 +161,7 @@
     linear-gradient(var(--tk-hue-dot), var(--tk-hue-dot)) left bottom / var(--tk-progress, 0%) var(--spacing-0-5)
       no-repeat,
     var(--tk-hue-bg);
-  box-shadow: inset 3px 0 0 var(--tk-hue-edge); /* 왼쪽 띠 3px는 대응 토큰이 없다(캘린더 막대와 같다) */
+  box-shadow: inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge);
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -172,7 +169,7 @@
 }
 .tk-timeline .tk-tl-bar[data-selected] {
   box-shadow:
-    inset 3px 0 0 var(--tk-hue-edge),
+    inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge),
     0 0 0 var(--focus-outline-width) var(--color-accent);
 }
 .tk-timeline .tk-tl-bar[data-shape="mark"] {
@@ -253,7 +250,7 @@
 }
 .tk-timeline .tk-tl-bar[data-drag] {
   box-shadow:
-    inset 3px 0 0 var(--tk-hue-edge),
+    inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge),
     var(--shadow-low);
 }
 .tk-timeline .tk-tl-bar[data-shape="mark"][data-drag] {
@@ -271,7 +268,6 @@
 .tk-timeline .tk-tl-bar[data-invalid] .tk-tl-label {
   color: var(--color-text-error);
 }
-/* 막대 안이면 오류 옅은 바탕 위라 진한 빨강 글자 토큰(라이트 3.91 → 7.82:1) */
 .tk-timeline .tk-tl-bar[data-invalid][data-label="inside"] .tk-tl-label {
   color: var(--color-text-red);
 }

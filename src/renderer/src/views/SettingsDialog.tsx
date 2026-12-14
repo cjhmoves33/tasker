@@ -49,7 +49,6 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
         header={<DialogHeader title="설정" onOpenChange={onOpenChange} />}
         content={
           <LayoutContent>
-            {/* 열 때마다 구역을 새로 그린다. 자동 실행 구역은 그때 OS에서 상태를 다시 읽는다 */}
             {isOpen && (
               <VStack gap={6}>
                 <LoginItemSettings />
@@ -64,7 +63,6 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
   );
 }
 
-/** 시스템 설정의 로그인 항목 화면 경로. macOS 26 한국어 화면의 이름을 따른다(LoginItems.appex 문구) */
 const LOGIN_ITEMS_PATH = "시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램";
 
 const GUIDE_TEXT: Record<LoginItemGuide, { status: "info" | "warning"; title: string; description: string }> = {
@@ -73,7 +71,7 @@ const GUIDE_TEXT: Record<LoginItemGuide, { status: "info" | "warning"; title: st
     title: "자동 실행을 켜지 못했습니다",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 직접 추가하세요.`,
   },
-  approve: {
+  awaitingApproval: {
     status: "warning",
     title: "macOS의 승인이 필요합니다",
     description: `${LOGIN_ITEMS_PATH}에서 Tasker를 허용하세요. 허용한 뒤 이 화면으로 돌아오면 다시 읽습니다.`,
@@ -88,7 +86,7 @@ const GUIDE_TEXT: Record<LoginItemGuide, { status: "info" | "warning"; title: st
     title: "자동 실행 상태를 읽지 못했습니다",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록에서 Tasker가 있는지 확인하세요.`,
   },
-  manual: {
+  cannotRegister: {
     status: "info",
     title: "시스템 설정에서 직접 추가하세요",
     description: `${LOGIN_ITEMS_PATH}의 "로그인 시 열기" 목록 아래 + 단추를 눌러 응용 프로그램 폴더의 Tasker를 추가하세요.`,
@@ -102,7 +100,7 @@ async function readLoginItem(): Promise<LoginItemRead> {
 
 function LoginItemSettings() {
   const [status, setStatus] = useState<LoginItemRead | null>(null);
-  const [lastTry, setLastTry] = useState<LoginItemTry>(null);
+  const [lastTry, setLastTry] = useState<LoginItemTry>("none");
   const [pending, setPending] = useState<boolean | null>(null);
 
   const show = useCallback((next: LoginItemRead) => {

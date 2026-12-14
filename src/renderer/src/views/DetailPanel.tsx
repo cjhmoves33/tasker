@@ -81,7 +81,6 @@ export function DetailPanel({
  */
 function useDraft<T>(value: T, toCommand: (v: T) => Command, dispatch: Dispatch) {
   const [draft, setDraftState] = useState(value);
-  // 값이 바뀌면 초안도 새 값으로 맞춘다. 렌더링 중에 지난 값과 견주어 바꾼다(react.dev "Adjusting some state when a prop changes")
   const [shownValue, setShownValue] = useState(value);
   if (value !== shownValue) {
     setShownValue(value);
@@ -286,8 +285,6 @@ function TaskDetail({
   const updateCommand = (patch: TaskPatch): Command => ({ type: "task.update", id: task.id, patch });
   const rejectionToast = useRejectionToast();
   const title = useDraft(task.title, (v) => updateCommand({ title: v }), dispatch);
-  // 시각 칸: TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다. 초안으로만 두고
-  // 나가거나 Enter일 때 한 번 반영한다(✕로 지우거나 글자를 지운 것, 위아래 화살표로 바꾼 것도 같다)
   const time = useDraft(task.time, (v) => updateCommand({ time: v }), dispatch);
   const [projectError, setProjectError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -427,10 +424,9 @@ function RecurrenceEditor({
 }) {
   const rule = task.recurrence;
   const [error, setError] = useState<string | null>(null);
-  // 간격 입력칸은 포커스가 빠지거나 Enter일 때 한 번만 보낸다(NumberInput이 그때만 onChange를 부른다).
-  // 빈 값은 NumberInput이 원래 값으로 돌린다. 숫자로 읽을 수 없는 값은 칸을 다시 만들어 원래 값으로 돌리고 오류를 보여 준다
   const [intervalError, setIntervalError] = useState<string | null>(null);
-  const [intervalKey, setIntervalKey] = useState(0);
+  const [intervalFieldKey, setIntervalFieldKey] = useState(0);
+  const resetIntervalField = () => setIntervalFieldKey((k) => k + 1);
   const weekdaysId = useId();
   const recur = (recurrence: RecurrenceInput | null) =>
     dispatch({ type: "task.recur", id: task.id, recurrence }, setError);
@@ -464,7 +460,7 @@ function RecurrenceEditor({
       {rule && (
         <>
           <NumberInput
-            key={intervalKey}
+            key={intervalFieldKey}
             label="간격"
             value={rule.interval}
             min={1}
@@ -472,6 +468,7 @@ function RecurrenceEditor({
             isIntegerOnly
             units={INTERVAL_UNIT[rule.kind]}
             status={errorStatus(intervalError)}
+            // NumberInput은 포커스가 빠지거나 Enter일 때만 onChange를 부른다.
             onChange={(interval) => {
               setIntervalError(null);
               recur({ ...rule, interval });
@@ -479,7 +476,7 @@ function RecurrenceEditor({
             onEntryErrorChange={(entry) => {
               if (!entry) return;
               setIntervalError("간격은 정수로 입력해 주세요.");
-              setIntervalKey((k) => k + 1);
+              resetIntervalField();
             }}
           />
           {rule.kind === "weekly" && (

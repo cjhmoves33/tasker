@@ -24,7 +24,6 @@ type TaskRowProps = {
   showDate: boolean;
   showProject: boolean;
   showSlipped: boolean;
-  /** 가운데 칸이 좁을 때: 이름이 먼저 자리를 갖게 줄 끝 라벨을 줄인다(우선순위는 아이콘만, 밀림은 날짜 없이, 남은 기간은 D-n만) */
   isCompact: boolean;
   isSelected: boolean;
   onSelect: () => void;

@@ -3,7 +3,6 @@ import { isRecord } from "../isRecord";
 import { addISODays, dateParts, daysBetween, isISODate, toISODate, weekdayOf } from "./dates";
 import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput } from "./types";
 
-/** 반복 간격의 최댓값. 999년마다처럼 큰 값도 날짜 계산이 달력 범위를 벗어나지 않는다 */
 export const MAX_INTERVAL = 999;
 
 const isIntIn = (v: unknown, min: number, max: number): v is number =>
@@ -12,7 +11,6 @@ const isInterval = (v: unknown) => isIntIn(v, 1, MAX_INTERVAL);
 const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((d) => isIntIn(d, 1, 7));
 const isMonthDay = (v: unknown) => isIntIn(v, 1, 31);
 
-/** 값이 규칙에 맞지 않으면 null을 돌려준다. */
 export function makeRecurrence(
   input: RecurrenceInput,
   scheduled: ISODate,
@@ -53,10 +51,6 @@ export function isRecurrence(v: unknown): v is Recurrence {
   }
 }
 
-/**
- * 반복 날짜 중 after 다음에 오는 첫 날짜. 끝나는 날보다 늦으면 null이다.
- * 손으로 고친 파일에서 온 형식이 맞지 않는 규칙(요일 0 등)이라 다음 날짜가 없어도 null이다.
- */
 export function nextOccurrence(rule: Recurrence, base: ISODate, after: ISODate): ISODate | null {
   const next = firstAfter(rule, base, after);
   if (next === null) return null;

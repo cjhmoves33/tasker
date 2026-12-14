@@ -14,8 +14,8 @@ export type TimelineScale = {
 };
 
 export function timelineScale(range: CalendarRange): TimelineScale {
-  const indexOf = (date: ISODate) => daysBetween(range.from, date);
-  return { dayCount: indexOf(range.to) + 1, indexOf, dateAt: (index) => addISODays(range.from, index) };
+  const indexOf = (date: ISODate) => daysBetween(range.first, date);
+  return { dayCount: indexOf(range.last) + 1, indexOf, dateAt: (index) => addISODays(range.first, index) };
 }
 
 export function barCells(scale: TimelineScale, start: ISODate | null, due: ISODate): { index: number; span: number } {
