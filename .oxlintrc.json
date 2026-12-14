@@ -71,7 +71,7 @@
                   "!./calendar.css",
                   "!./timeline.css"
                 ],
-                "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다(AGENTS.md)."
+                "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다."
               },
               {
                 "regex": "^date-fns(/|$)",
@@ -104,11 +104,11 @@
             "forbid": [
               {
                 "propName": "className",
-                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다(AGENTS.md)."
+                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다."
               },
               {
                 "propName": "style",
-                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다(AGENTS.md)."
+                "message": "Astryx 컴포넌트의 props로 정한다. 없으면 토큰을 쓰고, 새 모양은 테마로 정한다."
               }
             ]
           }

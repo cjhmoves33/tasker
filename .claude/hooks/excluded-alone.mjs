@@ -3,14 +3,20 @@
 // 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 명령 치환, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
 // 샌드박스 안에서 돈다(settings 스키마의 excludedCommands 설명). 그러면 Electron이 뜨지 못하고 gh는 인증서 확인에 실패해
 // 원인을 알기 어려운 오류가 난다. 앞에 붙인 환경 변수도 항목에 맞지 않게 만든다.
-// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않는다.
+// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않지만, 실제 데이터 폴더를 쓰는 앱 실행(pnpm dev 등)은 언제나 막는다.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/;
+export const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/;
 const FD_DUPLICATION = /^\d*[<>]&(?:\d+|-)/;
+const DEV_SCRIPT = /^(?:pnpm|npm|yarn)\s+(?:run\s+)?dev(?:\s|$)/;
+const RUNNER = /^(?:(?:pnpm|npm)\s+exec\s+|(?:pnpm|npx|pnpx|yarn)\s+)/;
+const APP_DATA_DIR = "TASKER_DATA_DIR=";
+const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g;
+
+export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
 
 /**
  * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(명령 치환, 리다이렉트, 서브셸)을 모은다.
@@ -135,6 +141,26 @@ export function verdict(command, patterns) {
   return reasons.length === 0 ? null : { command: excluded, reasons };
 }
 
+function startsApp(part) {
+  const call = part.replace(ENV_PREFIX, "");
+  if (DEV_SCRIPT.test(call)) return true;
+  const [tool, subcommand] = call.replace(RUNNER, "").split(/\s+/);
+  const name = tool.split("/").at(-1);
+  if (name === "electron") return true;
+  return (
+    name === "electron-vite" &&
+    (subcommand === undefined || subcommand === "dev" || subcommand === "preview" || subcommand.startsWith("-"))
+  );
+}
+
+/**
+ * 데이터 폴더를 정하지 않고 앱을 켜 실제 데이터 폴더를 쓰는 호출인가.
+ * @param {string} command
+ */
+export function launchesAppOnRealData(command) {
+  return !command.includes(APP_DATA_DIR) && splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
+}
+
 /** 프로젝트·로컬·사용자 설정의 sandbox 값. 샌드박스를 끈 설정이 있으면 enabled가 false다 */
 function sandboxSettings(projectDir) {
   const files = [
@@ -166,7 +192,14 @@ function main() {
     return 0;
   }
   const command = input?.tool_input?.command;
-  if (typeof command !== "string" || input.tool_input.dangerouslyDisableSandbox === true) return 0;
+  if (typeof command !== "string") return 0;
+  if (launchesAppOnRealData(command)) {
+    process.stderr.write(
+      "이 호출은 실제 데이터 폴더를 쓰니, 앱은 `node .claude/skills/verify-tasker/driver.mjs <증거 폴더>`로 표본 데이터의 사본에서 켜세요.\n",
+    );
+    return 2;
+  }
+  if (input.tool_input.dangerouslyDisableSandbox === true) return 0;
   const { enabled, patterns } = sandboxSettings(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
   if (!enabled) return 0;
   const found = verdict(command, patterns);
@@ -174,7 +207,7 @@ function main() {
   process.stderr.write(
     `샌드박스 예외를 받지 못하는 호출이라 막았습니다. 예외 명령: \`${found.command}\`. 이유: ${found.reasons.join(", ")}. ` +
       "이대로 돌리면 샌드박스 안에서 실패합니다(Electron이 뜨지 못하거나 gh가 인증서 확인에 실패). " +
-      '예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요(AGENTS.md "샌드박스").\n',
+      "예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요.\n",
   );
   return 2;
 }
