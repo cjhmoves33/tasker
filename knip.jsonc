@@ -5,6 +5,7 @@
   // knip이 package.json scripts와 도구 설정에서 찾지 못하는 진입점
   "entry": [
     ".claude/skills/verify-tasker/driver.mjs",
+    ".claude/skills/verify-tasker/features/*.mjs",
     "scripts/tray-icon.mjs",
     "src/themes/*/*Theme.ts",
     "src/themes/*/*Theme.doc.mjs",

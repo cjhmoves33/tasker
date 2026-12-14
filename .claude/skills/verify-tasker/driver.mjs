@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
-// 사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]   (SKILL.md "명령"·"단계" 표)
+// 인자 없이 실행하면 설정과 단계를 보인다(USAGE).
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -41,30 +41,13 @@ const APP_ENV_OPTIONS = {
 };
 const OPTION_VALUES = {
   seed: "<표본 데이터 경로, 기본 scripts/capture/seed.json>",
-  today: `<화면의 지금, 기본 ${SEED_TODAY}>`,
+  today: `<화면의 지금, 기본 ${SEED_TODAY}. 메인 프로세스(메뉴 막대 아이콘, 저장 파일의 시각)는 실제 시계다>`,
   state: `<첫 화면, '{"view":"calendar"}'처럼 view만 읽는다>`,
   theme: "dark|light",
   "login-item":
     "enabled|requires-approval|not-registered|not-found (자동 실행을 켰을 때 OS가 돌려줄 상태, 기본 enabled)",
-  "file-dialog": "<맥 저장·열기 창에서 고른 것으로 볼 경로, 빈 값이면 취소>",
+  "file-dialog": "<맥 저장·열기 창에서 고른 것으로 볼 경로. 상대 경로는 증거 폴더에서 센다. 빈 값이면 취소>",
 };
-const USAGE = [
-  "사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]",
-  ...Object.entries(OPTION_VALUES).map(([name, values]) => `  --${name}=${values}`),
-].join("\n");
-
-const [outArg, ...restArgs] = process.argv.slice(2);
-if (!outArg) fail(USAGE, 2);
-const given = {};
-const stepArgs = [];
-for (const arg of restArgs) {
-  const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
-  if (!m) stepArgs.push(arg);
-  else if (Object.hasOwn(OPTION_VALUES, m[1])) given[m[1]] = m[2];
-  else fail(`모르는 설정: --${m[1]}\n${USAGE}`, 2);
-}
-const TODAY = given.today ?? SEED_TODAY;
-const OUT = resolve(outArg);
 
 const MODIFIERS = {
   Alt: { bit: 1, code: "AltLeft", key: "Alt", windowsVirtualKeyCode: 18 },
@@ -103,43 +86,84 @@ const FIND_LABEL = `(text) => {
 const EDIT_COMMANDS = { "Meta+KeyA": ["selectAll"] };
 
 const STEPS = {
-  shot: { example: "shot:처음", run: (name) => shoot(name) },
-  wait: { example: "wait:500", run: (ms) => wait(Number(ms)) },
-  "wait-for": { example: 'wait-for:document.querySelector("dialog")', run: (expr) => waitUntil(expr) },
-  see: { example: "see:오늘", run: (text) => waitUntil(`document.body.innerText.includes(${JSON.stringify(text)})`) },
+  shot: {
+    example: "shot:처음",
+    does: "증거 폴더에 <이름>.png를 찍는다. 대화상자는 열리는 동안 반투명하니 연 뒤 wait:800을 두고 찍는다",
+    run: (name) => shoot(name),
+  },
+  wait: { example: "wait:500", does: "밀리초만큼 기다린다", run: (ms) => wait(Number(ms)) },
+  "wait-for": {
+    example: 'wait-for:document.querySelector("dialog[open]")',
+    does: "화면에서 JS 식이 참이 될 때까지 기다린다(10초)",
+    run: (expr) => waitUntil(expr),
+  },
+  see: {
+    example: "see:오늘",
+    does: "화면 글자에 나타날 때까지 기다린다(10초)",
+    run: (text) => waitUntil(`document.body.innerText.includes(${JSON.stringify(text)})`),
+  },
   "not-see": {
     example: "not-see:불러오지 못했습니다",
+    does: "지금 화면 글자에 없어야 한다",
     run: (text) => check(`!document.body.innerText.includes(${JSON.stringify(text)})`),
   },
-  check: { example: 'check:document.title === "Tasker"', run: (expr) => check(expr) },
-  eval: { example: "eval:document.activeElement?.tagName", run: async (expr) => JSON.stringify(await evaluate(expr)) },
+  check: { example: 'check:document.title === "Tasker"', does: "지금 참이어야 한다", run: (expr) => check(expr) },
+  eval: {
+    example: "eval:document.activeElement?.tagName",
+    does: "값을 기록만 한다",
+    run: async (expr) => JSON.stringify(await evaluate(expr)),
+  },
+  data: {
+    example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1',
+    does: "저장된 data.json을 d로 받아 참이 될 때까지 기다린다(300ms 묶음 저장)",
+    run: (expr) => checkSaved(expr),
+  },
+  main: {
+    example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
+    does: "메인 프로세스(Node)에서 지금 참이어야 한다. require, process.env.TASKER_DATA_DIR, 확인용 손잡이 taskerDev(메뉴 막대 아이콘의 메뉴, 자동 실행 흉내)를 쓴다",
+    run: async (expr) => {
+      const value = await mainEvaluate(expr);
+      if (!value) throw new Error(`메인 프로세스에서 참이 아님: ${expr}`);
+      return JSON.stringify(value);
+    },
+  },
   click: {
     example: 'click:input[placeholder^="할 일 추가"]',
+    does: "요소의 가운데를 실제 마우스로 누른다. 없거나 꺼져 있거나 덮여 있으면 그렇지 않을 때까지 기다린다(10초)",
     run: (selector) => clickElement(`document.querySelector(${JSON.stringify(selector)})`),
   },
   "click-text": {
     example: "click-text:타임라인",
+    does: "글자가 정확히 같은 가장 안쪽의 보이는 요소를 누른다",
     run: (text) => clickElement(`(${FIND_TEXT})(${JSON.stringify(text)})`),
   },
   "click-label": {
     example: "click-label:시각",
+    does: "<label> 글자나 aria-label이 같은 입력칸·단추를 누른다",
     run: (text) => clickElement(`(${FIND_LABEL})(${JSON.stringify(text)})`),
   },
-  "click-at": { example: "click-at:640,400", run: (xy) => clickAt(point(xy)) },
+  "click-at": { example: "click-at:640,400", does: "좌표를 누른다", run: (xy) => clickAt(point(xy)) },
   hover: {
     example: "hover:.tk-bar",
+    does: "마우스를 요소의 가운데로 옮긴다(덮여 있어도). 누른 채 옮기면 끌기다",
     run: (selector) => moveToElement(`document.querySelector(${JSON.stringify(selector)})`),
   },
-  "hover-text": { example: "hover-text:회의", run: (text) => moveToElement(`(${FIND_TEXT})(${JSON.stringify(text)})`) },
+  "hover-text": {
+    example: "hover-text:회의",
+    does: "글자가 정확히 같은 요소로 옮긴다",
+    run: (text) => moveToElement(`(${FIND_TEXT})(${JSON.stringify(text)})`),
+  },
   "hover-js": {
-    example: 'hover-js:[...document.querySelectorAll("[data-time=\\"10:00:00\\"]")].at(-1)',
+    example: `hover-js:[...document.querySelectorAll('[data-time="10:00:00"]')].at(-1)`,
+    does: "JS 식이 돌려준 요소로 옮긴다",
     run: (expr) => moveToElement(`(${expr})`),
   },
-  "move-by": { example: "move-by:32,0", run: (xy) => moveTo(offset(point(xy))) },
-  "mouse-down": { example: "mouse-down", run: () => press() },
-  "mouse-up": { example: "mouse-up", run: () => release() },
+  "move-by": { example: "move-by:32,0", does: "지금 자리에서 옮긴다", run: (xy) => moveTo(offset(point(xy))) },
+  "mouse-down": { example: "mouse-down", does: "누른다(여러 단계로 끌 때)", run: () => press() },
+  "mouse-up": { example: "mouse-up", does: "뗀다", run: () => release() },
   drag: {
     example: "drag:96,0",
+    does: "지금 자리에서 눌러 끈다",
     run: async (xy) => {
       await press();
       await moveTo(offset(point(xy)));
@@ -148,62 +172,91 @@ const STEPS = {
   },
   wheel: {
     example: "wheel:0,300",
+    does: "스크롤한다",
     run: (xy) => sendMouse("mouseWheel", "none", { deltaX: point(xy).x, deltaY: point(xy).y }),
   },
   type: {
     example: "type:내일 오후 3시 리뷰",
+    does: "글자를 넣는다. 한글 조합 중이면 그 조합을 이 글자로 끝낸다",
     run: async (text) => {
       await page.send("Input.insertText", { text });
     },
   },
   compose: {
     example: "compose:뷰",
+    does: "한글 조합 중인 글자를 둔다. 조합 중 Enter는 compose: → key:Enter → type:(조합을 끝냄) 순서로 흉내 낸다",
     run: async (text) => {
       await page.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
     },
   },
-  key: { example: "key:Meta+KeyZ", run: (combo) => pressKeys(combo) },
-  menu: { example: "menu:내보내기…", run: (label) => clickMenu(label) },
-  "menu-bar": { example: "menu-bar:빠른 추가…", run: (label) => clickMenuBar(label) },
-  "wait-exit": { example: "wait-exit", run: () => waitExit() },
-  main: {
-    example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
-    run: async (expr) => {
-      const value = await mainEvaluate(expr);
-      if (!value) throw new Error(`메인 프로세스에서 참이 아님: ${expr}`);
-      return JSON.stringify(value);
-    },
+  key: {
+    example: "key:Meta+KeyZ",
+    does: "Enter, Escape, Tab, Shift+Tab, ArrowDown, Meta+KeyA(전체 선택), Meta+Shift+KeyZ 등. 화면에만 닿아 앱 메뉴의 단축키(⌘, ⌘Q)는 부르지 않는다",
+    run: (combo) => pressKeys(combo),
   },
-  data: { example: 'data:d.tasks.filter((t) => t.title === "리뷰").length === 1', run: (expr) => checkSaved(expr) },
-  "bright-under": {
-    example: "bright-under:5",
-    run: async (percent) => {
-      const bright = await brightShare();
-      if (bright > Number(percent)) throw new Error(`밝은 픽셀이 화면의 ${bright}% (한도 ${percent}%)`);
-      return `밝은 픽셀 ${bright}%`;
-    },
+  menu: {
+    example: "menu:내보내기…",
+    does: "앱 메뉴에서 이름이 같은 항목을 메인 프로세스에서 누른다. role 항목(윈도우 닫기, Tasker 종료 등)은 동작하지 않는다",
+    run: (label) => clickMenu(label),
+  },
+  "menu-bar": {
+    example: "menu-bar:빠른 추가…",
+    does: '메뉴 막대 아이콘의 메뉴에서 이름이 같거나 " <이름>"으로 끝나는 항목("09:30 스탠드업")을 누른다',
+    run: (label) => clickMenuBar(label),
+  },
+  "wait-exit": {
+    example: "wait-exit",
+    does: "앱이 스스로 종료 코드 0으로 끝나기를 기다린다. 그 뒤에는 data:만 쓴다",
+    run: () => waitExit(),
   },
   viewport: {
     example: "viewport:960,600",
+    does: "화면 폭과 높이를 흉내 낸다. 창 크기(최소 960×600)는 그대로다",
     run: async (wh) => {
       const { x: width, y: height } = point(wh);
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });
       await wait(RELAYOUT_MS);
     },
   },
+  "bright-under": {
+    example: "bright-under:2",
+    does: "밝은 픽셀(밝기 200 이상)이 화면의 이 퍼센트 이하여야 한다. 다크 모드의 흰 덩어리를 잡는다",
+    run: async (percent) => {
+      const bright = await brightShare();
+      if (bright > Number(percent)) throw new Error(`밝은 픽셀이 화면의 ${bright}% (한도 ${percent}%)`);
+      return `밝은 픽셀 ${bright}%`;
+    },
+  },
 };
+
+const USAGE = [
+  "사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]",
+  "증거 폴더는 실행마다 비운다. 단계가 없으면 처음.png 한 장만 찍는다.",
+  "설정:",
+  ...Object.entries(OPTION_VALUES).map(([name, values]) => `  --${name}=${values}`),
+  "단계(이름:인자):",
+  ...Object.values(STEPS).map((step) => `  ${step.example}\n      ${step.does}`),
+].join("\n");
+
+const [outArg, ...restArgs] = process.argv.slice(2);
+if (!outArg) fail(USAGE, 2);
+const OUT = resolve(outArg);
+const given = {};
+const stepArgs = [];
+for (const arg of restArgs) {
+  const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
+  if (!m) stepArgs.push(arg);
+  else if (Object.hasOwn(OPTION_VALUES, m[1])) given[m[1]] = m[2];
+  else fail(`모르는 설정: --${m[1]}\n${USAGE}`, 2);
+}
+const TODAY = given.today ?? SEED_TODAY;
+if (given["file-dialog"]) given["file-dialog"] = resolve(OUT, given["file-dialog"]);
 
 const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
   const at = text.indexOf(":");
   const name = at === -1 ? text : text.slice(0, at);
   const arg = at === -1 ? "" : text.slice(at + 1);
-  if (!STEPS[name])
-    fail(
-      `모르는 단계: ${text}\n쓸 수 있는 단계: ${Object.values(STEPS)
-        .map((s) => s.example)
-        .join("  ")}`,
-      2,
-    );
+  if (!STEPS[name]) fail(`모르는 단계: ${text}\n${USAGE}`, 2);
   return { text, name, arg };
 });
 
@@ -467,7 +520,6 @@ function hasExited() {
   return app.exitCode !== null || app.signalCode !== null;
 }
 
-/** 앱이 스스로 끝날 때까지 기다린다(메뉴 막대 아이콘 메뉴의 "종료", app.quit()). 끝난 뒤에는 저장 파일을 보는 data: 단계만 쓸 수 있다 */
 async function waitExit() {
   // 메인 프로세스 inspector가 붙어 있으면 Node는 끝나기 직전에 연결이 끊기기를 기다린다("Waiting for the debugger to disconnect"). 먼저 끊는다
   mainSession?.close();
@@ -476,7 +528,8 @@ async function waitExit() {
     () => hasExited(),
     () => new Error(`${STEP_TIMEOUT_MS / 1000}초 안에 앱이 끝나지 않음`),
   );
-  return `종료 코드 ${app.exitCode ?? app.signalCode}`;
+  if (app.exitCode !== 0) throw new Error(`앱이 종료 코드 0이 아니게 끝남: ${app.exitCode ?? app.signalCode}`);
+  return "종료 코드 0";
 }
 
 async function waitUntil(expression) {

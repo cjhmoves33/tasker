@@ -43,7 +43,7 @@
 | 화면과 메인 사이의 IPC           | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
 | 저장 형식과 옮기기               | `src/main/persistence/index.ts`, `persistence.test.ts`                                                                                       |
 | 화면에서 쓰는 순수 계산과 테스트 | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts`                                                                                 |
-| 화면 확인 시나리오               | `.claude/skills/verify-tasker/features/timeline.md`                                                                                          |
+| 화면 확인 시나리오               | `.claude/skills/verify-tasker/features/timeline.mjs`                                                                                         |
 
 <!-- `astryx init`이 만드는 블록이라 서식을 맞추지 않는다 -->
 <!-- prettier-ignore-start -->
