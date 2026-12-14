@@ -7,7 +7,7 @@ import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput }
 export const MAX_INTERVAL = 999;
 
 const isIntIn = (v: unknown, min: number, max: number): v is number =>
-  Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isInterval = (v: unknown) => isIntIn(v, 1, MAX_INTERVAL);
 const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((d) => isIntIn(d, 1, 7));
 const isMonthDay = (v: unknown) => isIntIn(v, 1, 31);

@@ -95,6 +95,7 @@ type Item =
   | { kind: "task"; item: CalendarTask }
   | { kind: "upcoming"; item: CalendarUpcoming };
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FullCalendar가 extendedProps를 Record<string, any>로 준다. 담긴 값은 이 파일이 base·upcoming에 넣은 Item뿐이다
 const entryOf = (event: EventApi) => event.extendedProps.entry as Item;
 
 /** FullCalendar의 종일 end(일정의 끝, 보이는 기간의 끝)는 배타적이다. 마지막 날은 그 하루 전이다 */

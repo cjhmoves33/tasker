@@ -97,7 +97,52 @@ const noHistoryComments = {
   },
 };
 
+const noNonNullAssertion = {
+  meta: {
+    type: "problem",
+    messages: {
+      nonNull:
+        "`!`로 없을 수 있는 값을 있다고 믿지 않는다. `if (x === undefined) throw new Error(…)`나 `return`으로 좁히거나, 값이 늘 있게 타입을 고친다(판별 합집합, 만든 값을 돌려받기). `?.`, `?? 기본값`, `[0]`으로 바꿔 없는 경우를 감추지 않는다.",
+    },
+  },
+  create(context) {
+    return {
+      TSNonNullExpression(node) {
+        context.report({ node, messageId: "nonNull" });
+      },
+    };
+  },
+};
+
+const TS_SUPPRESS = /^[\s*/]*@ts-(expect-error|ignore|nocheck)\b/u;
+
+const noTsSuppress = {
+  meta: {
+    type: "problem",
+    messages: {
+      suppress:
+        "`@ts-{{d}}`로 타입 오류를 덮지 않는다. 바깥 값은 `unknown`으로 받아 `isRecord`·`typeof`·타입 가드 함수로 좁히고, 타입이 틀렸으면 타입을 고친다. 타입이 막는 틀린 값을 일부러 넣는 테스트처럼 고칠 길이 없어 보이면, 주석을 달지 말고 사용자에게 자리와 이유를 말하고 묻는다.",
+    },
+  },
+  create(context) {
+    const { sourceCode } = context;
+    return {
+      Program() {
+        for (const comment of sourceCode.getAllComments()) {
+          const match = TS_SUPPRESS.exec(comment.value);
+          if (match) context.report({ loc: comment.loc, messageId: "suppress", data: { d: match[1] } });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "tasker" },
-  rules: { "to-throw-what": toThrowWhat, "no-history-comments": noHistoryComments },
+  rules: {
+    "to-throw-what": toThrowWhat,
+    "no-history-comments": noHistoryComments,
+    "no-non-null-assertion": noNonNullAssertion,
+    "no-ts-suppress": noTsSuppress,
+  },
 };

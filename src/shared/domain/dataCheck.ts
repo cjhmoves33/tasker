@@ -83,11 +83,7 @@ type DataShape = {
   daysOff: { added: unknown[]; removed: unknown[] };
 };
 
-/**
- * 데이터가 지금 도메인 타입과 규칙에 맞는지 본다. 맞으면 null, 틀렸으면 이유.
- * 이유에는 무엇이 틀렸는지만 쓰고 항목 내용(제목 등)은 넣지 않는다.
- */
-export function dataProblem(shape: DataShape): string | null {
+function shapeProblem(shape: DataShape): string | null {
   const problem =
     itemsProblem(shape.areas, "리스트", AREA) ??
     itemsProblem(shape.projects, "업무", PROJECT) ??
@@ -96,8 +92,21 @@ export function dataProblem(shape: DataShape): string | null {
   if (problem) return problem;
   if (!listOf(isISODate)(shape.daysOff.added) || !listOf(isISODate)(shape.daysOff.removed))
     return "쉬는 날의 날짜 형식이 맞지 않습니다";
+  return null;
+}
 
-  const data = shape as Data;
+/** AREA·PROJECT·TASK·TAG가 타입의 칸을 모두 보므로(satisfies), 형식 문제가 없으면 Data다 */
+const isDataShaped = (shape: DataShape): shape is Data => shapeProblem(shape) === null;
+
+/**
+ * 데이터가 지금 도메인 타입과 규칙에 맞는지 본다. 맞으면 null, 틀렸으면 이유.
+ * 이유에는 무엇이 틀렸는지만 쓰고 항목 내용(제목 등)은 넣지 않는다.
+ */
+export function dataProblem(shape: DataShape): string | null {
+  return isDataShaped(shape) ? referenceProblem(shape) : shapeProblem(shape);
+}
+
+function referenceProblem(data: Data): string | null {
   const areaIds = new Set(data.areas.map((a) => a.id));
   const projectIds = new Set(data.projects.map((p) => p.id));
   const tagIds = new Set(data.tags.map((t) => t.id));

@@ -81,8 +81,13 @@ type V1Data = {
 };
 
 function isV1Data(value: unknown): value is V1Data {
-  const v = value as Partial<V1Data> | null;
-  return v?.version === 1 && Array.isArray(v.areas) && Array.isArray(v.projects) && Array.isArray(v.tasks);
+  return (
+    isRecord(value) &&
+    value.version === 1 &&
+    Array.isArray(value.areas) &&
+    Array.isArray(value.projects) &&
+    Array.isArray(value.tasks)
+  );
 }
 
 /** v1 데이터를 v2로 옮긴다. 원래 값은 그대로 두고 v2에서 더한 자리를 기본값으로 채운다 */

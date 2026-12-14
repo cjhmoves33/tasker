@@ -1920,6 +1920,7 @@ describe("우선순위", () => {
 
   it("정해진 네 값이 아닌 우선순위는 거부한다", () => {
     const made = run([{ type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null }]);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 타입이 막는 틀린 우선순위를 일부러 넣어 apply의 확인을 본다
     const bad = { type: "task.update", id: "id1", patch: { priority: "urgent" } } as unknown as Command;
     expect(() => apply(made, bad, ctx())).toThrow(new DomainError("invalid-priority"));
   });
@@ -2617,6 +2618,7 @@ describe("반복 할 일", () => {
     expect(codeOf({ kind: "weekly", interval: 1, weekdays: [0], until: null })).toBe("invalid-recurrence");
     expect(codeOf({ kind: "weekly", interval: 1, weekdays: [8], until: null })).toBe("invalid-recurrence");
     expect(codeOf({ kind: "daily", interval: 1, until: "2027-02-31" })).toBe("invalid-date");
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 타입이 막는 틀린 반복 종류를 일부러 넣어 apply의 확인을 본다
     expect(codeOf({ kind: "hourly", interval: 1, until: null } as unknown as RecurrenceInput)).toBe(
       "invalid-recurrence",
     );

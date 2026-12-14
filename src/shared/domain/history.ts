@@ -71,5 +71,5 @@ function sameContent(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((k) => sameContent((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  return keys.every((k) => sameContent(Reflect.get(a, k), Reflect.get(b, k)));
 }

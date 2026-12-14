@@ -10,7 +10,10 @@ import { defaultThemeSlug, themes } from "../../astryx-themes";
 import { App } from "./app/App";
 import { ASTRYX_LOCALE, ASTRYX_MESSAGES, ASTRYX_OVERRIDES } from "./app/astryxText";
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html에 화면을 그릴 #root 요소가 없습니다");
+
+createRoot(root).render(
   <StrictMode>
     <InternationalizationProvider locale={ASTRYX_LOCALE} messages={ASTRYX_MESSAGES} overrides={ASTRYX_OVERRIDES}>
       <Theme theme={themes[defaultThemeSlug]} mode="system">

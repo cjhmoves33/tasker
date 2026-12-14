@@ -23,7 +23,7 @@ export function externalUrl(url: string): string | null {
   return target && (target.protocol === "https:" || target.protocol === "http:") ? target.href : null;
 }
 
-const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 
 function taskFrom(v: unknown): MenuBarTask | null {
   if (!isRecord(v)) return null;
@@ -41,9 +41,9 @@ export function menuBarViewFrom(value: unknown): MenuBarView | null {
   for (const g of value.groups) {
     if (!isRecord(g) || !Array.isArray(g.tasks)) return null;
     const kind = TODAY_GROUPS.find((k) => k === g.kind);
-    const tasks = g.tasks.map(taskFrom);
-    if (!kind || tasks.some((t) => t === null)) return null;
-    groups.push({ kind, tasks: tasks as MenuBarTask[] });
+    const tasks = g.tasks.map(taskFrom).filter((t) => t !== null);
+    if (!kind || tasks.length !== g.tasks.length) return null;
+    groups.push({ kind, tasks });
   }
   return { groups, more: value.more, total: value.total };
 }

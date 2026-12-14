@@ -1,7 +1,12 @@
 import type { Data, MenuBarView } from "./domain";
+import { isRecord } from "./isRecord";
 
 /** IPC 결과. 실패는 예외 대신 이유를 담아 돌려준다(Electron이 예외 문구에 붙이는 접두어 없이). */
 export type IpcResult<T = void> = { ok: true; value: T } | { ok: false; reason: string };
+
+/** 돌려줄 값이 없는 IPC 결과인지. ok가 true면 value는 보지 않는다 */
+export const isIpcResult = (v: unknown): v is IpcResult =>
+  isRecord(v) && (v.ok === true || (v.ok === false && typeof v.reason === "string"));
 
 /** 메뉴 막대 "편집"의 실행 취소·다시 실행 */
 export type EditAction = "undo" | "redo";
