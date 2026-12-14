@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const SELF = "scripts/check-text.mjs";
 const MD_PLACES = ["AGENTS.md", "GLOSSARY.md", "docs/adr/*.md", "docs/agents/*.md", ".claude/skills/*/SKILL.md"];
 export const AGENTS_LIMIT = 1700;
-export const COMMENT_BASELINE = 68;
+export const COMMENT_BASELINE = 41;
 
 const MD_FILE = /\.(?:md|mdx|markdown)$/iu;
 const APP_CODE = /^src\/.*\.tsx?$/u;
@@ -46,7 +46,11 @@ export function textProblems(root) {
     problems.push(`AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${agentsLength}자, Astryx 블록 제외).`);
   }
 
-  const comments = files.filter((file) => APP_CODE.test(file)).reduce((sum, file) => sum + commentLines(read(file)), 0);
+  const comments = files
+    .filter((file) => APP_CODE.test(file))
+    .map(read)
+    .filter((text) => !text.slice(0, 300).includes("@generated"))
+    .reduce((sum, text) => sum + commentLines(text), 0);
   if (comments > COMMENT_BASELINE) {
     problems.push(
       `앱 코드 주석 줄(지금 ${comments}줄)을 ${COMMENT_BASELINE}줄 이하로 줄이거나, 꼭 둘 주석이면 사용자에게 물은 뒤 ${SELF}의 COMMENT_BASELINE을 ${comments}로 올리세요.`,

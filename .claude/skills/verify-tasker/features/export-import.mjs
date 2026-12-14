@@ -1,6 +1,7 @@
 const standup = (expr) => `data:d.tasks.find((t) => t.title === "스탠드업").${expr}`;
-const SLOW_FAILING_IMPORT =
-  'main:(() => { const { ipcMain } = require("electron"); ipcMain.removeHandler("tasker:import-data"); ipcMain.handle("tasker:import-data", () => new Promise((resolve) => setTimeout(() => resolve({ ok: false, reason: "확인용으로 늦춘 가져오기" }), 3000))); return true })()';
+const HELD_IMPORT =
+  'main:(() => { const { ipcMain } = require("electron"); ipcMain.removeHandler("tasker:import-data"); ipcMain.handle("tasker:import-data", () => new Promise((resolve) => { globalThis.releaseImport = () => resolve({ ok: false, reason: "확인용으로 멈춘 가져오기" }); })); return true })()';
+const RELEASE_IMPORT = "main:(() => { globalThis.releaseImport(); return true })()";
 
 export default {
   title: "내보내기와 가져오기(앱 메뉴, 확인 창, 가져오기 전 사본과 다시 가져오기, 깨진 파일, 가져오는 동안 거부)",
@@ -94,14 +95,15 @@ export default {
         "--file-dialog=backup.json",
         "menu:내보내기…",
         "see:백업 파일을 저장했습니다",
-        SLOW_FAILING_IMPORT,
+        HELD_IMPORT,
         "menu:가져오기…",
         "see:백업 파일의 데이터로 바꿀까요?",
         "click-label:가져오기",
         "menu-bar:스탠드업",
         "see:가져오는 중입니다. 끝난 뒤 다시 해 주세요.",
         "shot:가져오는중",
-        "see:가져오지 못했습니다. 확인용으로 늦춘 가져오기. 지금 데이터는 그대로입니다.",
+        RELEASE_IMPORT,
+        "see:가져오지 못했습니다. 확인용으로 멈춘 가져오기. 지금 데이터는 그대로입니다.",
         standup("completedAt === null"),
         "menu-bar:스탠드업",
         standup("completedAt !== null"),
