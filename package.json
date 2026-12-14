@@ -18,8 +18,9 @@
     "format:check": "prettier --check .",
     "check:design": "astryx doctor --built out/renderer",
     "check:terms": "node scripts/check-terms.mjs",
+    "check:text": "node scripts/check-text.mjs",
     "check:unused": "knip || { echo 'knip이 알린 것은 지우거나 고치고, 꼭 남길 export는 사용자에게 물은 뒤 /** @public <이유> */를 달아 scripts/lint/exceptions.json에 올린다.' >&2; exit 1; }",
-    "check": "node scripts/verify-gate.mjs check-hooks && pnpm check:terms && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
+    "check": "node scripts/verify-gate.mjs check-hooks && pnpm check:terms && pnpm check:text && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir"
   },
