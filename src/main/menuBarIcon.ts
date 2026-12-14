@@ -21,10 +21,6 @@ type MenuBarActions = {
 
 const graphemes = new Intl.Segmenter("ko", { granularity: "grapheme" });
 
-/**
- * 메뉴 항목 글자. macOS 메뉴는 글자 속 &를 Windows식 단축키 표시로 보고 지운다(&&는 & 하나로 남긴다).
- * 할 일 이름은 사용자가 쓴 글자라 &를 두 번 써서 그대로 보이게 한다. 긴 이름은 글자(자소 묶음) 단위로 줄이고 …를 붙인다.
- */
 function itemLabel(task: MenuBarTask): { label: string; toolTip?: string } {
   const chars = Array.from(graphemes.segment(task.title), (s) => s.segment);
   const cut = chars.length > TITLE_MAX;

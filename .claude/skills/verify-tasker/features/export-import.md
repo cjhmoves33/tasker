@@ -68,6 +68,24 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/reimport-c
 
 보여야 할 것: `사본확인창.png`에 같은 확인 창이 뜨고, `되돌아간뒤.png`에서 "스탠드업"이 다시 목록에 없다(첫 가져오기 전처럼 휴지통에 있다).
 
+## 시나리오 5: 가져오는 동안 들어온 명령은 거부한다
+
+가져오기를 확인한 뒤 메인 프로세스가 답할 때까지 화면은 명령을 적용하지 않고 "가져오는 중입니다. 끝난 뒤 다시 해 주세요."를 보인다. 메뉴 막대 아이콘의 메뉴에서 한 체크는 오류 알림으로 뜬다. 답이 오면 다시 명령을 받는다. 실제 가져오기는 금방 끝나서, 메인 프로세스의 가져오기 처리기를 3초 뒤에 실패하는 것으로 바꾸고 그사이에 체크한다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/export-import/while-importing \
+  --file-dialog=out/verify/export-import/while-importing/backup.json \
+  'menu:내보내기…' 'see:백업 파일을 저장했습니다' \
+  'main:(() => { const { ipcMain } = require("electron"); ipcMain.removeHandler("tasker:import-data"); ipcMain.handle("tasker:import-data", () => new Promise((resolve) => setTimeout(() => resolve({ ok: false, reason: "확인용으로 늦춘 가져오기" }), 3000))); return true })()' \
+  'menu:가져오기…' 'see:백업 파일의 데이터로 바꿀까요?' 'click-label:가져오기' \
+  'menu-bar:스탠드업' 'see:가져오는 중입니다. 끝난 뒤 다시 해 주세요.' 'shot:가져오는중' \
+  'see:가져오지 못했습니다. 확인용으로 늦춘 가져오기. 지금 데이터는 그대로입니다.' \
+  'data:d.tasks.find((t) => t.title === "스탠드업").completedAt === null' \
+  'menu-bar:스탠드업' 'data:d.tasks.find((t) => t.title === "스탠드업").completedAt !== null'
+```
+
+보여야 할 것: `가져오는중.png`에서 확인 창의 [가져오기]가 도는 표시이고, 오른쪽 아래 오류 알림에 "가져오는 중입니다. 끝난 뒤 다시 해 주세요."가 있다.
+
 ## 함정
 
 - `main:`의 식은 메인 프로세스(Node)에서 돈다. `require`를 쓸 수 있고 `process.env.TASKER_DATA_DIR`이 이 시나리오의 데이터 폴더다. 배열처럼 늘 참인 값을 돌려주지 않게 `.some()`처럼 참·거짓으로 끝낸다.

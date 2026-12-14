@@ -55,6 +55,20 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/panels/width-memory \
 
 보여야 할 것: 기본 폭 272에서 60을 늘린 332가 숨겼다 다시 보인 뒤에도 그대로다.
 
+## 시나리오 5: ⌘L은 체크리스트 첫 줄로 포커스를 옮긴다
+
+입력칸 밖에서 ⌘L을 누르면 다른 뷰에 있어도 체크리스트로 가서 첫 줄에 키보드 포커스를 둔다. 입력칸 안에서는 포커스를 옮기지 않는다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/panels/focus-list --state='{"view":"calendar"}' \
+  'see:2026년 12월' 'key:Meta+KeyL' \
+  'wait-for:document.activeElement?.closest("li")?.innerText.includes("주문 목록 필터 QA") && document.activeElement.matches(":focus-visible")' \
+  'shot:포커스' 'click-label:할 일 추가' 'key:Meta+KeyL' 'wait:300' \
+  'check:document.activeElement?.placeholder?.startsWith("할 일 추가")'
+```
+
+보여야 할 것: `포커스.png`에서 오늘 범위의 첫 줄 "주문 목록 필터 QA"에 포커스 고리가 있다.
+
 ## 함정
 
 - `viewport:`는 화면의 폭을 흉내 낼 뿐 창 크기를 바꾸지 않는다. 최소 창 크기(960×600)보다 작게 두지 않는다.

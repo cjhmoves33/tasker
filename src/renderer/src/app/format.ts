@@ -27,7 +27,6 @@ export const UNCLASSIFIED_LABEL = "미분류";
 export const areaName = (area: { name: string } | null) => area?.name ?? UNCLASSIFIED_LABEL;
 export const INBOX_LABEL = "기본함";
 
-/** 붙은 태그 이름: #회의 #대기 중 */
 export const tagsText = (tags: { name: string }[]) => tags.map((t) => `#${t.name}`).join(" ");
 
 export const RECURRENCE_LABEL: Record<Recurrence["kind"], string> = {
@@ -43,14 +42,12 @@ export const INTERVAL_UNIT: Record<Recurrence["kind"], string> = {
   yearly: "년마다",
 };
 
-/** 매월·매년 반복이 기억하는 날짜: 매월 31일 · 그 날짜가 없는 달은 말일 */
 export function anchorText(rule: Extract<Recurrence, { kind: "monthly" | "yearly" }>): string {
   if (rule.kind === "monthly")
     return `매월 ${rule.monthDay}일${rule.monthDay > 28 ? " · 그 날짜가 없는 달은 말일" : ""}`;
   return `매년 ${rule.month}월 ${rule.monthDay}일${rule.month === 2 && rule.monthDay === 29 ? " · 평년에는 2월 28일" : ""}`;
 }
 
-/** 빠른 추가 문장에서 읽은 반복: 매일 · 매주 월, 수 · 매월 25일 */
 function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
   if (rule.kind === "weekly")
     return `${RECURRENCE_LABEL.weekly} ${rule.weekdays.map((d) => WEEKDAY_NAMES[d - 1]).join(", ")}`;
@@ -58,10 +55,6 @@ function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
   return RECURRENCE_LABEL.daily;
 }
 
-/**
- * 빠른 추가 미리보기 줄: 알아들은 값과 이름을 한 줄로.
- * 할 일은 "12월 14일 (월) 15:00 · 매주 월 · 이름: 리뷰", 업무는 "마감 12월 18일 (금) · 이름: 기획서".
- */
 export function quickAddPreviewText(parsed: ParsedQuickAdd): string {
   const title = `이름: ${parsed.title}`;
   if (parsed.creates === "project")
@@ -77,12 +70,10 @@ export const asDate = (iso: string | null | undefined) => (iso && isDateString(i
 export const asTime = (hhmm: string | null | undefined) =>
   hhmm ? (createISOTimeString(hhmm) ?? undefined) : undefined;
 
-/** 12월 10일 (목) */
 export function dayLabel(iso: ISODate): string {
   const { month, day } = dateParts(iso);
   return `${month}월 ${day}일 (${WEEKDAY_NAMES[weekdayOf(iso) - 1]})`;
 }
-/** 12/10 */
 export function shortDate(iso: ISODate): string {
   const { month, day } = dateParts(iso);
   return `${month}/${day}`;
@@ -94,31 +85,21 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
   return dayLabel(iso);
 }
 
-/**
- * 업무 기간: "3/1 ~ 3/10 마감", 시작일이 없으면 "3/10 마감".
- * datesOnly면 "마감" 없이 날짜만 쓴다: "12/24 ~ 1/3", 시작일이 없으면 "12/9"
- */
 export function periodText({ start, due }: Period, { datesOnly = false }: { datesOnly?: boolean } = {}): string {
   const dates = start ? `${shortDate(start)} ~ ${shortDate(due)}` : shortDate(due);
   return datesOnly ? dates : `${dates} 마감`;
 }
 
-/** 3/10 */
 export const progressText = (p: Progress) => `${p.done}/${p.total}`;
 
 export const NO_HOLIDAY_INFO_HINT =
   "마감이 있는 해의 공휴일 정보가 없어 주말과 직접 더한 쉬는 날만 뺐습니다. 실제 영업일은 더 적을 수 있습니다.";
 
-/**
- * 영업일 3 (마감이 지났거나 오늘이면 null).
- * 마감이 있는 해의 공휴일 목록이 없으면 공휴일을 빼지 못한 값이라 "영업일 최대 270"으로 쓴다.
- */
 export function businessDaysText(r: Remaining): string | null {
   if (r.days <= 0) return null;
   return r.noHolidayInfo ? `영업일 최대 ${r.businessDays}` : `영업일 ${r.businessDays}`;
 }
 
-/** D-5 · 영업일 3 (마감이 지났거나 오늘이면 D 표기만) */
 export function remainingText(r: Remaining, { withReason = false }: { withReason?: boolean } = {}): string {
   const businessDays = businessDaysText(r);
   if (!businessDays) return r.label;

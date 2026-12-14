@@ -77,6 +77,40 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/more-day \
 
 보여야 할 것: `월뷰.png`에서 "+2개 더보기"가 강조 색 글자이고, `일뷰.png`와 `주뷰.png`에서 할 일 1~7이 모두 보인다(할 일 1은 완료로 줄이 그어져 있다).
 
+## 시나리오 6: 앞으로의 반복 일정
+
+표본의 "주간 보고 작성"은 매주 목요일 10:00 반복이고, 열린 할 일은 밀린 12월 10일이다. 월 뷰는 오늘 완료하면 생길 12월 17일부터 목요일마다 흐리게, 체크 상자 없이 그린다. 같은 날에는 할 일 뒤에 놓는다(12월 24일 11:00 할 일을 더해 본다). 누르면 그 반복 할 일의 상세 패널이 열리고, 다음 달로 넘기면 그 달 기간으로 다시 계산한다(1월 31일의 "월말 배포 회고"가 새로 생긴다).
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/upcoming \
+  'click-label:할 일 추가' 'type:12월 24일 11:00 회고 준비' 'key:Enter' \
+  'data:d.tasks.some((t) => t.title === "회고 준비" && t.scheduled === "2026-12-24" && t.time === "11:00")' \
+  'click-label:캘린더' 'see:2026년 12월' \
+  'check:[...document.querySelectorAll(".tk-upcoming")].map((e) => e.closest("[data-date]").dataset.date + " " + e.innerText.replace(/\s+/g, " ").trim()).join() === "2026-12-17 10:00 주간 보고 작성,2026-12-24 10:00 주간 보고 작성,2026-12-31 10:00 주간 보고 작성"' \
+  'check:[...document.querySelectorAll(".tk-upcoming")].every((e) => !e.querySelector("input") && Number(getComputedStyle(e).opacity) < 1)' \
+  'check:(t => t.includes("회고 준비") && t.indexOf("회고 준비") < t.indexOf("주간 보고 작성"))(document.querySelector("[data-date=\"2026-12-24\"]").innerText)' \
+  'shot:월뷰' 'click:.tk-upcoming' \
+  'wait-for:[...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.innerText === "할 일 이름" && i.value === "주간 보고 작성")' 'shot:상세' \
+  'click-label:다음 월' 'wait-for:document.querySelector("h3").textContent === "2027년 1월"' \
+  'wait-for:[...document.querySelectorAll(".tk-upcoming")].map((e) => e.closest("[data-date]").dataset.date).join() === "2026-12-31,2027-01-07,2027-01-14,2027-01-21,2027-01-28,2027-01-31"'
+```
+
+보여야 할 것: `월뷰.png`에서 12월 17·24·31일의 "주간 보고 작성"이 흐린 글자에 반복 표시를 달고 체크 상자 없이 있고, 24일 칸에서는 "회고 준비" 아래에 있다. `상세.png`에서 상세 패널이 "주간 보고 작성"(12월 10일)을 연다.
+
+## 시나리오 7: 마지막에 본 보기(월·주·일)로 다시 연다
+
+보기는 앱 데이터가 아니라 화면의 localStorage에 남는다. 드라이버는 앱을 다시 켜지 못하므로 화면을 다시 불러와(`location.reload()`) 처음부터 다시 그린다. 다시 불러오기 전 화면이 남아 `wait-for`가 먼저 참이 되지 않게, `window`에 표시를 두고 그 표시가 사라진 뒤를 본다.
+
+```bash
+node .claude/skills/verify-tasker/driver.mjs out/verify/calendar/period-memory --state='{"view":"calendar"}' \
+  'wait-for:document.querySelector("h3")?.textContent === "2026년 12월"' \
+  'click-label:일' 'wait-for:document.querySelector("h3").textContent === "2026년 12월 13일"' \
+  'eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)' \
+  'wait-for:!window.tkBeforeReload && document.querySelector("h3")?.textContent === "2026년 12월 13일"' 'shot:다시연뒤'
+```
+
+보여야 할 것: `다시연뒤.png`가 월 뷰가 아닌 12월 13일 일 뷰이고 [일]이 골라져 있다.
+
 ## 함정
 
 - FullCalendar는 누른 뒤 조금 움직여야 끌기로 본다. 그래서 `move-by:20,0`으로 먼저 끌기를 시작하고 나머지를 옮긴다.
