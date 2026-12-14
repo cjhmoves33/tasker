@@ -4,9 +4,6 @@
 // --no-verify나 훅 폴더 설정(core.hooksPath) 바꾸기로 건너뛰지 못하게 한다. 사용자가 직접 하는 것은 막지 않는다.
 // 명령을 |, ;, && 등으로 나눠, git을 부르거나 git 설정 환경 변수를 다루는 부분만 본다. 그래서 grep이 그 말을 찾기만 하는 것은 막지 않는다.
 // 부분의 글자만 보므로 커밋 메시지에 이 말들을 적으면 막힌다. 그때는 메시지를 파일로 넘긴다(git commit -F).
-// 커밋 전 pnpm check hook(.claude/settings.json)도 건너뛰지 못하게 한다. 그 hook은 명령 글자에서 git 바로 뒤에 commit이 오는
-// 꼴(앞은 줄 처음·공백·;&|( 가운데 하나)만 알아봐서, git -C <폴더> commit, git -c … commit, /usr/bin/git commit,
-// sh -c 'git commit'으로 커밋하면 돌지 않는다.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { splitCommand } from "./excluded-alone.mjs";
@@ -23,7 +20,6 @@ const READS_HOOKS_PATH =
   /\bgit\s+config\s+(?:--(?:local|global|system)\s+)?(?:--get(?:-all)?\s+)?core\.hookspath(?=\s*(?:$|[;&|)]))/gi;
 // .claude/settings.json의 커밋 전 hook과 같은 정규식
 const CHECKED_COMMIT = /(^|[;&|(]|\s)git\s+commit(\s|$)/;
-// git과 commit 사이의 전역 옵션. 값을 띄어 받는 옵션은 그 값까지 넘긴다
 const VALUE_OPTION = String.raw`(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env)`;
 const WORD = String.raw`(?:"[^"]*"|'[^']*'|\S+)`;
 const ANY_COMMIT = new RegExp(
@@ -42,10 +38,6 @@ export function bypassesGitHooks(command) {
   });
 }
 
-/**
- * 커밋 전 pnpm check hook이 알아보지 못하는 꼴로 커밋하는 호출인가.
- * @param {string} command
- */
 export function skipsCommitCheck(command) {
   return splitCommand(command).parts.some((part) => ANY_COMMIT.test(part) && !CHECKED_COMMIT.test(part));
 }
@@ -68,10 +60,7 @@ function main() {
     return 2;
   }
   if (skipsCommitCheck(command)) {
-    process.stderr.write(
-      "커밋 전 pnpm check hook이 알아보지 못하는 커밋이라 막았습니다(git -C·-c·--no-pager 같은 옵션, 경로를 붙인 git, sh -c 안의 git). " +
-        "저장소 폴더에서 옵션 없이 git commit으로 커밋하세요(cd <저장소> && git commit …).\n",
-    );
+    process.stderr.write("저장소 폴더에서 옵션·경로 없이 `git commit`으로 커밋하세요.\n");
     return 2;
   }
   return 0;

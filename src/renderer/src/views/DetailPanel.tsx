@@ -76,7 +76,6 @@ export function DetailPanel({
 }
 
 /**
- * 글자 칸의 초안. 저장하면 toCommand로 만든 명령을 직접 보내고, 거부되면 칸을 되돌리고 오류 안내를 띄운다.
  * 초안은 ref에도 든다. 시각 칸(Astryx TimeInput)은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음
  * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다.
  */

@@ -113,7 +113,6 @@ export function hueVars(data: Data, areaId: string | null): CSSProperties {
 
 export const errorStatus = (message: string | null) => (message ? { type: "error" as const, message } : undefined);
 
-/** 칸이 없는 명령(체크, 복원, 확인 창)의 거부 문구를 오류 안내로 보인다. dispatch의 두 번째 인자로 넘긴다. */
 export function useRejectionToast(): ShowRejection {
   const showToast = useToast();
   return (message) => {
@@ -125,7 +124,6 @@ type ConfirmOptions = {
   title: string;
   description: string;
   actionLabel?: string;
-  /** 확인하면 부른다. 명령을 보낼 때 받은 showRejection을 dispatch에 넘기면 거부 문구가 오류 안내로 보인다. */
   onConfirm: (showRejection: ShowRejection) => void;
 };
 

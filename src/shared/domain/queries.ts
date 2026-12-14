@@ -249,7 +249,6 @@ export type TimelineView = {
   days: CalendarDay[];
 };
 
-/** 타임라인 뷰에 그릴 것 */
 export function timeline(data: Data, today: ISODate, holidays: HolidayList): TimelineView {
   const off = daysOffOf(data, holidays);
   const rowsOf = (areaId: string | null): TimelineRow[] =>
@@ -293,7 +292,6 @@ export type MenuBarView = {
   total: number;
 };
 
-/** 메뉴 막대 아이콘에 보일 것 */
 export function menuBar(data: Data, today: ISODate, holidays: HolidayList): MenuBarView {
   const all = scopeView(data, { kind: "today" }, today, holidays).groups.flatMap((g) => {
     const { kind } = g;
@@ -354,7 +352,6 @@ export type Detail =
       kind: "project";
       project: Project;
       row: ProjectRow;
-      /** 업무를 완료한 날. 진행 중이면 null */
       completedOn: ISODate | null;
     }
   | {

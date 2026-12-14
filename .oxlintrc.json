@@ -2,7 +2,6 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // TypeScript 7에는 typescript-eslint가 쓰는 JS API가 없어 oxlint를 쓴다. 타입 규칙은 oxlint-tsgolint(TypeScript 7)가 본다.
   "plugins": ["typescript", "unicorn", "oxc", "react", "import", "vitest"],
-  // 이 저장소만의 규칙(tasker/…). oxlint에 없거나, oxlint 문구가 고칠 길을 말하지 않는 것만 둔다.
   "jsPlugins": ["./scripts/lint/tasker.mjs"],
   "categories": { "correctness": "error" },
   "options": {
@@ -21,17 +20,13 @@
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     "tasker/to-throw-what": "error",
     "tasker/no-history-comments": "error",
-    // 값을 `as`로 믿지 않는다. 바깥 값(IPC·파일·JSON.parse·onChange 문자열·EventTarget)은 unknown으로 받아
-    // isRecord·isData·목록.find·typeof·instanceof로 좁히고, 확인이 타입에 드러나지 않으면 타입 가드 함수로 만든다.
     "typescript/no-unsafe-type-assertion": "error",
-    // oxlint의 typescript/no-non-null-assertion·ban-ts-comment와 같은 것을 잡고, 고칠 길을 한국어로 말한다
     "tasker/no-non-null-assertion": "error",
     "tasker/no-ts-suppress": "error"
   },
   "overrides": [
     {
-      // any가 단언 없이 흐르는 길(`const x: T = JSON.parse(raw)`, `return JSON.parse(raw)`, `f(JSON.parse(raw))`,
-      // `JSON.parse(raw).x`)도 막는다. .mjs는 타입이 없어 모든 값이 any라 TS 파일만 본다.
+      // .mjs는 타입이 없어 모든 값이 any라 TS 파일만 본다
       "files": ["**/*.ts", "**/*.tsx"],
       "rules": {
         "typescript/no-unsafe-assignment": "error",
@@ -74,21 +69,21 @@
               },
               {
                 "regex": "^date-fns(/|$)",
-                "message": "화면은 날짜를 계산하지 않는다. 남은 날·묶음 날짜·기간은 도메인 질의가 준 값을 쓰고, 날짜 글자는 src/shared/domain의 날짜 함수(dateParts·weekdayOf·daysBetween·addISODays·toISODate·toTime·isWeekend)로 만든다. 맞는 함수가 없으면 src/shared/domain/dates.ts에 더해 index.ts로 내보내고 domain.test.ts에 테스트를 둔다."
+                "message": "date-fns 대신 도메인 질의가 준 값과 src/shared/domain/dates.ts의 날짜 함수를 쓴다(없으면 거기에 더한다)."
               }
             ]
           }
         ],
-        // 이름만 본다. 질의 결과에 같은 이름의 칸을 두지 말고 done·completedOn처럼 다른 이름을 쓴다
+        // 객체 타입 없이 칸 이름만 보므로, 질의 결과의 칸은 done·completedOn처럼 다른 이름으로 둔다
         "no-restricted-properties": [
           "error",
           {
             "property": "completedAt",
-            "message": "화면은 completedAt을 읽어 완료 여부나 완료일을 정하지 않는다. 도메인 질의가 준 값(줄의 done, detail()의 completedOn, 완료 목록 묶음의 날짜)을 쓰고, 필요한 값이 없으면 질의(src/shared/domain/queries.ts·scopes.ts)에 더한다."
+            "message": "completedAt 대신 도메인 질의가 준 값(done, completedOn)을 쓴다(없으면 질의에 더한다)."
           },
           {
             "property": "deletedAt",
-            "message": "화면은 deletedAt을 읽어 휴지통 여부·개수·복원 자리를 정하지 않는다. 도메인 질의가 준 값(휴지통 범위의 줄, 줄의 restoreTo, 삭제 묶음의 날짜, dataCounts)을 쓰고, 필요한 값이 없으면 질의(src/shared/domain/queries.ts·scopes.ts)에 더한다."
+            "message": "deletedAt 대신 도메인 질의가 준 값(휴지통 범위, restoreTo, dataCounts)을 쓴다(없으면 질의에 더한다)."
           }
         ]
       }
@@ -183,7 +178,7 @@
               { "regex": "^(\\.\\./)+(renderer|preload)(/|$)", "message": "메인은 shared만 가져온다." },
               {
                 "regex": "^date-fns(/|$)",
-                "message": "메인·저장 모듈은 날짜를 계산하거나 판정하지 않는다. src/shared/domain의 날짜 함수(isISODate·toISODate·toLocalDateTime·toCompactLocalDateTime·addISODays)를 쓴다. 그 함수가 준 글자를 문자열 치환이나 slice로 다른 꼴로 고치지 않는다. 맞는 함수가 없으면 src/shared/domain/dates.ts에 더해 index.ts로 내보내고 domain.test.ts에 테스트를 둔다."
+                "message": "date-fns 대신 src/shared/domain/dates.ts의 날짜 함수를 쓴다(없으면 거기에 더한다)."
               }
             ]
           }

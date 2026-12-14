@@ -95,7 +95,6 @@ function shapeProblem(shape: DataShape): string | null {
   return null;
 }
 
-/** AREA·PROJECT·TASK·TAG가 타입의 칸을 모두 보므로(satisfies), 형식 문제가 없으면 Data다 */
 const isDataShaped = (shape: DataShape): shape is Data => shapeProblem(shape) === null;
 
 /**

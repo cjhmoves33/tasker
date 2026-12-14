@@ -23,7 +23,6 @@ afterEach(() => {
   roots = [];
 });
 
-/** @param {Record<string, string | Uint8Array>} files 저장소 루트에서 센 경로와 내용. 용어 문서를 주면 기본 것 대신 쓴다 */
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "check-terms-"));
   roots.push(root);
@@ -37,6 +36,8 @@ function repo(files) {
   return root;
 }
 
+const hits = (output) => output.split("\n").filter((line) => line.includes(" → "));
+
 function check(root) {
   const result = spawnSync(process.execPath, [join(root, "scripts/check-terms.mjs")], { cwd: root, encoding: "utf8" });
   return { status: result.status, output: result.stderr };
@@ -47,9 +48,7 @@ describe("용어집과 다른 말 검사", () => {
     const { status, output } = check(repo({ "docs/a.md": "첫 줄\n물건을 자루에 담는다\n" }));
 
     expect(status).toBe(1);
-    expect(output).toContain('docs/a.md:2: "자루에 담" — 용어집 "바구니"(GLOSSARY.md:3)');
-    expect(output).toContain("용어집과 다른 말 1곳");
-    expect(output).toContain("- 바구니(GLOSSARY.md:3): 물건을 담는 그릇.");
+    expect(hits(output)).toEqual(['docs/a.md:2: "자루에 담" → 바구니(GLOSSARY.md:3)']);
   });
 
   it("구절이 없으면 아무것도 찍지 않고 통과한다", () => {
@@ -62,8 +61,7 @@ describe("용어집과 다른 말 검사", () => {
     const { status, output } = check(repo({ "GLOSSARY.md": glossary }));
 
     expect(status).toBe(1);
-    expect(output).toContain('GLOSSARY.md:9: "헌 자루"');
-    expect(output).toContain("용어집과 다른 말 1곳");
+    expect(hits(output)).toEqual(['GLOSSARY.md:9: "헌 자루" → 바구니(GLOSSARY.md:3)']);
   });
 
   it("기록(.scratch, ADR, 조사, 끝난 버전 v1~v3의 명세와 기능 테스트 보고서), git이 무시하는 파일, 이진 파일은 보지 않는다", () => {
@@ -91,9 +89,10 @@ describe("용어집과 다른 말 검사", () => {
     const { status, output } = check(repo({ "docs/spec-v4.md": misuse, "docs/walkthrough-v3.html": misuse }));
 
     expect(status).toBe(1);
-    expect(output).toContain('docs/spec-v4.md:1: "자루에 담"');
-    expect(output).toContain('docs/walkthrough-v3.html:1: "자루에 담"');
-    expect(output).toContain("용어집과 다른 말 2곳");
+    expect(hits(output)).toEqual([
+      'docs/spec-v4.md:1: "자루에 담" → 바구니(GLOSSARY.md:3)',
+      'docs/walkthrough-v3.html:1: "자루에 담" → 바구니(GLOSSARY.md:3)',
+    ]);
   });
 
   it("심볼릭 링크는 따라가지 않고 건너뛴다(디렉터리를 가리키는 node_modules 링크)", () => {
@@ -112,8 +111,7 @@ describe("용어집과 다른 말 검사", () => {
     const { status, output } = check(repo({ "GLOSSARY.md": glossary }));
 
     expect(status).toBe(1);
-    expect(output).toContain("_검사_ 줄을 하나도 찾지 못했다");
-    expect(output).toContain("되살린다");
+    expect(output).toContain("GLOSSARY.md: _검사_ 줄을 하나도 찾지 못했으니 용어 아래에 되살린다.");
   });
 
   it("구절을 백틱으로 적지 않은 _검사_ 줄은 그 줄을 알리며 실패한다", () => {

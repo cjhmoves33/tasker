@@ -7,19 +7,15 @@ export const toISODate = (date: Date): ISODate => format(date, "yyyy-MM-dd");
 /** Date → 'yyyy-MM-ddTHH:mm:ss' (로컬 시각) */
 export const toLocalDateTime = (date: Date): LocalDateTime => format(date, "yyyy-MM-dd'T'HH:mm:ss");
 
-/** Date → 'yyyyMMdd-HHmmss' (로컬 시각, 파일 이름에 붙이는 꼴) */
 export const toCompactLocalDateTime = (date: Date): string => format(date, "yyyyMMdd-HHmmss");
 
-/** Date → 'HH:mm' (로컬 시각) */
 export const toTime = (date: Date): string => format(date, "HH:mm");
 
 export const addISODays = (iso: ISODate, n: number): ISODate => toISODate(addDays(parseISO(iso), n));
 
-/** from에서 to까지 며칠인지. to가 from보다 앞이면 음수다 */
 export const daysBetween = (from: ISODate, to: ISODate): number =>
   differenceInCalendarDays(parseISO(to), parseISO(from));
 
-/** 요일 번호: 1=월 … 7=일. 이름은 WEEKDAY_NAMES[n - 1]이고, 매주 반복의 요일도 이 번호다 */
 export const weekdayOf = (iso: ISODate): number => getISODay(parseISO(iso));
 
 export const dateOf = (at: LocalDateTime): ISODate => at.slice(0, 10);
