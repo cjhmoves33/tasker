@@ -42,7 +42,7 @@ const PROJECT = {
 
 const TASK = {
   id: field("id", id),
-  title: field("제목", text),
+  title: field("이름", text),
   projectId: field("업무", nullable(id)),
   scheduled: field("예정일", nullable(isISODate)),
   time: field("시각", nullable(isTime)),
@@ -100,7 +100,7 @@ const isDataShaped = (shape: DataShape): shape is Data => shapeProblem(shape) ==
 
 /**
  * 데이터가 지금 도메인 타입과 규칙에 맞는지 본다. 맞으면 null, 틀렸으면 이유.
- * 이유에는 무엇이 틀렸는지만 쓰고 항목 내용(제목 등)은 넣지 않는다.
+ * 이유에는 무엇이 틀렸는지만 쓰고 항목 내용(이름 등)은 넣지 않는다.
  */
 export function dataProblem(shape: DataShape): string | null {
   return isDataShaped(shape) ? referenceProblem(shape) : shapeProblem(shape);

@@ -1,6 +1,6 @@
 # 내보내기와 가져오기
 
-파일 > 내보내기…는 데이터 전부를 백업 파일 하나로 저장한다. 파일 > 가져오기…는 백업 파일을 골라 확인 창을 띄우고, 가져오면 지금 데이터를 통째로 바꾼다. 바꾸기 전 데이터는 데이터 폴더에 `data.before-import-<날짜-시각>.json`으로 남고, ⌘Z로 되돌릴 수 없다.
+파일 > 내보내기…는 데이터 전부를 백업 파일 하나로 저장한다. 파일 > 가져오기…는 백업 파일을 골라 확인 창을 띄우고, 가져오면 지금 데이터를 통째로 바꾼다. 바꾸기 전 데이터는 데이터 폴더에 `data.before-import-<날짜-시각>.json`으로 남고, ⌘Z로 실행 취소할 수 없다.
 
 - 명세: `docs/spec-v3.md` "내보내기", 티켓 `.scratch/v3/issues/09-export-import.md`
 - 코드: `src/renderer/src/app/useExportImport.tsx`, `src/main/index.ts`(`chooseBackupFile`, 앱 메뉴), `src/main/persistence`(`exportTo`·`readImport`·`importData`)

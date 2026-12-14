@@ -1,6 +1,6 @@
 # 창 닫기와 끄기
 
-창을 닫으면(빨간 단추, ⌘W, 파일 > 윈도우 닫기) 앱을 끝내지 않고 창을 숨긴다. Dock 아이콘을 누르거나 Spotlight·Finder로 다시 실행하면(`activate`) 숨긴 그 창이 그대로 돌아온다. 화면이 살아 있으므로 범위·상세 패널·입력 중이던 글자·실행 취소 이력이 그대로다. 끌 때(⌘Q, 메뉴 막대의 "종료", 로그아웃)는 창이 실제로 닫히며 화면이 남은 저장을 끝낸다.
+창을 닫으면(빨간 단추, ⌘W, 파일 > 윈도우 닫기) 앱을 끝내지 않고 창을 숨긴다. Dock 아이콘을 누르거나 Spotlight·Finder로 다시 실행하면(`activate`) 숨긴 그 창이 그대로 돌아온다. 화면이 살아 있으므로 범위·상세 패널·입력 중이던 글자·실행 취소 이력이 그대로다. 끌 때(⌘Q, 메뉴 막대 아이콘 메뉴의 "종료", 로그아웃)는 창이 실제로 닫히며 화면이 남은 저장을 끝낸다.
 
 - 명세: `docs/spec-v3.md` "창을 닫으면 숨기기", 티켓 `.scratch/v3/issues/06-close-window-hides.md`, ADR 0006
 - 코드: `src/main/index.ts`의 `hideInsteadOfClosing`·`activate`·`before-quit`, `src/renderer/src/app/useTasker.ts`의 `beforeunload` 저장
@@ -24,7 +24,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/window/close-activate \
 
 ## 시나리오 2: 바꾼 직후 끄면 저장된다
 
-체크하자마자 메뉴 막대의 "종료"로 끈다(⌘Q와 같은 길, `before-quit`). 화면은 300ms씩 묶어 저장하므로 아직 저장하지 않은 체크다. 창이 실제로 닫히며 화면이 남은 저장을 끝낸다(`beforeunload`). 다시 켜면 읽을 `data.json`에 체크가 들어 있어야 한다.
+체크하자마자 메뉴 막대 아이콘 메뉴의 "종료"로 끈다(⌘Q와 같은 길, `before-quit`). 화면은 300ms씩 묶어 저장하므로 아직 저장하지 않은 체크다. 창이 실제로 닫히며 화면이 남은 저장을 끝낸다(`beforeunload`). 다시 켜면 읽을 `data.json`에 체크가 들어 있어야 한다.
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/window/quit-save \
@@ -37,5 +37,5 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/window/quit-save \
 ## 함정
 
 - `wait-exit` 뒤에는 화면이 없으므로 `data:`만 쓸 수 있다. `data:`는 앱이 끝났으면 저장 파일을 드라이버에서 읽는다.
-- ⌘Q는 앱 메뉴의 단축키라 `key:`로 부를 수 없고, 앱 메뉴의 "Tasker 종료"는 `role` 항목이라 `menu:`로 눌러도 동작하지 않는다. 같은 종료 길인 메뉴 막대의 "종료"를 쓴다.
+- ⌘Q는 앱 메뉴의 단축키라 `key:`로 부를 수 없고, 앱 메뉴의 "Tasker 종료"는 `role` 항목이라 `menu:`로 눌러도 동작하지 않는다. 같은 종료 길인 메뉴 막대 아이콘 메뉴의 "종료"를 쓴다.
 - 창을 닫는 것은 메인 프로세스의 `close()`로 보낸다. 빨간 단추·⌘W·파일 메뉴는 모두 같은 `close` 이벤트로 온다.

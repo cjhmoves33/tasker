@@ -5,7 +5,7 @@ export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
 
 /**
- * 가운데 칸이 지킬 최소 폭. 체크리스트: 줄 끝 라벨을 줄인 뒤 할 일 제목이 300px 넘게 남는 폭.
+ * 가운데 칸이 지킬 최소 폭. 체크리스트: 줄 끝 라벨을 줄인 뒤 할 일 이름이 300px 넘게 남는 폭.
  * 캘린더: 월 뷰 하루 칸 100px(7칸 + 좌우 여백 16px씩). 하루짜리 업무 막대에 이름과 D-n이 함께 들어가는 폭이다.
  * 타임라인: 업무 이름 칸(240) + 2주(하루 칸 32 × 14, views/timeline.css).
  */

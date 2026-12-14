@@ -59,7 +59,7 @@ function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
 }
 
 /**
- * 빠른 추가 미리보기 줄: 알아들은 값과 제목을 한 줄로.
+ * 빠른 추가 미리보기 줄: 알아들은 값과 이름을 한 줄로.
  * 할 일은 "12월 14일 (월) 15:00 · 매주 월 · 이름: 리뷰", 업무는 "마감 12월 18일 (금) · 이름: 기획서".
  */
 export function quickAddPreviewText(parsed: ParsedQuickAdd): string {

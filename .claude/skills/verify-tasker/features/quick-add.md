@@ -48,7 +48,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/quick-add/ignore \
   'data:d.tasks.some((t) => t.title === "내일 오후 3시 리뷰" && t.time === null)' 'shot:추가후'
 ```
 
-보여야 할 것: 쓴 글자 그대로가 제목이고 시각이 없다. 예정일은 범위의 기본값(오늘)이다.
+보여야 할 것: 쓴 글자 그대로가 이름이고 시각이 없다. 예정일은 범위의 기본값(오늘)이다.
 
 ## 함정
 

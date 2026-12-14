@@ -335,7 +335,7 @@ function searchTextOf(data: Data): Map<string, string> {
   return text;
 }
 
-/** 제목과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. 휴지통에 있는 것은 찾지 않는다. */
+/** 이름과 메모, 할 일에 붙은 태그 이름에서 찾는다. 대소문자를 가리지 않고, 완료된 것은 뒤에 둔다. 휴지통에 있는 것은 찾지 않는다. */
 export function search(data: Data, query: string, today: ISODate, holidays: HolidayList): Row[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];

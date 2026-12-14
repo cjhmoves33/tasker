@@ -447,14 +447,14 @@ async function clickMenuBar(label) {
     item.click()
     return true
   })()`);
-  if (!clicked) throw new Error(`메뉴 막대 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
+  if (!clicked) throw new Error(`메뉴 막대 아이콘의 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
 }
 
 function hasExited() {
   return app.exitCode !== null || app.signalCode !== null;
 }
 
-/** 앱이 스스로 끝날 때까지 기다린다(메뉴 막대의 "종료", app.quit()). 끝난 뒤에는 저장 파일을 보는 data: 단계만 쓸 수 있다 */
+/** 앱이 스스로 끝날 때까지 기다린다(메뉴 막대 아이콘 메뉴의 "종료", app.quit()). 끝난 뒤에는 저장 파일을 보는 data: 단계만 쓸 수 있다 */
 async function waitExit() {
   // 메인 프로세스 inspector가 붙어 있으면 Node는 끝나기 직전에 연결이 끊기기를 기다린다("Waiting for the debugger to disconnect"). 먼저 끊는다
   mainSession?.close();
