@@ -2,7 +2,7 @@
 
 체크리스트의 할 일을 누르면 오른쪽에 상세 패널이 열린다. 이름, 예정일, 시각, 반복, 우선순위, 태그, 메모를 고칠 수 있고, 고친 것은 바로 저장되며 ⌘Z로 실행 취소한다.
 
-- 명세: `docs/spec-v1.md` 3장 "화면", 티켓 `.scratch/v3/issues/03-small-fixes.md`
+- 이슈: #4
 - 코드: `src/renderer/src/views/DetailPanel.tsx`(`useDraft`), 도메인 `task.update`·`task.toggle`
 - 고친 결함: 40c3ced. 시각 칸을 고친 뒤 ⌘Z를 여러 번 눌러야 했다(글자마다 실행 취소 단계). 40c3ced 이전의 `DetailPanel.tsx`로 되돌리면 시나리오 1의 마지막 `data:`가 실패한다. 한 번 실행 취소하면 "01:00"이 남는다(2026-12-13 확인)
 - 고친 결함: #31. 메모 고치기가 거부돼도 메모 칸이 되돌아가지 않고 알림도 뜨지 않았다(`MemoEditor`가 거부 문구를 버림). 고치기 전 `DetailPanel.tsx`로 되돌리면 시나리오 4의 알림 `see:`가 실패하고 메모 칸에 "회의록 링크"가 남는다(2026-12-13 확인)
@@ -55,7 +55,7 @@ node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/edit-then-s
 
 ## 시나리오 4: 거부된 메모 고치기는 되돌리고 알린다
 
-메모 칸도 이름·시각 칸처럼 도메인이 고치기를 거부하면 원래 값으로 돌아가고 "… 원래대로 돌렸습니다." 알림이 뜬다(`docs/design/modules.md` 4장, #31). 화면에서 메모 고치기가 거부되는 일은 드물어서 거부되는 데이터를 가져온다. 가져오기 검사(`dataProblem`)는 할 일이 가리키는 업무가 있는지만 보고 휴지통에 있는지는 보지 않는다. 그래서 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업 파일을 가져올 수 있고, 그 할 일을 고치면 `task.update`가 "not-found"로 거부한다.
+메모 칸도 이름·시각 칸처럼 도메인이 고치기를 거부하면 원래 값으로 돌아가고 "… 원래대로 돌렸습니다." 알림이 뜬다(#31). 화면에서 메모 고치기가 거부되는 일은 드물어서 거부되는 데이터를 가져온다. 가져오기 검사(`dataProblem`)는 할 일이 가리키는 업무가 있는지만 보고 휴지통에 있는지는 보지 않는다. 그래서 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업 파일을 가져올 수 있고, 그 할 일을 고치면 `task.update`가 "not-found"로 거부한다.
 
 ```bash
 node .claude/skills/verify-tasker/driver.mjs out/verify/detail-panel/memo-rejected \

@@ -2,7 +2,7 @@
 
 창을 닫으면(빨간 단추, ⌘W, 파일 > 윈도우 닫기) 앱을 끝내지 않고 창을 숨긴다. Dock 아이콘을 누르거나 Spotlight·Finder로 다시 실행하면(`activate`) 숨긴 그 창이 그대로 돌아온다. 화면이 살아 있으므로 범위·상세 패널·입력 중이던 글자·실행 취소 이력이 그대로다. 끌 때(⌘Q, 메뉴 막대 아이콘 메뉴의 "종료", 로그아웃)는 창이 실제로 닫히며 화면이 남은 저장을 끝낸다.
 
-- 명세: `docs/spec-v3.md` "창을 닫으면 숨기기", 티켓 `.scratch/v3/issues/06-close-window-hides.md`, ADR 0006
+- 이슈: #7, ADR 0006
 - 코드: `src/main/index.ts`의 `hideInsteadOfClosing`·`activate`·`before-quit`, `src/renderer/src/app/useTasker.ts`의 `beforeunload` 저장
 - 숨긴 실행의 창은 처음부터 보이지 않으므로 "보인다"는 보지 못한다. 대신 메인 프로세스에서 닫기와 `activate`를 보내 창이 없어지지 않고 하나뿐인지, 화면이 다시 불러오지 않고 그대로인지 본다. 실제 Dock·Spotlight, 전체 화면에서 닫기, 로그아웃·시스템 종료는 사람이 설치본에서 본다(#7)
 

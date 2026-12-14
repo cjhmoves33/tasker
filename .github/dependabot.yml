@@ -1,5 +1,5 @@
 # 라이브러리와 GitHub Actions 업데이트를 Dependabot PR로 받는다.
-# 설정을 고른 근거와 알려진 문제는 docs/research/dependabot-pnpm.md에 있다.
+# 설정을 고른 근거와 알려진 문제: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/dependabot-pnpm.md
 # Dependabot은 잠금 파일만 고치고 설치 스크립트를 돌리지 않는다. 새 설치 스크립트는 CI의 pnpm install에서 드러난다.
 version: 2
 updates:

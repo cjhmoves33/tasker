@@ -2,7 +2,7 @@
 
 타임라인 뷰는 업무를 시간축에 가로 막대로 그린다. 막대를 끌면 기간이 통째로 옮겨지고, 양쪽 끝 손잡이를 끌면 시작일이나 마감만 바뀐다. 놓으면 거부될 기간은 빨간 미리보기로 그리고, 놓으면 원래 자리로 돌아간다. ⌘Z 한 번에 끌기 전으로 돌아간다.
 
-- 명세: `docs/spec-v3.md` "타임라인 뷰", 티켓 `.scratch/v3/issues/04-timeline-view.md`, `05-timeline-drag.md`, ADR 0005
+- 이슈: #5, #6, ADR 0005
 - 코드: `src/renderer/src/views/TimelineView.tsx`, `timelineScale.ts`, `timeline.css`, 도메인 `timeline`·`shiftedPeriod`·`periodProblem`
 - 표본: `scripts/capture/seed-timeline.json`. 하루 칸은 32px이다(`timeline.css`의 `--tk-tl-day`). 빈 타임라인은 `scripts/capture/seed-empty.json`
 

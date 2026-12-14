@@ -3,7 +3,7 @@
 앱은 macOS의 라이트·다크 설정을 따른다. 색은 Astryx 테마(`src/themes/tasker`)와 토큰으로 정하고, FullCalendar와 타임라인은 `calendar.css`·`timeline.css`가 토큰으로 덮는다. 새 화면이나 CSS가 토큰 대신 고정 색을 쓰면 다크 모드에 밝은 덩어리가 생긴다.
 
 - 코드: `src/themes/tasker/taskerTheme.ts`, `src/renderer/src/views/calendar.css`, `timeline.css`
-- `--theme=dark`는 개발 실행의 `TASKER_THEME`으로 시스템 설정과 상관없이 다크 모드로 켠다(`docs/design/modules.md` 5장)
+- `--theme=dark`는 개발 실행의 `TASKER_THEME`으로 시스템 설정과 상관없이 다크 모드로 켠다
 - `bright-under:2`는 화면에서 밝은 픽셀(밝기 200 이상)이 2% 이하인지 본다. 2026-12-13에 잰 값은 다크 모드 0.2~0.5%, 같은 화면의 라이트 모드 44~98%다
 
 ## 시나리오 1: 주요 화면이 모두 어둡다

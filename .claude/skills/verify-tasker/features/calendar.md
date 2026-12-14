@@ -2,7 +2,6 @@
 
 캘린더 뷰(FullCalendar)의 월·주·일 뷰에 업무 막대와 할 일을 그린다. 할 일을 다른 날로 끌면 예정일이 바뀌고, 업무 막대를 끌면 기간이 통째로 옮겨진다. ⌘Z 한 번에 끌기 전으로 돌아간다.
 
-- 명세: `docs/spec-v2.md` "캘린더 주·일 뷰"·"캘린더", 조사 `docs/research/fullcalendar-week-day-drag.md`
 - 코드: `src/renderer/src/views/CalendarView.tsx`, `calendar.css`, 도메인 `calendar`·`task.move`·`project.move`
 - 표본: `scripts/capture/seed.json`. 1320px 창의 월 뷰에서 하루 칸은 약 104px이다. "+n개 더보기"는 `scripts/capture/seed-calendar-more.json`
 

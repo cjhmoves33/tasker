@@ -3580,7 +3580,7 @@ describe("빠른 추가 문장 해석", () => {
     return { title, scheduled, time, recurrence };
   }
 
-  it("조사 문서 2장의 예시 8문장을 읽는다", () => {
+  it("날짜·시각·반복을 담은 흔한 문장 8개를 읽는다", () => {
     expect(task("내일 회의록 정리")).toEqual({
       title: "회의록 정리",
       scheduled: "2026-12-12",
@@ -3683,7 +3683,7 @@ describe("빠른 추가 문장 해석", () => {
     expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
   });
 
-  it("날짜처럼 보여도 단어의 일부면 읽지 않는다(조사 문서 2.1장)", () => {
+  it("날짜처럼 보여도 단어의 일부면 읽지 않는다", () => {
     const titles = [
       "일정 공유",
       "주간 보고서 작성",
@@ -3701,7 +3701,7 @@ describe("빠른 추가 문장 해석", () => {
     }
   });
 
-  it("숫자/숫자는 날짜로 읽는다(조사 문서 2.1장의 피할 수 없는 오탐)", () => {
+  it("숫자/숫자는 이름의 일부여도 날짜로 읽는다(가려낼 수 없는 오탐)", () => {
     expect(task("2/3 진행 작업 마무리")).toMatchObject({ title: "진행 작업 마무리", scheduled: "2027-02-03" });
   });
 

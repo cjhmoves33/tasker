@@ -2,7 +2,6 @@
 
 사이드바의 리스트 추가(+)로 리스트를 만들고, 리스트 범위의 머리글에서 이름을 바꾼다. 태그는 할 일에 붙일 때 생기고, 사이드바 태그 줄의 메뉴(…)에서 이름을 바꾸거나 지운다. 태그를 지우면 확인창을 띄우고, 태그는 할 일에서 떨어지기만 하고 할 일은 남는다. 그 태그 범위를 보고 있었으면 오늘 범위로 간다. 업무 만들기는 [quick-add.md](quick-add.md)의 시나리오 3에 있다.
 
-- 명세: `docs/spec-v1.md` 3장 "화면", `docs/spec-v2.md` "범위와 사이드바"·사용자 이야기 27
 - 코드: `src/renderer/src/views/Sidebar.tsx`(리스트 추가, `TagRow`), `src/renderer/src/views/ChecklistView.tsx`(리스트 머리글), 도메인 `area.*`·`tag.rename`·`tag.delete`
 
 ## 시나리오 1: 리스트를 만들고 이름 바꾸기

@@ -10,12 +10,7 @@ const TERM_LINE = /^\*\*(.+)\*\*:\s*$/u;
 const PHRASE_LINE = /^_검사_:/u;
 const LISTING_LINE = /^_(Avoid|검사)_:/u;
 const CODE_SPAN = /`([^`]+)`/gu;
-const RECORDS = [
-  /^\.scratch\//u,
-  /^docs\/(adr|research)\//u,
-  /^docs\/spec-v[123]\.md$/u,
-  /^docs\/walkthrough(-v2)?\.html$/u,
-];
+const RECORDS = [/^docs\/adr\//u];
 
 function readRules(text) {
   const rules = [];

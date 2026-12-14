@@ -2,9 +2,9 @@
 
 메뉴 막대 아이콘을 누르면 오늘 범위의 할 일(10개까지)과 "n개 더 보기", "빠른 추가…", "Tasker 열기", "종료"가 있는 메뉴가 열린다. 아이콘 옆 숫자는 오늘 남은 할 일 수다. 메뉴의 내용은 화면이 도메인 질의로 계산해 보내고, 메뉴에서 한 체크와 창 열기는 화면에 알려 화면이 처리한다. 그래서 메뉴에서 한 체크도 창에서 ⌘Z로 실행 취소한다.
 
-- 명세: `docs/spec-v3.md` "메뉴 막대 아이콘", 티켓 `.scratch/v3/issues/07-menu-bar-icon.md`, ADR 0006
+- 이슈: #8, ADR 0006
 - 코드: `src/main/menuBarIcon.ts`, `src/renderer/src/app/useMenuBar.ts`, 도메인 `menuBar`
-- 숨긴 실행은 사용자의 메뉴 막대에 아이콘을 띄우지 않고 메뉴만 만든다. `menu-bar:<항목>`이 그 메뉴의 항목을 메인 프로세스에서 누르고, `main:taskerDev.menuBar.title()`이 아이콘 옆 숫자, `taskerDev.menuBar.menu().items`가 메뉴 항목이다(`docs/design/modules.md` 5장 `taskerDev`). 아이콘의 모양과 시스템 설정 목록은 사람이 설치본에서 본다(#8)
+- 숨긴 실행은 사용자의 메뉴 막대에 아이콘을 띄우지 않고 메뉴만 만든다. `menu-bar:<항목>`이 그 메뉴의 항목을 메인 프로세스에서 누르고, `main:taskerDev.menuBar.title()`이 아이콘 옆 숫자, `taskerDev.menuBar.menu().items`가 메뉴 항목이다(`src/main/index.ts`의 `taskerDev`). 아이콘의 모양과 시스템 설정 목록은 사람이 설치본에서 본다(#8)
 
 ## 시나리오 1: 메뉴에서 체크하고 창에서 ⌘Z
 

@@ -2,7 +2,7 @@
 
 사이드바의 태그 줄은 쉬는 동안 끝에 개수를 보인다. 마우스를 올리거나, 키보드 포커스가 줄 안에 있거나, 메뉴가 열려 있으면 개수 자리에 메뉴(…) 버튼만 보인다. 마우스로 누른 포커스는 세지 않으므로, 누른 뒤 포인터가 줄을 떠나면 개수로 돌아온다. 개수와 버튼이 함께 보이는 때는 없다.
 
-- 명세: `docs/spec-v3.md`, 티켓 `.scratch/v3/issues/03-small-fixes.md`
+- 이슈: #4
 - 코드: `src/renderer/src/views/Sidebar.tsx`의 `TagRow`, `useHoverOrKeyboardFocusWithin`
 - 고친 결함: 71ce70f. 마우스로 누른 뒤 포인터가 떠나도 "…"가 남았다. 71ce70f 이전의 `Sidebar.tsx`로 되돌리면 시나리오 1의 7번째 단계가 실패한다(2026-12-13 확인)
 

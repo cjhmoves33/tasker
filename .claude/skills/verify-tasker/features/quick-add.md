@@ -2,7 +2,7 @@
 
 체크리스트 뷰 위의 입력칸에 "내일 오후 3시 리뷰"처럼 쓰면 날짜·시각·반복을 읽어 할 일(리스트 범위에서는 업무)을 만든다. 입력하는 동안 아래 미리보기 줄에 읽은 결과가 보이고, ✕를 누르면 날짜로 읽지 않는다.
 
-- 명세: `docs/spec-v3.md` "빠른 추가", 티켓 `.scratch/v3/issues/02-natural-date-quick-add.md`
+- 이슈: #3, ADR 0014
 - 코드: `src/shared/domain/quickAddSentence.ts`(문장 해석), `src/renderer/src/app/quickAddEnter.ts`(한글 조합과 Enter), `src/renderer/src/views/ChecklistView.tsx`
 - 고친 결함: 59da506. 조합 중인 마지막 글자가 미리보기에 늦게 보였고, 조합 중 Enter가 할 일을 만들지 않았다. 59da506 이전의 `ChecklistView.tsx`로 되돌리면 시나리오 1의 `see:이름: 리뷰`와 `data:`가 실패한다(2026-12-13 확인)
 

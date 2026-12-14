@@ -2,9 +2,9 @@
 
 왼쪽 막대의 설정 단추(⌘,)로 여는 대화상자다. 쉬는 날은 공휴일 목록에 회사 휴무를 더하거나 공휴일을 빼서 남은 영업일 계산에 쓴다. 자동 실행은 macOS 로그인 항목에 앱을 넣는다. 이 대화상자 안의 ⌘Z는 앱 데이터를 실행 취소한다(`data-app-undo`).
 
-- 명세: `docs/spec-v2.md` "쉬는 날과 남은 영업일"·"공휴일과 쉬는 날", `docs/spec-v3.md` "맥 켤 때 자동 실행", 티켓 `.scratch/v3/issues/08-launch-at-login.md`
+- 이슈: #9, ADR 0004
 - 코드: `src/renderer/src/views/SettingsDialog.tsx`, 도메인 `dayOff.add`·`dayOff.remove`·`daysOffYear`, `src/main/loginItem.ts`
-- 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다. 켰을 때 OS가 돌려줄 상태는 `--login-item`으로 정한다(`docs/design/modules.md` 5장)
+- 개발 실행은 OS 로그인 항목을 건드리지 않고 흉내 낸다. 켰을 때 OS가 돌려줄 상태는 `--login-item`으로 정한다
 
 ## 시나리오 1: 쉬는 날을 더하고 ⌘Z
 

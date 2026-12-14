@@ -31,8 +31,6 @@ const MOVE_PARTS = 8;
 const SEED_TODAY = "2026-12-13T10:00";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const [outArg, ...restArgs] = process.argv.slice(2);
-if (!outArg) fail("사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]", 2);
 // 설정은 --이름=값 인자로만 받는다. 명령이 늘 node …/driver.mjs로 시작해야 샌드박스 예외
 // (.claude/settings.json의 sandbox.excludedCommands)와 맞는다. Electron은 샌드박스 안에서 뜨지 못한다
 const APP_ENV_OPTIONS = {
@@ -41,14 +39,29 @@ const APP_ENV_OPTIONS = {
   "login-item": "TASKER_LOGIN_ITEM",
   "file-dialog": "TASKER_FILE_DIALOG",
 };
-const OPTIONS = ["seed", "today", ...Object.keys(APP_ENV_OPTIONS)];
+const OPTION_VALUES = {
+  seed: "<표본 데이터 경로, 기본 scripts/capture/seed.json>",
+  today: `<화면의 지금, 기본 ${SEED_TODAY}>`,
+  state: `<첫 화면, '{"view":"calendar"}'처럼 view만 읽는다>`,
+  theme: "dark|light",
+  "login-item":
+    "enabled|requires-approval|not-registered|not-found (자동 실행을 켰을 때 OS가 돌려줄 상태, 기본 enabled)",
+  "file-dialog": "<맥 저장·열기 창에서 고른 것으로 볼 경로, 빈 값이면 취소>",
+};
+const USAGE = [
+  "사용: node .claude/skills/verify-tasker/driver.mjs <증거 폴더> [--설정=값 ...] [단계 ...]",
+  ...Object.entries(OPTION_VALUES).map(([name, values]) => `  --${name}=${values}`),
+].join("\n");
+
+const [outArg, ...restArgs] = process.argv.slice(2);
+if (!outArg) fail(USAGE, 2);
 const given = {};
 const stepArgs = [];
 for (const arg of restArgs) {
   const m = /^--([a-z-]+)=(.*)$/s.exec(arg);
   if (!m) stepArgs.push(arg);
-  else if (OPTIONS.includes(m[1])) given[m[1]] = m[2];
-  else fail(`모르는 설정: --${m[1]} (쓸 수 있는 설정: --${OPTIONS.join(", --")})`, 2);
+  else if (Object.hasOwn(OPTION_VALUES, m[1])) given[m[1]] = m[2];
+  else fail(`모르는 설정: --${m[1]}\n${USAGE}`, 2);
 }
 const TODAY = given.today ?? SEED_TODAY;
 const OUT = resolve(outArg);

@@ -64,35 +64,17 @@ describe("용어집과 다른 말 검사", () => {
     expect(hits(output)).toEqual(['GLOSSARY.md:9: "헌 자루" → 바구니(GLOSSARY.md:3)']);
   });
 
-  it("기록(.scratch, ADR, 조사, 끝난 버전 v1~v3의 명세와 기능 테스트 보고서), git이 무시하는 파일, 이진 파일은 보지 않는다", () => {
+  it("기록(ADR), git이 무시하는 파일, 이진 파일은 보지 않는다", () => {
     const misuse = "물건을 자루에 담는다\n";
 
     const root = repo({
-      ".scratch/v1/review.md": misuse,
       "docs/adr/0001-a.md": misuse,
-      "docs/research/a.md": misuse,
-      "docs/spec-v1.md": misuse,
-      "docs/spec-v3.md": misuse,
-      "docs/walkthrough.html": misuse,
-      "docs/walkthrough-v2.html": misuse,
       ".gitignore": "out/\n",
       "out/a.js": misuse,
       "resources/a.png": Buffer.concat([Buffer.from([0]), Buffer.from(misuse)]),
     });
 
     expect(check(root)).toEqual({ status: 0, output: "" });
-  });
-
-  it("새 버전의 명세와 기능 테스트 보고서는 검사한다", () => {
-    const misuse = "물건을 자루에 담는다\n";
-
-    const { status, output } = check(repo({ "docs/spec-v4.md": misuse, "docs/walkthrough-v3.html": misuse }));
-
-    expect(status).toBe(1);
-    expect(hits(output)).toEqual([
-      'docs/spec-v4.md:1: "자루에 담" → 바구니(GLOSSARY.md:3)',
-      'docs/walkthrough-v3.html:1: "자루에 담" → 바구니(GLOSSARY.md:3)',
-    ]);
   });
 
   it("심볼릭 링크는 따라가지 않고 건너뛴다(디렉터리를 가리키는 node_modules 링크)", () => {

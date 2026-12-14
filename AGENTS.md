@@ -1,11 +1,11 @@
 # Tasker 작업 안내
 
-혼자 쓰는 macOS 업무 일정 체크리스트다(Electron, React, Astryx). 모듈 경계는 [docs/design/modules.md](docs/design/modules.md), 용어는 [GLOSSARY.md](GLOSSARY.md), 되돌리기 어려운 결정은 [docs/adr/](docs/adr/), 기능은 `docs/spec-<버전>.md`에 있다. 이름을 짓거나 문서를 쓰기 전에 용어집을 읽는다.
+혼자 쓰는 macOS 업무 일정 체크리스트다(Electron, React, Astryx). 모듈 경계는 `.oxlintrc.json`의 lint가 막고, 용어는 [GLOSSARY.md](GLOSSARY.md), 되돌리기 어려운 결정은 [docs/adr/](docs/adr/), 기능의 요구 사항은 GitHub 마일스톤과 이슈에 있다. 이름을 짓거나 문서를 쓰기 전에 용어집을 읽는다.
 
 ## 명령
 
 - 설치: `pnpm install`. Electron 실행 파일까지 받는다([ADR 0007](docs/adr/0007-pnpm-as-package-manager.md)).
-- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`, [조사](docs/research/dependabot-pnpm.md)). Dependabot PR은 이 맥에서 push하지 않아 pre-push 훅(아래 "화면 확인")이 막지 못하므로, 묶음과 상관없이 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`로 시나리오 전체를 돌린다. Astryx 묶음(`astryx`)은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적은 커밋을 PR로 main에 넣은 뒤 Dependabot PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
+- 의존성 업데이트: Dependabot이 매주 PR을 연다(`.github/dependabot.yml`). Dependabot PR은 이 맥에서 push하지 않아 pre-push 훅(아래 "화면 확인")이 막지 못하므로, 묶음과 상관없이 병합하기 전에 그 브랜치에서 `pnpm install` 뒤 `pnpm verify`로 시나리오 전체를 돌린다. Astryx 묶음(`astryx`)은 그 전에 `pnpm exec astryx upgrade --from <옛 버전> --apply`, `pnpm exec astryx theme build src/themes/tasker/taskerTheme.ts`, `pnpm exec astryx theme add tasker`(사용자 캐시에 잠금을 만들어 샌드박스 밖에서)를 돌려 커밋한다. 테마를 다시 빌드하지 않으면 `pnpm check`의 디자인 검사가 실패한다. CI 설치가 `ERR_PNPM_IGNORED_BUILDS`로 실패하면 새 설치 스크립트를 읽고 `allowBuilds`에 적은 커밋을 PR로 main에 넣은 뒤 Dependabot PR에 `@dependabot rebase`를 단다. Dependabot 브랜치에 직접 커밋하면 그 PR의 리베이스가 멈춘다.
 - 검사: `pnpm check`(용어, 서식, 타입, lint, 안 쓰는 코드, 테스트, 빌드, `astryx doctor`). 커밋하기 전에 통과해야 하고, Claude Code hook이 `git commit` 전에 돌려 실패하면 막는다(`.claude/settings.json`). 실패하면 코드를 고친다. 규칙을 끄거나 예외를 달아야겠으면 먼저 이유를 말하고 묻는다.
 - 서식: Prettier가 맞춘다. Claude Code hook이 파일을 고칠 때마다 그 파일에 돌리고, 한꺼번에 맞출 때는 `pnpm format`.
 - 테스트 파일 하나: `pnpm test src/shared/domain/domain.test.ts`, 이름으로 고르기: `pnpm test -t '반복 할 일'`.
@@ -17,7 +17,7 @@
 ## 지킬 것
 
 - **실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 읽지도 고치지도 않는다.** `pnpm dev`도 `TASKER_DATA_DIR` 없이 켜면 이 폴더를 쓴다. 앱을 켜 볼 때는 `verify-tasker`를 쓴다. 표본 데이터의 사본으로 켠다.
-- 데이터를 바꾸는 길은 도메인의 `apply` 하나다. 화면은 도메인 질의 결과를 그리기만 하고 계산하지 않는다. 테스트도 `apply`와 질의로 한다(modules.md 1장).
+- 데이터를 바꾸는 길은 도메인의 `apply` 하나다. 화면은 도메인 질의 결과를 그리기만 하고 계산하지 않는다. 테스트도 `apply`와 질의로 한다.
 - 저장 형식을 바꾸면 버전을 올리고, 저장 모듈이 옛 파일을 옮기며 사본을 남긴다(`persistence.test.ts`의 버전 1 옮기기처럼).
 - 화면은 아래 Astryx 블록대로 컴포넌트와 토큰으로 그린다. `div`·`span`, `className`·`style`, 새 CSS 파일은 lint가 막는다. 예외는 직접 그리는 두 화면, 캘린더(`CalendarView`, FullCalendar를 `calendar.css`로 덮음)와 타임라인(`TimelineView`, ADR 0005)뿐이다. 그 밖에 꼭 필요하면 먼저 묻는다.
 - 테스트는 쓰는 쪽이 보는 결과(돌려준 값, 저장된 데이터)를 확인한다. 결함을 고쳤으면 고치기 전 코드에서 그 테스트나 시나리오가 실패하는지 본다.
@@ -27,7 +27,7 @@
 
 ## 작업 계획
 
-- 할 일과 진행 상황은 GitHub 마일스톤과 이슈에 둔다(`docs/agents/issue-tracker.md`). 명세·ADR·용어집·모듈 설계·조사는 저장소 `docs/`에 두고 이슈에서 링크한다.
+- 할 일과 진행 상황은 GitHub 마일스톤과 이슈에 둔다(`docs/agents/issue-tracker.md`). 요구 사항도 마일스톤과 이슈에 두고, 저장소에는 ADR과 용어집만 두어 이슈에서 링크한다.
 - 마일스톤 단위는 일에 맞게 정한다(버전 하나, 기능 하나, 정비 하나). 마일스톤과 이슈는 사용자와 정한 뒤 만든다.
 - 일을 시작할 때 그 마일스톤 설명과 이슈를 먼저 읽는다: `gh api repos/cjhmoves33/tasker/milestones/<번호> --jq .description`, `gh issue view <번호> --comments`. 범위와 결정은 이것이 원본이다.
 - 버전 하나의 진행 방식(그릴링 → 명세 → 이슈 → 이슈마다 tdd·code-review·커밋 → 마무리 리뷰·`pnpm verify`·사람 확인)은 그 마일스톤 설명을 따른다. `/to-spec`, `/to-tickets`, `/implement`는 사용자만 입력한다.
@@ -86,7 +86,7 @@ To remove this block, run `astryx init --remove-agents`, which removes it from t
 
 ### Issue tracker
 
-GitHub Issues와 마일스톤(`gh`). 명세는 저장소 `docs/spec-<…>.md`에 두고 마일스톤에서 링크한다. 2026-12-13 전 티켓은 `.scratch/<버전>/issues/`에 기록으로 남아 있다. See `docs/agents/issue-tracker.md`.
+GitHub Issues와 마일스톤(`gh`). 요구 사항은 마일스톤과 이슈에 둔다. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

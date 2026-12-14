@@ -2,7 +2,6 @@
 
 상세 패널의 삭제는 업무와 할 일을 확인창 없이 휴지통으로 옮긴다(30일 뒤 영구 삭제). 업무를 지우면 그 할 일도 함께 들어간다. 휴지통 범위에서 복원하거나, 줄마다 영구 삭제하거나, 휴지통을 비운다. 영구 삭제와 비우기만 확인창을 띄우고, 앱을 끄기 전까지 ⌘Z로 실행 취소할 수 있다. 검색(⌘K)은 이름, 메모, 태그 이름으로 업무와 할 일을 찾아 연다.
 
-- 명세: `docs/spec-v2.md` "휴지통과 실행 취소"·"휴지통·실행 취소의 화면 동작", `docs/spec-v1.md` 3.3 "검색"
 - 코드: `src/renderer/src/app/useTrash.tsx`, `src/renderer/src/views/ChecklistView.tsx`(휴지통 머리글, `trashActions`), `src/renderer/src/views/rows.tsx`의 `TrashRowItem`, `src/renderer/src/views/SearchPalette.tsx`, 도메인 `search`·`task.restore`·`task.purge`·`project.purge`·`trash.empty`·`purgeExpiredTrash`
 
 ## 시나리오 1: 할 일을 지우고 휴지통에서 복원

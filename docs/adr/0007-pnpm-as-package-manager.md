@@ -5,7 +5,7 @@ date: 2026-12-13
 
 # 패키지 매니저를 npm에서 pnpm으로 바꾼다
 
-v1은 npm을 골랐다([spec-v1](../spec-v1.md) 6장). 이 컴퓨터의 Node는 pnpm이 설치한 것이라서 npm과 npx가 없고, 에이전트가 설치·테스트·빌드를 하나도 돌릴 수 없었다. pnpm으로 바꾸고 버전을 `package.json`의 `packageManager`에 고정한다. 같은 버전을 pnpm이 알아서 받아 쓰므로, 에이전트와 사람이 같은 도구로 같은 결과를 얻는다.
+v1은 npm을 골랐다. 이 컴퓨터의 Node는 pnpm이 설치한 것이라서 npm과 npx가 없고, 에이전트가 설치·테스트·빌드를 하나도 돌릴 수 없었다. pnpm으로 바꾸고 버전을 `package.json`의 `packageManager`에 고정한다. 같은 버전을 pnpm이 알아서 받아 쓰므로, 에이전트와 사람이 같은 도구로 같은 결과를 얻는다.
 
 ## Considered Options
 
@@ -19,4 +19,3 @@ v1은 npm을 골랐다([spec-v1](../spec-v1.md) 6장). 이 컴퓨터의 Node는 
 - 의존성의 설치 스크립트는 기본으로 막힌다. 새 의존성에 설치 스크립트가 있으면 설치가 실패하므로, 스크립트가 하는 일을 읽고 `pnpm-workspace.yaml`의 `allowBuilds`에 허용 여부와 이유를 적는다.
 - `package.json`에 적지 않은 패키지는 import할 수 없다. 다른 패키지가 딸려 받은 것을 우연히 가져다 쓰는 실수를 설치 단계에서 막는다.
 - Electron 42부터는 설치할 때 실행 파일을 받지 않는다. electron-vite 6.0은 실행 파일이 없으면 받지 않고 실패하므로, 루트의 `postinstall`이 `install-electron`을 실행한다.
-- 지난 명세·티켓·조사 문서의 `npm` 명령은 그때의 기록이라 고치지 않는다. 계속 따라 하는 절차(spec-v2의 공휴일 목록 올리기)만 pnpm 명령으로 바꿨다.
