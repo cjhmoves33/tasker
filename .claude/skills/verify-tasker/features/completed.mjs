@@ -5,7 +5,12 @@ const inOrder = (...texts) =>
 
 export default {
   title: "완료 목록(할 일 체크·풀기, 업무 완료 확인창·되돌리기)",
-  code: ["src/renderer/src/views/ChecklistView.tsx", "src/renderer/src/views/common.tsx"],
+  code: [
+    "src/renderer/src/views/ChecklistView.tsx",
+    "src/renderer/src/views/common.tsx",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/queries.ts",
+  ],
   scenarios: [
     {
       name: "task-check-uncheck",

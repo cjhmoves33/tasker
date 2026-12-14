@@ -120,7 +120,7 @@ const STEPS = {
   },
   main: {
     example: 'main:require("node:fs").existsSync(process.env.TASKER_FILE_DIALOG)',
-    does: "메인 프로세스(Node)에서 지금 참이어야 한다. require, process.env.TASKER_DATA_DIR, 확인용 손잡이 taskerDev(메뉴 막대 아이콘의 메뉴, 자동 실행 흉내)를 쓴다",
+    does: "메인 프로세스(Node)에서 지금 참이어야 한다. 배열처럼 늘 참인 값 대신 .some()처럼 참·거짓으로 끝낸다. require, process.env.TASKER_DATA_DIR, 확인용 손잡이 taskerDev(메뉴 막대 아이콘의 메뉴, 자동 실행 흉내)를 쓴다",
     run: async (expr) => {
       const value = await mainEvaluate(expr);
       if (!value) throw new Error(`메인 프로세스에서 참이 아님: ${expr}`);

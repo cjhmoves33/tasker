@@ -1,9 +1,18 @@
 const LOGIN_SWITCH_ON =
   '[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked';
+// 숨긴 실행은 시스템 설정을 열지 않고 이 줄만 남긴다. 드라이버가 앱의 출력을 run.log에 모은다
+const LOGGED_SETTINGS_OPEN =
+  'main:((fs, log) => new Promise((done) => { let tries = 0; const timer = setInterval(() => { const found = fs.readFileSync(log, "utf8").includes("[login-items-settings]"); if (found || ++tries === 30) { clearInterval(timer); done(found); } }, 100); }))(require("node:fs"), require("node:path").join(process.env.TASKER_DATA_DIR, "../run.log"))';
 
 export default {
   title: "설정(쉬는 날 더하기·빼기와 ⌘Z, 자동 실행 켜기·승인 필요·바깥에서 바뀜)",
-  code: ["src/renderer/src/views/SettingsDialog.tsx", "src/renderer/src/app/loginItem.ts", "src/main/loginItem.ts"],
+  code: [
+    "src/renderer/src/views/SettingsDialog.tsx",
+    "src/renderer/src/app/loginItem.ts",
+    "src/main/loginItem.ts",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/daysOff.ts",
+  ],
   scenarios: [
     {
       name: "day-off-add",
@@ -57,6 +66,7 @@ export default {
         "see:macOS의 승인이 필요합니다",
         `check:!${LOGIN_SWITCH_ON}`,
         "click-text:로그인 항목 설정 열기",
+        LOGGED_SETTINGS_OPEN,
         "shot:승인필요",
       ],
       look: "승인필요.png: 안내가 노란색이다",

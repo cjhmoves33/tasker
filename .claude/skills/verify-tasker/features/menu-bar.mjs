@@ -1,10 +1,17 @@
 const standupCheckbox = (isChecked) =>
   `check:[...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.innerText === "스탠드업 완료" && ${isChecked ? "" : "!"}i.checked)`;
 const heading = (title) => `[...document.querySelectorAll("h3")].some((h) => h.textContent === "${title}")`;
+const lastTaskRows = (...titles) =>
+  `check:[...document.querySelectorAll("input")].map((i) => i.labels?.[0]?.innerText).filter((l) => l?.endsWith(" 완료")).slice(-${titles.length}).join() === "${titles.map((t) => `${t} 완료`).join()}"`;
 
 export default {
   title: "메뉴 막대 아이콘의 메뉴(체크와 ⌘Z, 빠른 추가, n개 더 보기, 자정)",
-  code: ["src/main/menuBarIcon.ts", "src/renderer/src/app/useMenuBar.ts", "src/main/index.ts"],
+  code: [
+    "src/main/menuBarIcon.ts",
+    "src/renderer/src/app/useMenuBar.ts",
+    "src/main/index.ts",
+    "src/shared/domain/queries.ts",
+  ],
   scenarios: [
     {
       name: "check-undo",
@@ -54,6 +61,7 @@ export default {
         `wait-for:${heading("오늘")}`,
         "see:회고 준비",
         "see:보고서 검토",
+        lastTaskRows("회고 준비", "보고서 검토"),
         "shot:더보기뒤",
       ],
     },
@@ -61,6 +69,7 @@ export default {
       name: "midnight",
       title: "자정이 지나면 메뉴와 숫자가 바뀐다",
       // 화면은 1분마다, 그리고 창에 포커스가 올 때 오늘을 다시 센다. 1분을 기다리지 않게 포커스를 보낸다
+      // 자정까지 남은 10초가 wait-for의 10초 안에 들도록 그 앞 단계는 짧게 둔다
       steps: [
         "--today=2026-12-13T23:59:50",
         "see:밀린 할 일",

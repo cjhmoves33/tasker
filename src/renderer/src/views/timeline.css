@@ -3,8 +3,8 @@
   --tk-tl-name: calc(var(--spacing-12) * 5);
   --tk-tl-sticky-bg: Canvas;
   --tk-tl-line: var(--border-width) solid var(--color-border);
-  --tk-hue-stripe: 3px;
-  --tk-today-line: var(--focus-outline-width);
+  --tk-hue-stripe: 3px; /* 왼쪽 띠 두께는 대응 토큰이 없다 */
+  --tk-today-line: var(--focus-outline-width); /* 선 두께 토큰이 없어 포커스 고리 두께를 빌린다 */
 }
 
 .tk-timeline .tk-tl-head {

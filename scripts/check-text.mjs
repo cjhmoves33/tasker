@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const SELF = "scripts/check-text.mjs";
 const MD_PLACES = ["AGENTS.md", "GLOSSARY.md", "docs/adr/*.md", "docs/agents/*.md", ".claude/skills/*/SKILL.md"];
 export const AGENTS_LIMIT = 1700;
-export const COMMENT_BASELINE = 41;
+export const COMMENT_BASELINE = 46;
 
 const MD_FILE = /\.(?:md|mdx|markdown)$/iu;
 const APP_CODE = /^src\/.*\.tsx?$/u;

@@ -13,5 +13,55 @@
     "file": "src/shared/domain/domain.test.ts",
     "rule": "typescript/no-unsafe-type-assertion",
     "reason": "타입이 막는 틀린 반복 종류를 일부러 넣어 apply의 확인을 본다"
+  },
+  {
+    "file": "src/renderer/src/views/CalendarView.tsx",
+    "rule": "react/forbid-component-props",
+    "reason": "FullCalendar가 그리는 칸과 막대를 calendar.css의 클래스로 덮는다"
+  },
+  {
+    "file": "src/renderer/src/views/CalendarView.tsx",
+    "rule": "react/forbid-dom-props",
+    "reason": "FullCalendar가 그리는 칸과 막대를 calendar.css의 클래스로 덮는다"
+  },
+  {
+    "file": "src/renderer/src/views/CalendarView.tsx",
+    "rule": "react/forbid-elements",
+    "reason": "FullCalendar가 잡은 칸 너비를 채우는 막대를 직접 만든 요소로 그린다"
+  },
+  {
+    "file": "src/renderer/src/views/TimelineView.tsx",
+    "rule": "react/forbid-component-props",
+    "reason": "타임라인은 Astryx 컴포넌트 없이 timeline.css로 직접 그린다(ADR 0005)"
+  },
+  {
+    "file": "src/renderer/src/views/TimelineView.tsx",
+    "rule": "react/forbid-dom-props",
+    "reason": "타임라인은 Astryx 컴포넌트 없이 timeline.css로 직접 그린다(ADR 0005)"
+  },
+  {
+    "file": "./calendar.css",
+    "rule": "no-restricted-imports",
+    "reason": "FullCalendar의 모양을 Astryx 토큰으로 덮는다"
+  },
+  {
+    "file": "./timeline.css",
+    "rule": "no-restricted-imports",
+    "reason": "직접 그리는 타임라인의 모양이다(ADR 0005)"
+  },
+  {
+    "file": "out/**",
+    "rule": "ignorePatterns",
+    "reason": "electron-vite가 만든 빌드 결과"
+  },
+  {
+    "file": "release/**",
+    "rule": "ignorePatterns",
+    "reason": "electron-builder가 만든 앱"
+  },
+  {
+    "file": "src/themes/**/*.d.ts",
+    "rule": "ignorePatterns",
+    "reason": "astryx theme build가 만든다"
   }
 ]

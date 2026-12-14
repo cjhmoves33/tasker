@@ -74,6 +74,7 @@ export function createMenuBarIcon(actions: MenuBarActions, { hasIcon }: { hasIco
   const update = (view: MenuBarView | null) => {
     const count = view?.total ?? 0;
     title = count > 0 ? String(count) : "";
+    // Electron 메뉴 항목의 글자는 만든 뒤 바꿀 수 없어 내용이 올 때마다 메뉴를 새로 만든다.
     menu = Menu.buildFromTemplate(template(view, actions));
     if (!tray) return;
     tray.setTitle(title, { fontType: "monospacedDigit" });

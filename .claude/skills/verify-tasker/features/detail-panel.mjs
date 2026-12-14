@@ -17,7 +17,7 @@ const IMPORT_TRASHED_PROJECT = [
 export default {
   title:
     "상세 패널(시각을 고치고 ⌘Z 한 번, 반복 할 일의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위)",
-  code: ["src/renderer/src/views/DetailPanel.tsx"],
+  code: ["src/renderer/src/views/DetailPanel.tsx", "src/shared/domain/apply.ts", "src/shared/domain/queries.ts"],
   scenarios: [
     {
       name: "time-undo",

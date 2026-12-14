@@ -9,6 +9,8 @@ export default {
     "src/renderer/src/views/ChecklistView.tsx",
     "src/renderer/src/views/rows.tsx",
     "src/renderer/src/views/SearchPalette.tsx",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/queries.ts",
   ],
   scenarios: [
     {

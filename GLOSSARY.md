@@ -189,6 +189,6 @@ _Avoid_: 실행 취소, 재개, 완료 취소
 ### 개발
 
 **시나리오**:
-확인 스킬(verify-tasker)이 빌드한 앱에 보내는 입력과 확인 한 묶음. 기능마다 `features/<기능>.mjs`의 `scenarios`에 적고, `pnpm verify`는 시나리오 전체를 돌린다.
+확인 스킬(verify-tasker)이 빌드한 앱에 보내는 입력과 확인 한 묶음.
 _Avoid_: 여정
 _검사_: `여정`

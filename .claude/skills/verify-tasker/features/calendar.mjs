@@ -5,6 +5,8 @@ const OPEN = '--state={"view":"calendar"}';
 const START_DRAG = ["mouse-down", "move-by:20,0"];
 const NEXT_DAY_REST = "move-by:84,0";
 const heading = (text) => `document.querySelector("h3").textContent === "${text}"`;
+const barStartsOn = (name, date) =>
+  `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
 
 export default {
   title:
@@ -13,6 +15,8 @@ export default {
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
     "src/renderer/src/app/uiPrefs.ts",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/queries.ts",
   ],
   scenarios: [
     {
@@ -38,11 +42,13 @@ export default {
       title: "업무 막대를 하루 뒤로 옮기면 시작일과 마감이 함께 옮겨진다",
       steps: [
         OPEN,
+        `wait-for:${barStartsOn("접근성 점검", "2026-12-14")}`,
         "hover-text:접근성 점검",
         ...START_DRAG,
         NEXT_DAY_REST,
         "mouse-up",
         'data:(p => p.start === "2026-12-15" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))',
+        `wait-for:${barStartsOn("접근성 점검", "2026-12-15")}`,
         "shot:옮긴뒤",
       ],
     },

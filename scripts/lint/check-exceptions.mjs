@@ -52,21 +52,47 @@ function codeExceptions(file) {
   return [...comments, ...knip];
 }
 
-function offRules() {
+// 규칙 목록에서 !로 뺀 로컬 CSS 파일(!./calendar.css)도 새 CSS 파일을 막는 규칙의 예외다
+const ALLOWED_LOCAL_CSS = /^!\.\.?\/.*\.css$/u;
+
+const importGroups = (level) =>
+  (Array.isArray(level) ? (level[1]?.patterns ?? []) : []).flatMap((pattern) => pattern.group ?? []);
+
+function configExceptions() {
   const printed = execFileSync(join(ROOT, "node_modules/.bin/oxlint"), ["--print-config"], {
     cwd: ROOT,
     encoding: "utf8",
   });
   const config = JSON.parse(printed);
+  const overrides = config.overrides ?? [];
   const categories = Object.entries(config.categories ?? {}).map(([name, level]) => [`categories.${name}`, level]);
-  const rules = [config.rules ?? {}, ...(config.overrides ?? []).map((override) => override.rules ?? {})];
-  return [...categories, ...rules.flatMap((entries) => Object.entries(entries))]
+  const rules = [config.rules ?? {}, ...overrides.map((override) => override.rules ?? {})];
+  const off = [...categories, ...rules.flatMap((entries) => Object.entries(entries))]
     .filter(([, level]) => isOff(level))
-    .map(([rule]) => ({ at: CONFIG, file: CONFIG, rule, shown: rule }));
+    .map(([rule]) => ({ file: CONFIG, rule, shown: rule }));
+  const excluded = overrides.flatMap((override) =>
+    (override.excludeFiles ?? []).flatMap((file) =>
+      Object.keys(override.rules ?? {}).map((rule) => ({ file, rule, shown: `excludeFiles ${file} (${rule})` })),
+    ),
+  );
+  const ignored = (config.ignorePatterns ?? []).map((file) => ({
+    file,
+    rule: "ignorePatterns",
+    shown: `ignorePatterns ${file}`,
+  }));
+  const allowedCss = overrides
+    .flatMap((override) => importGroups(override.rules?.["no-restricted-imports"]))
+    .filter((pattern) => ALLOWED_LOCAL_CSS.test(pattern))
+    .map((pattern) => ({
+      file: pattern.slice(1),
+      rule: "no-restricted-imports",
+      shown: `no-restricted-imports ${pattern}`,
+    }));
+  return [...off, ...excluded, ...ignored, ...allowedCss].map((exception) => ({ at: CONFIG, ...exception }));
 }
 
 const unused = JSON.parse(readFileSync(join(ROOT, LIST), "utf8"));
-const unlisted = [...codeFiles().flatMap(codeExceptions), ...offRules()].filter((exception) => {
+const unlisted = [...codeFiles().flatMap(codeExceptions), ...configExceptions()].filter((exception) => {
   const index = unused.findIndex(
     (entry) =>
       entry.file === exception.file &&

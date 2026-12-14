@@ -17,6 +17,8 @@ export default {
     "src/renderer/src/views/TimelineView.tsx",
     "src/renderer/src/views/timelineScale.ts",
     "src/renderer/src/views/timeline.css",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/queries.ts",
   ],
   scenarios: [
     {

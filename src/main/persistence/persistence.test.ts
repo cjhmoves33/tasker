@@ -561,6 +561,15 @@ describe("가져오기의 형식 확인", () => {
     expect(store.readImport(exported)).toEqual(full());
   });
 
+  it("앱을 켤 때의 data.json은 겉모양만 본다. 가져오기가 거부할 항목이 있어도 그대로 읽고 깨진 파일로 치우지 않는다", () => {
+    const data = withTask({ priority: "urgent" });
+    expect(reasonOf(data)).toContain("Tasker 백업 파일이 아닙니다");
+    writeFileSync(join(dir, "data.json"), JSON.stringify(data));
+
+    expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).load()).toEqual(data);
+    expect(readdirSync(dir)).toEqual(["data.json"]);
+  });
+
   it("겉모양만 맞고 항목의 필수 칸이 빠졌거나 타입이 틀리면 거부한다", () => {
     const bad: [string, unknown][] = [
       ["휴지통 시각 없는 할 일", { ...full(), tasks: [without(full().tasks[0], "deletedAt")] }],

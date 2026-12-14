@@ -375,6 +375,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             )}
             eventDisplay="block"
             eventOrder={["order", "start"]}
+            // 끄면 FullCalendar가 빈 줄에 할 일을 끼워 넣어 할 일이 업무 막대 아래로 모이지 않는다.
             eventOrderStrict
             eventSources={[dataEvents, upcoming]}
             editable

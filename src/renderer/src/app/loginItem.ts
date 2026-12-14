@@ -1,5 +1,6 @@
 import type { LoginItemStatus } from "../../../shared/ipc";
 
+// ad-hoc 서명한 설치본도 macOS가 로그인 항목으로 받아 준다(실측). 다시 설치한 뒤 받지 않으면 false로 바꾼다.
 const CAN_REGISTER_LOGIN_ITEM = true;
 
 export type LoginItemRead = LoginItemStatus | "unreadable";

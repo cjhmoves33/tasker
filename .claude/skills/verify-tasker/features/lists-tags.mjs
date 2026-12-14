@@ -1,9 +1,15 @@
 const sidebarRow = (row) => `[...document.querySelectorAll("li")].some((l) => l.textContent === "${row}")`;
+const sidebarInOrder = (...rows) =>
+  `check:(all => ${JSON.stringify(rows)}.every((row, i, want) => all.includes(row) && (i === 0 || all.indexOf(want[i - 1]) < all.indexOf(row))))([...document.querySelectorAll("li")].map((l) => l.textContent))`;
 const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
 
 export default {
   title: "리스트와 태그 만들기·이름 바꾸기, 태그 지우기",
-  code: ["src/renderer/src/views/Sidebar.tsx", "src/renderer/src/views/ChecklistView.tsx"],
+  code: [
+    "src/renderer/src/views/Sidebar.tsx",
+    "src/renderer/src/views/ChecklistView.tsx",
+    "src/shared/domain/apply.ts",
+  ],
   scenarios: [
     {
       name: "list-create-rename",
@@ -14,6 +20,7 @@ export default {
         "key:Enter",
         'data:d.areas.some((a) => a.name === "개인")',
         "see:개인",
+        sidebarInOrder("샵바이2", "고도몰2", "리퀴드 스킨1", "개인", "미분류2"),
         "shot:만든뒤",
         "click-text:샵바이",
         "click-label:이름 바꾸기",

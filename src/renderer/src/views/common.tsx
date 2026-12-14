@@ -102,6 +102,7 @@ export function hueVars(data: Data, areaId: string | null): CSSProperties {
   const hue = hueOf(data, areaId);
   return {
     "--tk-hue-bg": `var(--color-background-${hue})`,
+    // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 왼쪽 띠가 사라진다.
     "--tk-hue-edge": hue === "gray" ? "var(--color-border-control)" : `var(--color-border-${hue})`,
     "--tk-hue-dot": `var(--color-icon-${hue})`,
     "--tk-hue-text": `var(--color-text-${hue})`,

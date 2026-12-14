@@ -124,6 +124,47 @@ describe("lint 예외 목록 검사", () => {
     expect(check(repo(files, { config, list }))).toEqual({ status: 0, output: "" });
   });
 
+  it("규칙에서 뺀 파일(excludeFiles), lint가 보지 않는 파일(ignorePatterns), 규칙 목록에서 !로 뺀 로컬 CSS는 목록에 있어야 통과한다", () => {
+    const config = {
+      plugins: ["react"],
+      ignorePatterns: ["gen/**"],
+      overrides: [
+        {
+          files: ["src/**/*.tsx"],
+          excludeFiles: ["src/Raw.tsx"],
+          rules: { "react/forbid-dom-props": ["error", { forbid: ["style"] }] },
+        },
+        {
+          files: ["src/**"],
+          rules: {
+            "no-restricted-imports": [
+              "error",
+              { patterns: [{ group: ["*.css", "!@lib/*.css", "!./raw.css"] }, { group: ["./*", "!./index"] }] },
+            ],
+          },
+        },
+      ],
+    };
+    const shown = [
+      ".oxlintrc.json: excludeFiles src/Raw.tsx (react/forbid-dom-props)\n",
+      ".oxlintrc.json: ignorePatterns gen/**\n",
+      ".oxlintrc.json: no-restricted-imports !./raw.css\n",
+    ];
+
+    const unlisted = check(repo({}, { config }));
+
+    expect(unlisted.status).toBe(1);
+    for (const line of shown) expect(unlisted.output).toContain(line);
+    expect(unlisted.output).not.toContain("!@lib/*.css");
+    expect(unlisted.output).not.toContain("!./index");
+    const list = [
+      { file: "src/Raw.tsx", rule: "react/forbid-dom-props", reason: "표본" },
+      { file: "gen/**", rule: "ignorePatterns", reason: "표본" },
+      { file: "./raw.css", rule: "no-restricted-imports", reason: "표본" },
+    ];
+    expect(check(repo({}, { config, list }))).toEqual({ status: 0, output: "" });
+  });
+
   it("코드에서 사라진 목록 항목은 알리고 실패한다", () => {
     const { status, output } = check(repo({}, { list: [{ file: "src/a.ts", rule: RULE, reason: "옛 이유" }] }));
 

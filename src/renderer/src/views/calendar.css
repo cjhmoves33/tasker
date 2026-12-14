@@ -2,7 +2,8 @@
   --fc-classic-primary: var(--color-accent);
   --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--color-text-primary);
-  --fc-classic-highlight: var(--color-overlay-hover);
+  --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
+  /* 오늘 칸을 칠하면 다크 모드에서 그 위 보조 글자가 4.5:1 아래로 떨어져 .tk-today 테두리로만 표시한다 */
   --fc-classic-today: transparent;
   --fc-classic-now: var(--color-accent);
   --fc-classic-background: var(--color-background-surface);
@@ -14,6 +15,7 @@
   --fc-classic-muted-foreground: var(--color-text-secondary);
   --fc-classic-border: var(--color-border);
   --fc-classic-strong-border: var(--color-border-emphasized);
+  /* 테두리 두께와 흐림 정도는 대응 토큰이 없다 */
   --tk-today-line: 2px;
   --tk-upcoming-opacity: 0.55;
 }
@@ -33,11 +35,12 @@
 }
 
 .tk-bar {
+  /* 왼쪽 띠 두께는 대응 토큰이 없다. 끄는 동안 FullCalendar가 막대를 복제해 body에 붙여 .tk-calendar의 변수가 닿지 않으므로 막대에 둔다 */
   --tk-hue-stripe: 3px;
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
-  width: 100%;
+  width: 100%; /* 빼면 여러 날에 걸친 막대가 칸을 다 채우지 못한다 */
   box-sizing: border-box;
   height: var(--spacing-5);
   padding: 0 var(--spacing-1-5);
@@ -79,6 +82,7 @@
     display: none;
   }
 }
+/* 경고·오류 글자 토큰은 라이트 막대 위에서 3.53~4.59:1이라 막대와 같은 계열의 진한 글자 토큰을 쓴다 */
 .tk-bar[data-tone="soon"] .tk-bar__due,
 .tk-bar[data-tone="soon"]::after {
   color: var(--color-text-yellow);

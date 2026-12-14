@@ -214,6 +214,7 @@ function createWindow(): void {
     title: "Tasker",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
+      // 창을 숨기면 Chromium이 타이머를 늦춰(5분쯤 뒤 1분에 한 번) 오늘 다시 세기와 묶음 저장이 밀린다.
       backgroundThrottling: false,
     },
   });
