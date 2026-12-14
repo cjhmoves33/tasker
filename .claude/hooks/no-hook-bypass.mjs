@@ -45,14 +45,22 @@ export function skipsCommitCheck(command) {
 const GIT_CALL = new RegExp(String.raw`^\(?\\?(?:\S*/)?git(?:\s+(?:${VALUE_OPTION}\s+${WORD}|-\S*))*\s+(\S+)`, "s");
 const WORDS = /"[^"]*"|'[^']*'|\S+/g;
 const FILE_CHECKOUT = new Set(["--", "--ours", "--theirs", "-p", "--patch", "-h", "--help"]);
-const BRANCH_CREATE_OPTIONS = new Set(["-f", "--force", "-q", "--quiet", "-t", "--track", "--recurse-submodules"]);
+const CHECKOUT_NEW_BRANCH = new Set(["-b", "-B", "--orphan"]);
+const BRANCH_CREATE_OPTIONS = new Set(["-f", "--force", "-q", "--quiet", "--recurse-submodules"]);
+// git은 시작점이 원격 추적 브랜치일 때만 추적을 설정한다(branch.autoSetupMerge 기본값)
+const REMOTE_TRACKING = /^(?:(?:refs\/)?remotes\/|origin\/)|@\{(?:u|upstream|push)\}$/;
 const abbreviates = (option, arg, shortest) => arg.length >= shortest && option.startsWith(arg);
 const isOption = (arg) => arg.startsWith("-");
+const isTrack = (arg) => arg === "-t" || abbreviates("--track", arg.split("=")[0], 4);
+const nonOptions = (args) => args.filter((arg) => !isOption(arg));
 
 const SANDBOXED_GIT = [
   {
     subcommand: "checkout",
-    breaks: (args) => args.length > 0 && !args.some((arg) => FILE_CHECKOUT.has(arg)),
+    breaks: (args) =>
+      args.length > 0 &&
+      !args.some((arg) => FILE_CHECKOUT.has(arg)) &&
+      (args.some((arg) => CHECKOUT_NEW_BRANCH.has(arg)) || nonOptions(args).length < 2),
     fix: "`git checkout`은 샌드박스 안에서 `.claude` 파일을 옮기지 못하니, 브랜치는 `git switch <브랜치>`로 옮기고 파일은 `git restore <파일>`로 되돌리세요.",
   },
   {
@@ -62,11 +70,13 @@ const SANDBOXED_GIT = [
   },
   {
     subcommand: "branch",
-    breaks: (args) =>
-      !args.some((arg) => abbreviates("--no-track", arg, 6)) &&
-      args.every((arg) => !isOption(arg) || BRANCH_CREATE_OPTIONS.has(arg.split("=")[0])) &&
-      args.filter((arg) => !isOption(arg)).length >= 2,
-    fix: "샌드박스가 `.git/config` 쓰기를 막으니 시작점을 준 브랜치는 `git branch --no-track <브랜치> <시작점>`으로 만드세요.",
+    breaks: (args) => {
+      if (args.some((arg) => abbreviates("--no-track", arg, 6))) return false;
+      if (!args.every((arg) => !isOption(arg) || isTrack(arg) || BRANCH_CREATE_OPTIONS.has(arg))) return false;
+      const [, start] = nonOptions(args);
+      return start !== undefined && (args.some(isTrack) || REMOTE_TRACKING.test(start.replace(/^(["'])(.*)\1$/, "$2")));
+    },
+    fix: "샌드박스가 `.git/config` 쓰기를 막으니 원격 추적 브랜치에서 만들거나 --track을 준 브랜치는 `git branch --no-track <브랜치> <시작점>`으로 만드세요.",
   },
 ];
 

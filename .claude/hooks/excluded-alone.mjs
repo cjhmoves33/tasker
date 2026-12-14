@@ -11,9 +11,14 @@ import { fileURLToPath } from "node:url";
 
 export const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/;
 const FD_DUPLICATION = /^\d*[<>]&(?:\d+|-)/;
-const DEV_SCRIPT = /^(?:pnpm|npm|yarn)\s+(?:run\s+)?dev(?:\s|$)/;
-const RUNNER = /^(?:(?:pnpm|npm)\s+exec\s+|(?:pnpm|npx|pnpx|yarn)\s+)/;
 const APP_DATA_DIR = "TASKER_DATA_DIR=";
+const WORD = /(?:"[^"]*"|'[^']*'|\\.|[^\s"'\\])+/g;
+const WRAPPERS = new Set(["nohup", "env", "exec", "command", "time"]);
+const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn"]);
+// 값을 받는 패키지 관리자 옵션(pnpm -C <폴더> dev)
+const VALUE_OPTIONS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F"]);
+const INFO_ONLY = new Set(["--version", "-v", "--help", "-h"]);
 const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g;
 
 export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
@@ -141,24 +146,63 @@ export function verdict(command, patterns) {
   return reasons.length === 0 ? null : { command: excluded, reasons };
 }
 
-function startsApp(part) {
-  const call = part.replace(ENV_PREFIX, "");
-  if (DEV_SCRIPT.test(call)) return true;
-  const [tool, subcommand] = call.replace(RUNNER, "").split(/\s+/);
-  const name = tool.split("/").at(-1);
-  if (name === "electron") return true;
-  return (
-    name === "electron-vite" &&
-    (subcommand === undefined || subcommand === "dev" || subcommand === "preview" || subcommand.startsWith("-"))
-  );
+const unquote = (word) => word.replace(/^(["'])([\s\S]*)\1$/, "$2");
+const baseName = (word) => unquote(word).split("/").at(-1);
+
+function skipOptions(words) {
+  let i = 0;
+  while (i < words.length && words[i].startsWith("-")) i += VALUE_OPTIONS.has(words[i]) ? 2 : 1;
+  return words.slice(i);
 }
+
+/** 앞에 붙인 환경 변수와 nohup·env·exec 같은 감싸는 명령을 벗긴다 */
+function withoutWrappers(words) {
+  let rest = words;
+  for (;;) {
+    if (/^[A-Za-z_]\w*=/.test(rest[0] ?? "")) rest = rest.slice(1);
+    else if (WRAPPERS.has(rest[0])) rest = skipOptions(rest.slice(1));
+    else return rest;
+  }
+}
+
+function runsElectron([tool = "", ...args]) {
+  const name = baseName(tool);
+  if (name !== "electron" && name !== "electron-vite") return false;
+  if (args.length > 0 && args.every((arg) => INFO_ONLY.has(arg))) return false;
+  if (name === "electron") return true;
+  const [subcommand] = args;
+  return subcommand === undefined || subcommand === "dev" || subcommand === "preview" || subcommand.startsWith("-");
+}
+
+function startsApp(part) {
+  const words = withoutWrappers(
+    part
+      .replace(/^[({]\s*/, "")
+      .replace(/\s*[)}]$/, "")
+      .match(WORD) ?? [],
+  );
+  const [first = "", ...args] = words;
+  const name = baseName(first);
+  if (SHELLS.has(name)) {
+    const at = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
+    return at !== -1 && at + 1 < args.length && launchesApp(unquote(args[at + 1]));
+  }
+  if (name === "npx" || name === "pnpx") return runsElectron(skipOptions(args));
+  if (!PACKAGE_MANAGERS.has(name)) return runsElectron(words);
+  let rest = skipOptions(args);
+  if (rest[0] === "exec" || rest[0] === "dlx") return runsElectron(skipOptions(rest.slice(1)));
+  if (rest[0] === "run" || rest[0] === "run-script") rest = skipOptions(rest.slice(1));
+  return rest[0] === "dev" || (name !== "npm" && runsElectron(rest));
+}
+
+const launchesApp = (command) => splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
 
 /**
  * 데이터 폴더를 정하지 않고 앱을 켜 실제 데이터 폴더를 쓰는 호출인가.
  * @param {string} command
  */
 export function launchesAppOnRealData(command) {
-  return !command.includes(APP_DATA_DIR) && splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
+  return !command.includes(APP_DATA_DIR) && launchesApp(command);
 }
 
 /** 프로젝트·로컬·사용자 설정의 sandbox 값. 샌드박스를 끈 설정이 있으면 enabled가 false다 */

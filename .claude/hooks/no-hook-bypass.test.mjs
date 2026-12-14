@@ -81,6 +81,8 @@ describe("샌드박스 안에서 반쯤만 되는 git 호출인지", () => {
       "git checkout -b feat",
       "cd /x && git -C . checkout feat/y",
       "git checkout .",
+      "git checkout -b feat origin/main",
+      "git checkout --track origin/feat",
     ]) {
       expect(sandboxedGitFix(command), command).toContain("`git switch <브랜치>`");
     }
@@ -99,8 +101,16 @@ describe("샌드박스 안에서 반쯤만 되는 git 호출인지", () => {
     }
   });
 
-  it("시작점을 주고 --no-track이 없는 git branch를 막고 --no-track을 알린다", () => {
-    for (const command of ["git branch feat origin/main", "git branch -f feat main", "git branch --track feat main"]) {
+  it("원격 추적 브랜치에서 만들거나 --track을 준 git branch를 막고 --no-track을 알린다", () => {
+    for (const command of [
+      "git branch feat origin/main",
+      "git branch -f feat origin/main",
+      "git branch feat refs/remotes/origin/main",
+      "git branch feat @{u}",
+      "git branch --track feat main",
+      "git branch -t feat main",
+      "git branch --track=inherit feat main",
+    ]) {
       expect(sandboxedGitFix(command), command).toContain("`git branch --no-track <브랜치> <시작점>`");
     }
   });
@@ -111,8 +121,14 @@ describe("샌드박스 안에서 반쯤만 되는 git 호출인지", () => {
       "git switch -c feat origin/main",
       "git checkout -- src/a.ts",
       "git checkout HEAD~1 -- src/a.ts",
+      "git checkout HEAD src/a.ts",
+      "git checkout origin/main src/a.ts src/b.ts",
       "git checkout --theirs src/a.ts",
       "git checkout",
+      "git branch backup HEAD~3",
+      "git branch feat main",
+      "git branch -f feat main",
+      "git branch feat chore/text-diet",
       "git restore --source=main --worktree -- src",
       "git push origin feat",
       "git push --force-with-lease origin feat",

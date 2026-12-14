@@ -88,6 +88,18 @@ describe("실제 데이터 폴더로 앱을 켜는 호출인지", () => {
     expect(launchesAppOnRealData("pnpm exec electron out/main/index.js")).toBe(true);
   });
 
+  it("감싸는 명령, 괄호, 다른 셸, 패키지 관리자 옵션 뒤에 둔 앱 실행도 막는다", () => {
+    expect(launchesAppOnRealData("nohup pnpm dev &")).toBe(true);
+    expect(launchesAppOnRealData("(pnpm dev)")).toBe(true);
+    expect(launchesAppOnRealData("(cd /x && pnpm dev)")).toBe(true);
+    expect(launchesAppOnRealData("sh -c 'pnpm dev'")).toBe(true);
+    expect(launchesAppOnRealData('bash -lc "cd /x && pnpm run dev"')).toBe(true);
+    expect(launchesAppOnRealData("env X=1 pnpm dev")).toBe(true);
+    expect(launchesAppOnRealData("time env -i electron-vite preview")).toBe(true);
+    expect(launchesAppOnRealData("pnpm --silent dev")).toBe(true);
+    expect(launchesAppOnRealData("pnpm -C /x run --silent dev")).toBe(true);
+  });
+
   it("데이터 폴더를 정한 실행은 막지 않는다", () => {
     expect(launchesAppOnRealData("TASKER_DATA_DIR=/tmp/x pnpm dev")).toBe(false);
     expect(launchesAppOnRealData("export TASKER_DATA_DIR=/tmp/x; pnpm dev")).toBe(false);
@@ -102,5 +114,15 @@ describe("실제 데이터 폴더로 앱을 켜는 호출인지", () => {
     expect(launchesAppOnRealData('grep -n "pnpm dev" AGENTS.md')).toBe(false);
     expect(launchesAppOnRealData("git log --oneline | grep electron")).toBe(false);
     expect(launchesAppOnRealData("cat > note.txt <<EOF\npnpm dev\nEOF")).toBe(false);
+    expect(launchesAppOnRealData("sh -c 'pnpm build'")).toBe(false);
+    expect(launchesAppOnRealData("nohup pnpm verify timeline &")).toBe(false);
+    expect(launchesAppOnRealData("env X=1 pnpm --silent test")).toBe(false);
+  });
+
+  it("버전이나 도움말만 보는 Electron 호출은 막지 않는다", () => {
+    expect(launchesAppOnRealData("pnpm exec electron --version")).toBe(false);
+    expect(launchesAppOnRealData("electron-vite --help")).toBe(false);
+    expect(launchesAppOnRealData("npx electron-vite -v")).toBe(false);
+    expect(launchesAppOnRealData("pnpm exec electron --version out/main/index.js")).toBe(true);
   });
 });
