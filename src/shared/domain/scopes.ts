@@ -126,7 +126,7 @@ const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.scheduled !== nul
 const isAfterDue = (t: Task, project: Project | undefined) =>
   !!project && t.scheduled !== null && t.scheduled > project.due;
 export const inTagScope = (t: Task, tagId: string) => !isDone(t) && t.tagIds.includes(tagId);
-/** 캘린더에서 끌어 옮길 수 있다(task.move·project.move). 완료한 것은 기록이라 끌어서 바꾸지 않는다(사용자 이야기 43) */
+/** 캘린더에서 끌어 옮길 수 있다(task.move·project.move). 완료한 것은 기록이라 끌어서 바꾸지 않는다 */
 export const isMovableTask = (t: Task) => !isDone(t);
 export const isMovableProject = (p: Project) => isOpenProject(p);
 

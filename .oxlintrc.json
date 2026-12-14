@@ -19,7 +19,8 @@
     "import/no-cycle": "error",
     // Vitest의 expect는 두 번째 인자로 실패 메시지를 받는다
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
-    "tasker/to-throw-what": "error"
+    "tasker/to-throw-what": "error",
+    "tasker/no-history-comments": "error"
   },
   "overrides": [
     {

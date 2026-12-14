@@ -75,7 +75,7 @@ export type MenuBarIcon = {
   update(view: MenuBarView): void;
   /** 아이콘 옆 글자(오늘 남은 할 일 수, 0이면 빈 글자) */
   title(): string;
-  /** 지금 메뉴. 확인 스킬이 메인 프로세스에서 항목을 눌러 본다(docs/design/modules.md 5장 `taskerDev`) */
+  /** 지금 메뉴. 확인 스킬이 메인 프로세스의 `taskerDev`로 항목을 눌러 본다 */
   menu(): Menu;
 };
 

@@ -32,7 +32,7 @@ export type DragEdge = "move" | "start" | "end";
 export const daysMoved = (dx: number, dayWidth: number) => (dayWidth > 0 ? Math.round(dx / dayWidth) : 0);
 
 /**
- * 끌어서 바꾼 기간(spec-v3 "타임라인 뷰 화면" 끌기). 보이는 기간 밖으로는 넘기지 않는다(칸 번호를 0 … dayCount - 1로 자른다).
+ * 끌어서 바꾼 기간. 보이는 기간 밖으로는 넘기지 않는다(칸 번호를 0 … dayCount - 1로 자른다).
  * move: 업무 옮기기 명령과 같은 규칙(도메인 shiftedPeriod: 시작일을 마감과 같은 날수만큼, 시작일이 없으면 마감만).
  *       막대의 한쪽 끝이 기간 끝에 닿으면 더 가지 않는다.
  * start·end: 그 끝만. 시작일을 마감 뒤로(마감을 시작일 앞으로) 넘겨도 자르지 않는다. 놓으면 도메인이 start-after-due로 거부한다.

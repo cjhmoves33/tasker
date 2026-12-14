@@ -249,7 +249,7 @@ export type TimelineView = {
   days: CalendarDay[];
 };
 
-/** 타임라인 뷰에 그릴 것(docs/spec-v3.md "도메인: 새 질의") */
+/** 타임라인 뷰에 그릴 것 */
 export function timeline(data: Data, today: ISODate, holidays: HolidayList): TimelineView {
   const off = daysOffOf(data, holidays);
   const rowsOf = (areaId: string | null): TimelineRow[] =>
@@ -293,7 +293,7 @@ export type MenuBarView = {
   total: number;
 };
 
-/** 메뉴 막대 아이콘에 보일 것(docs/spec-v3.md "도메인: 새 질의") */
+/** 메뉴 막대 아이콘에 보일 것 */
 export function menuBar(data: Data, today: ISODate, holidays: HolidayList): MenuBarView {
   const all = scopeView(data, { kind: "today" }, today, holidays).groups.flatMap((g) => {
     const { kind } = g;
@@ -312,7 +312,7 @@ export function menuBar(data: Data, today: ISODate, holidays: HolidayList): Menu
 
 export type DataCounts = { areas: number; projects: number; tasks: number };
 
-/** 가져오기 확인 창에 보일 개수(docs/spec-v3.md "내보내기와 가져오기"). 완료한 업무·할 일은 세고, 휴지통에 든 것은 세지 않는다. */
+/** 가져오기 확인 창에 보일 개수. 완료한 업무·할 일은 세고, 휴지통에 든 것은 세지 않는다. */
 export function dataCounts(data: Data): DataCounts {
   const { projects, tasks } = indexOf(data);
   return { areas: data.areas.length, projects: projects.length, tasks: tasks.length };

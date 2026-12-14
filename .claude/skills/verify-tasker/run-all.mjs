@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 기능 파일(features/*.md)에 적힌 시나리오를 적힌 그대로 차례로 돌리고 결과를 모아 보여 준다.
 // 사용: pnpm verify [기능 ...]   예: pnpm verify, pnpm verify timeline calendar   (빌드는 pnpm verify가 먼저 한다)
-// 기능을 고르지 않고 시나리오 전체가 통과하면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다(scripts/verify-gate.mjs, #30).
+// 기능을 고르지 않고 시나리오 전체가 통과하면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다(scripts/verify-gate.mjs).
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

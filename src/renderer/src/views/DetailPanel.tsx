@@ -268,7 +268,7 @@ function TaskDetail({
   const { task, row, projectOptions, tagOptions, recurBlockedBy } = d;
   const update = (patch: TaskPatch) => dispatch({ type: "task.update", id: task.id, patch });
   const title = useDraft(task.title, (v) => update({ title: v }));
-  // 시각 칸(spec-v3 작은 고침): TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다. 초안으로만 두고
+  // 시각 칸: TimeInput은 글자를 칠 때마다 읽을 수 있는 값을 onChange로 넘긴다. 초안으로만 두고
   // 나가거나 Enter일 때 한 번 반영한다(✕로 지우거나 글자를 지운 것, 위아래 화살표로 바꾼 것도 같다)
   const time = useDraft(task.time, (v) => update({ time: v }));
   const [dateError, setDateError] = useState<string | null>(null);

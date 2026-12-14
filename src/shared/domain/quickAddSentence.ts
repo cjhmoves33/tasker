@@ -15,7 +15,7 @@ export type QuickAddRecurrence =
   | (Extract<RecurrenceInput, { kind: "monthly" }> & { monthDay: number });
 
 /**
- * 빠른 추가 문장을 해석한 결과(docs/spec-v3.md "도메인: 빠른 추가 문장 해석"). 범위가 무엇을 만드는지(creates)에 따라 모양이 다르다.
+ * 빠른 추가 문장을 해석한 결과. 범위가 무엇을 만드는지(creates)에 따라 모양이 다르다.
  * matched는 알아들은 말(붙은 조사 포함)의 위치이고, 문장 순서다. title은 문장에서 이 부분과 바로 뒤에 붙은 구두점을 빼고 공백을 정리한 것이다.
  */
 export type ParsedQuickAdd =

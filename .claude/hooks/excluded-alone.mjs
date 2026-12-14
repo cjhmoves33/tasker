@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse(Bash) hook: 샌드박스 예외 명령(settings의 sandbox.excludedCommands)을 단독으로 쓰지 않은 호출을 돌리기 전에 막는다(#14).
+// PreToolUse(Bash) hook: 샌드박스 예외 명령(settings의 sandbox.excludedCommands)을 단독으로 쓰지 않은 호출을 돌리기 전에 막는다.
 // 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 명령 치환, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
 // 샌드박스 안에서 돈다(settings 스키마의 excludedCommands 설명). 그러면 Electron이 뜨지 못하고 gh는 인증서 확인에 실패해
 // 원인을 알기 어려운 오류가 난다. 앞에 붙인 환경 변수도 항목에 맞지 않게 만든다.

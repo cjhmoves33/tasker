@@ -220,7 +220,7 @@ function createWindow(): void {
     },
   });
   // 숨긴 창은 화면이 작아도 이 크기를 지킨다. 시나리오의 끌기 거리와 창 폭 조건이 이 크기를 기준으로 쓰였고,
-  // 화면이 작은 맥(#30의 GitHub 맥 시험에서는 1024×768)에서도 같은 크기로 돌아야 한다. macOS는 처음 만들 때 창을 화면에 맞춰 줄이므로,
+  // 화면이 작은 맥(GitHub 맥 시험에서는 1024×768)에서도 같은 크기로 돌아야 한다. macOS는 처음 만들 때 창을 화면에 맞춰 줄이므로,
   // enableLargerThanScreen을 켜고 만든 뒤에 크기를 다시 정한다.
   if (isHidden) win.setSize(width, height);
   mainWindow = win;
@@ -332,7 +332,7 @@ void app.whenReady().then(() => {
     // 화면에 띄우지 않는 실행은 사용자의 메뉴 막대에 아이콘을 남기지 않는다. 메뉴는 만들어 확인 스킬이 눌러 본다
     { hasIcon: !isHidden },
   );
-  // 확인용 손잡이(docs/design/modules.md 5장): 개발 실행에서만, 메인 프로세스 inspector가 메뉴 막대 아이콘의 메뉴와 자동 실행 흉내에 닿는다
+  // 확인용 손잡이: 개발 실행에서만, 메인 프로세스 inspector가 메뉴 막대 아이콘의 메뉴와 자동 실행 흉내에 닿는다
   if (!app.isPackaged) Object.assign(globalThis, { taskerDev: { menuBar: menuBarIcon, loginItem } });
 });
 app.on("before-quit", () => {
