@@ -2,6 +2,8 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // TypeScript 7에는 typescript-eslint가 쓰는 JS API가 없어 oxlint를 쓴다. 타입 규칙은 oxlint-tsgolint(TypeScript 7)가 본다.
   "plugins": ["typescript", "unicorn", "oxc", "react", "import", "vitest"],
+  // 이 저장소만의 규칙(tasker/…). oxlint에 없는 것만 둔다.
+  "jsPlugins": ["./scripts/lint/tasker.mjs"],
   "categories": { "correctness": "error" },
   "options": {
     "typeAware": true,
@@ -17,7 +19,7 @@
     "import/no-cycle": "error",
     // Vitest의 expect는 두 번째 인자로 실패 메시지를 받는다
     "vitest/valid-expect": ["error", { "maxArgs": 2 }],
-    "vitest/require-to-throw-message": "off"
+    "tasker/to-throw-what": "error"
   },
   "overrides": [
     {

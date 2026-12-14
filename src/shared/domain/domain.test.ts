@@ -367,10 +367,10 @@ describe("고치기와 지우기", () => {
       remaining: { label: "D-2" },
     });
     expect(() => apply(base, { type: "project.update", id: "id2", patch: { start: "2026-12-20" } }, ctx())).toThrow(
-      DomainError,
+      new DomainError("start-after-due"),
     );
     expect(() => apply(base, { type: "project.update", id: "id2", patch: { areaId: "nope" } }, ctx())).toThrow(
-      DomainError,
+      new DomainError("not-found"),
     );
   });
 
@@ -446,8 +446,8 @@ describe("빠른 추가", () => {
   });
 
   it("업무를 만드는 범위에서 마감이 없으면 거부하고, 완료 목록에서는 만들 수 없다", () => {
-    expect(() => add({ kind: "area", areaId: "id1" })).toThrow(DomainError);
-    expect(() => add({ kind: "completed" })).toThrow(DomainError);
+    expect(() => add({ kind: "area", areaId: "id1" })).toThrow(new DomainError("due-required"));
+    expect(() => add({ kind: "completed" })).toThrow(new DomainError("not-allowed"));
   });
 
   it("범위 보기는 입력창이 무엇을 만드는지 알려준다", () => {
@@ -1724,7 +1724,7 @@ describe("실행 취소와 다시 실행", () => {
           { type: "project.create", name: "마감 없는 업무", areaId: null, start: null, due: null },
           afterLoad(),
         ),
-      ).toThrow(DomainError);
+      ).toThrow(new DomainError("due-required"));
     });
 
     it("내용이 바뀌지 않는 명령은 단계로 남지 않고, 다시 실행할 것도 그대로 둔다", () => {

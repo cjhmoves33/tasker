@@ -68,9 +68,11 @@ describe("저장", () => {
     const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
     store.save(sample("원래 데이터"));
 
-    expect(() => store.save({})).toThrow();
-    expect(() => store.save(V1)).toThrow();
-    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow();
+    expect(() => store.save({})).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
+    expect(() => store.save(V1)).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
+    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow(
+      /^저장할 데이터의 형식이 올바르지 않습니다$/,
+    );
     expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("원래 데이터"));
   });
 });
@@ -104,7 +106,9 @@ describe("깨진 파일 복구", () => {
     writeFileSync(join(dir, "data.json"), "not json");
     blockWithFolder(join(dir, "data.json.tmp"));
 
-    expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow();
+    expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow(
+      /^EISDIR: .*\/data\.json\.tmp'$/,
+    );
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe("not json");
 
     rmSync(join(dir, "data.json.tmp"), { recursive: true });
@@ -125,7 +129,9 @@ describe("깨진 파일 복구", () => {
     writeFileSync(join(dir, "data.json"), "not json");
     chmodSync(backup, 0o000);
     try {
-      expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow();
+      expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow(
+        /^EACCES: .*\/backups\/data-2026-12-08\.json'$/,
+      );
       expect(readdirSync(dir).sort()).toEqual(["backups", "data.json"]);
     } finally {
       chmodSync(backup, 0o644);
@@ -293,7 +299,9 @@ describe("v1 데이터 옮기기", () => {
     writeFileSync(join(dir, "data.json"), v1Text);
     chmodSync(dir, 0o555);
     try {
-      expect(() => createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toThrow();
+      expect(() => createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toThrow(
+        /^EACCES: .*\/data\.v1\.json'$/,
+      );
       expect(readdirSync(dir)).toEqual(["data.json"]);
       expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(v1Text);
     } finally {
@@ -445,9 +453,15 @@ describe("내보내기와 가져오기", () => {
     const before = readFileSync(join(dir, "data.json"), "utf8");
     const broken = { version: 2, areas: [] };
 
-    expect(() => store.exportTo(join(picked, "백업.json"), broken)).toThrow();
-    expect(() => store.importData(broken, sample("가져온 데이터"))).toThrow();
-    expect(() => store.importData(sample("화면의 데이터"), broken)).toThrow();
+    expect(() => store.exportTo(join(picked, "백업.json"), broken)).toThrow(
+      /^내보낼 데이터의 형식이 올바르지 않습니다$/,
+    );
+    expect(() => store.importData(broken, sample("가져온 데이터"))).toThrow(
+      /^가져올 데이터의 형식이 올바르지 않습니다$/,
+    );
+    expect(() => store.importData(sample("화면의 데이터"), broken)).toThrow(
+      /^가져올 데이터의 형식이 올바르지 않습니다$/,
+    );
 
     expect(readdirSync(picked)).toEqual([]);
     expect(readdirSync(dir)).toEqual(["data.json"]);
