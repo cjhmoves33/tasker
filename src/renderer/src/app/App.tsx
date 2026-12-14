@@ -161,30 +161,31 @@ export function App() {
   const moveToTrash = useTrash({ data, dispatch, undo, current });
 
   const dispatchAndFollow: Dispatch = useCallback(
-    (command) => {
+    (command, showRejection) => {
       const before = current();
-      const message = dispatch(command);
-      const after = current();
-      if (message || command.type !== "task.toggle" || !before || !after) return message;
-      const next = nextTaskOf(before, after, command.id);
-      if (next)
-        setUi((u) =>
-          u.selected?.kind === "task" && u.selected.id === command.id
-            ? { ...u, selected: { kind: "task", id: next } }
-            : u,
-        );
-      return null;
+      dispatch(command, (message) => {
+        showRejection(message);
+        const after = current();
+        if (message || command.type !== "task.toggle" || !before || !after) return;
+        const next = nextTaskOf(before, after, command.id);
+        if (next)
+          setUi((u) =>
+            u.selected?.kind === "task" && u.selected.id === command.id
+              ? { ...u, selected: { kind: "task", id: next } }
+              : u,
+          );
+      });
     },
     [dispatch, current],
   );
 
   const showToast = useToast();
   useMenuBar(data, today, {
-    onCheck: (id) => {
-      const message = dispatchAndFollow({ type: "task.toggle", id, done: true });
-      if (message && message !== errorMessage("not-found"))
-        showToast({ body: message, type: "error", uniqueID: "menu-bar-check" });
-    },
+    onCheck: (id) =>
+      dispatchAndFollow({ type: "task.toggle", id, done: true }, (message) => {
+        if (message && message !== errorMessage("not-found"))
+          showToast({ body: message, type: "error", uniqueID: "menu-bar-check" });
+      }),
     onOpen: (target) => {
       goToday();
       if (target === "quickAdd") focusQuickAdd();

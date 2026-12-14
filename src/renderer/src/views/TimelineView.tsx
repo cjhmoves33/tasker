@@ -340,8 +340,10 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
         listening.abort();
         setDrag(null);
         const command = ev.type === "pointerup" && period ? dropCommand(row, edge, period) : null;
-        const message = command ? dispatch(command) : null;
-        if (message) showToast({ body: message, type: "error", uniqueID: "timeline-drop" });
+        if (!command) return;
+        dispatch(command, (message) => {
+          if (message) showToast({ body: message, type: "error", uniqueID: "timeline-drop" });
+        });
       };
       const { signal } = listening;
       window.addEventListener("pointermove", onMove, { signal });

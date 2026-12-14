@@ -26,7 +26,7 @@ import {
   loginItemView,
 } from "../app/loginItem";
 import type { Dispatch } from "../app/useTasker";
-import { errorStatus } from "./common";
+import { errorStatus, useRejectionToast } from "./common";
 
 type Props = {
   data: Data;
@@ -179,6 +179,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
   const [year, setYear] = useState(() => yearOf(today));
   const [date, setDate] = useState<ISODateString | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const rejectionToast = useRejectionToast();
   const view = useMemo(() => daysOffYear(data, year, KOREAN_HOLIDAYS), [data, year]);
 
   const add = () => {
@@ -186,11 +187,12 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
     const dateYear = yearOf(date);
     if (daysOffYear(data, dateYear, KOREAN_HOLIDAYS).days.some((d) => d.date === date && d.dayOff))
       return setError("이미 쉬는 날입니다.");
-    const failed = dispatch({ type: "dayOff.add", date });
-    setError(failed);
-    if (failed) return;
-    setYear(dateYear);
-    setDate(undefined);
+    dispatch({ type: "dayOff.add", date }, (failed) => {
+      setError(failed);
+      if (failed) return;
+      setYear(dateYear);
+      setDate(undefined);
+    });
   };
 
   const columns: TableColumn<DayOffEntry>[] = [
@@ -237,7 +239,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
             ? ({ type: "dayOff.remove", date: d.date } as const)
             : ({ type: "dayOff.cancel", date: d.date } as const);
         return (
-          <Button label={label} size="sm" variant="ghost" onClick={() => dispatch(command)}>
+          <Button label={label} size="sm" variant="ghost" onClick={() => dispatch(command, rejectionToast)}>
             <Text size="sm" color="secondary" textWrap="nowrap">
               {label}
             </Text>

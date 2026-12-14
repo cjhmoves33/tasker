@@ -25,8 +25,15 @@ function makeCtx(): Ctx {
   return { today: toISODate(now), now: toLocalDateTime(now), newId: () => crypto.randomUUID() };
 }
 
-/** 명령을 적용한다. 규칙에 어긋나면 데이터를 바꾸지 않고, 화면에 보여 줄 문구를 돌려준다. */
-export type Dispatch = (command: Command) => string | null;
+/** 명령의 결과를 받는다. 거부되면 화면에 보일 문구, 받아들여지면 null이다. */
+export type ShowRejection = (message: string | null) => void;
+
+/**
+ * 명령을 적용한다. 규칙에 어긋나면 데이터를 바꾸지 않는다. 결과는 돌려주지 않고 showRejection을 꼭 한 번 부른다.
+ * 칸이 있으면 그 칸의 오류 state를 바꾸는 함수를 넘겨 칸 아래에(errorStatus) 보이고,
+ * 칸이 없으면(체크, 복원, 확인 창) useRejectionToast()가 준 함수를 넘겨 오류 안내로 보인다.
+ */
+export type Dispatch = (command: Command, showRejection: ShowRejection) => void;
 
 const IMPORTING_MESSAGE = "가져오는 중입니다. 끝난 뒤 다시 해 주세요.";
 
@@ -111,19 +118,19 @@ export function useTasker() {
   }, [today, commit]);
 
   const dispatch: Dispatch = useCallback(
-    (command) => {
+    (command, showRejection) => {
       const current = historyRef.current;
-      if (!current) return null;
-      if (replacing.current) return IMPORTING_MESSAGE;
+      if (!current) return showRejection(null);
+      if (replacing.current) return showRejection(IMPORTING_MESSAGE);
       let next: UndoHistory;
       try {
         next = record(current, command, makeCtx());
       } catch (e) {
-        if (e instanceof DomainError) return errorMessage(e.code);
+        if (e instanceof DomainError) return showRejection(errorMessage(e.code));
         throw e;
       }
       if (next !== current) commit(next);
-      return null;
+      showRejection(null);
     },
     [commit],
   );

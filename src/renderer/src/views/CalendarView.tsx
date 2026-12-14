@@ -50,7 +50,7 @@ import {
 import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, businessDaysText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
-import { RecurringMark, hueVars } from "./common";
+import { RecurringMark, hueVars, useRejectionToast } from "./common";
 import "./calendar.css";
 
 export function CalendarFilters({
@@ -272,6 +272,7 @@ type Props = {
 
 export function CalendarView({ data, today, hidden, period, onPeriodChange, onSelect, dispatch }: Props) {
   const showToast = useToast();
+  const rejectionToast = useRejectionToast();
   const [range, setRange] = useState<CalendarRange | undefined>(undefined);
   const controller = useCalendarController();
   // FullCalendar는 일정 묶음(event source)이 바뀌었는지를 배열의 객체 동일성으로 보고, 바뀐 묶음만 다시 읽는다.
@@ -327,10 +328,12 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
    * 데이터가 그대로면 일정 묶음도 같은 배열이라 FullCalendar가 스스로 돌아오지 않는다(조사 3.8). 성공하면 이미 새 자리에 그려져 있다
    */
   const applyOrRevert = (info: EventDropInfo | EventResizeDoneInfo, command: Command | null) => {
-    const message = command ? dispatch(command) : null;
-    if (command && !message) return;
-    info.revert();
-    if (message) showToast({ body: message, type: "error", uniqueID: "calendar-drop" });
+    if (!command) return info.revert();
+    dispatch(command, (message) => {
+      if (!message) return;
+      info.revert();
+      showToast({ body: message, type: "error", uniqueID: "calendar-drop" });
+    });
   };
 
   return (
@@ -480,7 +483,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                         isLabelHidden
                         label={`${t.title} 완료`}
                         value={t.done}
-                        onChange={() => dispatch({ type: "task.toggle", id: t.id })}
+                        onChange={() => dispatch({ type: "task.toggle", id: t.id }, rejectionToast)}
                       />
                     </span>
                   }

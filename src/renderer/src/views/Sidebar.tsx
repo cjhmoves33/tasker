@@ -69,13 +69,13 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
       />
     ));
 
-  const submitArea = () => {
-    const message = dispatch({ type: "area.create", name });
-    if (message) return setError(message);
-    setName("");
-    setError(null);
-    setAdding(false);
-  };
+  const submitArea = () =>
+    dispatch({ type: "area.create", name }, (message) => {
+      if (message) return setError(message);
+      setName("");
+      setError(null);
+      setAdding(false);
+    });
 
   return (
     <VStack gap={4}>
@@ -180,11 +180,13 @@ function TagSection({
   };
   const submitRename = (tag: TagNav, by: "enter" | "blur") => {
     if (ignoresBlurAfterClose.current) return;
-    const message = name === tag.name ? null : dispatch({ type: "tag.rename", id: tag.id, name });
-    if (!message) return close();
-    if (by === "enter") return setError(message);
-    if (message !== error) showToast({ body: message, type: "error", uniqueID: "tag-rename" });
-    close();
+    if (name === tag.name) return close();
+    dispatch({ type: "tag.rename", id: tag.id, name }, (message) => {
+      if (!message) return close();
+      if (by === "enter") return setError(message);
+      if (message !== error) showToast({ body: message, type: "error", uniqueID: "tag-rename" });
+      close();
+    });
   };
 
   return (
@@ -227,7 +229,7 @@ function TagSection({
                   title: `'${tag.name}' 태그를 삭제할까요?`,
                   description:
                     "태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.",
-                  onConfirm: () => dispatch({ type: "tag.delete", id: tag.id }),
+                  onConfirm: (showRejection) => dispatch({ type: "tag.delete", id: tag.id }, showRejection),
                 })
               }
             />
