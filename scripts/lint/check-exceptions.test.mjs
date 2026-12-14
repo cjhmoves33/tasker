@@ -217,6 +217,47 @@ describe("lint 예외 목록 검사", () => {
     expect(check(repo(files, { config: allOn }))).toEqual({ status: 0, output: "" });
   });
 
+  it("scripts/lint/tasker.mjs의 규칙을 overrides에서만 켜면 목록과 상관없이 실패하고, 루트 rules에서 켜라고 알린다", () => {
+    const config = {
+      ...CONFIG,
+      jsPlugins: ["./scripts/lint/tasker.mjs"],
+      rules: { "tasker/a": "error", "tasker/b": "error" },
+      overrides: [{ files: ["src/**"], rules: { "tasker/c": "error" } }],
+    };
+    const list = [{ file: ".oxlintrc.json", rule: "tasker/c", reason: "표본" }];
+
+    const { status, output } = check(repo({ "scripts/lint/tasker.mjs": PLUGIN }, { config, list }));
+
+    expect(status).toBe(1);
+    expect(output).toContain(
+      ".oxlintrc.json: tasker/c을 overrides에서만 켰다. scripts/lint/tasker.mjs의 규칙은 루트 rules에서 켜고, 일부 파일만 볼 규칙은 규칙 안에서 context.filename으로 거른다.",
+    );
+    expect(output).not.toContain("끈 규칙 tasker/c");
+    expect(output).not.toContain("lint 예외");
+  });
+
+  it("oxlint가 말없이 건너뛰게 하는 .eslintignore(어느 폴더든, git이 무시해도)와 .gitignore에 걸린 추적 파일은 실패한다", () => {
+    const root = repo({
+      ".gitignore": "node_modules\nout/\n.eslintignore\nsrc/a.ts\n",
+      ".eslintignore": "src/a.ts\n",
+      "src/deep/.eslintignore": "b.ts\n",
+      "src/deep/inner/b.ts": "export const b = 1;\n",
+      "src/a.ts": "export const a = 1;\n",
+    });
+    execFileSync("git", ["add", "-f", "src/a.ts"], { cwd: root });
+
+    const { status, output } = check(root);
+
+    expect(status).toBe(1);
+    for (const file of [".eslintignore", "src/deep/.eslintignore"]) {
+      expect(output).toContain(`${file}: oxlint는 .eslintignore에 적은 파일을 말없이 건너뛴다. 이 파일을 지운다.`);
+    }
+    expect(output).toContain(
+      "src/a.ts: git이 추적하는 파일인데 .gitignore(또는 .git/info/exclude)에 걸려 oxlint가 말없이 건너뛴다. 그 줄을 지운다. oxlint가 보지 않을 파일은 .oxlintrc.json의 ignorePatterns에만 둔다.",
+    );
+    expect(output).not.toContain("src/deep/inner/b.ts");
+  });
+
   it("타입을 보는 규칙을 끄는 typeAware와 warn을 실패로 보는 denyWarnings를 끄거나 지우면 목록에 있어야 통과한다", () => {
     const config = { ...CONFIG, options: { typeAware: false } };
 

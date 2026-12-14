@@ -44,6 +44,10 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
+## GLOSSARY의 `_검사_` 줄은 장치다
+
+이 저장소의 GLOSSARY.md에는 용어 아래 `_검사_:` 줄이 있다. `pnpm check:terms`(`scripts/check-terms.mjs`)가 이 줄의 구절을 읽어 저장소 글에서 바로잡은 말이 다시 나오면 막는다. 용어집 형식 안내(`/domain-modeling`의 GLOSSARY-FORMAT)에 없는 줄이지만 지우지 않는다. 용어를 다듬거나 합칠 때는 `_검사_` 줄을 남기고, 용어를 지우거나 합치면 그 구절을 남는 용어의 `_검사_` 줄로 옮긴다. "개발" 절의 용어(시나리오)는 개발 용어지만 같은 까닭으로 둔다. `_검사_` 줄이 하나도 없을 때만 검사가 실패하므로, 몇 줄만 지우면 막던 말이 말없이 풀린다.
+
 ## Flag ADR conflicts
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:

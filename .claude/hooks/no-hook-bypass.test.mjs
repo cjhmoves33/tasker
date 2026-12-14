@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bypassesGitHooks } from "./no-hook-bypass.mjs";
+import { bypassesGitHooks, skipsCommitCheck } from "./no-hook-bypass.mjs";
 
 describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
   it("push의 --no-verify와 그 줄임을 막는다", () => {
@@ -43,5 +43,33 @@ describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
     expect(bypassesGitHooks('git commit -q -F "$TMPDIR/msg.txt"')).toBe(false);
     expect(bypassesGitHooks("pnpm test --no-verify-cache")).toBe(false);
     expect(bypassesGitHooks("gh pr create --head chore/x")).toBe(false);
+  });
+});
+
+describe("커밋 전 pnpm check hook이 알아보지 못하는 커밋인지", () => {
+  it("git과 commit 사이에 전역 옵션을 둔 커밋을 막는다", () => {
+    expect(skipsCommitCheck("git -C /Users/x/repo commit -m a")).toBe(true);
+    expect(skipsCommitCheck('git -C "/Users/x/my repo" commit -m a')).toBe(true);
+    expect(skipsCommitCheck("git -c core.editor=true commit -m a")).toBe(true);
+    expect(skipsCommitCheck("git --no-pager commit -m a")).toBe(true);
+    expect(skipsCommitCheck("git --git-dir /x/.git --work-tree /x commit -m a")).toBe(true);
+    expect(skipsCommitCheck("cd /x && git -C . commit -q -F msg.txt")).toBe(true);
+  });
+
+  it("경로를 붙인 git과 다른 셸에 넘긴 git의 커밋을 막는다", () => {
+    expect(skipsCommitCheck("/usr/bin/git commit -m a")).toBe(true);
+    expect(skipsCommitCheck("sh -c 'git commit -m a'")).toBe(true);
+    expect(skipsCommitCheck("\\git commit -m a")).toBe(true);
+  });
+
+  it("hook이 알아보는 git commit과 커밋이 아닌 git 호출은 막지 않는다", () => {
+    expect(skipsCommitCheck("git commit -m a")).toBe(false);
+    expect(skipsCommitCheck('cd /x && git commit -q -F "$TMPDIR/msg.txt"')).toBe(false);
+    expect(skipsCommitCheck("GIT_AUTHOR_DATE=now git commit --amend --no-edit")).toBe(false);
+    expect(skipsCommitCheck("sh -c 'cd /x && git commit -m a'")).toBe(false);
+    expect(skipsCommitCheck("git -C /x log --oneline commit")).toBe(false);
+    expect(skipsCommitCheck("git -C /x status")).toBe(false);
+    expect(skipsCommitCheck("git commit-tree HEAD^{tree} -m a")).toBe(false);
+    expect(skipsCommitCheck("grep -n commit AGENTS.md")).toBe(false);
   });
 });

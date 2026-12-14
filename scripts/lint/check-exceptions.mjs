@@ -38,12 +38,32 @@ function isPlainFile(file) {
   return stat !== undefined && stat.isFile();
 }
 
-function codeFiles() {
-  const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  });
-  return [...new Set(listed.split("\0"))].filter((file) => CODE_FILE.test(file) && file !== SELF && isPlainFile(file));
+function gitFiles(...options) {
+  const listed = execFileSync("git", ["ls-files", "-z", ...options], { cwd: ROOT, encoding: "utf8" });
+  return [...new Set(listed.split("\0"))].filter((file) => file !== "");
+}
+
+/**
+ * oxlint는 어느 폴더의 .eslintignore든, git이 무시하는 파일이면 추적 중이어도 말없이 건너뛴다. 하위 .oxlintrc.json처럼
+ * 예외 목록을 거치지 않고 규칙을 끄는 길이다. .eslintignore는 git이 무시하게 해 두어도 찾도록 폴더마다 본다.
+ */
+function ignoreProblems(files, setup) {
+  const fix = `oxlint가 보지 않을 파일은 ${CONFIG}의 ignorePatterns에만 둔다.`;
+  const dirs = new Set(["."]);
+  for (const file of files) {
+    for (let dir = dirname(file); dir !== "." && !dirs.has(dir); dir = dirname(dir)) dirs.add(dir);
+  }
+  for (const dir of dirs) {
+    const file = join(dir, ".eslintignore");
+    if (existsSync(join(ROOT, file))) {
+      setup.push(`${file}: oxlint는 .eslintignore에 적은 파일을 말없이 건너뛴다. 이 파일을 지운다. ${fix}`);
+    }
+  }
+  for (const file of gitFiles("--cached", "--ignored", "--exclude-standard")) {
+    setup.push(
+      `${file}: git이 추적하는 파일인데 .gitignore(또는 .git/info/exclude)에 걸려 oxlint가 말없이 건너뛴다. 그 줄을 지운다. ${fix}`,
+    );
+  }
 }
 
 /** start에서 시작한 주석의 글: `//`면 줄 끝까지, 블록 주석이면 닫히는 곳까지 */
@@ -97,7 +117,7 @@ async function pluginRules() {
 }
 
 /** 하위 폴더의 oxlint 설정은 pnpm lint가 --disable-nested-config로 읽지 않는다. 루트 설정은 extends까지 합쳐 읽는다 */
-async function configExceptions(found) {
+async function configExceptions(found, setup) {
   const printed = execFileSync(join(ROOT, "node_modules/.bin/oxlint"), ["--print-config"], {
     cwd: ROOT,
     encoding: "utf8",
@@ -107,13 +127,21 @@ async function configExceptions(found) {
   for (const [category, level] of Object.entries(config.categories ?? {})) {
     if (isOff(level)) add(`categories.${category}`);
   }
-  for (const rules of [config.rules, ...(config.overrides ?? []).map((override) => override.rules)]) {
-    for (const [rule, level] of Object.entries(rules ?? {})) {
+  const overrides = (config.overrides ?? []).map((override) => override.rules ?? {});
+  for (const rules of [config.rules ?? {}, ...overrides]) {
+    for (const [rule, level] of Object.entries(rules)) {
       if (isOff(level)) add(rule);
     }
   }
   for (const rule of await pluginRules()) {
-    if (config.rules?.[rule] === undefined) add(rule);
+    if (config.rules?.[rule] !== undefined) continue;
+    if (overrides.some((rules) => rules[rule] !== undefined && !isOff(rules[rule]))) {
+      setup.push(
+        `${CONFIG}: ${rule}을 overrides에서만 켰다. ${PLUGIN}의 규칙은 루트 rules에서 켜고, 일부 파일만 볼 규칙은 규칙 안에서 context.filename으로 거른다.`,
+      );
+    } else {
+      add(rule);
+    }
   }
   for (const option of REQUIRED_OPTIONS) {
     if (config.options?.[option] !== true) {
@@ -142,12 +170,15 @@ async function main() {
   }
   const found = [];
   const problems = [];
-  for (const file of codeFiles()) {
+  const setup = [];
+  const files = gitFiles("--cached", "--others", "--exclude-standard");
+  for (const file of files.filter((name) => CODE_FILE.test(name) && name !== SELF && isPlainFile(name))) {
     const text = readFileSync(join(ROOT, file), "utf8");
     commentExceptions(file, text, found, problems);
     knipExceptions(file, text, found, problems);
   }
-  await configExceptions(found);
+  ignoreProblems(files, setup);
+  await configExceptions(found, setup);
 
   const unused = [...list];
   for (const exception of found) {
@@ -168,9 +199,9 @@ async function main() {
     (entry) =>
       `${LIST}: ${entry.file}의 ${entry.rule} (이유: "${entry.reason}") — 코드에 이 예외가 없다. 예외를 지웠으면 목록에서도 지우고, 주석의 이유를 고쳤으면 목록의 이유도 똑같이 고친다.`,
   );
-  if (problems.length === 0 && stale.length === 0) return 0;
+  if (setup.length === 0 && problems.length === 0 && stale.length === 0) return 0;
 
-  for (const problem of [...problems, ...stale]) console.error(problem);
+  for (const problem of [...setup, ...problems, ...stale]) console.error(problem);
   if (problems.length > 0) {
     console.error(
       `\nlint 예외 ${problems.length}곳이 목록에 없거나 꼴이 틀렸다. 예외를 달거나 규칙을 끄지 말고 규칙이 가리킨 코드를 고친다` +
