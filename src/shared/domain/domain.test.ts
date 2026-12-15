@@ -2317,7 +2317,7 @@ describe("반복 할 일", () => {
     return dates;
   }
 
-  it("완료하면 그 할 일은 완료로 남고, 다음 예정일에 이름·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
+  it("완료하면 그 할 일은 완료로 남아 진행률과 완료 목록에 세고, 다음 예정일에 이름·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
     const c = ctx();
     const base = run(
       [
@@ -2344,6 +2344,10 @@ describe("반복 할 일", () => {
       ["open", ["주간 보고 2026-12-14 반복"]],
       ["done", ["주간 보고 2026-12-07"]],
     ]);
+    expect(repeating(done, { kind: "completed" })).toEqual([["completedOn", ["주간 보고 2026-12-07"]]]);
+    expect(detail(done, { kind: "project", id: "id1" }, TODAY, NO_HOLIDAYS)).toMatchObject({
+      row: { progress: { done: 1, total: 2 } },
+    });
     const next = scopeView(done, { kind: "project", projectId: "id1" }, TODAY, NO_HOLIDAYS).groups[0].rows[0];
     expect(next).toMatchObject({ time: "09:30", priority: "high", project: { name: "운영" }, recurring: true });
     expect(next.kind === "task" && next.tags.map((t) => t.name)).toEqual(["보고"]);

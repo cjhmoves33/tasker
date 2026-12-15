@@ -64,11 +64,10 @@ describe("용어집과 다른 말 검사", () => {
     expect(hits(output)).toEqual(['GLOSSARY.md:9: "헌 자루" → 바구니(GLOSSARY.md:3)']);
   });
 
-  it("기록(ADR), git이 무시하는 파일, 이진 파일은 보지 않는다", () => {
+  it("git이 무시하는 파일과 이진 파일은 보지 않는다", () => {
     const misuse = "물건을 자루에 담는다\n";
 
     const root = repo({
-      "docs/adr/0001-a.md": misuse,
       ".gitignore": "out/\n",
       "out/a.js": misuse,
       "resources/a.png": Buffer.concat([Buffer.from([0]), Buffer.from(misuse)]),

@@ -7,7 +7,8 @@ export default {
   scenarios: [
     {
       name: "close-activate",
-      title: "닫았다가 다시 열면(activate) 같은 창, 다시 불러오지 않은 화면, 숨긴 채 설정",
+      title:
+        "닫으면 창을 없애지 않고 숨긴다(데이터 불러오기·실행 취소 이력·저장을 화면이 맡는다). 다시 열면(activate) 같은 창, 다시 불러오지 않은 화면, 숨긴 채 설정",
       steps: [
         "click-text:다음 7일",
         "click-text:QA 대응",

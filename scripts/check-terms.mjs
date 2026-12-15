@@ -10,7 +10,6 @@ const TERM_LINE = /^\*\*(.+)\*\*:\s*$/u;
 const PHRASE_LINE = /^_검사_:/u;
 const LISTING_LINE = /^_(Avoid|검사)_:/u;
 const CODE_SPAN = /`([^`]+)`/gu;
-const RECORDS = [/^docs\/adr\//u];
 
 function readRules(text) {
   const rules = [];
@@ -43,9 +42,7 @@ function listFiles() {
     cwd: ROOT,
     encoding: "utf8",
   });
-  return [...new Set(listed.split("\0"))].filter(
-    (file) => file !== "" && !RECORDS.some((record) => record.test(file)) && isPlainFile(file),
-  );
+  return [...new Set(listed.split("\0"))].filter((file) => file !== "" && isPlainFile(file));
 }
 
 function main() {

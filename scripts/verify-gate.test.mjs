@@ -77,7 +77,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
   });
 
   it("문서만 바꾸면 돌리지 않는다", () => {
-    expect(appChanged(["AGENTS.md", "GLOSSARY.md", "docs/adr/0008-x.md"])).toBe(false);
+    expect(appChanged(["AGENTS.md", "GLOSSARY.md", "docs/agents/x.md"])).toBe(false);
   });
 });
 
