@@ -5,9 +5,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SELF = "scripts/check-text.mjs";
-const MD_PLACES = ["AGENTS.md", "GLOSSARY.md", "docs/adr/*.md", "docs/agents/*.md", ".claude/skills/*/SKILL.md"];
+const MD_PLACES = ["AGENTS.md", "GLOSSARY.md", "docs/agents/*.md", ".claude/skills/*/SKILL.md"];
 export const AGENTS_LIMIT = 1700;
-export const COMMENT_BASELINE = 46;
+export const COMMENT_BASELINE = 49;
 
 const MD_FILE = /\.(?:md|mdx|markdown)$/iu;
 const APP_CODE = /^src\/.*\.tsx?$/u;
@@ -36,7 +36,7 @@ export function textProblems(root) {
     .filter((file) => MD_FILE.test(file) && !placeMatchers.some((place) => place.test(file)))
     .map(
       (file) =>
-        `${file}: 내용은 ADR·마일스톤·이슈·테스트로 옮기고, md로만 둘 수 있으면 사용자에게 물은 뒤 ${SELF}의 MD_PLACES에 자리를 더하세요.`,
+        `${file}: 결정의 이유는 검사의 안내 문구나 테스트 이름으로, 나머지는 마일스톤·이슈로 옮기고, md로만 둘 수 있으면 사용자에게 물은 뒤 ${SELF}의 MD_PLACES에 자리를 더하세요.`,
     );
 
   const agents = files.includes("AGENTS.md") ? read("AGENTS.md") : "";

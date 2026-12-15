@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const openAndClose = (memo: string) => editorStateJSONToMarkdown(markdownToEditorStateJSON(memo));
 
-describe("메모를 편집기로 열었다 닫으면 글자가 그대로다", () => {
+describe("메모를 편집기로 열었다 닫으면 글자가 그대로다(검색과 반복 할 일의 체크 상자 비우기가 마크다운 글자에 기댄다)", () => {
   it.each([
     ["빈 메모", ""],
     ["빈 줄 없이 나눈 줄", "첫 줄\n둘째 줄\n\n다음 문단"],

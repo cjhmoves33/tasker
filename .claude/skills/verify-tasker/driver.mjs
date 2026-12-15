@@ -232,6 +232,21 @@ const STEPS = {
       return `밝은 픽셀 ${bright}%`;
     },
   },
+  "text-sizes": {
+    example: "text-sizes:12,14,17",
+    does: "보이는 글자의 크기(px)가 모두 이 가운데 하나여야 한다. 화면 읽기 프로그램에만 들리게 1px로 숨긴 글자는 보지 않는다",
+    run: async (sizes) => {
+      const allowed = sizes.split(",").map((size) => `${size}px`);
+      const others = (await shownTexts()).filter(({ size }) => !allowed.includes(size));
+      if (others.length > 0)
+        throw new Error(
+          `${sizes}px 밖의 글자: ${others
+            .slice(0, 5)
+            .map(({ size, text }) => `${size} "${text}"`)
+            .join(", ")}`,
+        );
+    },
+  },
 };
 
 const USAGE = [
@@ -580,6 +595,16 @@ async function brightShare() {
     for (let i = 0; i < px.length; i += 4) if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] >= 200) bright++
     return Math.round((bright / (w * h)) * 1000) / 10
   })()`);
+}
+
+function shownTexts() {
+  return evaluate(`[...document.querySelectorAll("body *")].flatMap((el) => {
+    const isField = el.matches("input, textarea")
+    const hasOwnText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
+    const { width, height } = el.getBoundingClientRect()
+    if ((!isField && !hasOwnText) || width <= 1 || height <= 1) return []
+    return [{ size: getComputedStyle(el).fontSize, text: (isField ? el.value || el.placeholder : el.textContent).trim().slice(0, 20) }]
+  })`);
 }
 
 function point(text) {

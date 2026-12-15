@@ -1,6 +1,6 @@
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
+import { Icon, type IconColor } from "@astryxdesign/core/Icon";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
@@ -27,10 +27,9 @@ export function StatusText({ tone, children, size = "sm" }: { tone: Tone; childr
   );
 }
 
-export const PRIORITY_LOOK: Record<
-  Priority,
-  { color: "info" | "purple" | "secondary" | "disabled"; icon: LucideIcon }
-> = {
+type ColorNotUsedForWarnings = Exclude<IconColor, Tone>;
+
+export const PRIORITY_LOOK: Record<Priority, { color: ColorNotUsedForWarnings; icon: LucideIcon }> = {
   high: { color: "info", icon: ChevronsUp },
   medium: { color: "purple", icon: Equal },
   low: { color: "secondary", icon: ChevronDown },

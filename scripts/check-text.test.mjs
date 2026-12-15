@@ -38,12 +38,11 @@ describe("md 자리·AGENTS.md 길이·주석 줄 수 검사", () => {
   it("md는 정한 자리에만 둘 수 있고, 자리 밖의 md는 파일마다 알린다", () => {
     const root = repo({
       "GLOSSARY.md": "용어\n",
-      "docs/adr/0001-a.md": "결정\n",
       "docs/agents/a.md": "설정\n",
       ".claude/skills/a/SKILL.md": "스킬\n",
       "README.md": "소개\n",
       "docs/notes.md": "메모\n",
-      "docs/adr/old/0001-a.md": "옛 결정\n",
+      "docs/adr/0001-a.md": "결정\n",
       ".claude/skills/a/guide.md": "안내\n",
       "src/NOTES.MD": "메모\n",
       ".gitignore": "out/\n",
@@ -53,7 +52,7 @@ describe("md 자리·AGENTS.md 길이·주석 줄 수 검사", () => {
     const files = textProblems(root).map((problem) => problem.split(": ")[0]);
 
     expect(files.toSorted()).toEqual(
-      [".claude/skills/a/guide.md", "README.md", "docs/adr/old/0001-a.md", "docs/notes.md", "src/NOTES.MD"].toSorted(),
+      [".claude/skills/a/guide.md", "README.md", "docs/adr/0001-a.md", "docs/notes.md", "src/NOTES.MD"].toSorted(),
     );
   });
 

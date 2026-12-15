@@ -133,6 +133,38 @@ const noTsSuppress = {
   },
 };
 
+const WINDOW_CLASSES = new Set(["BrowserWindow", "BaseWindow", "BrowserView", "WebContentsView"]);
+const ONLY_WINDOW_FUNCTION = "createWindow";
+
+const isInFunction = (node, name) => {
+  for (let at = node.parent; at; at = at.parent) {
+    if (at.type === "FunctionDeclaration" && at.id?.name === name) return true;
+  }
+  return false;
+};
+
+const oneWindow = {
+  meta: {
+    type: "problem",
+    messages: {
+      newWindow:
+        "창은 `" +
+        ONLY_WINDOW_FUNCTION +
+        "`이 만드는 하나만 둔다. preload 브리지가 창마다 데이터 전체를 읽고 쓰는 권한을 주고, 화면이 둘이면 저마다 통째로 저장해 서로 덮어쓴다. 설정은 앱 화면의 대화상자로, 메뉴 막대 아이콘은 팝오버 대신 메뉴로 보인다.",
+    },
+  },
+  create(context) {
+    return {
+      NewExpression(node) {
+        const { callee } = node;
+        const name = callee.type === "MemberExpression" ? callee.property.name : callee.name;
+        if (!WINDOW_CLASSES.has(name) || isInFunction(node, ONLY_WINDOW_FUNCTION)) return;
+        context.report({ node, messageId: "newWindow" });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "tasker" },
   rules: {
@@ -140,5 +172,6 @@ export default {
     "no-history-comments": noHistoryComments,
     "no-non-null-assertion": noNonNullAssertion,
     "no-ts-suppress": noTsSuppress,
+    "one-window": oneWindow,
   },
 };
