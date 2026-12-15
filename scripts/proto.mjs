@@ -10,7 +10,7 @@ const MENTION = /proto\/[a-z0-9]+(?:-[a-z0-9]+)*/gu;
 const IMAGE = /!\[[^\]]*\]\([^)\s]+\)|<img\s/u;
 const CHECK_ITEM = /^\s*[-*] \[([ xX])\]\s+(.+)$/gmu;
 const SECTIONS = { shots: "스크린샷", decided: "정한 것", faked: "가짜로 한 것" };
-const KEPT_DOCS = ["GLOSSARY.md", "docs/adr"];
+const GLOSSARY = "GLOSSARY.md";
 
 const USAGE = `사용:
   pnpm proto                             진짜 화면을 표본 데이터로 브라우저에 띄운다
@@ -63,9 +63,8 @@ function branchProblems(root, { branch, checkedOutAt }) {
     problems.push("src에 커밋하지 않은 변경이 있습니다. 프로토타입에서 따라온 것이면 그 브랜치에 커밋하세요.");
   }
   const base = git(root, "merge-base", "origin/main", branch);
-  const docs = lines(git(root, "diff", "--name-only", base, branch, "--", ...KEPT_DOCS));
-  if (docs.length > 0) {
-    problems.push(`브랜치와 함께 사라질 문서가 있으니 main에서 만든 브랜치로 옮기세요: ${docs.join(", ")}`);
+  if (git(root, "diff", "--name-only", base, branch, "--", GLOSSARY)) {
+    problems.push(`${GLOSSARY}에 고친 것이 브랜치와 함께 사라지니 main에서 만든 브랜치로 옮기세요.`);
   }
   return problems;
 }

@@ -169,12 +169,10 @@ describe("프로토타입 끝내기", () => {
     expect(branches(root)).toContain("proto/time-block");
   });
 
-  it("그 브랜치에 적은 용어집이나 ADR이 있으면 지우지 않는다", () => {
-    for (const changed of ["GLOSSARY.md", "docs/adr/0017-time-block.md"]) {
-      const root = prototyped({ changed });
-      expect(doneIn(root, FULL_ISSUE), changed).toEqual([expect.stringContaining(changed)]);
-      expect(branches(root)).toContain("proto/time-block");
-    }
+  it("그 브랜치에서 고친 용어집이 있으면 지우지 않는다", () => {
+    const root = prototyped({ changed: "GLOSSARY.md" });
+    expect(doneIn(root, FULL_ISSUE)).toEqual([expect.stringContaining("GLOSSARY.md")]);
+    expect(branches(root)).toContain("proto/time-block");
   });
 
   it("이슈 번호가 아니면 이슈를 읽지 않는다", () => {
