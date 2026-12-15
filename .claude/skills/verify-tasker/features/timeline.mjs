@@ -153,7 +153,7 @@ export default {
         `check:!${BAR_JS}.hasAttribute("data-drag")`,
         "mouse-up",
         `wait-for:${BAR_JS}.hasAttribute("data-selected")`,
-        'wait-for:[...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.innerText === "업무 이름" && i.value === "접근성 점검")',
+        'wait-for:[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "업무 이름" && i.value === "접근성 점검")',
         "shot:누른뒤",
         `check:getComputedStyle(document.querySelector('${BAR} .tk-tl-handle[data-edge="end"]')).width === "8px"`,
         `hover:${BAR} .tk-tl-handle[data-edge="end"]`,

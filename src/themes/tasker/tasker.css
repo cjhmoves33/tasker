@@ -621,11 +621,32 @@
     overflow-wrap: break-word;
   }
 
+  .astryx-text-area[data-size="lg"] {
+    border-width: 0;
+    background-color: transparent;
+    box-shadow: none;
+    margin-inline-start: calc(-1 * var(--spacing-2));
+    --text-body-size: var(--text-heading-3-size);
+    --text-body-leading: var(--text-heading-3-leading);
+    font-weight: var(--text-heading-3-weight);
+  }
+
+  .astryx-text-area[data-readonly="readonly"] {
+    --title-decoration: line-through;
+    --color-text-primary: var(--color-text-secondary);
+  }
+
+  .astryx-text-area-control {
+    field-sizing: content;
+    resize: none;
+    text-decoration: var(--title-decoration, none);
+  }
+
   .astryx-rich-text-editor {
     border-width: 0;
     background-color: transparent;
     box-shadow: none;
-    margin-inline: calc(-1 * var(--spacing-2));
+    margin-inline-start: calc(-1 * var(--spacing-2));
     --text-heading-1-size: var(--text-heading-4-size);
     --text-heading-1-weight: var(--text-heading-4-weight);
     --text-heading-1-leading: 2.2857;

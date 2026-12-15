@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { type Data, type ISODate, menuBar } from "../../../shared/domain";
 import type { MenuBarOpenTarget } from "../../../shared/ipc";
 import { KOREAN_HOLIDAYS } from "./holidays";
+import { leaveFocusedField } from "./leaveFocusedField";
 
 type Handlers = {
   onCheck(taskId: string): void;
@@ -20,8 +21,14 @@ export function useMenuBar(data: Data | null, today: ISODate, handlers: Handlers
     window.tasker.sendMenuBar(view);
   }, [data, today]);
 
-  const check = useEffectEvent((taskId: string) => handlers.onCheck(taskId));
-  const open = useEffectEvent((target: MenuBarOpenTarget) => handlers.afterWindowShown(target));
+  const check = useEffectEvent((taskId: string) => {
+    leaveFocusedField();
+    handlers.onCheck(taskId);
+  });
+  const open = useEffectEvent((target: MenuBarOpenTarget) => {
+    leaveFocusedField();
+    handlers.afterWindowShown(target);
+  });
   useEffect(() => window.tasker.onMenuBarCheck((taskId) => check(taskId)), []);
   useEffect(() => window.tasker.onMenuBarOpen((target) => open(target)), []);
 }

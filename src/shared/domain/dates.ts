@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format, getISODay, isValid, parseISO } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, format, getISODay, isValid, parseISO } from "date-fns";
 import type { ISODate, LocalDateTime } from "./types";
 
 export const toISODate = (date: Date): ISODate => format(date, "yyyy-MM-dd");
@@ -10,6 +10,8 @@ export const toCompactLocalDateTime = (date: Date): string => format(date, "yyyy
 export const toTime = (date: Date): string => format(date, "HH:mm");
 
 export const addISODays = (iso: ISODate, n: number): ISODate => toISODate(addDays(parseISO(iso), n));
+
+export const addISOMonths = (iso: ISODate, n: number): ISODate => toISODate(addMonths(parseISO(iso), n));
 
 export const daysBetween = (from: ISODate, to: ISODate): number =>
   differenceInCalendarDays(parseISO(to), parseISO(from));

@@ -4,10 +4,13 @@ import {
   anchorText,
   businessDaysText,
   dayLabel,
+  periodLabel,
   periodText,
   progressText,
   quickAddPreviewText,
+  recurrenceText,
   remainingText,
+  scheduleText,
   shortDate,
   tagsText,
 } from "./format";
@@ -38,6 +41,40 @@ describe("날짜 글자", () => {
   it("shortDate는 월/일: 12/10, 1/3", () => {
     expect(shortDate("2026-12-10")).toBe("12/10");
     expect(shortDate("2027-01-03")).toBe("1/3");
+  });
+});
+
+describe("날짜 버튼 글자 (scheduleText)", () => {
+  it.each([
+    ["2026-12-13", "19:30", "오늘, 12월 13일, 19:30"],
+    ["2026-12-14", null, "내일, 12월 14일"],
+    ["2026-12-12", null, "어제, 12월 12일"],
+    ["2026-12-20", "09:00", "12월 20일 (일), 09:00"],
+    ["2026-12-11", null, "12월 11일 (금)"],
+  ])("%s %s → %s", (scheduled, time, expected) => {
+    expect(scheduleText(scheduled, time, SUNDAY)).toBe(expected);
+  });
+});
+
+it('기간 버튼 글자는 "12월 1일 ~ 12월 18일", 시작일이 없으면 "12월 18일 마감"', () => {
+  expect(periodLabel({ start: "2026-12-01", due: "2026-12-18" })).toBe("12월 1일 ~ 12월 18일");
+  expect(periodLabel({ start: null, due: "2026-12-18" })).toBe("12월 18일 마감");
+});
+
+describe("반복 줄 글자 (recurrenceText)", () => {
+  it("간격이 1이면 매일·매주·매월·매년, 아니면 n일마다·n주마다처럼 쓴다", () => {
+    expect(recurrenceText({ kind: "daily", interval: 1, until: null })).toBe("매일");
+    expect(recurrenceText({ kind: "daily", interval: 3, until: null })).toBe("3일마다");
+    expect(recurrenceText({ kind: "weekly", interval: 1, until: null, weekdays: [1, 3] })).toBe("매주 월·수");
+    expect(recurrenceText({ kind: "weekly", interval: 2, until: null, weekdays: [5] })).toBe("2주마다 금");
+    expect(recurrenceText({ kind: "monthly", interval: 1, until: null, monthDay: 25 })).toBe("매월 25일");
+    expect(recurrenceText({ kind: "yearly", interval: 1, until: null, month: 12, monthDay: 25 })).toBe(
+      "매년 12월 25일",
+    );
+  });
+
+  it("끝나는 날이 있으면 덧붙인다", () => {
+    expect(recurrenceText({ kind: "daily", interval: 1, until: "2027-01-31" })).toBe("매일 (1/31까지)");
   });
 });
 

@@ -1,12 +1,14 @@
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { RichTextEditor, type RichTextEditorRef, markdownToEditorStateJSON } from "@astryxdesign/richtext";
-import { type MouseEvent, useRef, useState } from "react";
+import { $getRoot } from "lexical";
+import { type MouseEvent, type Ref, useImperativeHandle, useRef, useState } from "react";
 import type { Command } from "../../../shared/domain";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
 import { MemoSlashMenu } from "./MemoSlashMenu";
 import { MemoTyping } from "./MemoTyping";
+
+export type MemoHandle = { focusStart: () => void };
 
 const seedEditor = (memo: string, version: number) => ({
   memo,
@@ -22,10 +24,12 @@ function openLinkOnCommandClick(e: MouseEvent) {
 }
 
 export function MemoEditor({
+  ref,
   memo,
   toCommand,
   dispatch,
 }: {
+  ref: Ref<MemoHandle>;
   memo: string;
   toCommand: (memo: string) => Command;
   dispatch: Dispatch;
@@ -34,6 +38,13 @@ export function MemoEditor({
   const { draft, setDraft, save } = useDraft(memo, toCommand, dispatch);
   const [shown, setShown] = useState(() => seedEditor(memo, 0));
   if (draft !== shown.memo) setShown(seedEditor(draft, shown.version + 1));
+
+  useImperativeHandle(ref, () => ({
+    focusStart: () => {
+      const lexical = editor.current?.getEditor();
+      lexical?.update(() => void $getRoot().selectStart(), { onUpdate: () => lexical.focus() });
+    },
+  }));
 
   const saveEdited = () => {
     if (!editor.current) return;
@@ -45,23 +56,22 @@ export function MemoEditor({
 
   return (
     <VStack
-      gap={2}
+      minHeight="100%"
       data-own-undo
-      onClick={openLinkOnCommandClick}
+      onClick={(e) => {
+        openLinkOnCommandClick(e);
+        if (e.target === e.currentTarget) editor.current?.focus();
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) saveEdited();
       }}
     >
-      <Text type="label" color="secondary">
-        메모
-      </Text>
       <RichTextEditor
         key={shown.version}
         ref={editor}
         label="메모"
         isLabelHidden
         placeholder="메모를 쓰거나 /로 서식을 고르세요."
-        minHeight="10rem"
         defaultValue={shown.initialState}
         plugins={
           <>

@@ -294,6 +294,8 @@ export function dataCounts(data: Data): DataCounts {
   return { areas: data.areas.length, projects: projects.length, tasks: tasks.length };
 }
 
+const withoutEscapes = (markdown: string) => markdown.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+
 let searchCache: { data: Data; text: Map<string, string> } | null = null;
 
 function searchTextOf(data: Data): Map<string, string> {
@@ -304,8 +306,8 @@ function searchTextOf(data: Data): Map<string, string> {
       .map((tag) => `#${tag.name}`)
       .join("\n");
   const text = new Map([
-    ...projects.map((p) => [p.id, `${p.name}\n${p.memo}`.toLowerCase()] as const),
-    ...tasks.map((t) => [t.id, `${t.title}\n${t.memo}\n${tagNames(t)}`.toLowerCase()] as const),
+    ...projects.map((p) => [p.id, `${p.name}\n${withoutEscapes(p.memo)}`.toLowerCase()] as const),
+    ...tasks.map((t) => [t.id, `${t.title}\n${withoutEscapes(t.memo)}\n${tagNames(t)}`.toLowerCase()] as const),
   ]);
   searchCache = { data, text };
   return text;

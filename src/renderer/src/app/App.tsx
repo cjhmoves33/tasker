@@ -356,8 +356,14 @@ export function App() {
                     label="상세 패널 폭 조절"
                     isDisabled={isDetailShrunk}
                   />
-                  <LayoutPanel width={panels.fit.detailWidth} padding={4} label="상세">
-                    <DetailPanel d={selected} data={data} dispatch={dispatchAndFollow} onDelete={moveToTrash} />
+                  <LayoutPanel width={panels.fit.detailWidth} padding={0} isScrollable={false} label="상세">
+                    <DetailPanel
+                      d={selected}
+                      data={data}
+                      today={today}
+                      dispatch={dispatchAndFollow}
+                      onDelete={moveToTrash}
+                    />
                   </LayoutPanel>
                 </>
               ) : undefined

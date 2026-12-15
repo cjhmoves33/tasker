@@ -42,7 +42,7 @@ export type RecurrenceInput = RecurrenceBase &
     | { kind: "daily" }
     | { kind: "weekly"; weekdays?: IsoWeekday[] }
     | { kind: "monthly"; monthDay?: number }
-    | { kind: "yearly" }
+    | { kind: "yearly"; month?: number; monthDay?: number }
   );
 
 export type Task = {

@@ -1,5 +1,5 @@
 const QA_DETAIL_OPEN =
-  '[...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.innerText === "할 일 이름" && i.value === "QA 대응")';
+  '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 이름" && i.value === "QA 대응")';
 
 export default {
   title: "창 닫기와 끄기(닫으면 숨기기, 다시 열기, 숨긴 채 설정, 끄기 전 저장)",

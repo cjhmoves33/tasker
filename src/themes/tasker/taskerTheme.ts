@@ -22,11 +22,21 @@ const HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL = {
   "--text-heading-3-leading": "var(--text-heading-4-leading)",
 };
 
+const TITLE_TEXT = {
+  "--text-body-size": "var(--text-heading-3-size)",
+  "--text-body-leading": "var(--text-heading-3-leading)",
+  fontWeight: "var(--text-heading-3-weight)",
+};
+
+const DONE_TITLE = { "--title-decoration": "line-through", "--color-text-primary": "var(--color-text-secondary)" };
+
+const GROWING_TEXT = { fieldSizing: "content", resize: "none", textDecoration: "var(--title-decoration, none)" };
+
 const WRITE_ON_PANEL = {
   borderWidth: "0",
   backgroundColor: "transparent",
   boxShadow: "none",
-  marginInline: "calc(-1 * var(--spacing-2))",
+  marginInlineStart: "calc(-1 * var(--spacing-2))",
 };
 
 const SWITCH_OFF_TRACK_AT_3_TO_1 = { "--color-background-gray": "var(--color-border-control)" };
@@ -53,6 +63,8 @@ export const taskerTheme = defineTheme({
     switch: { base: SWITCH_OFF_TRACK_AT_3_TO_1 },
     "segmented-control-item": { selected: SELECTED_SEGMENT_OUTLINED },
     item: { base: FOCUS_RING_INSIDE_ROW },
+    "text-area": { "size:lg": { ...WRITE_ON_PANEL, ...TITLE_TEXT }, readonly: DONE_TITLE },
+    "text-area-control": { base: GROWING_TEXT },
     "rich-text-editor": { base: { ...WRITE_ON_PANEL, ...HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL } },
     "dialog-header": { base: DIALOG_TITLE_AS_HEADING_3 },
     "alert-dialog-title": { base: DIALOG_TITLE_AS_HEADING_3 },

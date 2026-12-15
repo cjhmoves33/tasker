@@ -10,6 +10,7 @@ import {
   type Row,
   type Scope,
   type Task,
+  addISOMonths,
   apply,
   calendar,
   dataCounts,
@@ -1525,6 +1526,21 @@ describe("검색", () => {
     ]);
   });
 
+  it("메모에 마크다운 이스케이프로 저장된 기호도 화면에 보이는 글자로 찾는다", () => {
+    const escaped = run([
+      {
+        type: "task.create",
+        title: "표",
+        projectId: null,
+        scheduled: null,
+        time: null,
+        memo: "order\\_item\\_id \\[초안\\]",
+      },
+    ]);
+
+    expect(search(escaped, "order_item_id [초안]", TODAY, NO_HOLIDAYS).map((r) => r.title)).toEqual(["표"]);
+  });
+
   it("빈 검색어는 아무것도 찾지 않는다", () => {
     expect(search(data, "  ", TODAY, NO_HOLIDAYS)).toEqual([]);
   });
@@ -2724,6 +2740,108 @@ describe("반복 할 일", () => {
       expect(nextTaskOf(base, plain, mail)).toBeNull();
       expect(nextTaskOf(once, unchecked, "id1")).toBeNull();
     });
+  });
+});
+
+describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () => {
+  const daily: RecurrenceInput = { kind: "daily", interval: 1, until: null };
+  const taskOf = (data: Data, id = "id1") => {
+    const { scheduled, time, recurrence } = data.tasks.find((t) => t.id === id) ?? {};
+    return { scheduled, time, recurrence };
+  };
+  const create = (scheduled: string | null, time: string | null = null): Command => ({
+    type: "task.create",
+    title: "보고",
+    projectId: null,
+    scheduled,
+    time,
+  });
+
+  it("셋을 함께 바꾸고 실행 취소 한 번에 모두 돌아온다", () => {
+    const history = recorded([
+      create(null),
+      { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-14", time: "09:30", recurrence: daily } },
+    ]);
+
+    expect(taskOf(history.data)).toEqual({ scheduled: "2026-12-14", time: "09:30", recurrence: daily });
+    expect(taskOf(undo(history).data)).toEqual({ scheduled: null, time: null, recurrence: null });
+  });
+
+  it("지우면 예정일·시각·반복이 모두 없어진다", () => {
+    const data = run([
+      create("2026-12-14", "09:30"),
+      { type: "task.recur", id: "id1", recurrence: daily },
+      { type: "task.schedule", id: "id1", plan: null },
+    ]);
+
+    expect(taskOf(data)).toEqual({ scheduled: null, time: null, recurrence: null });
+  });
+
+  it("새 반복의 기준은 함께 고른 예정일이고, 있던 반복의 기준은 예정일을 옮겨도 그대로다", () => {
+    const monthly: RecurrenceInput = { kind: "monthly", interval: 1, until: null };
+    const c = ctx();
+    const made = run(
+      [
+        create("2026-12-14"),
+        { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-31", time: null, recurrence: monthly } },
+      ],
+      c,
+    );
+    expect(taskOf(made).recurrence).toEqual({ ...monthly, monthDay: 31 });
+
+    const { recurrence } = made.tasks[0];
+    const moved = apply(
+      made,
+      { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-20", time: null, recurrence } },
+      c,
+    );
+    expect(taskOf(moved)).toEqual({ scheduled: "2026-12-20", time: null, recurrence: { ...monthly, monthDay: 31 } });
+  });
+
+  it("매월·매년을 다시 고르면 옛 기준 대신 함께 고른 예정일이 기준이 된다", () => {
+    const picked = (kind: "monthly" | "yearly") => {
+      const recurrence: RecurrenceInput = { kind, interval: 1, until: null };
+      const plan = (scheduled: string): Command => ({
+        type: "task.schedule",
+        id: "id1",
+        plan: { scheduled, time: null, recurrence },
+      });
+      return taskOf(run([create("2026-12-14"), plan("2026-12-31"), plan("2027-01-20")])).recurrence;
+    };
+
+    expect(picked("monthly")).toEqual({ kind: "monthly", interval: 1, until: null, monthDay: 20 });
+    expect(picked("yearly")).toEqual({ kind: "yearly", interval: 1, until: null, month: 1, monthDay: 20 });
+  });
+
+  it("있던 매년 반복의 기준도 예정일을 옮겨도 그대로다", () => {
+    const c = ctx();
+    const yearly: RecurrenceInput = { kind: "yearly", interval: 1, until: null };
+    const made = run([create("2026-12-25"), { type: "task.recur", id: "id1", recurrence: yearly }], c);
+    const { recurrence } = made.tasks[0];
+    const plan = { scheduled: "2026-12-20", time: null, recurrence };
+
+    expect(taskOf(apply(made, { type: "task.schedule", id: "id1", plan }, c)).recurrence).toEqual(recurrence);
+  });
+
+  it("고른 값이 그대로면 실행 취소 단계가 생기지 않는다", () => {
+    const before = recorded([create("2026-12-14", "09:30"), { type: "task.recur", id: "id1", recurrence: daily }]);
+    const { recurrence } = before.data.tasks[0];
+    const plan = { scheduled: "2026-12-14", time: "09:30", recurrence };
+
+    expect(record(before, { type: "task.schedule", id: "id1", plan }, ctx())).toBe(before);
+  });
+
+  it("없는 날짜, 잘못된 간격, 완료한 할 일의 반복은 거부하고 아무것도 바꾸지 않는다", () => {
+    const c = ctx();
+    const data = run([create("2026-12-14"), create("2026-12-14"), { type: "task.toggle", id: "id2" }], c);
+    const schedule = (id: string, scheduled: string, recurrence: RecurrenceInput | null) =>
+      errorCodeOf(() => apply(data, { type: "task.schedule", id, plan: { scheduled, time: null, recurrence } }, c));
+
+    expect(schedule("id1", "2026-02-30", null)).toBe("invalid-date");
+    expect(schedule("id1", "2026-12-15", { ...daily, interval: 0 })).toBe("invalid-recurrence");
+    expect(schedule("id2", "2026-12-15", daily)).toBe("task-completed");
+    expect(schedule("id2", "2026-12-15", null)).toBeNull();
+    expect(schedule("nope", "2026-12-15", null)).toBe("not-found");
   });
 });
 
@@ -3929,6 +4047,11 @@ describe("빠른 추가 문장 해석", () => {
 });
 
 describe("날짜·시각 함수", () => {
+  it("addISOMonths는 같은 날짜가 없는 달이면 말일로 간다", () => {
+    expect(addISOMonths("2026-12-13", 1)).toBe("2027-01-13");
+    expect(addISOMonths("2027-01-31", 1)).toBe("2027-02-28");
+  });
+
   it("날짜는 달력에 있는 yyyy-MM-dd만, 시각은 00:00~23:59의 HH:mm만 받는다", () => {
     for (const v of ["2026-12-09", "2028-02-29", "2027-01-31"]) expect(isISODate(v), v).toBe(true);
     for (const v of [

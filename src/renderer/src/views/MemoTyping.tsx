@@ -6,7 +6,6 @@ import { $findMatchingParent } from "@lexical/utils";
 import {
   $addUpdateTag,
   $getSelection,
-  $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
@@ -28,7 +27,8 @@ import {
   type UpdateListenerPayload,
   mergeRegister,
 } from "lexical";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { pastedMarkdown } from "../app/pastedMarkdown";
 import { $blocksOf, $turnLineInto } from "./memoBlocks";
 
 function $caret() {
@@ -36,9 +36,9 @@ function $caret() {
   return $isRangeSelection(selection) && selection.isCollapsed() ? selection.anchor : null;
 }
 
-const $caretPlace = () => {
+const $caretPlaceOutsideCode = () => {
   const caret = $caret();
-  return caret && `${caret.key}:${caret.offset}`;
+  return caret && !$findMatchingParent(caret.getNode(), $isCodeNode) ? `${caret.key}:${caret.offset}` : null;
 };
 
 const $listItemOf = (node: LexicalNode) => $findMatchingParent(node, (n): n is ListItemNode => $isListItemNode(n));
@@ -69,13 +69,13 @@ function registerBackspaceRevert(editor: LexicalEditor) {
   let convertedAt: string | null = null;
   return mergeRegister(
     editor.registerUpdateListener(({ tags, editorState, dirtyElements, dirtyLeaves }) => {
-      if (tags.has(HISTORY_PUSH_TAG)) convertedAt = editorState.read($caretPlace);
+      if (tags.has(HISTORY_PUSH_TAG)) convertedAt = editorState.read($caretPlaceOutsideCode);
       else if (dirtyElements.size > 0 || dirtyLeaves.size > 0) convertedAt = null;
     }),
     editor.registerCommand(
       KEY_BACKSPACE_COMMAND,
       (event) => {
-        if (convertedAt === null || convertedAt !== $caretPlace()) return false;
+        if (convertedAt === null || convertedAt !== $caretPlaceOutsideCode()) return false;
         event.preventDefault();
         return editor.dispatchCommand(UNDO_COMMAND);
       },
@@ -95,9 +95,9 @@ function $typedMarker(): TypedMarker | null {
   const line = text.getParent();
   const typed = text.getTextContent().slice(0, caret.offset);
   const marker = { text, length: typed.length };
-  if ($isListItemNode(line)) return typed === "[] " ? { ...marker, markdown: "- [ ] " } : null;
-  if (!$isParagraphNode(line) || !$isRootNode(line.getParent())) return null;
-  if (typed === "---" && line.getTextContent() === typed) return { ...marker, markdown: "---" };
+  const isTopParagraph = $isParagraphNode(line) && $isRootNode(line.getParent());
+  if (!isTopParagraph && !$isListItemNode(line)) return null;
+  if (isTopParagraph && typed === "---" && line.getTextContent() === typed) return { ...marker, markdown: "---" };
   const checkbox = CHECKBOX.exec(typed);
   return checkbox && { ...marker, markdown: checkbox[1].trim() === "" ? "- [ ] " : "- [x] " };
 }
@@ -124,15 +124,6 @@ function registerOwnShortcuts(editor: LexicalEditor) {
 
 const FORMATTED_HTML = /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|code|pre)[\s>]/iu;
 
-const $isPlainParagraph = (node: LexicalNode) =>
-  $isParagraphNode(node) &&
-  node.getChildren().every((n) => $isLineBreakNode(n) || ($isTextNode(n) && n.getFormat() === 0));
-
-function $pastedBlocks(editor: LexicalEditor, text: string): LexicalNode[] {
-  const blocks = $blocksOf(editor, text);
-  return blocks.every($isParagraphNode) ? $blocksOf(editor, text.split(/\n+/u).join("\n\n")) : blocks;
-}
-
 function registerMarkdownPaste(editor: LexicalEditor) {
   return editor.registerCommand(
     PASTE_COMMAND,
@@ -144,27 +135,24 @@ function registerMarkdownPaste(editor: LexicalEditor) {
         return false;
       const keepsPlainText = (n: LexicalNode) => $isCodeNode(n) || $isTableCellNode(n);
       if ($findMatchingParent(selection.anchor.getNode(), keepsPlainText)) return false;
-      const blocks = $pastedBlocks(editor, data.getData("text/plain").trim());
-      if (blocks.every($isPlainParagraph)) return false;
+      const markdown = pastedMarkdown(data.getData("text/plain"));
+      if (markdown === null) return false;
       event.preventDefault();
       $addUpdateTag(PASTE_TAG);
-      selection.insertNodes(blocks);
+      selection.insertNodes($blocksOf(editor, markdown));
       return true;
     },
     COMMAND_PRIORITY_NORMAL,
   );
 }
 
+const useEffectBeforeEditorPlugins = useLayoutEffect;
+
 export function MemoTyping() {
   const [editor] = useLexicalComposerContext();
+  useEffectBeforeEditorPlugins(() => registerOwnShortcuts(editor), [editor]);
   useEffect(
-    () =>
-      mergeRegister(
-        registerTabInLists(editor),
-        registerBackspaceRevert(editor),
-        registerOwnShortcuts(editor),
-        registerMarkdownPaste(editor),
-      ),
+    () => mergeRegister(registerTabInLists(editor), registerBackspaceRevert(editor), registerMarkdownPaste(editor)),
     [editor],
   );
   return null;
