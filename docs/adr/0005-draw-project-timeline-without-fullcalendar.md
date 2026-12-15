@@ -1,5 +1,4 @@
 ---
-status: accepted
 date: 2026-12-11
 ---
 
@@ -12,7 +11,3 @@ date: 2026-12-11
 - **FullCalendar Premium 상용**: 캘린더 뷰와 같은 제품이라 모양과 끌기가 같다. 돈이 들고 약관 확인이 필요하다. 키가 없으면 화면에 경고 띠가 뜬다.
 - **무료 간트 패키지**(frappe-gantt, SVAR React Gantt, vis-timeline, DHTMLX Gantt Community): 겉모습이 Astryx 화면과 다르다. 리스트별 묶음이나 오늘 선이 무료판에서 빠진 것이 많다.
 - **이미 설치된 MIT daygrid로 흉내 내기**: 업무가 한 줄씩 놓이지 않고 빈자리에 포개진다. 가로 스크롤은 Premium이 있어야 한다(실측).
-
-## Consequences
-
-- 끌기(옮기기, 양쪽 끝 조절)는 직접 만들거나 헤드리스 MIT 도구(dnd-timeline)를 빌린다. 캘린더 뷰의 끌기와 화면 코드가 따로이므로, 같은 규칙(완료한 업무는 못 끎, 규칙에 어긋나면 원래 자리로, 실행 취소)은 도메인 명령 쪽에서 맞춘다.

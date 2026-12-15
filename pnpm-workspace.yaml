@@ -1,3 +1,4 @@
+# Electron은 설치할 때 실행 파일을 받지 않고 electron-vite는 그게 없으면 실패해서, package.json의 postinstall이 install-electron을 돌린다.
 # 패키지는 하나뿐이지만 pnpm 11부터 설치 설정을 이 파일에서 읽는다.
 # pnpm은 의존성의 설치 스크립트를 기본으로 막고, 여기에 적지 않은 스크립트가 있으면 설치를 실패시킨다.
 allowBuilds:
