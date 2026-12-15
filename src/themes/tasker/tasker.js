@@ -548,7 +548,25 @@ export const taskerTheme = {
         "--text-heading-2-leading": "1.8571",
         "--text-heading-3-size": "var(--text-heading-4-size)",
         "--text-heading-3-weight": "var(--text-heading-4-weight)",
-        "--text-heading-3-leading": "var(--text-heading-4-leading)"
+        "--text-heading-3-leading": "var(--text-heading-4-leading)",
+        ":is(*) h1:has(> br:only-child)::before": {
+          "content": "\"제목 1\"",
+          "position": "absolute",
+          "pointerEvents": "none",
+          "color": "color-mix(in srgb, var(--color-text-secondary) 60%, transparent)"
+        },
+        ":is(*) h2:has(> br:only-child)::before": {
+          "content": "\"제목 2\"",
+          "position": "absolute",
+          "pointerEvents": "none",
+          "color": "color-mix(in srgb, var(--color-text-secondary) 60%, transparent)"
+        },
+        ":is(*) h3:has(> br:only-child)::before": {
+          "content": "\"제목 3\"",
+          "position": "absolute",
+          "pointerEvents": "none",
+          "color": "color-mix(in srgb, var(--color-text-secondary) 60%, transparent)"
+        }
       }
     },
     "dialog-header": {
