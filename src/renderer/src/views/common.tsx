@@ -5,7 +5,7 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
-import { ChevronDown, ChevronsUp, Equal, type LucideIcon, Repeat } from "lucide-react";
+import { ChevronDown, ChevronsUp, Equal, Flag, type LucideIcon, Repeat } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Data, Priority, ProjectRow, Remaining } from "../../../shared/domain";
 import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, hueOf, remainingText } from "../app/format";
@@ -27,10 +27,14 @@ export function StatusText({ tone, children, size = "sm" }: { tone: Tone; childr
   );
 }
 
-const PRIORITY_LOOK: Record<Exclude<Priority, "none">, { color: "info" | "purple" | "secondary"; icon: LucideIcon }> = {
+export const PRIORITY_LOOK: Record<
+  Priority,
+  { color: "info" | "purple" | "secondary" | "disabled"; icon: LucideIcon }
+> = {
   high: { color: "info", icon: ChevronsUp },
   medium: { color: "purple", icon: Equal },
   low: { color: "secondary", icon: ChevronDown },
+  none: { color: "disabled", icon: Flag },
 };
 
 export function PriorityLabel({ priority, isIconOnly }: { priority: Priority; isIconOnly: boolean }) {

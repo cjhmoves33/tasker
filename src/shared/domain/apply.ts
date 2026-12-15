@@ -48,6 +48,8 @@ export class DomainError extends Error {
   }
 }
 
+export type SchedulePlan = { scheduled: ISODate; time: string | null; recurrence: RecurrenceInput | null };
+
 export type Command =
   | { type: "area.create"; name: string }
   | {
@@ -91,6 +93,7 @@ export type Command =
   | { type: "tag.rename"; id: string; name: string }
   | { type: "tag.delete"; id: string }
   | { type: "task.recur"; id: string; recurrence: RecurrenceInput | null }
+  | { type: "task.schedule"; id: string; plan: SchedulePlan | null }
   | {
       type: "quickAdd";
       scope: Scope;
@@ -314,14 +317,14 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case "task.recur": {
       const task = findLive(data.tasks, command.id);
-      if (command.recurrence === null) return replaceTask(data, { ...task, recurrence: null });
-      const blocked = recurBlockedBy(data, task);
-      const { scheduled } = task;
-      if (blocked || scheduled === null) throw new DomainError(blocked ?? "recurrence-needs-date");
-      if (command.recurrence.until !== null) requireDate(command.recurrence.until);
-      const recurrence = makeRecurrence(command.recurrence, scheduled, task.recurrence);
-      if (!recurrence) throw new DomainError("invalid-recurrence");
-      return replaceTask(data, { ...task, recurrence });
+      return replaceTask(data, withRecurrence(data, task, command.recurrence));
+    }
+    case "task.schedule": {
+      const task = findLive(data.tasks, command.id);
+      if (command.plan === null) return replaceTask(data, { ...task, scheduled: null, time: null, recurrence: null });
+      const { scheduled, time, recurrence } = command.plan;
+      requireDate(scheduled);
+      return replaceTask(data, withRecurrence(data, { ...task, scheduled, time }, recurrence));
     }
     case "dayOff.add":
     case "dayOff.remove":
@@ -385,6 +388,16 @@ export function recurBlockedBy(data: Data, task: Task): DomainErrorCode | null {
   if (isDone(task)) return "task-completed";
   if (task.scheduled === null) return "recurrence-needs-date";
   return openProjectBlockedBy(data, task.projectId);
+}
+
+function withRecurrence(data: Data, task: Task, input: RecurrenceInput | null): Task {
+  if (input === null) return { ...task, recurrence: null };
+  const blocked = recurBlockedBy(data, task);
+  if (blocked || task.scheduled === null) throw new DomainError(blocked ?? "recurrence-needs-date");
+  if (input.until !== null) requireDate(input.until);
+  const recurrence = makeRecurrence(input, task.scheduled, task.recurrence);
+  if (!recurrence) throw new DomainError("invalid-recurrence");
+  return { ...task, recurrence };
 }
 
 export const TIME_SLOT_MINUTES = 30;

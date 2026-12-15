@@ -9,10 +9,12 @@ export {
   type Command,
   type DomainErrorCode,
   type Period,
+  type SchedulePlan,
 } from "./apply";
 export { dataProblem } from "./dataCheck";
 export {
   addISODays,
+  addISOMonths,
   dateParts,
   daysBetween,
   isISODate,
@@ -26,7 +28,7 @@ export {
 } from "./dates";
 export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from "./daysOff";
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from "./history";
-export { MAX_INTERVAL } from "./recurrence";
+export { MAX_INTERVAL, makeRecurrence } from "./recurrence";
 export { SOON_DAYS } from "./remaining";
 export {
   homeScopeOf,

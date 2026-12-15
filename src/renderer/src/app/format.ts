@@ -18,6 +18,7 @@ import {
   WEEKDAY_NAMES,
   addISODays,
   dateParts,
+  daysBetween,
   isISODate,
   weekdayOf,
 } from "../../../shared/domain";
@@ -48,6 +49,25 @@ export function anchorText(rule: Extract<Recurrence, { kind: "monthly" | "yearly
   return `매년 ${rule.month}월 ${rule.monthDay}일${rule.month === 2 && rule.monthDay === 29 ? " · 평년에는 2월 28일" : ""}`;
 }
 
+function recurrenceDays(rule: Recurrence): string | null {
+  switch (rule.kind) {
+    case "daily":
+      return null;
+    case "weekly":
+      return rule.weekdays.map((d) => WEEKDAY_NAMES[d - 1]).join("·");
+    case "monthly":
+      return `${rule.monthDay}일`;
+    case "yearly":
+      return `${rule.month}월 ${rule.monthDay}일`;
+  }
+}
+
+export function recurrenceText(rule: Recurrence): string {
+  const every = rule.interval === 1 ? RECURRENCE_LABEL[rule.kind] : `${rule.interval}${INTERVAL_UNIT[rule.kind]}`;
+  const end = rule.until && `(${shortDate(rule.until)}까지)`;
+  return [every, recurrenceDays(rule), end].filter(Boolean).join(" ");
+}
+
 function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
   if (rule.kind === "weekly")
     return `${RECURRENCE_LABEL.weekly} ${rule.weekdays.map((d) => WEEKDAY_NAMES[d - 1]).join(", ")}`;
@@ -74,6 +94,10 @@ export function dayLabel(iso: ISODate): string {
   const { month, day } = dateParts(iso);
   return `${month}월 ${day}일 (${WEEKDAY_NAMES[weekdayOf(iso) - 1]})`;
 }
+export function monthDayText(iso: ISODate): string {
+  const { month, day } = dateParts(iso);
+  return `${month}월 ${day}일`;
+}
 export function shortDate(iso: ISODate): string {
   const { month, day } = dateParts(iso);
   return `${month}/${day}`;
@@ -84,6 +108,19 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
   if (iso === addISODays(today, 1)) return "내일";
   return dayLabel(iso);
 }
+
+export function scheduleText(scheduled: ISODate, time: string | null, today: ISODate): string {
+  const daysAway = daysBetween(today, scheduled);
+  const nearDay = new Map([
+    [-1, "어제"],
+    [0, "오늘"],
+    [1, "내일"],
+  ]).get(daysAway);
+  return [nearDay, nearDay ? monthDayText(scheduled) : dayLabel(scheduled), time].filter(Boolean).join(", ");
+}
+
+export const periodLabel = ({ start, due }: Period) =>
+  start ? `${monthDayText(start)} ~ ${monthDayText(due)}` : `${monthDayText(due)} 마감`;
 
 export function periodText({ start, due }: Period, { datesOnly = false }: { datesOnly?: boolean } = {}): string {
   const dates = start ? `${shortDate(start)} ~ ${shortDate(due)}` : shortDate(due);
