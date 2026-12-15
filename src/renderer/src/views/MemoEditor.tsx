@@ -6,6 +6,7 @@ import type { Command } from "../../../shared/domain";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
 import { MemoSlashMenu } from "./MemoSlashMenu";
+import { MemoTyping } from "./MemoTyping";
 
 const seedEditor = (memo: string, version: number) => ({
   memo,
@@ -62,7 +63,12 @@ export function MemoEditor({
         placeholder="메모를 쓰거나 /로 서식을 고르세요."
         minHeight="10rem"
         defaultValue={shown.initialState}
-        plugins={<MemoSlashMenu />}
+        plugins={
+          <>
+            <MemoTyping />
+            <MemoSlashMenu />
+          </>
+        }
       />
     </VStack>
   );

@@ -2,19 +2,16 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Item } from "@astryxdesign/core/Item";
 import { usePopover } from "@astryxdesign/core/Popover";
 import { VStack } from "@astryxdesign/core/VStack";
-import { markdownToEditorStateJSON } from "@astryxdesign/richtext";
-import { $isListItemNode, $isListNode, type ListNode } from "@lexical/list";
+import { $isListItemNode } from "@lexical/list";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $getNodeByKey,
   $getSelection,
-  $isDecoratorNode,
   $isElementNode,
   $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
   $isTextNode,
-  $parseSerializedNode,
   BLUR_COMMAND,
   COMMAND_PRIORITY_NORMAL,
   KEY_ARROW_DOWN_COMMAND,
@@ -28,6 +25,7 @@ import {
 } from "lexical";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type SlashBlock, slashBlocksFor } from "../app/slashBlocks";
+import { $turnLineInto } from "./memoBlocks";
 
 type SlashLine = { key: NodeKey; query: string };
 type OpenMenu = { line: SlashLine; blocks: SlashBlock[]; index: number };
@@ -44,45 +42,11 @@ function $slashLine(): SlashLine | null {
   return { key: line.getKey(), query: typed.slice(1) };
 }
 
-function $joinNeighborLists(list: ListNode): void {
-  const previous = list.getPreviousSibling();
-  if ($isListNode(previous) && previous.getListType() === list.getListType()) {
-    list.splice(0, 0, previous.getChildren());
-    previous.remove();
-  }
-  const next = list.getNextSibling();
-  if ($isListNode(next) && next.getListType() === list.getListType()) {
-    list.append(...next.getChildren());
-    next.remove();
-  }
-}
-
-function $turnLineInto(editor: LexicalEditor, key: NodeKey, { markdown }: SlashBlock): void {
-  const line = $getNodeByKey(key);
-  if (!$isElementNode(line)) return;
-  const indent = $isListItemNode(line) ? line.getIndent() : 0;
-  const [serialized] = editor.parseEditorState(markdownToEditorStateJSON(markdown)).toJSON().root.children;
-  const block = $parseSerializedNode(serialized);
-
-  if ($isDecoratorNode(block) && $isParagraphNode(line) && !line.getNextSibling()) {
-    line.clear();
-    line.insertBefore(block);
-    line.select();
-    return;
-  }
-  line.replace(block);
-  if ($isDecoratorNode(block)) block.selectNext();
-  if (!$isElementNode(block)) return;
-  if (!$isListNode(block)) {
-    block.selectStart();
-    return;
-  }
-  const item = block.getFirstChild();
-  $joinNeighborLists(block);
-  if ($isListItemNode(item)) {
-    item.setIndent(indent);
-    item.selectStart();
-  }
+function $pickBlock(editor: LexicalEditor, { line, blocks, index }: OpenMenu): void {
+  const node = $getNodeByKey(line.key);
+  if (!$isElementNode(node)) return;
+  node.clear();
+  $turnLineInto(editor, node, blocks[index].markdown);
 }
 
 export function MemoSlashMenu() {
@@ -107,9 +71,6 @@ export function MemoSlashMenu() {
     latest.current = next;
     setMenu(next);
   }, []);
-  const choose = (open: OpenMenu, block: SlashBlock) =>
-    editor.update(() => $turnLineInto(editor, open.line.key, block), { onUpdate: () => editor.focus() });
-
   useEffect(() => {
     const move = (step: number) => (event: KeyboardEvent) => {
       const open = latest.current;
@@ -122,7 +83,7 @@ export function MemoSlashMenu() {
       const open = latest.current;
       if (!open || event?.shiftKey) return false;
       event?.preventDefault();
-      $turnLineInto(editor, open.line.key, open.blocks[open.index]);
+      $pickBlock(editor, open);
       return true;
     };
     return mergeRegister(
@@ -196,7 +157,7 @@ export function MemoSlashMenu() {
             startContent={<Icon icon={block.icon} size="sm" color="secondary" />}
             label={block.label}
             onMouseEnter={() => show({ ...menu, index })}
-            onClick={() => choose(menu, block)}
+            onClick={() => editor.update(() => $pickBlock(editor, { ...menu, index }))}
           />
         ))}
       </VStack>

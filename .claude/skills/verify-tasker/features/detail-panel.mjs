@@ -6,6 +6,8 @@ const inputValue = (label) =>
 const typed = (text) => [...text].map((letter) => `type:${letter}`);
 const MEMO = `document.querySelector('[aria-label="메모"]')`;
 const SLASH_OPTIONS = `[...document.querySelectorAll('[role="listbox"][aria-label="서식"] [role="option"]')]`;
+const paste = (text) =>
+  `eval:(() => { const clipboardData = new DataTransfer(); clipboardData.setData("text/plain", ${JSON.stringify(text)}); document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true })); })()`;
 const memoOf = (title) => `d.tasks.find((t) => t.title === "${title}").memo`;
 const editMenu = (action) =>
   `main:(require("electron").BrowserWindow.getAllWindows()[0].webContents.send("tasker:edit", "${action}"), true)`;
@@ -28,6 +30,8 @@ export default {
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/MemoEditor.tsx",
     "src/renderer/src/views/MemoSlashMenu.tsx",
+    "src/renderer/src/views/MemoTyping.tsx",
+    "src/renderer/src/views/memoBlocks.ts",
     "src/renderer/src/app/slashBlocks.ts",
     "src/renderer/src/app/useDraft.ts",
     "src/renderer/src/app/useUndoRedo.ts",
@@ -167,6 +171,74 @@ export default {
         CLICK_EMPTY_SPOT,
         `wait-for:${SLASH_OPTIONS}.length === 0`,
         `check:document.activeElement !== ${MEMO}`,
+      ],
+    },
+    {
+      name: "memo-tab",
+      title:
+        "목록 줄에서는 커서가 어디 있든(한글을 조합하는 중에도) Tab·⇧Tab이 들여쓰기·내어쓰기이고, 본문에서는 칸을 나간다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("- [ ] 하나"),
+        "key:Tab",
+        "key:Enter",
+        "compose-key:둘+Tab",
+        "key:Enter",
+        ...typed("셋"),
+        "key:Shift+Tab",
+        "key:Enter",
+        "key:Enter",
+        ...typed("끝"),
+        "shot:들여쓴뒤",
+        "key:Tab",
+        `check:document.activeElement !== ${MEMO}`,
+        `data:${memoOf("스탠드업")} === "- [ ] 하나\\n  - [ ] 둘\\n- [ ] 셋\\n\\n끝"`,
+      ],
+    },
+    {
+      name: "memo-shortcut-revert",
+      title: "`[] `와 `---`가 바뀌고, 바뀐 바로 뒤의 Backspace는 친 글자로 돌린다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("[] 자료"),
+        "key:Enter",
+        "key:Enter",
+        ...typed("---"),
+        `wait-for:${MEMO}.querySelector("hr")`,
+        ...typed("# "),
+        `wait-for:${MEMO}.querySelector("h1")`,
+        "key:Backspace",
+        `wait-for:!${MEMO}.querySelector("h1") && ${MEMO}.lastElementChild.innerText === "# "`,
+        "key:Enter",
+        "wait:100",
+        ...typed("**굵게**"),
+        `wait-for:${MEMO}.querySelector("strong")`,
+        "key:Backspace",
+        `wait-for:!${MEMO}.querySelector("strong") && ${MEMO}.lastElementChild.innerText === "**굵게**"`,
+        "key:Backspace",
+        `wait-for:${MEMO}.lastElementChild.innerText === "**굵게*"`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")}.startsWith("- [ ] 자료\\n\\n---\\n\\n")`,
+      ],
+    },
+    {
+      name: "memo-paste",
+      title: "마크다운을 붙여 넣으면 서식이 되고, 서식 없는 글은 줄마다 문단이 된다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        paste("## 안건\n- 하나\n  - [x] 둘"),
+        `wait-for:${MEMO}.querySelector("h2") && ${MEMO}.querySelectorAll("li li").length === 1`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "## 안건\\n- 하나\\n  - [x] 둘"`,
+        "click-text:리뷰 회의",
+        "click-label:메모",
+        paste("첫 줄\n둘째 줄 **굵게**"),
+        `wait-for:${MEMO}.querySelectorAll("p").length === 2 && ${MEMO}.querySelector("strong")`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("리뷰 회의")} === "첫 줄\\n\\n둘째 줄 **굵게**"`,
       ],
     },
     {
