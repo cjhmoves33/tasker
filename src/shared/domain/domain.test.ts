@@ -158,6 +158,12 @@ describe("잘못된 명령", () => {
     );
   });
 
+  it("제목이 비어 있으면 할 일을 만들 수도 고칠 수도 없다", () => {
+    const create: Command = { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null };
+    expect(codeOf([{ ...create, title: "  " }])).toBe("title-required");
+    expect(codeOf([create, { type: "task.update", id: "id1", patch: { title: " " } }])).toBe("title-required");
+  });
+
   it("없는 리스트에 업무를 만들 수 없다", () => {
     expect(codeOf([{ type: "project.create", name: "업무", areaId: "nope", start: null, due: "2026-12-10" }])).toBe(
       "not-found",
@@ -1517,7 +1523,7 @@ describe("검색", () => {
   ]);
   const data = apply(base, { type: "task.toggle", id: taskId(base, "끝난 PG 작업") }, ctx());
 
-  it("이름과 메모를 대소문자 없이 찾고, 완료된 것은 뒤에 둔다", () => {
+  it("업무 이름, 할 일 제목, 메모를 대소문자 없이 찾고, 완료된 것은 뒤에 둔다", () => {
     expect(search(data, " Pg ", TODAY, NO_HOLIDAYS).map((r) => [r.kind, r.title, r.done])).toEqual([
       ["project", "결제 페이지", false],
       ["task", "pg 연동 테스트", false],
@@ -2187,7 +2193,7 @@ describe("태그", () => {
     expect(resolveScope(base, scope)).toEqual(scope);
   });
 
-  it("검색은 이름·메모에 더해 태그 이름도 찾고, 태그 이름을 바꾸면 바뀐 이름으로 찾는다", () => {
+  it("검색은 업무 이름, 할 일 제목, 메모에 더해 태그 이름도 찾고, 태그 이름을 바꾸면 바뀐 이름으로 찾는다", () => {
     const c = ctx();
     const base = run(
       [
@@ -2317,7 +2323,7 @@ describe("반복 할 일", () => {
     return dates;
   }
 
-  it("완료하면 그 할 일은 완료로 남아 진행률과 완료 목록에 세고, 다음 예정일에 이름·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
+  it("완료하면 그 할 일은 완료로 남아 진행률과 완료 목록에 세고, 다음 예정일에 제목·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
     const c = ctx();
     const base = run(
       [
@@ -3743,7 +3749,7 @@ describe("빠른 추가 문장 해석", () => {
     });
   });
 
-  it("알아들은 말은 붙은 조사와 함께 이름에서 빠지고, 그 위치를 문장 순서로 준다", () => {
+  it("알아들은 말은 붙은 조사와 함께 제목에서 빠지고, 그 위치를 문장 순서로 준다", () => {
     expect(parseQuickAdd("모레 오후 3시 리뷰", TODAY_SCOPE, FRI)?.matched).toEqual([
       { start: 0, end: 2 },
       { start: 3, end: 8 },
@@ -3762,7 +3768,7 @@ describe("빠른 추가 문장 해석", () => {
     expect(task("배포 확인 내일!")).toMatchObject({ title: "배포 확인", scheduled: "2026-12-12" });
   });
 
-  it("알아들은 말 바로 뒤에 붙은 구두점은 말과 함께 이름에서 빠지고, 이름 가운데 문장부호는 그대로다", () => {
+  it("알아들은 말 바로 뒤에 붙은 구두점은 말과 함께 제목에서 빠지고, 제목 가운데 문장부호는 그대로다", () => {
     expect(task("회의 내일.")).toMatchObject({ title: "회의", scheduled: "2026-12-12" });
     expect(task("회의 내일?!")).toMatchObject({ title: "회의", scheduled: "2026-12-12" });
     expect(task("내일. 회의록 정리")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
@@ -3773,7 +3779,7 @@ describe("빠른 추가 문장 해석", () => {
     expect(parseQuickAdd("내일!", TODAY_SCOPE, FRI)).toMatchObject({ title: "내일!", scheduled: null, matched: [] });
   });
 
-  it("말을 빼고 이름 앞뒤에 남은 쉼표는 지우고, 이름 가운데의 쉼표는 그대로 둔다", () => {
+  it("말을 빼고 제목 앞뒤에 남은 쉼표는 지우고, 제목 가운데의 쉼표는 그대로 둔다", () => {
     expect(task("내일, 회의록 정리")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
     expect(task("회의록 정리, 내일")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
     expect(task("내일 오후 3시, 리뷰,")).toMatchObject({ title: "리뷰", scheduled: "2026-12-12", time: "15:00" });
@@ -3800,7 +3806,7 @@ describe("빠른 추가 문장 해석", () => {
     }
   });
 
-  it("날짜로 읽을 말이 없으면 쓴 글자 그대로가 이름이다(v2와 같다)", () => {
+  it("날짜로 읽을 말이 없으면 쓴 글자 그대로가 제목이다(v2와 같다)", () => {
     const title = " 회의록  정리 ";
     expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
   });
@@ -3823,7 +3829,7 @@ describe("빠른 추가 문장 해석", () => {
     }
   });
 
-  it("숫자/숫자는 이름의 일부여도 날짜로 읽는다(가려낼 수 없는 오탐)", () => {
+  it("숫자/숫자는 제목의 일부여도 날짜로 읽는다(가려낼 수 없는 오탐)", () => {
     expect(task("2/3 진행 작업 마무리")).toMatchObject({ title: "진행 작업 마무리", scheduled: "2027-02-03" });
   });
 
@@ -3939,7 +3945,7 @@ describe("빠른 추가 문장 해석", () => {
       expect(first("매주 월요일 수요일 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 3) });
     });
 
-    it('앞 요일에 "요일"이 붙었으면 공백만 띄운 다음 홑글자는 요일로 읽지 않고 이름에 남긴다', () => {
+    it('앞 요일에 "요일"이 붙었으면 공백만 띄운 다음 홑글자는 요일로 읽지 않고 제목에 남긴다', () => {
       expect(task("매주 월요일 일 정리")).toEqual({
         title: "일 정리",
         scheduled: "2026-12-14",
@@ -3970,7 +3976,7 @@ describe("빠른 추가 문장 해석", () => {
     });
   });
 
-  it("같은 종류의 말이 두 번 나오면 처음 것만 읽고 나머지는 이름에 남긴다", () => {
+  it("같은 종류의 말이 두 번 나오면 처음 것만 읽고 나머지는 제목에 남긴다", () => {
     expect(task("내일 회의 금요일 발표")).toEqual({
       title: "회의 금요일 발표",
       scheduled: "2026-12-12",
@@ -3991,7 +3997,7 @@ describe("빠른 추가 문장 해석", () => {
     });
   });
 
-  it("알아들은 말을 빼니 이름이 비면 날짜로 읽지 않고 쓴 글자 전체가 이름이다", () => {
+  it("알아들은 말을 빼니 제목이 비면 날짜로 읽지 않고 쓴 글자 전체가 제목이다", () => {
     for (const title of ["내일", "금요일까지", "매일", "오늘 오후 3시", " 매주 월, 수 ", "내일,", "오늘, 3시"]) {
       expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
     }
@@ -4259,7 +4265,7 @@ describe("데이터 확인(dataProblem, 가져오기)", () => {
       { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
     ]);
     const withTask = (patch: Partial<Task>): Data => ({ ...data, tasks: [{ ...data.tasks[0], ...patch }] });
-    expect(dataProblem({ ...data, tasks: [{ ...data.tasks[0], title: 3 }] })).toBe("할 일의 이름 형식이 맞지 않습니다");
+    expect(dataProblem({ ...data, tasks: [{ ...data.tasks[0], title: 3 }] })).toBe("할 일의 제목 형식이 맞지 않습니다");
     expect(dataProblem(withTask({ time: "9:30" }))).toBe("할 일의 시각 형식이 맞지 않습니다");
     expect(dataProblem(withTask({ deletedAt: "2026-12-09" }))).toBe("할 일의 휴지통에 넣은 시각 형식이 맞지 않습니다");
     expect(dataProblem({ ...data, tasks: [...data.tasks, data.tasks[0]] })).toBe("할 일의 id가 겹칩니다");

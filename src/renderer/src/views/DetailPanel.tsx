@@ -261,7 +261,7 @@ function TaskDetail({
       onDelete={() => onDelete({ kind: "task", id: task.id }, rejectionToast)}
     >
       <TitleField
-        label="할 일 이름"
+        label="할 일 제목"
         value={task.title}
         isDone={row.done}
         toCommand={(title) => updateCommand({ title })}

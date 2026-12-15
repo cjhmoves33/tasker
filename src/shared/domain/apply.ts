@@ -28,6 +28,7 @@ import {
 
 export type DomainErrorCode =
   | "name-required"
+  | "title-required"
   | "due-required"
   | "invalid-date"
   | "start-after-due"
@@ -109,11 +110,13 @@ export type Command =
 
 type TaskCreate = Extract<Command, { type: "task.create" }>;
 
-function requireName(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) throw new DomainError("name-required");
+function requireText(text: string, whenBlank: "name-required" | "title-required"): string {
+  const trimmed = text.trim();
+  if (!trimmed) throw new DomainError(whenBlank);
   return trimmed;
 }
+const requireName = (name: string) => requireText(name, "name-required");
+const requireTitle = (title: string) => requireText(title, "title-required");
 
 function requireDate(iso: string): void {
   if (!isISODate(iso)) throw new DomainError("invalid-date");
@@ -235,7 +238,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     case "task.update": {
       const current = findLive(data.tasks, command.id);
       const next = { ...current, ...command.patch };
-      next.title = requireName(next.title);
+      next.title = requireTitle(next.title);
       if (next.projectId !== current.projectId) requireOpenProject(data, next.projectId);
       else requireProject(data, next.projectId);
       if (next.scheduled !== null) requireDate(next.scheduled);
@@ -439,7 +442,7 @@ function createTask(
   tagIds: string[],
   ctx: Ctx,
 ): { data: Data; task: Task } {
-  const title = requireName(fields.title);
+  const title = requireTitle(fields.title);
   requireOpenProject(data, fields.projectId);
   if (fields.scheduled !== null) requireDate(fields.scheduled);
   const task = newTask(ctx, {

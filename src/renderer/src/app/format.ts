@@ -76,11 +76,12 @@ function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
 }
 
 export function quickAddPreviewText(parsed: ParsedQuickAdd): string {
-  const title = `이름: ${parsed.title}`;
   if (parsed.creates === "project")
-    return [parsed.due && `마감 ${dayLabel(parsed.due)}`, title].filter(Boolean).join(" · ");
+    return [parsed.due && `마감 ${dayLabel(parsed.due)}`, `이름: ${parsed.title}`].filter(Boolean).join(" · ");
   const when = [parsed.scheduled && dayLabel(parsed.scheduled), parsed.time].filter(Boolean).join(" ");
-  return [when, parsed.recurrence && sentenceRecurrenceText(parsed.recurrence), title].filter(Boolean).join(" · ");
+  return [when, parsed.recurrence && sentenceRecurrenceText(parsed.recurrence), `제목: ${parsed.title}`]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "높음", medium: "보통", low: "낮음", none: "없음" };
@@ -202,6 +203,8 @@ export function errorMessage(code: DomainErrorCode): string {
   switch (code) {
     case "name-required":
       return "이름은 비워 둘 수 없습니다.";
+    case "title-required":
+      return "제목은 비워 둘 수 없습니다.";
     case "due-required":
       return "업무에는 마감이 필요합니다. 마감 날짜를 골라 주세요.";
     case "start-after-due":

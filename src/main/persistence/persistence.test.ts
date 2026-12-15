@@ -573,7 +573,7 @@ describe("가져오기의 형식 확인", () => {
   it("겉모양만 맞고 항목의 필수 칸이 빠졌거나 타입이 틀리면 거부한다", () => {
     const bad: [string, unknown][] = [
       ["휴지통 시각 없는 할 일", { ...full(), tasks: [without(full().tasks[0], "deletedAt")] }],
-      ["이름이 숫자인 할 일", withTask({ title: 3 })],
+      ["제목이 숫자인 할 일", withTask({ title: 3 })],
       ["메모 없는 할 일", { ...full(), tasks: [without(full().tasks[0], "memo")] }],
       ["태그 목록이 아닌 할 일", withTask({ tagIds: "g1" })],
       ["업무와 함께 지움 표시가 참·거짓이 아님", withTask({ deletedWithProject: "no" })],

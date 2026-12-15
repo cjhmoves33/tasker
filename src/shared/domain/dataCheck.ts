@@ -42,7 +42,7 @@ const PROJECT = {
 
 const TASK = {
   id: field("id", id),
-  title: field("이름", text),
+  title: field("제목", text),
   projectId: field("업무", nullable(id)),
   scheduled: field("예정일", nullable(isISODate)),
   time: field("시각", nullable(isTime)),
