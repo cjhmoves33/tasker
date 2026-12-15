@@ -5,6 +5,7 @@ const inputValue = (label) =>
 
 const typed = (text) => [...text].map((letter) => `type:${letter}`);
 const MEMO = `document.querySelector('[aria-label="메모"]')`;
+const SLASH_OPTIONS = `[...document.querySelectorAll('[role="listbox"][aria-label="서식"] [role="option"]')]`;
 const memoOf = (title) => `d.tasks.find((t) => t.title === "${title}").memo`;
 const editMenu = (action) =>
   `main:(require("electron").BrowserWindow.getAllWindows()[0].webContents.send("tasker:edit", "${action}"), true)`;
@@ -26,6 +27,8 @@ export default {
   code: [
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/MemoEditor.tsx",
+    "src/renderer/src/views/MemoSlashMenu.tsx",
+    "src/renderer/src/app/slashBlocks.ts",
     "src/renderer/src/app/useDraft.ts",
     "src/renderer/src/app/useUndoRedo.ts",
     "src/shared/domain/apply.ts",
@@ -103,6 +106,67 @@ export default {
         CLICK_EMPTY_SPOT,
         `data:${memoOf("스탠드업")} === "- [ ] 할\\n- [ ] 둘\\n\\n본문\\n\\n끝"`,
         "shot:나간뒤",
+      ],
+    },
+    {
+      name: "memo-slash-menu",
+      title: '메모의 빈 줄에서 "/"로 서식을 고른다(↑↓·Enter, 한글을 조합하면서 거르기, 목록 안에서도)',
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        "type:/",
+        `wait-for:${SLASH_OPTIONS}.length === 9`,
+        "key:ArrowDown",
+        "key:ArrowDown",
+        `wait-for:${SLASH_OPTIONS}.find((o) => o.ariaSelected === "true").innerText === "제목 2"`,
+        "shot:메뉴",
+        "key:Enter",
+        ...typed("회의"),
+        "key:Enter",
+        "type:/",
+        "compose:ㅊ",
+        "compose:체",
+        "compose:쳌",
+        `wait-for:${SLASH_OPTIONS}.map((o) => o.innerText).join() === "체크 항목"`,
+        "compose-key:체크+Enter",
+        ...typed("자료"),
+        "key:Enter",
+        ...typed("/구분"),
+        "key:Enter",
+        ...typed("끝"),
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "## 회의\\n\\n- [ ] 자료\\n\\n---\\n\\n끝"`,
+      ],
+      look: "메뉴.png: 메뉴가 메모의 '/' 줄 가까이에 붙어 있고 '제목 2'가 골라져 있다",
+    },
+    {
+      name: "memo-slash-dismiss",
+      title: '"/" 메뉴는 Esc로 닫으면 그 줄에서 다시 뜨지 않고, 마우스로도 고르고, 칸에서 나가면 닫힌다',
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        "type:/",
+        `wait-for:${SLASH_OPTIONS}.length === 9`,
+        "key:Escape",
+        "type:제",
+        "wait:300",
+        `check:${SLASH_OPTIONS}.length === 0`,
+        "key:Backspace",
+        "key:Backspace",
+        // type:은 keydown 없이 글자를 넣어, 앞 키 바로 뒤면 Lexical이 macOS의 자동 바꾸기로 보고 버린다
+        "wait:100",
+        "type:/",
+        `wait-for:${SLASH_OPTIONS}.length === 9`,
+        "click-text:인용",
+        ...typed("글"),
+        `wait-for:${SLASH_OPTIONS}.length === 0`,
+        `check:${MEMO}.querySelector("blockquote").innerText === "글" && document.activeElement === ${MEMO}`,
+        "key:Enter",
+        "type:/",
+        `wait-for:${SLASH_OPTIONS}.length === 9`,
+        CLICK_EMPTY_SPOT,
+        `wait-for:${SLASH_OPTIONS}.length === 0`,
+        `check:document.activeElement !== ${MEMO}`,
       ],
     },
     {

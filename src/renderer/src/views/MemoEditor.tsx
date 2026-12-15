@@ -5,6 +5,7 @@ import { type MouseEvent, useRef, useState } from "react";
 import type { Command } from "../../../shared/domain";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
+import { MemoSlashMenu } from "./MemoSlashMenu";
 
 const seedEditor = (memo: string, version: number) => ({
   memo,
@@ -58,9 +59,10 @@ export function MemoEditor({
         ref={editor}
         label="메모"
         isLabelHidden
-        placeholder="메모를 쓰세요."
+        placeholder="메모를 쓰거나 /로 서식을 고르세요."
         minHeight="10rem"
         defaultValue={shown.initialState}
+        plugins={<MemoSlashMenu />}
       />
     </VStack>
   );
