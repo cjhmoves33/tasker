@@ -13,7 +13,8 @@ type Options = {
 
 const confirmText = ({ areas, projects, tasks }: DataCounts) =>
   `지금 데이터가 이 파일의 데이터로 통째로 바뀝니다. 파일에는 리스트 ${areas}개, 업무 ${projects}개, 할 일 ${tasks}개가 있습니다. ` +
-  "가져오기는 ⌘Z로 실행 취소할 수 없습니다. 지금 데이터는 데이터 폴더에 사본으로 남으니, 가져오기 전으로 돌아가려면 그 사본을 다시 가져오세요.";
+  "가져오기는 ⌘Z로 실행 취소할 수 없습니다. 지금 데이터는 데이터 보관 폴더에 사본으로 남으니, 가져오기 전으로 돌아가려면 그 사본을 다시 가져오세요. " +
+  "폴더는 메뉴의 파일 > 데이터 보관 폴더 열기로 엽니다.";
 
 const failedText = (reason: string) => `가져오지 못했습니다. ${reason}. 지금 데이터는 그대로입니다.`;
 
@@ -64,7 +65,7 @@ export function useExportImport({ readLatestData, importData, onImported }: Opti
     }
     onImported();
     showToast({
-      body: "가져왔습니다. 가져오기 전 데이터는 데이터 폴더에 사본으로 남겼습니다.",
+      body: "가져왔습니다. 가져오기 전 데이터는 파일 > 데이터 보관 폴더 열기에서 찾을 수 있습니다.",
       uniqueID: "backup-file",
     });
   }

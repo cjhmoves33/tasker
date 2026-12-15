@@ -2,6 +2,9 @@ const standup = (expr) => `data:d.tasks.find((t) => t.title === "스탠드업").
 const HELD_IMPORT =
   'main:(() => { const { ipcMain } = require("electron"); ipcMain.removeHandler("tasker:import-data"); ipcMain.handle("tasker:import-data", () => new Promise((resolve) => { globalThis.releaseImport = () => resolve({ ok: false, reason: "확인용으로 멈춘 가져오기" }); })); return true })()';
 const RELEASE_IMPORT = "main:(() => { globalThis.releaseImport(); return true })()";
+// 숨긴 실행은 Finder를 열지 않고 고를 파일만 남긴다. 드라이버가 앱의 출력을 run.log에 모은다
+const LOGGED_DATA_FILE_SHOWN =
+  'main:((fs, path) => new Promise((done) => { const dir = process.env.TASKER_DATA_DIR; const line = "[data-folder] " + path.join(dir, "data.json"); let tries = 0; const timer = setInterval(() => { const found = fs.readFileSync(path.join(dir, "../run.log"), "utf8").includes(line); if (found || ++tries === 30) { clearInterval(timer); done(found); } }, 100); }))(require("node:fs"), require("node:path"))';
 
 export default {
   title: "내보내기와 가져오기(앱 메뉴, 확인 창, 가져오기 전 사본과 다시 가져오기, 깨진 파일, 가져오는 동안 거부)",
@@ -14,7 +17,8 @@ export default {
   scenarios: [
     {
       name: "roundtrip",
-      title: "내보내고, 지우고, 가져오면 돌아오고 가져오기 전 사본이 남으며 ⌘Z로는 되돌아가지 않는다",
+      title:
+        "내보내고, 지우고, 가져오면 돌아오고 ⌘Z로는 되돌아가지 않는다. 가져오기 전 사본이 남은 폴더는 메뉴로 열 수 있다",
       steps: [
         "--file-dialog=backup.json",
         "menu:내보내기…",
@@ -26,12 +30,17 @@ export default {
         "menu:가져오기…",
         "see:백업 파일의 데이터로 바꿀까요?",
         "see:파일에는 리스트 3개, 업무 7개, 할 일 17개가 있습니다.",
+        "see:폴더는 메뉴의 파일 > 데이터 보관 폴더 열기로 엽니다.",
+        "wait:800",
         'check:getComputedStyle(document.querySelector(".astryx-alert-dialog-title")).fontSize === "17px"',
         "shot:확인창",
         "click-label:가져오기",
-        "see:가져왔습니다",
+        "see:가져왔습니다. 가져오기 전 데이터는 파일 > 데이터 보관 폴더 열기에서 찾을 수 있습니다.",
         standup("deletedAt === null"),
         'main:require("node:fs").readdirSync(process.env.TASKER_DATA_DIR).some((f) => f.startsWith("data.before-import-"))',
+        "shot:알림",
+        "menu:데이터 보관 폴더 열기",
+        LOGGED_DATA_FILE_SHOWN,
         "key:Meta+KeyZ",
         "wait:300",
         standup("deletedAt === null"),

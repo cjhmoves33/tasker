@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   BrowserWindow,
@@ -95,6 +96,13 @@ function sendUndoRedoToApp(action: EditAction): void {
   else contents.send(IPC.edit, action);
 }
 
+function openDataFolder(): void {
+  const { dataFile } = persistence;
+  if (isHidden) console.log("[data-folder]", dataFile);
+  else if (existsSync(dataFile)) shell.showItemInFolder(dataFile);
+  else void shell.openPath(dataDir);
+}
+
 function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -119,6 +127,7 @@ function setAppMenu(): void {
         submenu: [
           { label: "내보내기…", click: () => showAndSend(IPC.fileMenu, "export") },
           { label: "가져오기…", click: () => showAndSend(IPC.fileMenu, "import") },
+          { label: "데이터 보관 폴더 열기", click: openDataFolder },
           { type: "separator" },
           { role: "close", label: "윈도우 닫기" },
         ],
