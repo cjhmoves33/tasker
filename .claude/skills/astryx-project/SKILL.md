@@ -4,8 +4,8 @@ description: "This project builds its UI with Astryx, a design system and UI lib
 ---
 
 <!-- ASTRYX:START -->
-<!-- astryx-managed sha256:9b5c3c4d167188468cf343bb4df1ee940a2b34bd7ced50ed90e7921b30759cae -->
-Astryx v0.7.22 · 178 components
+<!-- astryx-managed sha256:bab7ecbf41e80ac5d5307da8e2ec7ee0aaf6308b46447b45298ba617e9d2a68d -->
+Astryx v0.7.23 · 178 components
 CLI: run every command as `pnpm exec astryx <cmd>` (shown below as `astryx ...`).
 
 SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
