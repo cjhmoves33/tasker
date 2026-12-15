@@ -139,7 +139,7 @@ export default {
         `check:(t => t.includes("회고 준비") && t.indexOf("회고 준비") < t.indexOf("주간 보고 작성"))(document.querySelector('[data-date="2026-12-24"]').innerText)`,
         "shot:월뷰",
         "click:.tk-upcoming",
-        'wait-for:[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 이름" && i.value === "주간 보고 작성")',
+        'wait-for:[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목" && i.value === "주간 보고 작성")',
         "shot:상세",
         "click-label:다음 월",
         `wait-for:${heading("2027년 1월")}`,

@@ -14,7 +14,7 @@ export default {
         'click:input[placeholder^="할 일 추가"]',
         "type:내일 오후 3시 리",
         "compose:뷰",
-        "see:12월 14일 (월) 15:00 · 이름: 리뷰",
+        "see:12월 14일 (월) 15:00 · 제목: 리뷰",
         "shot:조합중",
         "key:Enter",
         "type:뷰",
@@ -30,7 +30,7 @@ export default {
       steps: [
         'click:input[placeholder^="할 일 추가"]',
         "type:매주 월요일 주간 보고",
-        "see:12월 14일 (월) · 매주 월 · 이름: 주간 보고",
+        "see:12월 14일 (월) · 매주 월 · 제목: 주간 보고",
         "shot:미리보기",
         "key:Enter",
         'data:d.tasks.some((t) => t.title === "주간 보고" && t.scheduled === "2026-12-14" && t.recurrence?.kind === "weekly" && t.recurrence.weekdays.join() === "1")',
@@ -57,7 +57,7 @@ export default {
       steps: [
         'click:input[placeholder^="할 일 추가"]',
         "type:내일 오후 3시 리뷰",
-        "see:이름: 리뷰",
+        "see:제목: 리뷰",
         'click:button[aria-label="날짜로 읽지 않기"]',
         'click:input[placeholder^="할 일 추가"]',
         "key:Enter",

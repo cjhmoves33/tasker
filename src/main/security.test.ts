@@ -91,7 +91,7 @@ describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
     total: 1,
   });
 
-  it("형식이 틀리면 null이다: 묶음 배열, 아는 묶음 종류, 할 일의 id·이름은 문자열, 시각은 문자열 또는 null, 개수는 0 이상 정수", () => {
+  it("형식이 틀리면 null이다: 묶음 배열, 아는 묶음 종류, 할 일의 id·제목은 문자열, 시각은 문자열 또는 null, 개수는 0 이상 정수", () => {
     expect(menuBarViewFrom(task({}))).not.toBeNull();
     expect(menuBarViewFrom(task({ time: null }))).not.toBeNull();
     for (const bad of [
