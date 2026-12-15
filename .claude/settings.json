@@ -10,9 +10,11 @@
       "Bash(pnpm build)",
       "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
-      "Bash(pnpm verify *)"
+      "Bash(pnpm verify *)",
+      "Bash(pnpm proto)",
+      "Bash(pnpm proto start *)"
     ],
-    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)"],
+    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)", "Bash(pnpm proto done *)"],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
   "sandbox": {
@@ -21,6 +23,7 @@
       "pnpm install *",
       "pnpm add *",
       "pnpm verify *",
+      "pnpm proto *",
       "pnpm dist",
       "node .claude/skills/verify-tasker/driver.mjs *",
       "gh *",
@@ -37,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=$(jq -r '.tool_input.command // \"\"'); printf '%s' \"$c\" | grep -Eq '(^|[;&|(]|[[:space:]])git[[:space:]]+commit([[:space:]]|$)' || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && out=$(pnpm check 2>&1) || { printf '%s\\n' \"$out\" | tail -40 >&2; echo 'pnpm check가 실패해 커밋을 막았습니다. 고친 뒤 다시 커밋하세요.' >&2; exit 2; }",
+            "command": "c=$(jq -r '.tool_input.command // \"\"'); printf '%s' \"$c\" | grep -Eq '(^|[;&|(]|[[:space:]])git[[:space:]]+commit([[:space:]]|$)' || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && case \"$(git branch --show-current)\" in proto/*) exit 0 ;; esac && out=$(pnpm check 2>&1) || { printf '%s\\n' \"$out\" | tail -40 >&2; echo 'pnpm check가 실패해 커밋을 막았습니다. 고친 뒤 다시 커밋하세요.' >&2; exit 2; }",
             "timeout": 300,
             "statusMessage": "커밋 전 pnpm check"
           },

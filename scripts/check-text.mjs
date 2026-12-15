@@ -40,7 +40,7 @@ export function textProblems(root) {
     );
 
   const agents = files.includes("AGENTS.md") ? read("AGENTS.md") : "";
-  const agentsLength = [...agents.replace(/\s/gu, "")].length;
+  const agentsLength = Array.from(agents.replace(/\s/gu, "")).length;
   if (agentsLength > AGENTS_LIMIT) {
     problems.push(`AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${agentsLength}자).`);
   }

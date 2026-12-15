@@ -1,5 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { bypassesGitHooks, sandboxedGitFix, skipsCommitCheck } from "./no-hook-bypass.mjs";
+import { bypassesGitHooks, deletesPrototype, sandboxedGitFix, skipsCommitCheck } from "./no-hook-bypass.mjs";
+
+describe("프로토타입 브랜치를 바로 지우는 호출인지", () => {
+  it("git으로 proto/ 브랜치를 지우면 막는다", () => {
+    for (const command of [
+      "git branch -D proto/time-block",
+      "git branch -d old proto/time-block",
+      "git branch --delete --force proto/time-block",
+      "git status && git branch -qD 'proto/time-block'",
+      "git update-ref -d refs/heads/proto/time-block",
+    ]) {
+      expect(deletesPrototype(command), command).toBe(true);
+    }
+  });
+
+  it("보거나 만드는 호출, 다른 브랜치를 지우는 호출은 막지 않는다", () => {
+    for (const command of [
+      "git branch --list 'proto/*'",
+      "git branch proto/b proto/a",
+      "git branch -D feat/prototype",
+      "git branch -D old && git log proto/time-block",
+      "git switch proto/time-block",
+      "pnpm proto done 54",
+    ]) {
+      expect(deletesPrototype(command), command).toBe(false);
+    }
+  });
+});
 
 describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
   it("push의 --no-verify와 그 줄임을 막는다", () => {
