@@ -10,6 +10,7 @@ const isIntIn = (v: unknown, min: number, max: number): v is number =>
 const isInterval = (v: unknown) => isIntIn(v, 1, MAX_INTERVAL);
 const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((d) => isIntIn(d, 1, 7));
 const isMonthDay = (v: unknown) => isIntIn(v, 1, 31);
+const isMonth = (v: unknown) => isIntIn(v, 1, 12);
 
 export function makeRecurrence(
   input: RecurrenceInput,
@@ -31,8 +32,10 @@ export function makeRecurrence(
     const monthDay = input.monthDay ?? (current?.kind === "monthly" ? current.monthDay : day);
     return { kind: "monthly", interval, until, monthDay };
   }
-  const anchor = current?.kind === "yearly" ? current : { month, monthDay: day };
-  return { kind: "yearly", interval, until, month: anchor.month, monthDay: anchor.monthDay };
+  const kept = current?.kind === "yearly" ? current : { month, monthDay: day };
+  const anchor = { month: input.month ?? kept.month, monthDay: input.monthDay ?? kept.monthDay };
+  if (!isMonth(anchor.month) || !isMonthDay(anchor.monthDay)) return null;
+  return { kind: "yearly", interval, until, ...anchor };
 }
 
 export function isRecurrence(v: unknown): v is Recurrence {
@@ -45,7 +48,7 @@ export function isRecurrence(v: unknown): v is Recurrence {
     case "monthly":
       return isMonthDay(v.monthDay);
     case "yearly":
-      return isIntIn(v.month, 1, 12) && isMonthDay(v.monthDay);
+      return isMonth(v.month) && isMonthDay(v.monthDay);
     default:
       return false;
   }

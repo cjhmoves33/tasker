@@ -10,6 +10,7 @@ import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   type Detail,
   type DomainErrorCode,
@@ -94,6 +95,8 @@ function ScheduleWindow({
   const [shownMonth, setShownMonth] = useState(task.scheduled ?? today);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(draft);
+  const hasUnreadableTime = useRef(false);
+  const content = useRef<HTMLElement>(null);
 
   const change = (patch: Partial<Draft>) => {
     latest.current = { ...latest.current, ...patch };
@@ -106,17 +109,23 @@ function ScheduleWindow({
   };
   const schedule = (plan: SchedulePlan | null) =>
     dispatch({ type: "task.schedule", id: task.id, plan }, (message) => (message ? setError(message) : onClose()));
+  const showPage = (next: typeof page) => {
+    if (hasUnreadableTime.current) return;
+    flushSync(() => setPage(next));
+    content.current?.querySelector("button")?.focus();
+  };
   const confirm = () => {
+    if (hasUnreadableTime.current) return;
     const { scheduled, time, recurrence } = latest.current;
     schedule(scheduled === null ? null : { scheduled, time, recurrence });
   };
 
   const { scheduled, recurrence } = draft;
-  const rule = scheduled && recurrence ? makeRecurrence(recurrence, scheduled, task.recurrence) : null;
+  const rule = scheduled && recurrence ? makeRecurrence(recurrence, scheduled, null) : null;
   const hint = recurrenceHint(recurBlockedBy, scheduled !== null);
 
   return (
-    <VStack gap={3} width="18rem">
+    <VStack ref={content} gap={3} width="18rem">
       {page === "date" ? (
         <>
           <HStack gap={1} justify="between">
@@ -140,8 +149,13 @@ function ScheduleWindow({
             isDisabled={!scheduled}
             hourFormat="24h"
             onChange={(v) => change({ time: v ? v.slice(0, 5) : null })}
+            onEntryErrorChange={(entry) => {
+              hasUnreadableTime.current = entry !== null;
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) confirm();
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              confirm();
             }}
           />
           <Item
@@ -155,7 +169,7 @@ function ScheduleWindow({
               </HStack>
             }
             isDisabled={hint !== null}
-            onClick={() => setPage("recurrence")}
+            onClick={() => showPage("recurrence")}
           />
         </>
       ) : (
@@ -166,7 +180,7 @@ function ScheduleWindow({
               icon={<Icon icon={ChevronLeft} size="sm" />}
               size="sm"
               variant="ghost"
-              onClick={() => setPage("date")}
+              onClick={() => showPage("date")}
             />
             <Text weight="medium">반복</Text>
           </HStack>

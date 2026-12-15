@@ -15,6 +15,7 @@ import {
 } from "../../../shared/domain";
 import type { IpcResult } from "../../../shared/ipc";
 import { errorMessage } from "./format";
+import { leaveFocusedField } from "./leaveFocusedField";
 
 const SAVE_DELAY_MS = 300;
 
@@ -63,6 +64,7 @@ export function useTasker() {
 
   useEffect(() => {
     const flushPendingSave = () => {
+      leaveFocusedField();
       if (timer.current && historyRef.current) {
         clearTimeout(timer.current);
         timer.current = null;

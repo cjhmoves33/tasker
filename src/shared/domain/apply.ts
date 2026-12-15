@@ -324,7 +324,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (command.plan === null) return replaceTask(data, { ...task, scheduled: null, time: null, recurrence: null });
       const { scheduled, time, recurrence } = command.plan;
       requireDate(scheduled);
-      return replaceTask(data, withRecurrence(data, { ...task, scheduled, time }, recurrence));
+      return replaceTask(data, withRecurrence(data, { ...task, scheduled, time, recurrence: null }, recurrence));
     }
     case "dayOff.add":
     case "dayOff.remove":

@@ -17,7 +17,9 @@ export function useUndoRedo(undo: () => void, redo: () => void): void {
   useEffect(() => {
     const run = (action: EditAction) => {
       const focused = document.activeElement;
-      const dialog = focused?.closest('dialog, [role="dialog"], [role="alertdialog"]');
+      const dialog =
+        focused?.closest('dialog, [role="dialog"], [role="alertdialog"]') ??
+        document.querySelector(':popover-open [role="dialog"]');
       const richText = focused?.closest("[data-own-undo]")?.querySelector("[contenteditable]");
       if (richText) runInRichText(richText, action);
       else if (isTextField(focused)) document.execCommand(action);

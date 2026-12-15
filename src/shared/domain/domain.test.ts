@@ -1526,6 +1526,21 @@ describe("검색", () => {
     ]);
   });
 
+  it("메모에 마크다운 이스케이프로 저장된 기호도 화면에 보이는 글자로 찾는다", () => {
+    const escaped = run([
+      {
+        type: "task.create",
+        title: "표",
+        projectId: null,
+        scheduled: null,
+        time: null,
+        memo: "order\\_item\\_id \\[초안\\]",
+      },
+    ]);
+
+    expect(search(escaped, "order_item_id [초안]", TODAY, NO_HOLIDAYS).map((r) => r.title)).toEqual(["표"]);
+  });
+
   it("빈 검색어는 아무것도 찾지 않는다", () => {
     expect(search(data, "  ", TODAY, NO_HOLIDAYS)).toEqual([]);
   });
@@ -2781,6 +2796,31 @@ describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () 
       c,
     );
     expect(taskOf(moved)).toEqual({ scheduled: "2026-12-20", time: null, recurrence: { ...monthly, monthDay: 31 } });
+  });
+
+  it("매월·매년을 다시 고르면 옛 기준 대신 함께 고른 예정일이 기준이 된다", () => {
+    const picked = (kind: "monthly" | "yearly") => {
+      const recurrence: RecurrenceInput = { kind, interval: 1, until: null };
+      const plan = (scheduled: string): Command => ({
+        type: "task.schedule",
+        id: "id1",
+        plan: { scheduled, time: null, recurrence },
+      });
+      return taskOf(run([create("2026-12-14"), plan("2026-12-31"), plan("2027-01-20")])).recurrence;
+    };
+
+    expect(picked("monthly")).toEqual({ kind: "monthly", interval: 1, until: null, monthDay: 20 });
+    expect(picked("yearly")).toEqual({ kind: "yearly", interval: 1, until: null, month: 1, monthDay: 20 });
+  });
+
+  it("있던 매년 반복의 기준도 예정일을 옮겨도 그대로다", () => {
+    const c = ctx();
+    const yearly: RecurrenceInput = { kind: "yearly", interval: 1, until: null };
+    const made = run([create("2026-12-25"), { type: "task.recur", id: "id1", recurrence: yearly }], c);
+    const { recurrence } = made.tasks[0];
+    const plan = { scheduled: "2026-12-20", time: null, recurrence };
+
+    expect(taskOf(apply(made, { type: "task.schedule", id: "id1", plan }, c)).recurrence).toEqual(recurrence);
   });
 
   it("고른 값이 그대로면 실행 취소 단계가 생기지 않는다", () => {
