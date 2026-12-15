@@ -3,6 +3,12 @@ const CLICK_EMPTY_SPOT = "click-at:700,760";
 const inputValue = (label) =>
   `[...document.querySelectorAll("input")].find((i) => i.labels?.[0]?.innerText === "${label}")?.value`;
 
+const typed = (text) => [...text].map((letter) => `type:${letter}`);
+const MEMO = `document.querySelector('[aria-label="메모"]')`;
+const memoOf = (title) => `d.tasks.find((t) => t.title === "${title}").memo`;
+const editMenu = (action) =>
+  `main:(require("electron").BrowserWindow.getAllWindows()[0].webContents.send("tasker:edit", "${action}"), true)`;
+
 // 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업. 가져오기 검사는 할 일이 가리키는 업무가 있는지만 보므로 받아들이고,
 // 그 업무의 할 일("스탠드업")을 고치면 task.update가 not-found로 거부한다
 const IMPORT_TRASHED_PROJECT = [
@@ -16,8 +22,15 @@ const IMPORT_TRASHED_PROJECT = [
 
 export default {
   title:
-    "상세 패널(시각을 고치고 ⌘Z 한 번, 반복 할 일의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위)",
-  code: ["src/renderer/src/views/DetailPanel.tsx", "src/shared/domain/apply.ts", "src/shared/domain/queries.ts"],
+    "상세 패널(시각을 고치고 ⌘Z 한 번, 치는 대로 서식이 보이는 메모와 한글 조합, 반복 할 일의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위)",
+  code: [
+    "src/renderer/src/views/DetailPanel.tsx",
+    "src/renderer/src/views/MemoEditor.tsx",
+    "src/renderer/src/app/useDraft.ts",
+    "src/renderer/src/app/useUndoRedo.ts",
+    "src/shared/domain/apply.ts",
+    "src/shared/domain/queries.ts",
+  ],
   scenarios: [
     {
       name: "time-undo",
@@ -45,12 +58,110 @@ export default {
       ],
     },
     {
+      name: "memo-live-format",
+      title: "메모는 치는 대로 서식이 되고, 나갈 때 한 번 저장되어 ⌘Z 한 번에 취소된다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("# 회의"),
+        "key:Enter",
+        ...typed("**중요** 안건"),
+        "key:Enter",
+        ...typed("- 하나"),
+        "key:Enter",
+        ...typed("둘"),
+        "key:Enter",
+        "key:Enter",
+        ...typed("> 인용"),
+        `check:["h1", "strong", "ul", "blockquote"].every((tag) => ${MEMO}.querySelector(tag))`,
+        "shot:쓰는중",
+        `data:${memoOf("스탠드업")} === ""`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "# 회의\\n\\n**중요** 안건\\n\\n- 하나\\n- 둘\\n\\n> 인용"`,
+        "key:Meta+KeyZ",
+        `data:${memoOf("스탠드업")} === ""`,
+        `wait-for:${MEMO}.innerText.trim() === ""`,
+        "key:Meta+Shift+KeyZ",
+        `wait-for:${MEMO}.querySelector("h1")?.innerText === "회의"`,
+      ],
+      look: "쓰는중.png: 메모 칸에 테두리가 없고, 제목이 본문과 같은 크기의 굵은 글자다",
+    },
+    {
+      name: "memo-korean-enter",
+      title: "한글을 조합하던 중의 Enter는 글자를 잃거나 두 번 넣지 않고, 빈 체크 항목의 Enter는 목록을 끝낸다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("- [ ] "),
+        "compose:ㅎ",
+        "compose:하",
+        "compose-key:할+Enter",
+        "compose-key:둘+Enter",
+        "key:Enter",
+        "compose-key:본문+Enter",
+        "compose:끝",
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "- [ ] 할\\n- [ ] 둘\\n\\n본문\\n\\n끝"`,
+        "shot:나간뒤",
+      ],
+    },
+    {
+      name: "memo-untouched",
+      title: "메모에 들어갔다 나오기만 하면 바뀌지 않고 실행 취소 단계도 생기지 않는다",
+      steps: [
+        "click-text:결제 페이지 리뉴얼",
+        "click-label:결제 수단 UI 수정 완료",
+        'data:d.tasks.find((t) => t.title === "결제 수단 UI 수정").completedAt !== null',
+        "click-text:PG사 교체에 맞춰 결제 UI 개편",
+        `check:${MEMO} === document.activeElement`,
+        CLICK_EMPTY_SPOT,
+        "key:Meta+KeyZ",
+        'data:d.tasks.find((t) => t.title === "결제 수단 UI 수정").completedAt === null && d.projects.find((p) => p.name === "결제 페이지 리뉴얼").memo.startsWith("## 배경\\n- PG사")',
+      ],
+    },
+    {
+      name: "memo-checkbox-undo",
+      title: "메모의 체크 상자를 누르고 편집 메뉴로 실행 취소하면 그 체크만 돌아간다",
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("- [ ] 자료"),
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "- [ ] 자료"`,
+        "click-text:리뷰 회의",
+        "click-text:스탠드업",
+        "click-label:자료",
+        `wait-for:document.querySelector("[data-richtext-task-checkbox] input").checked`,
+        editMenu("undo"),
+        `wait-for:!document.querySelector("[data-richtext-task-checkbox] input").checked`,
+        editMenu("redo"),
+        `wait-for:document.querySelector("[data-richtext-task-checkbox] input").checked`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "- [x] 자료"`,
+      ],
+    },
+    {
+      name: "memo-link",
+      title: "메모의 링크는 ⌘클릭만 브라우저로 열고 그냥 누르면 커서를 놓는다",
+      steps: [
+        'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
+        "click-text:결제 페이지 리뉴얼",
+        "click-text:기획 문서",
+        "wait:300",
+        `check:${MEMO} === document.activeElement`,
+        'main:!logged.some((line) => line.includes("example.com"))',
+        `eval:${MEMO}.querySelector("a").firstElementChild.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }))`,
+        "wait:300",
+        'main:logged.filter((line) => line.includes("https://example.com")).length === 1',
+      ],
+    },
+    {
       name: "recurring-memo",
       title: "반복 할 일을 끝내면 다음 할 일의 메모 체크 상자는 빈다",
       steps: [
         "click-text:주간 보고 작성",
         "click-label:메모",
-        "type:- [x] 초안 보내기",
+        ...typed("- [x] 초안 보내기"),
         CLICK_EMPTY_SPOT,
         'data:d.tasks.find((t) => t.title === "주간 보고 작성").memo === "- [x] 초안 보내기"',
         "click-label:주간 보고 작성 완료",
@@ -94,7 +205,7 @@ export default {
         "type:회의록 링크",
         CLICK_EMPTY_SPOT,
         "see:이미 삭제되어 찾을 수 없습니다. 원래대로 돌렸습니다.",
-        'check:[...document.querySelectorAll("textarea")].find((t) => t.labels?.[0]?.textContent === "메모")?.value === ""',
+        `check:${MEMO}.innerText.trim() === ""`,
         'data:d.tasks.find((t) => t.title === "스탠드업").memo === ""',
         "shot:거부뒤",
       ],

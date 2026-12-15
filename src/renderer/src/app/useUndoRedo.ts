@@ -5,8 +5,12 @@ const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "pass
 
 function isTextField(el: Element | null): boolean {
   if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
-  if (el instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(el.type) && !el.readOnly && !el.disabled;
-  return el instanceof HTMLElement && el.isContentEditable;
+  return el instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(el.type) && !el.readOnly && !el.disabled;
+}
+
+function runInRichText(editor: Element, action: EditAction): void {
+  const inputType = action === "undo" ? "historyUndo" : "historyRedo";
+  editor.dispatchEvent(new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true }));
 }
 
 export function useUndoRedo(undo: () => void, redo: () => void): void {
@@ -14,7 +18,9 @@ export function useUndoRedo(undo: () => void, redo: () => void): void {
     const run = (action: EditAction) => {
       const focused = document.activeElement;
       const dialog = focused?.closest('dialog, [role="dialog"], [role="alertdialog"]');
-      if (isTextField(focused)) document.execCommand(action);
+      const richText = focused?.closest("[data-own-undo]")?.querySelector("[contenteditable]");
+      if (richText) runInRichText(richText, action);
+      else if (isTextField(focused)) document.execCommand(action);
       else if (dialog && !dialog.hasAttribute("data-app-undo")) return;
       else if (action === "undo") undo();
       else redo();

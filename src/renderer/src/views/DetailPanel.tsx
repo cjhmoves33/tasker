@@ -4,22 +4,19 @@ import { DateInput } from "@astryxdesign/core/DateInput";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Field } from "@astryxdesign/core/Field";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Markdown } from "@astryxdesign/core/Markdown";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
-import { useToast } from "@astryxdesign/core/Toast";
 import { ToggleButton, ToggleButtonGroup } from "@astryxdesign/core/ToggleButton";
 import { Tokenizer } from "@astryxdesign/core/Tokenizer";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
 import { VStack } from "@astryxdesign/core/VStack";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import {
   type Command,
   type Data,
@@ -46,7 +43,9 @@ import {
   progressText,
   shortDate,
 } from "../app/format";
+import { useDraft } from "../app/useDraft";
 import type { Dispatch, ShowRejection } from "../app/useTasker";
+import { MemoEditor } from "./MemoEditor";
 import { RemainingLabel, StatusText, errorStatus, toneOf, useProjectCompletion, useRejectionToast } from "./common";
 
 type ProjectPatch = Extract<Command, { type: "project.update" }>["patch"];
@@ -72,86 +71,6 @@ export function DetailPanel({
     <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onDelete={onDelete} />
   ) : (
     <TaskDetail key={d.task.id} d={d} dispatch={dispatch} onDelete={onDelete} />
-  );
-}
-
-/**
- * 초안은 ref에도 든다. 시각 칸(Astryx TimeInput)은 나갈 때·Enter 때 마지막 글자를 onChange로 넘긴 다음
- * 같은 이벤트 안에서 onBlur·onKeyDown을 불러 그때 state는 아직 옛 값이다. 저장은 ref의 마지막 초안을 본다.
- */
-function useDraft<T>(value: T, toCommand: (v: T) => Command, dispatch: Dispatch) {
-  const [draft, setDraftState] = useState(value);
-  const [shownValue, setShownValue] = useState(value);
-  if (value !== shownValue) {
-    setShownValue(value);
-    setDraftState(value);
-  }
-  const latest = useRef<{ base: T; draft: T } | null>(null);
-  const showToast = useToast();
-  const setDraft = (v: T) => {
-    latest.current = { base: value, draft: v };
-    setDraftState(v);
-  };
-  const save = () => {
-    const edit = latest.current;
-    if (edit === null || edit.base !== value || edit.draft === value) return;
-    dispatch(toCommand(edit.draft), (e) => {
-      if (!e) return;
-      setDraft(value);
-      showToast({ body: `${e} 원래대로 돌렸습니다.`, type: "error", uniqueID: "draft-revert" });
-    });
-  };
-  return { draft, setDraft, save };
-}
-
-function MemoEditor({
-  memo,
-  toCommand,
-  dispatch,
-}: {
-  memo: string;
-  toCommand: (memo: string) => Command;
-  dispatch: Dispatch;
-}) {
-  const [mode, setMode] = useState(memo ? "view" : "edit");
-  const { draft, setDraft, save } = useDraft(memo, toCommand, dispatch);
-  return (
-    <VStack gap={2}>
-      <HStack justify="between" align="center">
-        <Text type="label" color="secondary">
-          메모
-        </Text>
-        <SegmentedControl
-          label="메모 보기 방식"
-          size="sm"
-          value={mode}
-          onChange={(m) => {
-            save();
-            setMode(m);
-          }}
-        >
-          <SegmentedControlItem value="edit" label="편집" />
-          <SegmentedControlItem value="view" label="보기" />
-        </SegmentedControl>
-      </HStack>
-      {mode === "edit" ? (
-        <TextArea
-          label="메모"
-          isLabelHidden
-          rows={10}
-          placeholder="마크다운으로 적을 수 있습니다."
-          value={draft}
-          onChange={setDraft}
-          onBlur={save}
-        />
-      ) : draft.trim() ? (
-        <Markdown density="compact" contentWidth="100%" headingLevelStart={3}>
-          {draft}
-        </Markdown>
-      ) : (
-        <Text color="placeholder">메모가 없습니다.</Text>
-      )}
-    </VStack>
   );
 }
 

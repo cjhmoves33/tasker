@@ -67,6 +67,7 @@
                 "group": [
                   "*.css",
                   "!@astryxdesign/core/*.css",
+                  "!@astryxdesign/richtext/*.css",
                   "!@fullcalendar/react/**/*.css",
                   "!./calendar.css",
                   "!./timeline.css"
