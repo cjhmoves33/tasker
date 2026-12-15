@@ -54,6 +54,8 @@ export const ASTRYX_OVERRIDES: Overrides = {
     "@astryx.markdownHeadingLinks.copied": "링크를 복사했습니다",
     "@astryx.markdownHeadingLinks.copyFailed": "클립보드에 복사하지 못했습니다.",
 
+    "@astryx.richTextEditor.tabEscapeHint": "Esc를 누른 뒤 Tab을 누르면 칸 밖으로 나갑니다.",
+
     "@astryx.kbd.key.up": "위쪽 화살표",
     "@astryx.kbd.key.down": "아래쪽 화살표",
     "@astryx.kbd.key.left": "왼쪽 화살표",

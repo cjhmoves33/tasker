@@ -512,6 +512,23 @@ export const taskerTheme = {
         "overflowWrap": "break-word"
       }
     },
+    "rich-text-editor": {
+      "base": {
+        "borderWidth": "0",
+        "backgroundColor": "transparent",
+        "boxShadow": "none",
+        "marginInline": "calc(-1 * var(--spacing-2))",
+        "--text-heading-1-size": "var(--text-heading-4-size)",
+        "--text-heading-1-weight": "var(--text-heading-4-weight)",
+        "--text-heading-1-leading": "2.2857",
+        "--text-heading-2-size": "var(--text-heading-4-size)",
+        "--text-heading-2-weight": "var(--text-heading-4-weight)",
+        "--text-heading-2-leading": "1.8571",
+        "--text-heading-3-size": "var(--text-heading-4-size)",
+        "--text-heading-3-weight": "var(--text-heading-4-weight)",
+        "--text-heading-3-leading": "var(--text-heading-4-leading)"
+      }
+    },
     "dialog-header": {
       "base": {
         "--text-heading-2-size": "var(--text-heading-3-size)",

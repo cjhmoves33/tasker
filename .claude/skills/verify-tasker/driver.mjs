@@ -189,6 +189,11 @@ const STEPS = {
       await page.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
     },
   },
+  "compose-key": {
+    example: "compose-key:할+Enter",
+    does: "글자를 조합하던 중에 누른 키. macOS 한글 입력기를 쓰는 Chromium의 순서(229 keydown → 조합 확정 → 진짜 keydown)로 보낸다. Enter, Tab, Shift+Tab",
+    run: (textAndCombo) => pressKeysWhileComposing(textAndCombo),
+  },
   key: {
     example: "key:Meta+KeyZ",
     does: "Enter, Escape, Tab, Shift+Tab, ArrowDown, Meta+KeyA(전체 선택), Meta+Shift+KeyZ 등. 화면에만 닿아 앱 메뉴의 단축키(⌘, ⌘Q)는 부르지 않는다",
@@ -679,6 +684,16 @@ async function pressKeys(combo) {
     held &= ~m.bit;
     await sendKey("keyUp", m, held);
   }
+}
+
+async function pressKeysWhileComposing(textAndCombo) {
+  const [text, ...combo] = textAndCombo.split("+");
+  const processKey = { ...keyOf(combo.at(-1)), windowsVirtualKeyCode: 229 };
+  await page.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+  await sendKey("rawKeyDown", processKey, 0);
+  await page.send("Input.insertText", { text });
+  await sendKey("keyUp", processKey, 0);
+  await pressKeys(combo.join("+"));
 }
 
 function keyOf(name) {

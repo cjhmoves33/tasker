@@ -621,6 +621,22 @@
     overflow-wrap: break-word;
   }
 
+  .astryx-rich-text-editor {
+    border-width: 0;
+    background-color: transparent;
+    box-shadow: none;
+    margin-inline: calc(-1 * var(--spacing-2));
+    --text-heading-1-size: var(--text-heading-4-size);
+    --text-heading-1-weight: var(--text-heading-4-weight);
+    --text-heading-1-leading: 2.2857;
+    --text-heading-2-size: var(--text-heading-4-size);
+    --text-heading-2-weight: var(--text-heading-4-weight);
+    --text-heading-2-leading: 1.8571;
+    --text-heading-3-size: var(--text-heading-4-size);
+    --text-heading-3-weight: var(--text-heading-4-weight);
+    --text-heading-3-leading: var(--text-heading-4-leading);
+  }
+
   .astryx-dialog-header {
     --text-heading-2-size: var(--text-heading-3-size);
     --text-heading-2-leading: var(--text-heading-3-leading);

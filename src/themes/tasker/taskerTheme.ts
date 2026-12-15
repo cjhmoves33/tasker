@@ -10,6 +10,25 @@ const DIALOG_TITLE_AS_HEADING_3 = {
   "--text-heading-2-weight": "var(--text-heading-3-weight)",
 };
 
+const HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL = {
+  "--text-heading-1-size": "var(--text-heading-4-size)",
+  "--text-heading-1-weight": "var(--text-heading-4-weight)",
+  "--text-heading-1-leading": "2.2857",
+  "--text-heading-2-size": "var(--text-heading-4-size)",
+  "--text-heading-2-weight": "var(--text-heading-4-weight)",
+  "--text-heading-2-leading": "1.8571",
+  "--text-heading-3-size": "var(--text-heading-4-size)",
+  "--text-heading-3-weight": "var(--text-heading-4-weight)",
+  "--text-heading-3-leading": "var(--text-heading-4-leading)",
+};
+
+const WRITE_ON_PANEL = {
+  borderWidth: "0",
+  backgroundColor: "transparent",
+  boxShadow: "none",
+  marginInline: "calc(-1 * var(--spacing-2))",
+};
+
 const SWITCH_OFF_TRACK_AT_3_TO_1 = { "--color-background-gray": "var(--color-border-control)" };
 
 const SELECTED_SEGMENT_OUTLINED = { boxShadow: "inset 0 0 0 1px var(--color-border-control)" };
@@ -34,6 +53,7 @@ export const taskerTheme = defineTheme({
     switch: { base: SWITCH_OFF_TRACK_AT_3_TO_1 },
     "segmented-control-item": { selected: SELECTED_SEGMENT_OUTLINED },
     item: { base: FOCUS_RING_INSIDE_ROW },
+    "rich-text-editor": { base: { ...WRITE_ON_PANEL, ...HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL } },
     "dialog-header": { base: DIALOG_TITLE_AS_HEADING_3 },
     "alert-dialog-title": { base: DIALOG_TITLE_AS_HEADING_3 },
   },

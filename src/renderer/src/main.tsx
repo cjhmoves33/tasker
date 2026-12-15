@@ -1,5 +1,6 @@
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
+import "@astryxdesign/richtext/richtext.css";
 
 import { InternationalizationProvider } from "@astryxdesign/core/i18n";
 import { Theme } from "@astryxdesign/core/theme";
