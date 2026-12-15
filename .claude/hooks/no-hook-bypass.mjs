@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse(Bash) hook: git 훅을 건너뛰거나 끄는 호출과, 샌드박스 안에서 반쯤만 되는 git 호출을 돌리기 전에 막는다.
+// PreToolUse(Bash) hook: git 훅을 건너뛰거나 끄는 호출, 프로토타입 브랜치를 바로 지우는 호출, 샌드박스 안에서 반쯤만 되는 git 호출을 돌리기 전에 막는다.
 // 앱 코드를 바꾼 push는 pre-push 훅(.githooks/pre-push)이 시나리오 전체의 통과 표시와 견줘 막는다. Claude가 그 훅을
 // --no-verify나 훅 폴더 설정(core.hooksPath) 바꾸기로 건너뛰지 못하게 한다. 사용자가 직접 하는 것은 막지 않는다.
 // 명령을 |, ;, && 등으로 나눠, git을 부르거나 git 설정 환경 변수를 다루는 부분만 본다. 그래서 grep이 그 말을 찾기만 하는 것은 막지 않는다.
@@ -80,21 +80,39 @@ const SANDBOXED_GIT = [
   },
 ];
 
+function gitCalls(command) {
+  return splitCommand(withoutHeredocBodies(command)).parts.flatMap((part) => {
+    const call = part.replace(ENV_PREFIX, "");
+    const match = GIT_CALL.exec(call);
+    return match ? [{ subcommand: match[1], args: call.slice(match[0].length).match(WORDS) ?? [] }] : [];
+  });
+}
+
 /**
  * 샌드박스 안에서 반쯤만 되는 git 호출이면 대신 쓸 명령을 알리는 문장, 아니면 null.
  * @param {string} command
  * @returns {string | null}
  */
 export function sandboxedGitFix(command) {
-  for (const part of splitCommand(withoutHeredocBodies(command)).parts) {
-    const call = part.replace(ENV_PREFIX, "");
-    const match = GIT_CALL.exec(call);
-    if (!match) continue;
-    const args = call.slice(match[0].length).match(WORDS) ?? [];
-    const rule = SANDBOXED_GIT.find(({ subcommand, breaks }) => subcommand === match[1] && breaks(args));
+  for (const call of gitCalls(command)) {
+    const rule = SANDBOXED_GIT.find(({ subcommand, breaks }) => subcommand === call.subcommand && breaks(call.args));
     if (rule) return rule.fix;
   }
   return null;
+}
+
+const BRANCH_DELETERS = new Set(["branch", "update-ref"]);
+const isDelete = (arg) => /^-[A-Za-z]*[dD]/.test(arg) || abbreviates("--delete", arg, 4);
+
+/**
+ * 프로토타입 브랜치를 git으로 바로 지우는 호출인가.
+ * @param {string} command
+ */
+export function deletesPrototype(command) {
+  return gitCalls(command).some(
+    ({ subcommand, args }) =>
+      BRANCH_DELETERS.has(subcommand) && args.some(isDelete) && args.some((arg) => arg.includes("proto/")),
+  );
 }
 
 function main() {
@@ -116,6 +134,12 @@ function main() {
   }
   if (skipsCommitCheck(command)) {
     process.stderr.write("저장소 폴더에서 옵션·경로 없이 `git commit`으로 커밋하세요.\n");
+    return 2;
+  }
+  if (deletesPrototype(command)) {
+    process.stderr.write(
+      "프로토타입 브랜치는 이슈에 남길 것이 다 있는지 보는 `pnpm proto done <이슈 번호>`로 지우세요(#54).\n",
+    );
     return 2;
   }
   const fix = sandboxedGitFix(command);
