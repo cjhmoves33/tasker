@@ -10,9 +10,9 @@
       "Bash(pnpm build)",
       "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
-      "Bash(scripts/capture/shot.sh *)",
       "Bash(pnpm verify *)"
     ],
+    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)"],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
   "sandbox": {
@@ -22,9 +22,7 @@
       "pnpm add *",
       "pnpm verify *",
       "pnpm dist",
-      "pnpm dev",
       "node .claude/skills/verify-tasker/driver.mjs *",
-      "scripts/capture/shot.sh *",
       "gh *",
       "git switch *"
     ],
