@@ -658,6 +658,27 @@
     --text-heading-3-leading: var(--text-heading-4-leading);
   }
 
+  .astryx-rich-text-editor:is(*) h1:has(> br:only-child)::before {
+    content: "제목 1";
+    position: absolute;
+    pointer-events: none;
+    color: color-mix(in srgb, var(--color-text-secondary) 60%, transparent);
+  }
+
+  .astryx-rich-text-editor:is(*) h2:has(> br:only-child)::before {
+    content: "제목 2";
+    position: absolute;
+    pointer-events: none;
+    color: color-mix(in srgb, var(--color-text-secondary) 60%, transparent);
+  }
+
+  .astryx-rich-text-editor:is(*) h3:has(> br:only-child)::before {
+    content: "제목 3";
+    position: absolute;
+    pointer-events: none;
+    color: color-mix(in srgb, var(--color-text-secondary) 60%, transparent);
+  }
+
   .astryx-dialog-header {
     --text-heading-2-size: var(--text-heading-3-size);
     --text-heading-2-leading: var(--text-heading-3-leading);

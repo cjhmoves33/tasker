@@ -18,6 +18,8 @@ const periodOf = (name) =>
 
 const typed = (text) => [...text].map((letter) => `type:${letter}`);
 const MEMO = `document.querySelector('[aria-label="메모"]')`;
+const emptyHeadingText = (tag) =>
+  `((shown) => (shown === "none" ? null : JSON.parse(shown)))(getComputedStyle(${MEMO}.querySelector("${tag}"), "::before").content)`;
 const SLASH_OPTIONS = `[...document.querySelectorAll('[role="listbox"][aria-label="서식"] [role="option"]')]`;
 const paste = (text) =>
   `eval:(() => { const clipboardData = new DataTransfer(); clipboardData.setData("text/plain", ${JSON.stringify(text)}); document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true })); })()`;
@@ -53,6 +55,7 @@ export default {
     "src/renderer/src/views/MemoTyping.tsx",
     "src/renderer/src/views/memoBlocks.ts",
     "src/renderer/src/app/slashBlocks.ts",
+    "src/themes/tasker/taskerTheme.ts",
     "src/renderer/src/app/useDraft.ts",
     "src/renderer/src/app/useUndoRedo.ts",
     "src/shared/domain/apply.ts",
@@ -315,6 +318,39 @@ export default {
         `wait-for:${MEMO}.querySelector("h1")?.innerText === "회의"`,
       ],
       look: "쓰는중.png: 메모 칸에 테두리가 없고, 제목이 본문과 같은 크기의 굵은 글자다",
+    },
+    {
+      name: "memo-empty-heading",
+      title:
+        "빈 제목 줄은 커서가 떠나도 단계를 흐린 글로 보이고, 한글 조합을 시작하면 사라지고, 저장된 메모에는 들어가지 않는다",
+      fixes: ["#56"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("# "),
+        `wait-for:${emptyHeadingText("h1")} === "제목 1"`,
+        "compose:ㅎ",
+        `check:${emptyHeadingText("h1")} === null`,
+        "shot:조합중",
+        "compose:하",
+        "type:할",
+        "key:Backspace",
+        `wait-for:${emptyHeadingText("h1")} === "제목 1"`,
+        "wait:100",
+        "type:일",
+        "key:Enter",
+        ...typed("## "),
+        "key:Enter",
+        ...typed("본문"),
+        "key:Enter",
+        ...typed("/제목 3"),
+        "key:Enter",
+        `wait-for:${emptyHeadingText("h2")} === "제목 2" && ${emptyHeadingText("h3")} === "제목 3"`,
+        "shot:빈제목",
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "# 일\\n\\n## \\n\\n본문\\n\\n### "`,
+      ],
+      look: "빈제목.png: '제목 2'와 '제목 3'이 본문보다 흐린 굵은 글자이고, 커서가 '제목 3' 앞에 있다. 조합중.png: 'ㅎ'만 보인다",
     },
     {
       name: "memo-korean-enter",

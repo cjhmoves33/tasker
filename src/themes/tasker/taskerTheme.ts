@@ -22,6 +22,21 @@ const HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL = {
   "--text-heading-3-leading": "var(--text-heading-4-leading)",
 };
 
+const FAINTER_THAN_SECONDARY = "color-mix(in srgb, var(--color-text-secondary) 60%, transparent)";
+
+const INSIDE_COMPONENT_AS_PSEUDO_KEY = ":is(*) ";
+
+const emptyHeadingShows = (level: 1 | 2 | 3) => ({
+  [`${INSIDE_COMPONENT_AS_PSEUDO_KEY}h${level}:has(> br:only-child)::before`]: {
+    content: `"제목 ${level}"`,
+    position: "absolute",
+    pointerEvents: "none",
+    color: FAINTER_THAN_SECONDARY,
+  },
+});
+
+const EMPTY_HEADING_SHOWS_LEVEL = { ...emptyHeadingShows(1), ...emptyHeadingShows(2), ...emptyHeadingShows(3) };
+
 const TITLE_TEXT = {
   "--text-body-size": "var(--text-heading-3-size)",
   "--text-body-leading": "var(--text-heading-3-leading)",
@@ -65,7 +80,9 @@ export const taskerTheme = defineTheme({
     item: { base: FOCUS_RING_INSIDE_ROW },
     "text-area": { "size:lg": { ...WRITE_ON_PANEL, ...TITLE_TEXT }, readonly: DONE_TITLE },
     "text-area-control": { base: GROWING_TEXT },
-    "rich-text-editor": { base: { ...WRITE_ON_PANEL, ...HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL } },
+    "rich-text-editor": {
+      base: { ...WRITE_ON_PANEL, ...HEADING_SIZE_AS_BODY_SPACED_BY_LEVEL, ...EMPTY_HEADING_SHOWS_LEVEL },
+    },
     "dialog-header": { base: DIALOG_TITLE_AS_HEADING_3 },
     "alert-dialog-title": { base: DIALOG_TITLE_AS_HEADING_3 },
   },
