@@ -68,9 +68,11 @@ describe("저장", () => {
     const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
     store.save(sample("원래 데이터"));
 
-    expect(() => store.save({})).toThrow();
-    expect(() => store.save(V1)).toThrow();
-    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow();
+    expect(() => store.save({})).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
+    expect(() => store.save(V1)).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
+    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow(
+      /^저장할 데이터의 형식이 올바르지 않습니다$/,
+    );
     expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("원래 데이터"));
   });
 });
@@ -104,7 +106,9 @@ describe("깨진 파일 복구", () => {
     writeFileSync(join(dir, "data.json"), "not json");
     blockWithFolder(join(dir, "data.json.tmp"));
 
-    expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow();
+    expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow(
+      /^EISDIR: .*\/data\.json\.tmp'$/,
+    );
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe("not json");
 
     rmSync(join(dir, "data.json.tmp"), { recursive: true });
@@ -125,7 +129,9 @@ describe("깨진 파일 복구", () => {
     writeFileSync(join(dir, "data.json"), "not json");
     chmodSync(backup, 0o000);
     try {
-      expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow();
+      expect(() => createPersistence({ dir, now: at("2026-12-09T12:00:00") }).load()).toThrow(
+        /^EACCES: .*\/backups\/data-2026-12-08\.json'$/,
+      );
       expect(readdirSync(dir).sort()).toEqual(["backups", "data.json"]);
     } finally {
       chmodSync(backup, 0o644);
@@ -139,7 +145,6 @@ describe("깨진 파일 복구", () => {
   });
 });
 
-// v1 앱이 쓰던 그대로의 파일 내용
 const V1 = {
   version: 1,
   areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
@@ -179,7 +184,6 @@ const V1 = {
   ],
 };
 
-// V1을 옮긴 결과: 원래 값은 그대로이고 v2의 자리는 기본값이다
 const V1_AS_V2: Data = {
   version: 2,
   areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
@@ -233,7 +237,7 @@ const V1_AS_V2: Data = {
 };
 
 describe("v1 데이터 옮기기", () => {
-  it("버전 1 파일을 읽으면 버전 2로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다", () => {
+  it("버전 1 파일을 읽으면 버전 2로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다. data.json은 첫 저장 때까지 그대로다", () => {
     const v1Text = JSON.stringify(V1, null, 2);
     writeFileSync(join(dir, "data.json"), v1Text);
 
@@ -242,7 +246,6 @@ describe("v1 데이터 옮기기", () => {
     expect(loaded).toEqual(V1_AS_V2);
     expect(readdirSync(dir).sort()).toEqual(["data.json", "data.v1.json"]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
-    // 켜기만 해서는 원래 파일을 고쳐 쓰지 않는다. 첫 저장 때 버전 2로 바뀐다
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(v1Text);
   });
 
@@ -267,7 +270,7 @@ describe("v1 데이터 옮기기", () => {
     expect(readdirSync(dir)).toEqual(["data.json"]);
   });
 
-  it("파일이 깨졌고 가장 최근 백업이 버전 1이면, 그 백업을 옮겨 읽고 사본을 남긴다", () => {
+  it("파일이 깨졌고 가장 최근 백업이 버전 1이면, 그 백업을 옮겨 읽고 사본을 남긴다. 옮긴 데이터를 data.json에 써 두어 다시 켜도 같다", () => {
     mkdirSync(join(dir, "backups"));
     const v1Text = JSON.stringify(V1);
     writeFileSync(join(dir, "backups", "data-2026-12-07.json"), JSON.stringify({ ...V1, areas: [] }));
@@ -284,7 +287,6 @@ describe("v1 데이터 옮기기", () => {
       "data.v1.json",
     ]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
-    // 옮긴 데이터가 버전 2 data.json으로 써져 있어, 다시 켜도 그대로 읽는다
     expect(createPersistence({ dir, now: at("2026-12-09T13:00:00") }).load()).toEqual(V1_AS_V2);
   });
 
@@ -293,7 +295,9 @@ describe("v1 데이터 옮기기", () => {
     writeFileSync(join(dir, "data.json"), v1Text);
     chmodSync(dir, 0o555);
     try {
-      expect(() => createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toThrow();
+      expect(() => createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toThrow(
+        /^EACCES: .*\/data\.v1\.json'$/,
+      );
       expect(readdirSync(dir)).toEqual(["data.json"]);
       expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(v1Text);
     } finally {
@@ -445,9 +449,15 @@ describe("내보내기와 가져오기", () => {
     const before = readFileSync(join(dir, "data.json"), "utf8");
     const broken = { version: 2, areas: [] };
 
-    expect(() => store.exportTo(join(picked, "백업.json"), broken)).toThrow();
-    expect(() => store.importData(broken, sample("가져온 데이터"))).toThrow();
-    expect(() => store.importData(sample("화면의 데이터"), broken)).toThrow();
+    expect(() => store.exportTo(join(picked, "백업.json"), broken)).toThrow(
+      /^내보낼 데이터의 형식이 올바르지 않습니다$/,
+    );
+    expect(() => store.importData(broken, sample("가져온 데이터"))).toThrow(
+      /^가져올 데이터의 형식이 올바르지 않습니다$/,
+    );
+    expect(() => store.importData(sample("화면의 데이터"), broken)).toThrow(
+      /^가져올 데이터의 형식이 올바르지 않습니다$/,
+    );
 
     expect(readdirSync(picked)).toEqual([]);
     expect(readdirSync(dir)).toEqual(["data.json"]);
@@ -551,10 +561,19 @@ describe("가져오기의 형식 확인", () => {
     expect(store.readImport(exported)).toEqual(full());
   });
 
+  it("앱을 켤 때의 data.json은 겉모양만 본다. 가져오기가 거부할 항목이 있어도 그대로 읽고 깨진 파일로 치우지 않는다", () => {
+    const data = withTask({ priority: "urgent" });
+    expect(reasonOf(data)).toContain("Tasker 백업 파일이 아닙니다");
+    writeFileSync(join(dir, "data.json"), JSON.stringify(data));
+
+    expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).load()).toEqual(data);
+    expect(readdirSync(dir)).toEqual(["data.json"]);
+  });
+
   it("겉모양만 맞고 항목의 필수 칸이 빠졌거나 타입이 틀리면 거부한다", () => {
     const bad: [string, unknown][] = [
       ["휴지통 시각 없는 할 일", { ...full(), tasks: [without(full().tasks[0], "deletedAt")] }],
-      ["제목이 숫자인 할 일", withTask({ title: 3 })],
+      ["이름이 숫자인 할 일", withTask({ title: 3 })],
       ["메모 없는 할 일", { ...full(), tasks: [without(full().tasks[0], "memo")] }],
       ["태그 목록이 아닌 할 일", withTask({ tagIds: "g1" })],
       ["업무와 함께 지움 표시가 참·거짓이 아님", withTask({ deletedWithProject: "no" })],

@@ -1,5 +1,5 @@
-# 라이브러리와 GitHub Actions 업데이트를 Dependabot PR로 받는다(#12).
-# 설정을 고른 근거와 알려진 문제는 docs/research/dependabot-pnpm.md에 있다.
+# 라이브러리와 GitHub Actions 업데이트를 Dependabot PR로 받는다.
+# 설정을 고른 근거와 알려진 문제: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/dependabot-pnpm.md
 # Dependabot은 잠금 파일만 고치고 설치 스크립트를 돌리지 않는다. 새 설치 스크립트는 CI의 pnpm install에서 드러난다.
 version: 2
 updates:
@@ -13,10 +13,10 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
-    # CI는 pnpm check만 돈다. 어느 묶음이든 잠금 파일을 바꾸므로 병합하기 전에 그 브랜치에서 pnpm verify를 돌린다(AGENTS.md "의존성 업데이트").
+    # CI는 pnpm check만 돈다. 어느 묶음이든 잠금 파일을 바꾸므로 병합하기 전에 그 브랜치에서 pnpm verify를 돌린다(dependabot-pr 스킬).
     # 마이너·패치는 묶어서 받는다. 메이저와 Electron은 하나씩 따로 PR이 된다. 의존성은 처음 맞는 묶음에 들어간다
     groups:
-      # Astryx 패키지는 모두 같은 버전으로 올린 뒤 astryx upgrade를 돌려야 한다. 그래서 의존성 종류와 상관없이 메이저까지 한 묶음으로 받는다(AGENTS.md)
+      # Astryx 패키지는 모두 같은 버전으로 올린 뒤 astryx upgrade를 돌려야 한다. 그래서 의존성 종류와 상관없이 메이저까지 한 묶음으로 받는다(dependabot-pr 스킬)
       astryx:
         patterns: ["@astryxdesign/*"]
       # 앱에 들어가는 라이브러리

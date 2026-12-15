@@ -39,7 +39,7 @@ import {
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
 import type { Dispatch } from "../app/useTasker";
-import { errorStatus, useConfirm, useProjectCompletion } from "./common";
+import { errorStatus, useConfirm, useProjectCompletion, useRejectionToast } from "./common";
 import { ProjectRowItem, TaskRowItem, TrashRowItem } from "./rows";
 
 type Props = {
@@ -52,9 +52,10 @@ type Props = {
   dispatch: Dispatch;
   quickAddRef: RefObject<HTMLInputElement | null>;
   listRef: RefObject<HTMLDivElement | null>;
-  /** 가운데 칸이 좁아 줄 끝 라벨을 줄인다(app/panelLayout) */
   isCompactRows: boolean;
 };
+
+export const focusFirstRow = (list: HTMLElement | null) => list?.querySelector<HTMLElement>("li button")?.focus();
 
 export function ChecklistView({
   data,
@@ -73,6 +74,7 @@ export function ChecklistView({
   const dateGrouped = scope.kind === "next7";
   const completion = useProjectCompletion(dispatch);
   const confirm = useConfirm();
+  const rejectionToast = useRejectionToast();
   const scopeKey = JSON.stringify(scope);
 
   return (
@@ -116,14 +118,14 @@ export function ChecklistView({
                         key={row.id}
                         row={row}
                         today={today}
-                        onRestore={() => dispatch(trashActions(row).restore)}
+                        onRestore={() => dispatch(trashActions(row).restore, rejectionToast)}
                         onPurge={() => {
                           const actions = trashActions(row);
                           confirm.ask({
                             title: `'${row.title}' ${actions.purgeTitle}`,
                             description: actions.purgeDescription,
                             actionLabel: "영구 삭제",
-                            onConfirm: () => dispatch(actions.purge),
+                            onConfirm: (showRejection) => dispatch(actions.purge, showRejection),
                           });
                         }}
                       />
@@ -138,7 +140,7 @@ export function ChecklistView({
                         isCompact={isCompactRows}
                         isSelected={isSel({ kind: "task", id: row.id })}
                         onSelect={() => onSelect({ kind: "task", id: row.id })}
-                        onToggle={() => dispatch({ type: "task.toggle", id: row.id })}
+                        onToggle={() => dispatch({ type: "task.toggle", id: row.id }, rejectionToast)}
                       />
                     ) : (
                       <ProjectRowItem
@@ -244,11 +246,12 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
             value={name}
             onChange={setName}
             status={errorStatus(error)}
-            onEnter={() => {
-              const message = dispatch({ type: "area.rename", id: scope.areaId, name });
-              setError(message);
-              if (!message) setRenaming(false);
-            }}
+            onEnter={() =>
+              dispatch({ type: "area.rename", id: scope.areaId, name }, (message) => {
+                setError(message);
+                if (!message) setRenaming(false);
+              })
+            }
             hasAutoFocus
           />
         ) : (
@@ -273,7 +276,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
               confirm.ask({
                 title: `'${title}' 리스트를 삭제할까요?`,
                 description: `리스트만 삭제됩니다. 이 리스트의 업무는 ${UNCLASSIFIED_LABEL}로 옮겨 갑니다. ⌘Z로 실행 취소할 수 있습니다.`,
-                onConfirm: () => dispatch({ type: "area.delete", id: scope.areaId }),
+                onConfirm: (showRejection) => dispatch({ type: "area.delete", id: scope.areaId }, showRejection),
               })
             }
           />
@@ -302,7 +305,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
               title: "휴지통을 비울까요?",
               description: `휴지통의 모든 업무와 할 일을 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
               actionLabel: "비우기",
-              onConfirm: () => dispatch({ type: "trash.empty" }),
+              onConfirm: (showRejection) => dispatch({ type: "trash.empty" }, showRejection),
             })
           }
         />
@@ -342,7 +345,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [due, setDue] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isIgnored, setIsIgnored] = useState(false);
-  const [keepsLine, setKeepsLine] = useState(false);
+  const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
   const what = spec.creates === "task" ? "할 일" : "업무";
 
@@ -350,13 +353,12 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
     const parsed = isIgnored ? null : parseQuickAdd(title, scope, today);
     return parsed && parsed.matched.length > 0 ? parsed : null;
   }, [title, isIgnored, scope, today]);
-  // 그리는 중에 맞춘다: React가 이 렌더를 버리고 바로 다시 그려서, 줄이 처음 보이는 렌더부터 자리를 지킨다
-  if (preview && !keepsLine) setKeepsLine(true);
+  if (preview && !keepsPreviewLine) setKeepsPreviewLine(true);
 
   const clear = () => {
     setTitle("");
     setIsIgnored(false);
-    setKeepsLine(false);
+    setKeepsPreviewLine(false);
   };
 
   const change = (value: string) => {
@@ -367,15 +369,16 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   const ignore = () => {
     setIsIgnored(true);
-    setKeepsLine(false);
+    setKeepsPreviewLine(false);
     inputRef.current?.focus();
   };
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
-    const message = dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due));
-    setError(message);
-    if (!message) clear();
+    dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
+      setError(message);
+      if (!message) clear();
+    });
   };
 
   return (
@@ -416,7 +419,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         )}
         <Button label="추가" variant="secondary" onClick={() => submit(title)} />
       </HStack>
-      {(preview || keepsLine) && (
+      {(preview || keepsPreviewLine) && (
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
           {preview && (
             <>

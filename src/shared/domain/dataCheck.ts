@@ -42,7 +42,7 @@ const PROJECT = {
 
 const TASK = {
   id: field("id", id),
-  title: field("제목", text),
+  title: field("이름", text),
   projectId: field("업무", nullable(id)),
   scheduled: field("예정일", nullable(isISODate)),
   time: field("시각", nullable(isTime)),
@@ -83,11 +83,7 @@ type DataShape = {
   daysOff: { added: unknown[]; removed: unknown[] };
 };
 
-/**
- * 데이터가 지금 도메인 타입과 규칙에 맞는지 본다. 맞으면 null, 틀렸으면 이유.
- * 이유에는 무엇이 틀렸는지만 쓰고 항목 내용(제목 등)은 넣지 않는다.
- */
-export function dataProblem(shape: DataShape): string | null {
+function shapeProblem(shape: DataShape): string | null {
   const problem =
     itemsProblem(shape.areas, "리스트", AREA) ??
     itemsProblem(shape.projects, "업무", PROJECT) ??
@@ -96,8 +92,16 @@ export function dataProblem(shape: DataShape): string | null {
   if (problem) return problem;
   if (!listOf(isISODate)(shape.daysOff.added) || !listOf(isISODate)(shape.daysOff.removed))
     return "쉬는 날의 날짜 형식이 맞지 않습니다";
+  return null;
+}
 
-  const data = shape as Data;
+const isDataShaped = (shape: DataShape): shape is Data => shapeProblem(shape) === null;
+
+export function dataProblem(shape: DataShape): string | null {
+  return isDataShaped(shape) ? referenceProblem(shape) : shapeProblem(shape);
+}
+
+function referenceProblem(data: Data): string | null {
   const areaIds = new Set(data.areas.map((a) => a.id));
   const projectIds = new Set(data.projects.map((p) => p.id));
   const tagIds = new Set(data.tags.map((t) => t.id));

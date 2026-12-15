@@ -27,7 +27,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       "tsconfig.json",
       "resources/trayTemplate@2x.png",
     ]) {
-      expect(appChanged(["docs/spec-v4.md", file]), file).toBe(true);
+      expect(appChanged(["AGENTS.md", file]), file).toBe(true);
     }
   });
 
@@ -35,7 +35,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
     for (const file of [
       ".claude/skills/verify-tasker/driver.mjs",
       ".claude/skills/verify-tasker/run-all.mjs",
-      ".claude/skills/verify-tasker/features/timeline.md",
+      ".claude/skills/verify-tasker/features/timeline.mjs",
       "scripts/capture/seed.json",
       "scripts/capture/seed-calendar-more.json",
       "scripts/verify-gate.mjs",
@@ -77,7 +77,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
   });
 
   it("문서만 바꾸면 돌리지 않는다", () => {
-    expect(appChanged(["AGENTS.md", "GLOSSARY.md", "docs/spec-v4.md", "docs/adr/0008-x.md"])).toBe(false);
+    expect(appChanged(["AGENTS.md", "GLOSSARY.md", "docs/adr/0008-x.md"])).toBe(false);
   });
 });
 

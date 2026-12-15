@@ -1,18 +1,16 @@
-import { addDays, differenceInCalendarDays, getDaysInMonth, getISODay, parseISO, startOfISOWeek } from "date-fns";
+import { addDays, differenceInCalendarDays, getDaysInMonth, parseISO, startOfISOWeek } from "date-fns";
 import { isRecord } from "../isRecord";
-import { addISODays, dateParts, isISODate, toISODate } from "./dates";
+import { addISODays, dateParts, daysBetween, isISODate, toISODate, weekdayOf } from "./dates";
 import { type ISODate, RECURRENCE_KINDS, type Recurrence, type RecurrenceInput } from "./types";
 
-/** 반복 간격의 최댓값. 999년마다처럼 큰 값도 날짜 계산이 달력 범위를 벗어나지 않는다 */
 export const MAX_INTERVAL = 999;
 
 const isIntIn = (v: unknown, min: number, max: number): v is number =>
-  Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isInterval = (v: unknown) => isIntIn(v, 1, MAX_INTERVAL);
 const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((d) => isIntIn(d, 1, 7));
 const isMonthDay = (v: unknown) => isIntIn(v, 1, 31);
 
-/** 값이 규칙에 맞지 않으면 null을 돌려준다. */
 export function makeRecurrence(
   input: RecurrenceInput,
   scheduled: ISODate,
@@ -23,7 +21,7 @@ export function makeRecurrence(
   if (!isInterval(interval)) return null;
   if (input.kind === "daily") return { kind: "daily", interval, until };
   if (input.kind === "weekly") {
-    const weekdays = input.weekdays ?? [getISODay(parseISO(scheduled))];
+    const weekdays = input.weekdays ?? [weekdayOf(scheduled)];
     if (!isWeekdays(weekdays)) return null;
     return { kind: "weekly", interval, until, weekdays: [...new Set(weekdays)].sort((a, b) => a - b) };
   }
@@ -53,10 +51,6 @@ export function isRecurrence(v: unknown): v is Recurrence {
   }
 }
 
-/**
- * 반복 날짜 중 after 다음에 오는 첫 날짜. 끝나는 날보다 늦으면 null이다.
- * 손으로 고친 파일에서 온 형식이 맞지 않는 규칙(요일 0 등)이라 다음 날짜가 없어도 null이다.
- */
 export function nextOccurrence(rule: Recurrence, base: ISODate, after: ISODate): ISODate | null {
   const next = firstAfter(rule, base, after);
   if (next === null) return null;
@@ -73,7 +67,7 @@ function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate | 
     datesIn(k).find((d) => d > after) ?? datesIn(k + 1).find((d) => d > after) ?? null;
   switch (rule.kind) {
     case "daily": {
-      const k = Math.floor(differenceInCalendarDays(parseISO(after), parseISO(base)) / n);
+      const k = Math.floor(daysBetween(base, after) / n);
       return search(k, (k) => [addISODays(base, k * n)]);
     }
     case "weekly": {

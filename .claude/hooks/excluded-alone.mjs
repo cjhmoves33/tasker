@@ -1,16 +1,27 @@
 #!/usr/bin/env node
-// PreToolUse(Bash) hook: 샌드박스 예외 명령(settings의 sandbox.excludedCommands)을 단독으로 쓰지 않은 호출을 돌리기 전에 막는다(#14).
+// PreToolUse(Bash) hook: 샌드박스 예외 명령(settings의 sandbox.excludedCommands)을 단독으로 쓰지 않은 호출을 돌리기 전에 막는다.
 // 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 명령 치환, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
 // 샌드박스 안에서 돈다(settings 스키마의 excludedCommands 설명). 그러면 Electron이 뜨지 못하고 gh는 인증서 확인에 실패해
 // 원인을 알기 어려운 오류가 난다. 앞에 붙인 환경 변수도 항목에 맞지 않게 만든다.
-// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않는다.
+// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않지만, 실제 데이터 폴더를 쓰는 앱 실행(pnpm dev 등)은 언제나 막는다.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/;
+export const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/;
 const FD_DUPLICATION = /^\d*[<>]&(?:\d+|-)/;
+const APP_DATA_DIR = "TASKER_DATA_DIR=";
+const WORD = /(?:"[^"]*"|'[^']*'|\\.|[^\s"'\\])+/g;
+const WRAPPERS = new Set(["nohup", "env", "exec", "command", "time"]);
+const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn"]);
+// 값을 받는 패키지 관리자 옵션(pnpm -C <폴더> dev)
+const VALUE_OPTIONS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F"]);
+const INFO_ONLY = new Set(["--version", "-v", "--help", "-h"]);
+const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g;
+
+export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
 
 /**
  * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(명령 치환, 리다이렉트, 서브셸)을 모은다.
@@ -107,7 +118,7 @@ export function splitCommand(command) {
  * @param {string} pattern
  * @param {string} part
  */
-export function patternMatches(pattern, part) {
+function patternMatches(pattern, part) {
   const trimmed = pattern.trim();
   const hasArgs = trimmed.endsWith(" *");
   const body = hasArgs ? trimmed.slice(0, -2) : trimmed;
@@ -133,6 +144,65 @@ export function verdict(command, patterns) {
   const others = parts.filter((part) => !matches(part.replace(ENV_PREFIX, "")) && !/^cd(?:\s|$)/.test(part));
   if (others.length > 0) reasons.push(`예외가 아닌 명령(${others.map((part) => part.split(/\s+/)[0]).join(", ")})`);
   return reasons.length === 0 ? null : { command: excluded, reasons };
+}
+
+const unquote = (word) => word.replace(/^(["'])([\s\S]*)\1$/, "$2");
+const baseName = (word) => unquote(word).split("/").at(-1);
+
+function skipOptions(words) {
+  let i = 0;
+  while (i < words.length && words[i].startsWith("-")) i += VALUE_OPTIONS.has(words[i]) ? 2 : 1;
+  return words.slice(i);
+}
+
+/** 앞에 붙인 환경 변수와 nohup·env·exec 같은 감싸는 명령을 벗긴다 */
+function withoutWrappers(words) {
+  let rest = words;
+  for (;;) {
+    if (/^[A-Za-z_]\w*=/.test(rest[0] ?? "")) rest = rest.slice(1);
+    else if (WRAPPERS.has(rest[0])) rest = skipOptions(rest.slice(1));
+    else return rest;
+  }
+}
+
+function runsElectron([tool = "", ...args]) {
+  const name = baseName(tool);
+  if (name !== "electron" && name !== "electron-vite") return false;
+  if (args.length > 0 && args.every((arg) => INFO_ONLY.has(arg))) return false;
+  if (name === "electron") return true;
+  const [subcommand] = args;
+  return subcommand === undefined || subcommand === "dev" || subcommand === "preview" || subcommand.startsWith("-");
+}
+
+function startsApp(part) {
+  const words = withoutWrappers(
+    part
+      .replace(/^[({]\s*/, "")
+      .replace(/\s*[)}]$/, "")
+      .match(WORD) ?? [],
+  );
+  const [first = "", ...args] = words;
+  const name = baseName(first);
+  if (SHELLS.has(name)) {
+    const at = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
+    return at !== -1 && at + 1 < args.length && launchesApp(unquote(args[at + 1]));
+  }
+  if (name === "npx" || name === "pnpx") return runsElectron(skipOptions(args));
+  if (!PACKAGE_MANAGERS.has(name)) return runsElectron(words);
+  let rest = skipOptions(args);
+  if (rest[0] === "exec" || rest[0] === "dlx") return runsElectron(skipOptions(rest.slice(1)));
+  if (rest[0] === "run" || rest[0] === "run-script") rest = skipOptions(rest.slice(1));
+  return rest[0] === "dev" || (name !== "npm" && runsElectron(rest));
+}
+
+const launchesApp = (command) => splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
+
+/**
+ * 데이터 폴더를 정하지 않고 앱을 켜 실제 데이터 폴더를 쓰는 호출인가.
+ * @param {string} command
+ */
+export function launchesAppOnRealData(command) {
+  return !command.includes(APP_DATA_DIR) && launchesApp(command);
 }
 
 /** 프로젝트·로컬·사용자 설정의 sandbox 값. 샌드박스를 끈 설정이 있으면 enabled가 false다 */
@@ -166,7 +236,14 @@ function main() {
     return 0;
   }
   const command = input?.tool_input?.command;
-  if (typeof command !== "string" || input.tool_input.dangerouslyDisableSandbox === true) return 0;
+  if (typeof command !== "string") return 0;
+  if (launchesAppOnRealData(command)) {
+    process.stderr.write(
+      "이 호출은 실제 데이터 폴더를 쓰니, 앱은 `node .claude/skills/verify-tasker/driver.mjs <증거 폴더>`로 표본 데이터의 사본에서 켜세요.\n",
+    );
+    return 2;
+  }
+  if (input.tool_input.dangerouslyDisableSandbox === true) return 0;
   const { enabled, patterns } = sandboxSettings(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
   if (!enabled) return 0;
   const found = verdict(command, patterns);
@@ -174,7 +251,7 @@ function main() {
   process.stderr.write(
     `샌드박스 예외를 받지 못하는 호출이라 막았습니다. 예외 명령: \`${found.command}\`. 이유: ${found.reasons.join(", ")}. ` +
       "이대로 돌리면 샌드박스 안에서 실패합니다(Electron이 뜨지 못하거나 gh가 인증서 확인에 실패). " +
-      '예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요(AGENTS.md "샌드박스").\n',
+      "예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요.\n",
   );
   return 2;
 }

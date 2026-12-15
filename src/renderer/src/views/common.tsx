@@ -3,12 +3,13 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
+import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { ChevronDown, ChevronsUp, Equal, type LucideIcon, Repeat } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Data, Priority, ProjectRow, Remaining } from "../../../shared/domain";
 import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, hueOf, remainingText } from "../app/format";
-import type { Dispatch } from "../app/useTasker";
+import type { Dispatch, ShowRejection } from "../app/useTasker";
 
 type Tone = "error" | "warning" | "success";
 
@@ -101,22 +102,32 @@ export function hueVars(data: Data, areaId: string | null): CSSProperties {
   const hue = hueOf(data, areaId);
   return {
     "--tk-hue-bg": `var(--color-background-${hue})`,
-    // 회색(미분류·기본함)의 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 막대 왼쪽 띠가 사라진다. 컨트롤 테두리 토큰(칸과 3:1 이상)을 쓴다
+    // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 왼쪽 띠가 사라진다.
     "--tk-hue-edge": hue === "gray" ? "var(--color-border-control)" : `var(--color-border-${hue})`,
     "--tk-hue-dot": `var(--color-icon-${hue})`,
-    // 막대(--tk-hue-bg) 위 보조 글자(진행률·D-n·영업일). 보조 글자 토큰은 다크 막대 위에서 4.09~4.31:1이라 본문 기준 4.5:1에 못 미친다.
-    // 그 바탕에 맞춘 글자 토큰은 라이트 7.42~13.3, 다크 5.76~8.9:1이다(2026-12-11 v3 UI 점검 A1)
     "--tk-hue-text": `var(--color-text-${hue})`,
   };
 }
 
 export const errorStatus = (message: string | null) => (message ? { type: "error" as const, message } : undefined);
 
-type ConfirmOptions = { title: string; description: string; actionLabel?: string; onConfirm: () => void };
+export function useRejectionToast(): ShowRejection {
+  const showToast = useToast();
+  return (message) => {
+    if (message) showToast({ body: message, type: "error", uniqueID: "rejected" });
+  };
+}
 
-/** 삭제처럼 큰 변경을 하기 전에 한 번 묻는다. ask()로 열고, dialog를 화면에 둔다. */
+type ConfirmOptions = {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onConfirm: (showRejection: ShowRejection) => void;
+};
+
 export function useConfirm(): { ask: (opts: ConfirmOptions) => void; dialog: ReactNode } {
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);
+  const showRejection = useRejectionToast();
   const dialog = (
     <AlertDialog
       isOpen={opts !== null}
@@ -126,7 +137,7 @@ export function useConfirm(): { ask: (opts: ConfirmOptions) => void; dialog: Rea
       actionLabel={opts?.actionLabel ?? "삭제"}
       cancelLabel="취소"
       onAction={() => {
-        opts?.onConfirm();
+        opts?.onConfirm(showRejection);
         setOpts(null);
       }}
     />
@@ -136,11 +147,12 @@ export function useConfirm(): { ask: (opts: ConfirmOptions) => void; dialog: Rea
 
 export function useProjectCompletion(dispatch: Dispatch): { toggle: (row: ProjectRow) => void; dialog: ReactNode } {
   const [pending, setPending] = useState<{ id: string; openTasks: number } | null>(null);
+  const showRejection = useRejectionToast();
   const toggle = (row: ProjectRow) => {
     const openTasks = row.progress.total - row.progress.done;
-    if (row.done) dispatch({ type: "project.reopen", id: row.id });
+    if (row.done) dispatch({ type: "project.reopen", id: row.id }, showRejection);
     else if (openTasks > 0) setPending({ id: row.id, openTasks });
-    else dispatch({ type: "project.complete", id: row.id });
+    else dispatch({ type: "project.complete", id: row.id }, showRejection);
   };
   const dialog = (
     <AlertDialog
@@ -152,7 +164,7 @@ export function useProjectCompletion(dispatch: Dispatch): { toggle: (row: Projec
       actionVariant="primary"
       cancelLabel="취소"
       onAction={() => {
-        if (pending) dispatch({ type: "project.complete", id: pending.id });
+        if (pending) dispatch({ type: "project.complete", id: pending.id }, showRejection);
         setPending(null);
       }}
     />

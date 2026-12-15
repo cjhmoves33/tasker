@@ -23,18 +23,17 @@ const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined
 
 const devDataDir = devEnv("TASKER_DATA_DIR");
 const dataDir = devDataDir ?? app.getPath("userData");
-// 데이터 폴더를 바꿨으면 Chromium 저장소(화면 설정을 두는 localStorage 등)도 그 안으로 옮긴다.
-// 개발·확인 실행이 실제 앱의 화면 설정(마지막에 본 캘린더 뷰)을 바꾸지 않게 한다.
-if (devDataDir) app.setPath("userData", join(devDataDir, "chromium"));
+const moveChromiumStorageInto = (dir: string) => app.setPath("userData", join(dir, "chromium"));
+if (devDataDir) moveChromiumStorageInto(devDataDir);
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 
 const initialState = devEnv("TASKER_STATE");
 const isHidden = devEnv("TASKER_HIDDEN") === "1";
 
-const appLocation: AppLocation = {
-  indexFile: join(__dirname, "../renderer/index.html"),
-  devUrl: devEnv("ELECTRON_RENDERER_URL"),
-};
+const devServerUrl = devEnv("ELECTRON_RENDERER_URL");
+const appLocation: AppLocation = devServerUrl
+  ? { kind: "devServer", url: devServerUrl }
+  : { kind: "bundle", indexFile: join(__dirname, "../renderer/index.html") };
 
 function checkFromApp(e: IpcMainEvent | IpcMainInvokeEvent): void {
   const url = e.senderFrame?.url ?? "";
@@ -65,7 +64,6 @@ async function fromAppAsync<T>(e: IpcMainInvokeEvent, work: () => Promise<T>): P
 
 ipcMain.handle(IPC.load, (e) => fromApp(e, () => persistence.load()));
 ipcMain.handle(IPC.save, (e, data: unknown) => fromApp(e, () => persistence.save(data)));
-// 앱을 끝낼 때(창을 실제로 닫을 때)의 동기 저장. fromApp이 예외를 결과로 바꾸므로 반드시 응답해서 화면이 멈추지 않는다.
 ipcMain.on(IPC.saveSync, (e, data: unknown) => {
   e.returnValue = fromApp(e, () => persistence.save(data));
 });
@@ -77,7 +75,7 @@ function openOutside(url: string, reason: string): void {
 }
 
 app.on("web-contents-created", (_e, contents) => {
-  // 다른 출처로 이동하면 그 페이지에도 preload 브리지(window.tasker)가 붙는다.
+  // 다른 출처로 이동해도 preload 브리지(window.tasker)는 그 페이지에 그대로 붙는다.
   contents.on("will-navigate", (event, url) => {
     if (isAppUrl(url, appLocation)) return;
     event.preventDefault();
@@ -89,8 +87,8 @@ app.on("web-contents-created", (_e, contents) => {
   });
 });
 
-// 기본 역할(role: 'undo')은 입력칸의 글자만 다루므로 쓰지 않고 화면에 알린다.
-function sendEdit(action: EditAction): void {
+// 메뉴의 기본 역할(role: "undo")은 입력칸의 글자만 되돌린다.
+function sendUndoRedoToApp(action: EditAction): void {
   const contents = BrowserWindow.getFocusedWindow()?.webContents;
   if (!contents) return;
   if (contents.isDevToolsFocused()) contents.devToolsWebContents?.[action]();
@@ -128,8 +126,8 @@ function setAppMenu(): void {
       {
         label: "편집",
         submenu: [
-          { label: "실행 취소", accelerator: "CmdOrCtrl+Z", click: () => sendEdit("undo") },
-          { label: "다시 실행", accelerator: "Shift+CmdOrCtrl+Z", click: () => sendEdit("redo") },
+          { label: "실행 취소", accelerator: "CmdOrCtrl+Z", click: () => sendUndoRedoToApp("undo") },
+          { label: "다시 실행", accelerator: "Shift+CmdOrCtrl+Z", click: () => sendUndoRedoToApp("redo") },
           { type: "separator" },
           { role: "cut", label: "오려두기" },
           { role: "copy", label: "복사하기" },
@@ -166,7 +164,6 @@ function setAppMenu(): void {
 }
 
 let mainWindow: BrowserWindow | null = null;
-// 종료 경로(⌘Q, 앱 메뉴 "Tasker 종료", Dock의 "종료", 로그아웃·시스템 종료, app.quit())는 모두 before-quit을 먼저 보낸다.
 let quitting = false;
 
 function showWindow(): void {
@@ -188,7 +185,7 @@ function hideInsteadOfClosing(win: BrowserWindow): void {
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    // 전체 화면 창을 그대로 숨기면 macOS에 빈 전체 화면 공간이 남을 수 있다. 전체 화면을 먼저 끝내고 숨긴다.
+    // 전체 화면 창을 그대로 숨기면 macOS에 빈 전체 화면 공간이 남을 수 있다.
     if (win.isFullScreen()) {
       win.once("leave-full-screen", () => win.hide());
       win.setFullScreen(false);
@@ -201,12 +198,15 @@ function hideInsteadOfClosing(win: BrowserWindow): void {
   });
 }
 
+const WINDOW_SIZE = { width: 1320, height: 860 };
+
+function keepScenarioWindowSize(win: BrowserWindow): void {
+  win.setSize(WINDOW_SIZE.width, WINDOW_SIZE.height);
+}
+
 function createWindow(): void {
-  const width = 1320;
-  const height = 860;
   const win = new BrowserWindow({
-    width,
-    height,
+    ...WINDOW_SIZE,
     minWidth: 960,
     minHeight: 600,
     show: !isHidden,
@@ -214,21 +214,18 @@ function createWindow(): void {
     title: "Tasker",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
-      // 숨긴 화면의 타이머를 늦추지 않는다. 창이 숨은 동안에도 1분마다 오늘을 다시 계산하고(메뉴 막대 아이콘이 자정 뒤에 바뀜),
-      // 300ms 묶음 저장도 제때 보낸다.
+      // 창을 숨기면 Chromium이 타이머를 늦춰(5분쯤 뒤 1분에 한 번) 오늘 다시 세기와 묶음 저장이 밀린다.
       backgroundThrottling: false,
     },
   });
-  // 숨긴 창은 화면이 작아도 이 크기를 지킨다. 시나리오의 끌기 거리와 창 폭 조건이 이 크기를 기준으로 쓰였고,
-  // 화면이 작은 맥(#30의 GitHub 맥 시험에서는 1024×768)에서도 같은 크기로 돌아야 한다. macOS는 처음 만들 때 창을 화면에 맞춰 줄이므로,
-  // enableLargerThanScreen을 켜고 만든 뒤에 크기를 다시 정한다.
-  if (isHidden) win.setSize(width, height);
+  // macOS는 enableLargerThanScreen을 켜도 처음 만들 때 창을 화면에 맞춰 줄인다.
+  if (isHidden) keepScenarioWindowSize(win);
   mainWindow = win;
   hideInsteadOfClosing(win);
 
   const query = initialState ? { state: initialState } : undefined;
-  if (appLocation.devUrl) {
-    const url = new URL(appLocation.devUrl);
+  if (appLocation.kind === "devServer") {
+    const url = new URL(appLocation.url);
     if (initialState) url.searchParams.set("state", initialState);
     void win.loadURL(url.href);
   } else {
@@ -313,8 +310,8 @@ ipcMain.handle(IPC.importOpen, (e) =>
 );
 ipcMain.handle(IPC.importData, (e, current: unknown, incoming: unknown) =>
   fromApp(e, () => {
-    const copy = persistence.importData(current, incoming);
-    console.log("[import] 가져오기 전 사본:", basename(copy));
+    const { beforeImportCopy } = persistence.importData(current, incoming);
+    console.log("[import] 가져오기 전 사본:", basename(beforeImportCopy));
   }),
 );
 
@@ -329,18 +326,15 @@ void app.whenReady().then(() => {
       open: (target) => showAndSend(IPC.menuBarOpen, target),
       show: showWindow,
     },
-    // 화면에 띄우지 않는 실행은 사용자의 메뉴 막대에 아이콘을 남기지 않는다. 메뉴는 만들어 확인 스킬이 눌러 본다
     { hasIcon: !isHidden },
   );
-  // 확인용 손잡이(docs/design/modules.md 5장): 개발 실행에서만, 메인 프로세스 inspector가 메뉴 막대 아이콘의 메뉴와 자동 실행 흉내에 닿는다
   if (!app.isPackaged) Object.assign(globalThis, { taskerDev: { menuBar: menuBarIcon, loginItem } });
 });
 app.on("before-quit", () => {
   quitting = true;
 });
-// 창이 모두 닫혀도 앱을 끝내지 않는다. 리스너가 없으면 Electron은 기본으로 앱을 끝낸다.
-app.on("window-all-closed", () => {});
-// Dock 아이콘을 누를 때, 그리고 이미 실행 중인 Tasker를 Finder·Spotlight·open으로 다시 실행할 때 온다.
+const stayRunningWithoutWindows = () => {};
+app.on("window-all-closed", stayRunningWithoutWindows);
 app.on("activate", () => {
   if (mainWindow) showWindow();
   else createWindow();

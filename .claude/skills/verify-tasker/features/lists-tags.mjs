@@ -1,0 +1,83 @@
+const sidebarRow = (row) => `[...document.querySelectorAll("li")].some((l) => l.textContent === "${row}")`;
+const sidebarInOrder = (...rows) =>
+  `check:(all => ${JSON.stringify(rows)}.every((row, i, want) => all.includes(row) && (i === 0 || all.indexOf(want[i - 1]) < all.indexOf(row))))([...document.querySelectorAll("li")].map((l) => l.textContent))`;
+const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
+
+export default {
+  title: "리스트와 태그 만들기·이름 바꾸기, 태그 지우기",
+  code: [
+    "src/renderer/src/views/Sidebar.tsx",
+    "src/renderer/src/views/ChecklistView.tsx",
+    "src/shared/domain/apply.ts",
+  ],
+  scenarios: [
+    {
+      name: "list-create-rename",
+      title: "리스트를 만들고 머리글에서 이름 바꾸기",
+      steps: [
+        "click-label:리스트 추가",
+        "type:개인",
+        "key:Enter",
+        'data:d.areas.some((a) => a.name === "개인")',
+        "see:개인",
+        sidebarInOrder("샵바이2", "고도몰2", "리퀴드 스킨1", "개인", "미분류2"),
+        "shot:만든뒤",
+        "click-text:샵바이",
+        "click-label:이름 바꾸기",
+        "key:Meta+KeyA",
+        "type:샵바이 운영",
+        "key:Enter",
+        'data:d.areas.some((a) => a.name === "샵바이 운영") && !d.areas.some((a) => a.name === "샵바이")',
+        "see:샵바이 운영",
+        'check:[...document.querySelectorAll("h3")].some((h) => h.textContent === "샵바이 운영")',
+        `check:${sidebarRow("샵바이 운영2")}`,
+        "shot:바꾼뒤",
+      ],
+    },
+    {
+      name: "tag-rename",
+      title: "태그 이름을 바꾸면 사이드바와 할 일 줄이 함께 바뀐다",
+      steps: [
+        "hover-text:회의",
+        "click-label:'회의' 태그 메뉴",
+        "click-label:이름 바꾸기",
+        "key:Meta+KeyA",
+        "type:미팅",
+        "key:Enter",
+        'data:d.tags.some((t) => t.name === "미팅") && !d.tags.some((t) => t.name === "회의")',
+        "see:#미팅",
+        `check:${sidebarRow("미팅3")}`,
+        "shot:바꾼뒤",
+      ],
+    },
+    {
+      name: "tag-delete",
+      title: "보던 태그를 지우면 할 일은 남고 오늘 범위로, ⌘Z로 태그와 붙임이 돌아온다",
+      steps: [
+        "click-text:회의",
+        "see:#회의",
+        "click-label:'회의' 태그 메뉴",
+        "click-label:삭제",
+        "see:'회의' 태그를 삭제할까요?",
+        "see:태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.",
+        "wait:800",
+        "shot:확인창",
+        "click:dialog[open] button[data-variant=destructive]",
+        'data:!d.tags.some((t) => t.name === "회의") && d.tasks.every((t) => !t.tagIds.includes("g1")) && d.tasks.filter((t) => ["리뷰 회의", "스탠드업", "주간 보고 작성", "결제 실패 문구 정리"].includes(t.title) && t.deletedAt === null).length === 4',
+        HEADING_TODAY,
+        "not-see:#회의",
+        `check:!${sidebarRow("회의3")}`,
+        "see:리뷰 회의",
+        "see:스탠드업",
+        "see:주간 보고 작성",
+        "shot:지운뒤",
+        "key:Meta+KeyZ",
+        'data:d.tags.some((t) => t.id === "g1" && t.name === "회의") && d.tasks.filter((t) => t.tagIds.includes("g1")).length === 4',
+        "see:#회의",
+        HEADING_TODAY,
+        "shot:실행취소뒤",
+      ],
+      look: "확인창.png: [삭제]가 빨갛다",
+    },
+  ],
+};

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verdict } from "./excluded-alone.mjs";
+import { launchesAppOnRealData, verdict } from "./excluded-alone.mjs";
 
 // 이 저장소의 .claude/settings.json sandbox.excludedCommands와 같은 모양
 const PATTERNS = [
@@ -73,5 +73,56 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
       command: "TASKER_DATA_DIR=/tmp/x pnpm verify",
       reasons: ["앞에 붙인 환경 변수"],
     });
+  });
+});
+
+describe("실제 데이터 폴더로 앱을 켜는 호출인지", () => {
+  it("데이터 폴더를 정하지 않고 개발 서버나 Electron으로 앱을 켜면 막는다", () => {
+    expect(launchesAppOnRealData("pnpm dev")).toBe(true);
+    expect(launchesAppOnRealData("pnpm run dev")).toBe(true);
+    expect(launchesAppOnRealData("npm run dev -- --watch")).toBe(true);
+    expect(launchesAppOnRealData("cd /x && pnpm dev")).toBe(true);
+    expect(launchesAppOnRealData("pnpm exec electron-vite")).toBe(true);
+    expect(launchesAppOnRealData("npx electron-vite preview")).toBe(true);
+    expect(launchesAppOnRealData("node_modules/.bin/electron-vite dev --watch")).toBe(true);
+    expect(launchesAppOnRealData("pnpm exec electron out/main/index.js")).toBe(true);
+  });
+
+  it("감싸는 명령, 괄호, 다른 셸, 패키지 관리자 옵션 뒤에 둔 앱 실행도 막는다", () => {
+    expect(launchesAppOnRealData("nohup pnpm dev &")).toBe(true);
+    expect(launchesAppOnRealData("(pnpm dev)")).toBe(true);
+    expect(launchesAppOnRealData("(cd /x && pnpm dev)")).toBe(true);
+    expect(launchesAppOnRealData("sh -c 'pnpm dev'")).toBe(true);
+    expect(launchesAppOnRealData('bash -lc "cd /x && pnpm run dev"')).toBe(true);
+    expect(launchesAppOnRealData("env X=1 pnpm dev")).toBe(true);
+    expect(launchesAppOnRealData("time env -i electron-vite preview")).toBe(true);
+    expect(launchesAppOnRealData("pnpm --silent dev")).toBe(true);
+    expect(launchesAppOnRealData("pnpm -C /x run --silent dev")).toBe(true);
+  });
+
+  it("데이터 폴더를 정한 실행은 막지 않는다", () => {
+    expect(launchesAppOnRealData("TASKER_DATA_DIR=/tmp/x pnpm dev")).toBe(false);
+    expect(launchesAppOnRealData("export TASKER_DATA_DIR=/tmp/x; pnpm dev")).toBe(false);
+  });
+
+  it("앱을 켜지 않는 명령과 그 낱말을 찾기만 하는 명령은 막지 않는다", () => {
+    expect(launchesAppOnRealData("pnpm build")).toBe(false);
+    expect(launchesAppOnRealData("pnpm exec electron-vite build")).toBe(false);
+    expect(launchesAppOnRealData("pnpm dist")).toBe(false);
+    expect(launchesAppOnRealData("pnpm verify timeline")).toBe(false);
+    expect(launchesAppOnRealData("node .claude/skills/verify-tasker/driver.mjs out/capture/a")).toBe(false);
+    expect(launchesAppOnRealData('grep -n "pnpm dev" AGENTS.md')).toBe(false);
+    expect(launchesAppOnRealData("git log --oneline | grep electron")).toBe(false);
+    expect(launchesAppOnRealData("cat > note.txt <<EOF\npnpm dev\nEOF")).toBe(false);
+    expect(launchesAppOnRealData("sh -c 'pnpm build'")).toBe(false);
+    expect(launchesAppOnRealData("nohup pnpm verify timeline &")).toBe(false);
+    expect(launchesAppOnRealData("env X=1 pnpm --silent test")).toBe(false);
+  });
+
+  it("버전이나 도움말만 보는 Electron 호출은 막지 않는다", () => {
+    expect(launchesAppOnRealData("pnpm exec electron --version")).toBe(false);
+    expect(launchesAppOnRealData("electron-vite --help")).toBe(false);
+    expect(launchesAppOnRealData("npx electron-vite -v")).toBe(false);
+    expect(launchesAppOnRealData("pnpm exec electron --version out/main/index.js")).toBe(true);
   });
 });

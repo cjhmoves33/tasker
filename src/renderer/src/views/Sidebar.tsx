@@ -8,7 +8,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from "lucide-react";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Data,
   type ISODate,
@@ -69,13 +69,13 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
       />
     ));
 
-  const submitArea = () => {
-    const message = dispatch({ type: "area.create", name });
-    if (message) return setError(message);
-    setName("");
-    setError(null);
-    setAdding(false);
-  };
+  const submitArea = () =>
+    dispatch({ type: "area.create", name }, (message) => {
+      if (message) return setError(message);
+      setName("");
+      setError(null);
+      setAdding(false);
+    });
 
   return (
     <VStack gap={4}>
@@ -180,11 +180,13 @@ function TagSection({
   };
   const submitRename = (tag: TagNav, by: "enter" | "blur") => {
     if (ignoresBlurAfterClose.current) return;
-    const message = name === tag.name ? null : dispatch({ type: "tag.rename", id: tag.id, name });
-    if (!message) return close();
-    if (by === "enter") return setError(message);
-    if (message !== error) showToast({ body: message, type: "error", uniqueID: "tag-rename" });
-    close();
+    if (name === tag.name) return close();
+    dispatch({ type: "tag.rename", id: tag.id, name }, (message) => {
+      if (!message) return close();
+      if (by === "enter") return setError(message);
+      if (message !== error) showToast({ body: message, type: "error", uniqueID: "tag-rename" });
+      close();
+    });
   };
 
   return (
@@ -227,7 +229,7 @@ function TagSection({
                   title: `'${tag.name}' 태그를 삭제할까요?`,
                   description:
                     "태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.",
-                  onConfirm: () => dispatch({ type: "tag.delete", id: tag.id }),
+                  onConfirm: (showRejection) => dispatch({ type: "tag.delete", id: tag.id }, showRejection),
                 })
               }
             />
@@ -247,10 +249,14 @@ type TagRowProps = {
   onDelete: () => void;
 };
 
-/**
- * Astryx useContainerReveal은 투명도 전환으로 서서히 바뀌고, 뒤집은 감추기(isRevealInverted)는 포커스에 듣지 않아 쓰지 않는다.
- * 버튼(28px)이 줄을 높이지 않게(다른 줄과 같은 28px) 버튼 칸을 글자 한 줄 높이(spacing-5)로 두고 버튼을 줄의 위아래 여백에 겹쳐 둔다
- */
+function RowActionSlot({ children }: { children: ReactNode }) {
+  return (
+    <HStack height="var(--spacing-5)" align="center">
+      {children}
+    </HStack>
+  );
+}
+
 function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const isActive = useHoverOrKeyboardFocusWithin(rowRef);
@@ -262,7 +268,7 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
       startContent={<Icon icon={Tag} size="sm" color="secondary" />}
       endContent={
         isActive || isMenuOpen ? (
-          <HStack height="var(--spacing-5)" align="center">
+          <RowActionSlot>
             <MoreMenu
               label={`'${tag.name}' 태그 메뉴`}
               size="sm"
@@ -273,7 +279,7 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
                 { label: "삭제", variant: "destructive", onClick: onDelete },
               ]}
             />
-          </HStack>
+          </RowActionSlot>
         ) : (
           <Count n={tag.count} />
         )
@@ -285,6 +291,7 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
 }
 
 /**
+ * Astryx useContainerReveal은 투명도로 서서히 바뀌고, 뒤집은 감추기(isRevealInverted)는 포커스에 듣지 않아 쓰지 않는다.
  * React의 onMouseEnter·onMouseLeave는 React 트리 기준이라, 줄 밖(List 바깥)에 그려지는 메뉴로 마우스가 옮겨 갔다가
  * 메뉴가 닫히면 줄을 떠난 것을 놓칠 수 있다
  */

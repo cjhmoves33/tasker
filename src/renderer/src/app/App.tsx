@@ -22,7 +22,7 @@ import {
   resolveScope,
 } from "../../../shared/domain";
 import { CalendarFilters, type CalendarPeriod, CalendarView } from "../views/CalendarView";
-import { ChecklistView } from "../views/ChecklistView";
+import { ChecklistView, focusFirstRow } from "../views/ChecklistView";
 import { DetailPanel } from "../views/DetailPanel";
 import { SearchPalette } from "../views/SearchPalette";
 import { SettingsDialog } from "../views/SettingsDialog";
@@ -74,7 +74,7 @@ function CauseText({ message }: { message: string }) {
 }
 
 export function App() {
-  const { data, today, dispatch, undo, redo, current, importData, problem, retrySave } = useTasker();
+  const { data, today, dispatch, undo, redo, readLatestData, importData, problem, retrySave } = useTasker();
   const [ui, setUi] = useState<UiState>(initialUi);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -129,7 +129,6 @@ export function App() {
       },
     },
     {
-      // 메뉴 단축키와 같다. 화면이 먼저 받으면 메뉴 단축키는 불리지 않는다
       keys: "mod+,",
       allowInInputs: true,
       onPress: (e) => {
@@ -151,47 +150,47 @@ export function App() {
       onPress: (e) => {
         e.preventDefault();
         setView("checklist");
-        // 줄을 여는 단추(ListItem이 그린다). 체크박스는 input이라 걸리지 않는다. 휴지통 줄은 [복원]에 간다
-        setTimeout(() => listRef.current?.querySelector<HTMLElement>("li button")?.focus(), 0);
+        setTimeout(() => focusFirstRow(listRef.current), 0);
       },
     },
   ]);
 
   useUndoRedo(undo, redo);
-  const moveToTrash = useTrash({ data, dispatch, undo, current });
+  const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
 
   const dispatchAndFollow: Dispatch = useCallback(
-    (command) => {
-      const before = current();
-      const message = dispatch(command);
-      const after = current();
-      if (message || command.type !== "task.toggle" || !before || !after) return message;
-      const next = nextTaskOf(before, after, command.id);
-      if (next)
-        setUi((u) =>
-          u.selected?.kind === "task" && u.selected.id === command.id
-            ? { ...u, selected: { kind: "task", id: next } }
-            : u,
-        );
-      return null;
+    (command, showRejection) => {
+      const before = readLatestData();
+      dispatch(command, (message) => {
+        showRejection(message);
+        const after = readLatestData();
+        if (message || command.type !== "task.toggle" || !before || !after) return;
+        const next = nextTaskOf(before, after, command.id);
+        if (next)
+          setUi((u) =>
+            u.selected?.kind === "task" && u.selected.id === command.id
+              ? { ...u, selected: { kind: "task", id: next } }
+              : u,
+          );
+      });
     },
-    [dispatch, current],
+    [dispatch, readLatestData],
   );
 
   const showToast = useToast();
   useMenuBar(data, today, {
-    onCheck: (id) => {
-      const message = dispatchAndFollow({ type: "task.toggle", id, done: true });
-      if (message && message !== errorMessage("not-found"))
-        showToast({ body: message, type: "error", uniqueID: "menu-bar-check" });
-    },
-    onOpen: (target) => {
+    onCheck: (id) =>
+      dispatchAndFollow({ type: "task.toggle", id, done: true }, (message) => {
+        if (message && message !== errorMessage("not-found"))
+          showToast({ body: message, type: "error", uniqueID: "menu-bar-check" });
+      }),
+    afterWindowShown: (target) => {
       goToday();
       if (target === "quickAdd") focusQuickAdd();
     },
   });
 
-  const importDialog = useExportImport({ current, importData, onImported: goToday });
+  const importDialog = useExportImport({ readLatestData, importData, onImported: goToday });
 
   const selected = useMemo(
     () => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null),
@@ -200,8 +199,6 @@ export function App() {
   const panels = usePanels(ui.view, selected !== null);
   const scope = data ? resolveScope(data, ui.scope) : ui.scope;
 
-  // 렌더 중에 맞춘다: React가 이 렌더를 버리고 바뀐 상태로 바로 다시 그려서, 첫 화면부터 옮긴 상태로 그려진다.
-  // 다시 그릴 때는 scope가 오늘 범위 그 객체이고(resolveScope가 그대로 돌려준다) selected가 null이라 한 번에 멈춘다.
   const kept = selected ? ui.selected : null;
   if (data && (scope !== ui.scope || kept !== ui.selected)) setUi({ ...ui, scope, selected: kept });
 

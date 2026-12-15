@@ -2,17 +2,11 @@ import { app } from "electron";
 import type { LoginItemStatus } from "../shared/ipc";
 import { loginItemStatusFrom } from "./security";
 
-/**
- * 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램을 여는 주소.
- * Apple `SMAppService.openSystemSettingsLoginItems()`에 해당하는 API가 Electron에는 없어 주소로 연다.
- * `x-apple.systempreferences`는 시스템 설정 앱이 받는 스킴이고(`System Settings.app` Info.plist `CFBundleURLTypes`),
- * 뒤의 이름은 로그인 항목 설정 확장(`LoginItems.appex`)의 번들 ID다. macOS 시스템 라이브러리 안에도 같은 주소 글자가 있다.
- */
+// 시스템 설정 로그인 항목 화면(LoginItems.appex)의 주소. Electron에는 SMAppService.openSystemSettingsLoginItems()가 없다.
 export const LOGIN_ITEMS_SETTINGS_URL = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension";
 
 type LoginItem = {
   read(): LoginItemStatus;
-  /** 켜거나(등록) 끄고(해제) 곧바로 다시 읽은 상태를 돌려준다 */
   set(on: boolean): LoginItemStatus;
 };
 
@@ -26,18 +20,14 @@ function osLoginItem(): LoginItem {
   return {
     read,
     set(on) {
-      // 등록·해제가 실패해도 JS로는 아무것도 오지 않는다(Electron이 결과를 버리고 "Unable to set login item" 로그만 남김,
-      // docs/research/macos-menubar-login-item.md 3.1). 그래서 곧바로 다시 읽은 상태로 켜졌는지 판단한다.
+      // 등록·해제가 실패해도 Electron은 결과를 버리고 로그만 남긴다.
       app.setLoginItemSettings({ openAtLogin: on });
       return read();
     },
   };
 }
 
-/**
- * 개발 실행용 흉내. 개발용 Electron.app(번들 ID com.github.Electron)을 등록하면 다른 Electron 프로젝트와 섞이므로
- * 개발 실행에서는 OS 로그인 항목을 읽지도 바꾸지도 않는다(조사 문서 6장).
- */
+// 개발 실행의 Electron.app(com.github.Electron)을 등록하면 다른 Electron 프로젝트와 섞인다.
 function fakeLoginItem(statusWhenOn: LoginItemStatus): LoginItem {
   let status: LoginItemStatus = "not-registered";
   return {

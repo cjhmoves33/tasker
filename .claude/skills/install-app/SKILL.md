@@ -30,5 +30,5 @@ disable-model-invocation: true
 
 ## 함정
 
-- 로그인할 때 자동 실행은 `/Applications/Tasker.app` 경로로 등록돼 있다(조사 `docs/research/macos-menubar-login-item.md` 7장). 다른 경로에 설치하지 않는다.
+- 로그인할 때 자동 실행은 `/Applications/Tasker.app` 경로로 등록돼 있다. 다른 경로에 설치하지 않는다.
 - `release/installed-backup/`은 git이 무시한다(`release/`). 오래된 사본은 사용자가 정리한다.

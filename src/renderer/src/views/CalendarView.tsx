@@ -24,7 +24,6 @@ import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
-import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -46,11 +45,12 @@ import {
   calendar,
   isWeekend,
   toISODate,
+  toTime,
 } from "../../../shared/domain";
 import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, businessDaysText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
-import { RecurringMark, hueVars } from "./common";
+import { RecurringMark, hueVars, useRejectionToast } from "./common";
 import "./calendar.css";
 
 export function CalendarFilters({
@@ -95,10 +95,11 @@ type Item =
   | { kind: "task"; item: CalendarTask }
   | { kind: "upcoming"; item: CalendarUpcoming };
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FullCalendar가 extendedProps를 Record<string, any>로 준다. 담긴 값은 이 파일이 dataEvents·upcoming에 넣은 Item뿐이다
 const entryOf = (event: EventApi) => event.extendedProps.entry as Item;
 
-/** FullCalendar의 종일 end(일정의 끝, 보이는 기간의 끝)는 배타적이다. 마지막 날은 그 하루 전이다 */
-const lastDayBefore = (end: Date): ISODate => addISODays(toISODate(end), -1);
+const exclusiveEndAfter = (lastDay: ISODate): ISODate => addISODays(lastDay, 1);
+const lastDayBefore = (exclusiveEnd: Date): ISODate => addISODays(toISODate(exclusiveEnd), -1);
 
 const lastDayOf = (event: EventApi): ISODate | null => (event.end ? lastDayBefore(event.end) : null);
 
@@ -107,11 +108,6 @@ const startOf = ({ date, time }: { date: ISODate; time: string | null }) => ({
   allDay: !time,
 });
 
-/**
- * 업무 막대: 막대가 시각 일정이 되면 end가 없어(allDayMaintainDuration 기본값) null이다.
- * 할 일: 월 뷰에서는 FullCalendar가 원래 시각을 그대로 두고, 종일 줄이면 시각이 없다.
- *   FullCalendar는 원래 시각에서 30분씩 옮기므로(09:15 → 09:45), 주·일 뷰에서는 시간 칸에 놓았다고 알리고 칸의 시작에 맞추는 것은 도메인이 한다.
- */
 function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
   const entry = entryOf(event);
   const start = event.start;
@@ -126,12 +122,16 @@ function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
         type: "task.move",
         id: entry.item.id,
         scheduled: toISODate(start),
-        ...(event.allDay ? { time: null } : { time: format(start, "HH:mm"), inTimeSlot: isTimeGrid }),
+        // FullCalendar는 원래 시각에서 칸 길이만큼 옮긴다(09:15 → 09:45).
+        ...(event.allDay ? { time: null } : { time: toTime(start), snapToSlotStart: isTimeGrid }),
       };
     case "upcoming":
       return null;
   }
 }
+
+const projectsStayAllDay = (span: { allDay: boolean }, moving: EventApi | null) =>
+  !moving || entryOf(moving).kind !== "project" || span.allDay;
 
 function resizeCommand(event: EventApi): Command | null {
   const entry = entryOf(event);
@@ -271,20 +271,19 @@ type Props = {
 
 export function CalendarView({ data, today, hidden, period, onPeriodChange, onSelect, dispatch }: Props) {
   const showToast = useToast();
+  const rejectionToast = useRejectionToast();
   const [range, setRange] = useState<CalendarRange | undefined>(undefined);
   const controller = useCalendarController();
-  // FullCalendar는 일정 묶음(event source)이 바뀌었는지를 배열의 객체 동일성으로 보고, 바뀐 묶음만 다시 읽는다.
-  // 그래서 업무·할 일과 앞으로의 반복 일정을 두 묶음으로 나눈다. 날짜를 옮기면(이전·다음, 뷰 바꾸기) 앞으로의 반복 일정만 새로 만들고,
-  // 업무·할 일 묶음은 데이터가 그대로면 같은 배열로 남는다.
-  const { base, taskCount, days } = useMemo(() => {
+  // FullCalendar는 같은 배열 객체인 일정 묶음은 다시 읽지 않는다. 날짜를 옮길 때마다 바뀌는 반복 일정은 따로 묶는다.
+  const { dataEvents, taskCount, days } = useMemo(() => {
     const cal = calendar(data, { hidden }, today, KOREAN_HOLIDAYS);
     const days = new Map<ISODate, CalendarDay>(cal.days.map((d) => [d.date, d]));
-    const base = [
+    const dataEvents = [
       ...cal.projects.map((p) => ({
         id: p.id,
         title: p.name,
         start: p.start,
-        end: addISODays(p.due, 1), // FullCalendar의 end는 배타적
+        end: exclusiveEndAfter(p.due),
         allDay: true,
         editable: p.movable,
         order: 0,
@@ -300,7 +299,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         entry: { kind: "task", item: t } satisfies Item,
       })),
     ];
-    return { base, taskCount: cal.tasks.length, days };
+    return { dataEvents, taskCount: cal.tasks.length, days };
   }, [data, hidden, today]);
   const upcoming = useMemo(
     () =>
@@ -310,7 +309,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             title: u.title,
             ...startOf(u),
             editable: false,
-            className: "tk-upcoming", // FullCalendar v7은 className(문자열)이다
+            className: "tk-upcoming",
             order: 1 + taskCount + i,
             entry: { kind: "upcoming", item: u } satisfies Item,
           }))
@@ -319,17 +318,15 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
   );
 
   const isTimeGrid = period !== "month";
-  // 주·일 뷰는 날짜 숫자가 머리글에 있어 쉬는 날 표시를 머리글에 붙인다. 월 뷰의 머리글은 요일뿐이다
-  const headerDay = (arg: { date: Date }) => (isTimeGrid ? days.get(toISODate(arg.date)) : undefined);
+  const datedHeaderDay = (arg: { date: Date }) => (isTimeGrid ? days.get(toISODate(arg.date)) : undefined);
 
-  /**
-   * 데이터가 그대로면 일정 묶음도 같은 배열이라 FullCalendar가 스스로 돌아오지 않는다(조사 3.8). 성공하면 이미 새 자리에 그려져 있다
-   */
   const applyOrRevert = (info: EventDropInfo | EventResizeDoneInfo, command: Command | null) => {
-    const message = command ? dispatch(command) : null;
-    if (command && !message) return;
-    info.revert();
-    if (message) showToast({ body: message, type: "error", uniqueID: "calendar-drop" });
+    if (!command) return info.revert();
+    dispatch(command, (message) => {
+      if (!message) return;
+      info.revert();
+      showToast({ body: message, type: "error", uniqueID: "calendar-drop" });
+    });
   };
 
   return (
@@ -343,9 +340,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, classicThemePlugin]}
             initialView={FC_VIEW[period]}
             initialDate={today}
-            // now는 넘기지 않는다. 고정값을 주면 현재 시각 선이 그 날 0시에 붙는다(docs/research/fullcalendar-week-day-drag.md 1.4)
             locale={koLocale}
-            // FullCalendar 한국어 로케일에 없어 영어로 남는 화면 낭독기용 문구를 채운다. $0은 FullCalendar가 채운다
+            // FullCalendar 한국어 로케일에 없는 화면 낭독기 문구다. $0은 FullCalendar가 채운다.
             eventsHint="일정"
             timedText="시각 있는 일정"
             navLinkHint="$0로 이동"
@@ -354,23 +350,24 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             firstDay={1}
             fixedWeekCount={false}
             headerToolbar={false}
-            // 월 뷰는 내용만큼 늘인다. 주·일 뷰는 높이를 정해야 시간 칸에 스크롤이 생기고 scrollTime이 듣는다(조사 1.5)
+            // 주·일 뷰는 높이를 정해야 시간 칸이 스크롤되고 scrollTime이 듣는다.
             height={isTimeGrid ? "100%" : "auto"}
             datesSet={(info) => {
-              const from = toISODate(info.start);
-              const to = lastDayBefore(info.end);
-              if (range?.from !== from || range?.to !== to) setRange({ from, to });
+              const first = toISODate(info.start);
+              const last = lastDayBefore(info.end);
+              if (range?.first !== first || range?.last !== last) setRange({ first, last });
               const next = periodOf(info.view.type);
               if (next && next !== period) onPeriodChange(next);
             }}
+            // now에 날짜를 넘기면 현재 시각 선이 그 날 0시에 멈춘다.
             nowIndicator
             scrollTime="08:00:00"
             slotDuration={TIME_SLOT}
             defaultTimedEventDuration={TIME_SLOT}
             views={{ [FC_VIEW.month]: { dayMaxEvents: 5 } }}
-            // 감싼 요소는 FullCalendar가 누르기·키보드를 받는 단추(role=button)라 안에는 글자만 둔다
             moreLinkClick={FC_VIEW.day}
             moreLinkClass="tk-more"
+            // 감싼 요소가 FullCalendar의 단추(role=button)라 안에는 글자만 둔다.
             moreLinkContent={(arg) => (
               <Text size="sm" color="accent" weight="medium">
                 {arg.text}
@@ -378,12 +375,11 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             )}
             eventDisplay="block"
             eventOrder={["order", "start"]}
+            // 끄면 FullCalendar가 빈 줄에 할 일을 끼워 넣어 할 일이 업무 막대 아래로 모이지 않는다.
             eventOrderStrict
-            // 두 묶음을 원소 단위로 견주므로 바깥 배열은 새로 만들어도 된다(isArraysEqual). 바뀐 묶음만 빼고 다시 넣는다
-            eventSources={[base, upcoming]}
+            eventSources={[dataEvents, upcoming]}
             editable
-            // 업무는 시간 칸에 놓을 수 없다(여러 날 기간이 1시간 일정이 된다)
-            eventAllow={(span, moving) => !moving || entryOf(moving).kind !== "project" || span.allDay}
+            eventAllow={projectsStayAllDay}
             eventDrop={(info) => applyOrRevert(info, dropCommand(info.event, isTimeGrid))}
             eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
             dayCellTopContent={(arg) => {
@@ -399,16 +395,15 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             dayCellClass={dayClass}
             dayLaneClass={dayClass}
             dayHeaderContent={(arg) => {
-              const holiday = headerDay(arg)?.holiday;
+              const holiday = datedHeaderDay(arg)?.holiday;
               return holiday ? (
                 <WithHoliday text={arg.text} holiday={holiday} namePlacement="after" justify="center" />
               ) : (
                 arg.text
               );
             }}
-            dayHeaderClass={(arg) => (headerDay(arg)?.dayOff ? "tk-day-off" : "")}
+            dayHeaderClass={(arg) => (datedHeaderDay(arg)?.dayOff ? "tk-day-off" : "")}
             eventClick={(info) => {
-              // FullCalendar는 클릭을 자체 리스너로 받으므로, 칸 안 체크박스를 누른 경우는 여기서 걸러낸다
               if (info.jsEvent.target instanceof Element && info.jsEvent.target.closest(".tk-check")) return;
               const entry = entryOf(info.event);
               onSelect(
@@ -421,7 +416,6 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
               const entry = entryOf(info.event);
               if (entry.kind === "project") {
                 const p = entry.item;
-                // 막대는 FullCalendar가 잡은 칸 너비를 채워야 해서 직접 만든 요소로 그린다(calendar.css)
                 const showDue = info.isEnd || period === "day";
                 const due = remainingText(p.remaining);
                 const title = [
@@ -466,9 +460,9 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                     <span
                       className="tk-check"
                       // FullCalendar는 일정 요소의 네이티브 mousedown으로 끌기를 시작한다. 체크박스를 누른 채 끌어도 옮겨지지 않게 여기서 멈춘다.
-                      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다(조사 4.1·4.2)
+                      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다
                       onMouseDownCapture={(e) => e.stopPropagation()}
-                      // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다(조사 4.1). 그래서 체크박스의 이 두 키는
+                      // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다. 그래서 체크박스의 이 두 키는
                       // 거기까지 올려 보내지 않는다. 다른 키(⌘Z·⌘K 등 window의 단축키)는 그대로 올려 보낸다
                       onKeyDown={(e) => {
                         if (e.key === " " || e.key === "Enter") e.stopPropagation();
@@ -479,7 +473,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                         isLabelHidden
                         label={`${t.title} 완료`}
                         value={t.done}
-                        onChange={() => dispatch({ type: "task.toggle", id: t.id })}
+                        onChange={() => dispatch({ type: "task.toggle", id: t.id }, rejectionToast)}
                       />
                     </span>
                   }

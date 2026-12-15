@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 앱 코드를 바꾼 push는 시나리오 전체(pnpm verify)를 통과한 뒤에만 되게 한다(#30).
+// 앱 코드를 바꾼 push는 시나리오 전체(pnpm verify)를 통과한 뒤에만 되게 한다.
 // - 통과 표시: run-all.mjs가 시나리오 전체를 통과하면 그때의 앱 코드 지문을 out/verify/passed.json에 남긴다(startPassMark).
 // - pre-push: git pre-push 훅(.githooks/pre-push)이 부른다. push하는 커밋이 main과 견줘 앱 코드를 바꿨으면,
 //   그 커밋의 앱 코드 지문이 통과 표시와 같아야 push된다. 커밋이 아니라 내용으로 견주므로 통과 뒤 문서만 고친 커밋도 된다.
@@ -115,7 +115,7 @@ export function startPassMark(root = ROOT) {
       mkdirSync(dirname(file), { recursive: true });
       const mark = { fingerprint: before, scenarios, seconds, at: new Date().toISOString() };
       writeFileSync(file, `${JSON.stringify(mark, null, 2)}\n`);
-      return "통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있다.";
+      return `통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있고, PR 설명에 ${scenarios}개 통과(${seconds}초)를 적는다.`;
     },
   };
 }
@@ -167,7 +167,7 @@ function prePush(remote) {
     process.stderr.write(`push를 막았습니다(${ref}): ${problem}.\n바뀐 앱 코드:\n${shown.join("\n")}\n`);
   }
   process.stderr.write(
-    '`pnpm verify`(기능 이름 없이)로 시나리오 전체를 통과시킨 뒤 다시 push하세요. 통과하면 그 앱 코드가 통과 표시로 남습니다(#30, AGENTS.md "화면 확인").\n',
+    "`pnpm verify`(기능 이름 없이)로 시나리오 전체를 통과시킨 뒤 다시 push하세요. 통과하면 그 앱 코드가 통과 표시로 남습니다(#30).\n",
   );
   return 1;
 }
