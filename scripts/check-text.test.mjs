@@ -8,7 +8,6 @@ import { AGENTS_LIMIT, COMMENT_BASELINE, textProblems } from "./check-text.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "check-text.mjs");
 const REPO = resolve(dirname(SCRIPT), "..");
-const ASTRYX_BLOCK = `<!-- ASTRYX:START -->\n${"Astryx 안내 ".repeat(AGENTS_LIMIT)}\n<!-- ASTRYX:END -->`;
 
 const commented = (lines) => `${"// 주석\n".repeat(lines)}export const a = 1; // 줄 끝 주석은 세지 않는다\n`;
 
@@ -58,12 +57,12 @@ describe("md 자리·AGENTS.md 길이·주석 줄 수 검사", () => {
     );
   });
 
-  it("AGENTS.md는 공백과 Astryx 블록을 빼고 센 글자 수가 상한을 넘으면 실패한다", () => {
-    const atLimit = `${"가".repeat(AGENTS_LIMIT)} \n\t \n${ASTRYX_BLOCK}\n`;
+  it("AGENTS.md는 공백을 빼고 센 글자 수가 상한을 넘으면 실패한다", () => {
+    const atLimit = `${"가".repeat(AGENTS_LIMIT)} \n\t \n`;
 
     expect(textProblems(repo({ "AGENTS.md": atLimit }))).toEqual([]);
     expect(textProblems(repo({ "AGENTS.md": `나${atLimit}` }))).toEqual([
-      `AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${AGENTS_LIMIT + 1}자, Astryx 블록 제외).`,
+      `AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${AGENTS_LIMIT + 1}자).`,
     ]);
   });
 
