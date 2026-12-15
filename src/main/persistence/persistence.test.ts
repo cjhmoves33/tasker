@@ -335,7 +335,7 @@ describe("내보내기와 가져오기", () => {
     expect(readdirSync(picked)).toEqual(["Tasker 백업 2026-12-11.json"]);
   });
 
-  it("버전 1 백업을 가져오면 버전 2로 옮겨 읽는다. 고른 파일은 그대로고 데이터 폴더에 사본(data.v1.json)도 만들지 않는다", () => {
+  it("버전 1 백업을 가져오면 버전 2로 옮겨 읽는다. 고른 파일은 그대로고 데이터 보관 폴더에 사본(data.v1.json)도 만들지 않는다", () => {
     const v1Text = JSON.stringify(V1, null, 2);
     const file = join(picked, "v1 백업.json");
     writeFileSync(file, v1Text);
@@ -383,7 +383,7 @@ describe("내보내기와 가져오기", () => {
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(before);
   });
 
-  it("가져오면 지금 데이터를 데이터 폴더에 날짜·시각을 붙인 사본으로 남기고, 가져온 데이터로 바꿔 저장한다. 그 사본을 다시 가져오면 되돌아간다", () => {
+  it("가져오면 지금 데이터를 데이터 보관 폴더에 날짜·시각을 붙인 사본으로 남기고, 가져온 데이터로 바꿔 저장한다. 그 사본을 다시 가져오면 되돌아간다", () => {
     createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
     const store = createPersistence({ dir, now: at("2026-12-11T14:30:05") });
 
@@ -425,7 +425,7 @@ describe("내보내기와 가져오기", () => {
     expect(readdirSync(dir).sort()).toEqual(["data.before-import-20261211-143005.json", "data.json"]);
   });
 
-  it("데이터 폴더에 쓸 권한이 없으면 가져오지 않고 고치는 법을 알린다", () => {
+  it("데이터 보관 폴더에 쓸 권한이 없으면 가져오지 않고 고치는 법을 알린다", () => {
     createPersistence({ dir, now: at("2026-12-11T09:00:00") }).save(sample("저장된 데이터"));
     const before = readFileSync(join(dir, "data.json"), "utf8");
     chmodSync(dir, 0o555);
@@ -435,7 +435,7 @@ describe("내보내기와 가져오기", () => {
           sample("화면의 데이터"),
           sample("가져온 데이터"),
         ),
-      ).toThrow(/^데이터 폴더에 쓸 수 없습니다\. 폴더 권한을 확인하세요\(EACCES\)$/);
+      ).toThrow(/^데이터 보관 폴더에 쓸 수 없습니다\. 폴더 권한을 확인하세요\(EACCES\)$/);
     } finally {
       chmodSync(dir, 0o755);
     }
@@ -653,7 +653,7 @@ describe("가져오기의 형식 확인", () => {
     );
   });
 
-  it("거부하면 데이터 폴더와 고른 파일을 건드리지 않는다. 가져오기(바꾸기)도 같은 확인으로 거부한다", () => {
+  it("거부하면 데이터 보관 폴더와 고른 파일을 건드리지 않는다. 가져오기(바꾸기)도 같은 확인으로 거부한다", () => {
     const store = createPersistence({ dir, now: at("2026-12-11T14:30:05") });
     store.save(sample("지금 데이터"));
     const before = readFileSync(join(dir, "data.json"), "utf8");

@@ -21,6 +21,7 @@ import {
 import { isRecord } from "../../shared/isRecord";
 
 type Persistence = {
+  dataFile: string;
   load(): Data;
   save(data: unknown): void;
   exportTo(path: string, data: unknown): void;
@@ -119,7 +120,7 @@ const PICKED_FILE_DENIED: FileFix = {
 };
 const DATA_FOLDER_DENIED: FileFix = {
   codes: ["EACCES", "EPERM"],
-  text: "데이터 폴더에 쓸 수 없습니다. 폴더 권한을 확인하세요",
+  text: "데이터 보관 폴더에 쓸 수 없습니다. 폴더 권한을 확인하세요",
 };
 const NO_SPACE: FileFix = { codes: ["ENOSPC"], text: "디스크 공간이 모자랍니다. 공간을 비운 뒤 다시 하세요" };
 
@@ -193,6 +194,7 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
   }
 
   return {
+    dataFile: file,
     load() {
       if (!existsSync(file)) return emptyData();
       const data = readAndMigrate(file);
