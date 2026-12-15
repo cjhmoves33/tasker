@@ -6,6 +6,7 @@
   "entry": [
     ".claude/skills/verify-tasker/driver.mjs",
     ".claude/skills/verify-tasker/features/*.mjs",
+    "astryx.config.mjs",
     "scripts/tray-icon.mjs",
     "src/themes/*/*Theme.ts",
     "src/themes/*/*Theme.doc.mjs",

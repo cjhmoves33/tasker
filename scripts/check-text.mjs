@@ -12,7 +12,6 @@ export const COMMENT_BASELINE = 46;
 const MD_FILE = /\.(?:md|mdx|markdown)$/iu;
 const APP_CODE = /^src\/.*\.tsx?$/u;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
-const ASTRYX_BLOCK = /<!-- ASTRYX:START -->[\s\S]*?<!-- ASTRYX:END -->/u;
 const placeMatchers = MD_PLACES.map(
   (place) => new RegExp(`^${place.replace(/[.+?^${}()|[\]\\]/gu, "\\$&").replaceAll("*", "[^/]*")}$`, "u"),
 );
@@ -40,10 +39,10 @@ export function textProblems(root) {
         `${file}: 내용은 ADR·마일스톤·이슈·테스트로 옮기고, md로만 둘 수 있으면 사용자에게 물은 뒤 ${SELF}의 MD_PLACES에 자리를 더하세요.`,
     );
 
-  const agents = files.includes("AGENTS.md") ? read("AGENTS.md").replace(ASTRYX_BLOCK, "") : "";
+  const agents = files.includes("AGENTS.md") ? read("AGENTS.md") : "";
   const agentsLength = [...agents.replace(/\s/gu, "")].length;
   if (agentsLength > AGENTS_LIMIT) {
-    problems.push(`AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${agentsLength}자, Astryx 블록 제외).`);
+    problems.push(`AGENTS.md를 공백 빼고 ${AGENTS_LIMIT}자 이하로 줄이세요(지금 ${agentsLength}자).`);
   }
 
   const comments = files
