@@ -214,15 +214,17 @@ export default {
     },
     {
       name: "done-title",
-      title: "완료한 할 일의 제목은 취소선이 그어지고, 눌러서 고칠 수 있다",
+      title:
+        "완료한 할 일의 제목은 흐리게만 보이고(상세 패널은 읽고 고치는 곳이라 취소선이 글자를 가린다), 눌러서 고칠 수 있다",
       steps: [
         "click-text:결제 페이지 리뉴얼",
         "click-text:결제 실패 문구 정리",
         `wait-for:${titleField("할 일 제목")}?.value === "결제 실패 문구 정리"`,
-        `check:getComputedStyle(${titleField("할 일 제목")}).textDecorationLine === "line-through"`,
+        `check:getComputedStyle(${titleField("할 일 제목")}).textDecorationLine === "none"`,
+        `eval:(window.doneTitleColor = getComputedStyle(${titleField("할 일 제목")}).color)`,
         "shot:완료",
         "click-label:할 일 제목",
-        `wait-for:getComputedStyle(${titleField("할 일 제목")}).textDecorationLine === "none"`,
+        `wait-for:getComputedStyle(${titleField("할 일 제목")}).color !== window.doneTitleColor`,
         "key:ArrowDown",
         "type: 2차",
         CLICK_EMPTY_SPOT,
@@ -231,9 +233,10 @@ export default {
     },
     {
       name: "priority-tag",
-      title: "우선순위 버튼에서 고르고, + 태그로 붙이고 ✕로 뗀다",
+      title: "날짜·우선순위·태그는 제목 위에 모여 있고, 우선순위 버튼에서 고르고, + 태그로 붙이고 ✕로 뗀다",
       steps: [
         "click-text:스탠드업",
+        `check:((date, tag, title) => date.bottom <= tag.top && tag.bottom <= title.top)(${SCHEDULE}.getBoundingClientRect(), document.querySelector('button[aria-label="태그 추가"]').getBoundingClientRect(), ${titleField("할 일 제목")}.getBoundingClientRect())`,
         ...PICK_HIGH,
         'data:d.tasks.find((t) => t.title === "스탠드업").priority === "high"',
         `wait-for:!!document.querySelector('button[aria-label="우선순위 높음"]')`,

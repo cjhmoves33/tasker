@@ -1,5 +1,4 @@
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Divider } from "@astryxdesign/core/Divider";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -53,6 +52,7 @@ function DetailFrame({
   check,
   when,
   status,
+  tags,
   children,
   memo,
   place,
@@ -61,6 +61,7 @@ function DetailFrame({
   check: ReactNode;
   when: ReactNode;
   status: ReactNode;
+  tags?: ReactNode;
   children: ReactNode;
   memo: ReactNode;
   place: ReactNode;
@@ -69,17 +70,17 @@ function DetailFrame({
   return (
     <Layout
       header={
-        <LayoutHeader hasDivider padding={4} paddingBlockEnd={3}>
-          <HStack gap={1} align="center" justify="between" wrap="wrap">
-            <HStack gap={1} align="center">
-              {check}
-              <StackItem crossAlignSelf="stretch">
-                <Divider orientation="vertical" />
-              </StackItem>
-              {when}
+        <LayoutHeader hasDivider padding={4}>
+          <VStack gap={2}>
+            <HStack gap={1} align="center" justify="between" wrap="wrap">
+              <HStack gap={1} align="center">
+                {check}
+                {when}
+              </HStack>
+              {status}
             </HStack>
-            {status}
-          </HStack>
+            {tags}
+          </VStack>
         </LayoutHeader>
       }
       content={
@@ -234,6 +235,7 @@ function TaskDetail({
           onChange={(priority) => dispatch(updateCommand({ priority }), rejectionToast)}
         />
       }
+      tags={<TagLine taskId={task.id} tags={row.tags} tagOptions={tagOptions} dispatch={dispatch} />}
       memo={
         <MemoEditor ref={memo} memo={task.memo} toCommand={(memo) => updateCommand({ memo })} dispatch={dispatch} />
       }
@@ -268,7 +270,6 @@ function TaskDetail({
         dispatch={dispatch}
         onEnter={() => memo.current?.focusStart()}
       />
-      <TagLine taskId={task.id} tags={row.tags} tagOptions={tagOptions} dispatch={dispatch} />
     </DetailFrame>
   );
 }

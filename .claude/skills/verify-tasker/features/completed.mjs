@@ -54,7 +54,7 @@ export default {
         "shot:완료목록",
         "click-label:접근성 점검 업무 완료",
         'data:d.projects.find((p) => p.name === "접근성 점검").completedAt === null && d.tasks.find((t) => t.title === "스크린리더 테스트").completedAt !== null',
-        "see:D-3 · 영업일 3",
+        `wait-for:[...document.querySelectorAll("li")].some((l) => l.innerText.startsWith("접근성 점검") && l.innerText.trim().endsWith("D-3"))`,
         "see:스크린리더 테스트",
         "shot:되돌린뒤",
       ],
