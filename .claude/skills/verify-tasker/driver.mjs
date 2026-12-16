@@ -675,7 +675,7 @@ async function brightShare() {
 
 function shownTexts() {
   return evaluate(`[...document.querySelectorAll("body *")].flatMap((el) => {
-    const isField = el.matches("input, textarea")
+    const isField = el.matches("input:not([type=checkbox], [type=radio]), textarea")
     const hasOwnText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
     const { width, height } = el.getBoundingClientRect()
     if ((!isField && !hasOwnText) || width <= 1 || height <= 1) return []

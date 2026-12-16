@@ -1,5 +1,5 @@
 export const SIDEBAR_SIZE = { default: 272, min: 200, max: 420 };
-export const DETAIL_SIZE = { default: 360, min: 300, max: 560 };
+export const DETAIL_SIZE = { default: 360, min: 332, max: 560 };
 
 export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
