@@ -12,15 +12,19 @@ export {
   type SchedulePlan,
 } from "./apply";
 export {
-  aiChanges,
   aiCommand,
   aiFind,
   aiGet,
   aiOverview,
-  aiTouches,
+  aiReply,
+  aiRevert,
+  describeMarks,
+  isReverted,
+  markAiChanges,
   AiRejection,
   type AiChange,
   type AiChanged,
+  type AiMark,
   type AiProblem,
   type AiSearch,
 } from "./ai";

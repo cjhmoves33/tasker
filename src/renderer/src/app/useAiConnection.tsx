@@ -3,35 +3,37 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { useEffect, useEffectEvent, useRef } from "react";
 import {
   type AiChange,
+  type AiMark,
   AiRejection,
   type Data,
-  type DetailRef,
-  aiChanges,
   aiCommand,
   aiFind,
   aiGet,
   aiOverview,
-  aiTouches,
+  aiReply,
+  aiRevert,
+  describeMarks,
+  isReverted,
+  markAiChanges,
 } from "../../../shared/domain";
 import type { AiRequest, IpcResult } from "../../../shared/ipc";
-import { aiRejectionText, changeNotice } from "./aiConnection";
+import { aiRejectionText, changeNotice, keptNotice } from "./aiConnection";
+import { saveEditedField } from "./editedField";
 import { KOREAN_HOLIDAYS } from "./holidays";
-import { leaveFocusedField } from "./leaveFocusedField";
 import { type Dispatch, makeCtx } from "./useTasker";
 
 type Options = {
   data: Data | null;
-  selected: DetailRef | null;
   dispatch: Dispatch;
-  undo: () => void;
   readLatestData: () => Data | null;
+  saveNow: () => Promise<IpcResult>;
 };
 
 const NOTICE_MS = 10_000;
 
-function useChangeNotice({ data, undo, readLatestData }: Omit<Options, "dispatch" | "selected">) {
+function useChangeNotice({ data, dispatch, readLatestData }: Omit<Options, "saveNow">) {
   const showToast = useToast();
-  const shown = useRef<{ dismiss: () => void; before: Data; after: Data; steps: number } | null>(null);
+  const shown = useRef<{ dismiss: () => void; marks: AiMark[] } | null>(null);
 
   const close = () => {
     shown.current?.dismiss();
@@ -39,42 +41,45 @@ function useChangeNotice({ data, undo, readLatestData }: Omit<Options, "dispatch
   };
 
   useEffect(() => {
-    if (shown.current && shown.current.after !== data) close();
-  }, [data]);
+    const latest = readLatestData();
+    if (shown.current && latest && isReverted(latest, shown.current.marks)) close();
+  }, [data, readLatestData]);
 
-  return (from: Data, after: Data) => {
-    if (from === after) return;
-    const earlier = shown.current?.after === from ? shown.current : null;
-    const before = earlier?.before ?? from;
-    const steps = (earlier?.steps ?? 0) + 1;
-    const body = changeNotice(aiChanges(before, after));
+  const revert = (marks: AiMark[]) => {
+    const latest = readLatestData();
+    close();
+    if (!latest) return;
+    const { command, kept } = aiRevert(latest, marks);
+    const rejections: string[] = [];
+    if (command)
+      dispatch(command, (message) => {
+        if (message) rejections.push(message);
+      });
+    const left = keptNotice(kept);
+    if (rejections.length > 0) showToast({ body: rejections.join(" "), type: "error", uniqueID: "ai-change" });
+    else if (left) showToast({ body: left, uniqueID: "ai-change" });
+  };
+
+  return (before: Data, after: Data) => {
+    const marks = markAiChanges(shown.current?.marks ?? [], before, after);
+    const body = changeNotice(describeMarks(marks));
     if (!body) return close();
     const dismiss = showToast({
       body,
       uniqueID: "ai-change",
       collisionBehavior: "overwrite",
       autoHideDuration: NOTICE_MS,
-      endContent: (
-        <Button
-          label="실행 취소"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            if (readLatestData() === after) for (let i = 0; i < steps; i++) undo();
-            dismiss();
-          }}
-        />
-      ),
+      endContent: <Button label="실행 취소" variant="secondary" size="sm" onClick={() => revert(marks)} />,
       onHide: () => {
         if (shown.current?.dismiss === dismiss) shown.current = null;
       },
     });
-    shown.current = { dismiss, before, after, steps };
+    shown.current = { dismiss, marks };
   };
 }
 
-export function useAiConnection({ data, selected, dispatch, undo, readLatestData }: Options): void {
-  const notify = useChangeNotice({ data, undo, readLatestData });
+export function useAiConnection({ data, dispatch, readLatestData, saveNow }: Options): void {
+  const notify = useChangeNotice({ data, dispatch, readLatestData });
 
   function loadedData(): Data {
     const latest = readLatestData();
@@ -82,23 +87,22 @@ export function useAiConnection({ data, selected, dispatch, undo, readLatestData
     return latest;
   }
 
-  function change(asked: AiChange): IpcResult<unknown> {
-    const ctx = makeCtx();
-    const planned = aiCommand(loadedData(), asked, ctx);
-    const isBeingEdited = selected !== null && aiTouches(loadedData(), planned, ctx, selected);
-    if (isBeingEdited) leaveFocusedField();
+  async function change(asked: AiChange): Promise<IpcResult<unknown>> {
+    saveEditedField();
     const before = loadedData();
     const rejections: string[] = [];
-    dispatch(isBeingEdited ? aiCommand(before, asked, ctx) : planned, (message) => {
+    dispatch(aiCommand(before, asked, makeCtx()), (message) => {
       if (message) rejections.push(message);
     });
     if (rejections.length > 0) return { ok: false, reason: rejections.join(" ") };
-    const after = readLatestData() ?? before;
-    notify(before, after);
-    return { ok: true, value: { changed: aiChanges(before, after) } };
+    const after = loadedData();
+    if (after !== before) notify(before, after);
+    const saved = await saveNow();
+    if (!saved.ok) return { ok: false, reason: `Tasker에서 바꿨지만 저장하지 못했습니다. ${saved.reason}` };
+    return { ok: true, value: { changed: aiReply(before, after, asked) } };
   }
 
-  function answerTo(request: AiRequest): IpcResult<unknown> {
+  async function answerTo(request: AiRequest): Promise<IpcResult<unknown>> {
     if (request.kind === "change") return change(request.change);
     const latest = loadedData();
     const { today } = makeCtx();
@@ -112,9 +116,9 @@ export function useAiConnection({ data, selected, dispatch, undo, readLatestData
     }
   }
 
-  const answer = useEffectEvent((request: AiRequest): IpcResult<unknown> => {
+  const answer = useEffectEvent(async (request: AiRequest): Promise<IpcResult<unknown>> => {
     try {
-      return answerTo(request);
+      return await answerTo(request);
     } catch (e) {
       if (!(e instanceof AiRejection)) return { ok: false, reason: e instanceof Error ? e.message : String(e) };
       const unchanged = request.kind === "change" ? " 아무것도 바꾸지 않았습니다." : "";
@@ -125,7 +129,9 @@ export function useAiConnection({ data, selected, dispatch, undo, readLatestData
   const isLoaded = data !== null;
   useEffect(() => {
     if (!isLoaded) return;
-    const stop = window.tasker.onAiQuestion(({ id, request }) => window.tasker.sendAiAnswer(id, answer(request)));
+    const stop = window.tasker.onAiQuestion(({ id, request }) => {
+      void answer(request).then((result) => window.tasker.sendAiAnswer(id, result));
+    });
     window.tasker.sendAiReady();
     return stop;
   }, [isLoaded]);

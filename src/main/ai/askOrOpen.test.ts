@@ -50,12 +50,12 @@ describe("꺼진 Tasker에 온 요청", () => {
 
   it("AI 연결이 꺼져 있으면 켜지 않고 설정을 안내한다", async () => {
     const app = fakeApp();
-    expect(await asker(app, false)({})).toMatchObject({ ok: false });
+    expect(JSON.stringify(await asker(app, false)({}))).toContain("'AI 연결'을 켜 달라고");
     expect(app.opened()).toBe(0);
   });
 
   it("끝내 열리지 않으면 열어 달라고 안내한다", async () => {
     const app = fakeApp({ startMs: 10_000 });
-    expect(await asker(app)({})).toMatchObject({ ok: false });
+    expect(JSON.stringify(await asker(app)({}))).toContain("Tasker를 열어 달라고");
   });
 });

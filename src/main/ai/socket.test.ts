@@ -96,6 +96,27 @@ describe.skipIf(!(await canListen()))("연결 프로그램과 앱 사이(소켓�
     expect(await askTasker(dir, {})).toBeNull();
   });
 
+  it("끄기를 저장하지 못하면 켜진 채로 두어, 설정에 보이는 것과 다음에 켤 때의 상태가 같다", async () => {
+    const line = createAppLine(() => {});
+    const connection = createAiConnection({ dir, launch: { command: "", args: [], env: {} }, line });
+    await connection.set(true);
+    rmSync(join(dir, "ai-connection.json"));
+    mkdirSync(join(dir, "ai-connection.json"));
+    await expect(connection.set(false)).rejects.toThrow(/EISDIR/);
+    expect(connection.read().isOn).toBe(true);
+    expect(await askTasker(dir, {})).toMatchObject({ ok: false, reason: "모르는 요청입니다" });
+    rmSync(join(dir, "ai-connection.json"), { recursive: true });
+    await connection.set(false);
+  });
+
+  it("답을 받기 전에 앱이 꺼지면, 바뀌었을 수 있으니 다시 조회하라고 알린다", async () => {
+    const server = await serve(() => new Promise(() => {}));
+    const asked = askTasker(dir, {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await server.close();
+    expect(JSON.stringify(await asked)).toContain("다시 조회해 확인하세요");
+  });
+
   it("이 맥의 다른 사용자는 소켓에 닿지 못한다", async () => {
     await serve(() => Promise.resolve({ ok: true, value: 1 }));
     expect(statSync(join(dir, "ai.sock")).mode & 0o077).toBe(0);

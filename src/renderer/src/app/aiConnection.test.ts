@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { type AiChanged, AiRejection } from "../../../shared/domain";
-import { aiRejectionText, changeNotice, claudeAppConfig, claudeCodeCommand } from "./aiConnection";
+import { aiRejectionText, changeNotice, claudeAppConfig, claudeCodeCommand, keptNotice } from "./aiConnection";
 
 const changed = (did: AiChanged["did"], kind: AiChanged["kind"], name: string): AiChanged => ({
   did,
   kind,
   id: name,
   name,
-  version: "v",
 });
 
 describe("AI가 바꾼 뒤의 알림", () => {
@@ -31,6 +30,16 @@ describe("AI가 바꾼 뒤의 알림", () => {
     ["남은 변경이 없으면 알리지 않는다", [], null],
   ])("%s", (_, changes, text) => {
     expect(changeNotice(changes)).toBe(text);
+  });
+});
+
+describe("되돌리지 않고 남긴 것의 알림", () => {
+  it("직접 고친 것이 하나면 이름을, 여럿이면 수를 보이고, 없으면 알리지 않는다", () => {
+    expect(keptNotice([changed("added", "task", "손댄 일")])).toBe("직접 고친 것은 그대로 두었습니다: 손댄 일");
+    expect(keptNotice([changed("added", "project", "개편"), changed("added", "task", "가")])).toBe(
+      "직접 고친 것은 그대로 두었습니다: 업무 1개, 할 일 1개",
+    );
+    expect(keptNotice([])).toBeNull();
   });
 });
 

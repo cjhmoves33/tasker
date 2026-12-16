@@ -109,7 +109,10 @@ export type Command =
   | { type: "dayOff.add"; date: ISODate }
   | { type: "dayOff.remove"; date: ISODate }
   | { type: "dayOff.cancel"; date: ISODate }
-  | { type: "batch"; commands: Command[] };
+  | { type: "batch"; commands: Command[] }
+  | { type: "putBack"; projects: PlaceBack<Project>[]; tasks: PlaceBack<Task>[] };
+
+type PlaceBack<T> = { id: string; to: T | null };
 
 type TaskCreate = Extract<Command, { type: "task.create" }>;
 
@@ -356,7 +359,29 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case "batch":
       return command.commands.reduce((d, c) => apply(d, c, ctx), data);
+    case "putBack": {
+      const projects = placedBack(data.projects, command.projects, (p) => ({
+        ...p,
+        areaId: areaOf(data, p)?.id ?? null,
+      }));
+      const withProjects = { ...data, projects };
+      const tasks = placedBack(data.tasks, command.tasks, (t) => ({
+        ...t,
+        projectId: restoredProjectOf(withProjects, t)?.id ?? null,
+        tagIds: t.tagIds.filter((tagId) => data.tags.some((tag) => tag.id === tagId)),
+      }));
+      return { ...withProjects, tasks };
+    }
   }
+}
+
+function placedBack<T extends { id: string }>(items: T[], places: PlaceBack<T>[], fit: (item: T) => T): T[] {
+  const back = new Map(places.map(({ id, to }) => [id, to]));
+  return items.flatMap((item) => {
+    const to = back.get(item.id);
+    if (to === undefined) return [item];
+    return to === null ? [] : [fit(to)];
+  });
 }
 
 function find<T extends { id: string }>(items: T[], id: string): T {

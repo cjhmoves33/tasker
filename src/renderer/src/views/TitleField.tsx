@@ -1,6 +1,7 @@
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
 import type { Command } from "../../../shared/domain";
+import { useSaveWithoutLeaving } from "../app/editedField";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
 
@@ -21,6 +22,9 @@ export function TitleField({
 }) {
   const title = useDraft(value, toCommand, dispatch);
   const [isEditing, setIsEditing] = useState(false);
+  useSaveWithoutLeaving(() => {
+    if (isEditing && title.draft.trim() !== "") title.save();
+  });
   return (
     <TextArea
       label={label}

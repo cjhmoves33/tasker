@@ -44,12 +44,14 @@ export function useTasker() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replacing = useRef(false);
 
-  const saveNow = useCallback(() => {
-    if (!historyRef.current || replacing.current) return;
-    void window.tasker.save(historyRef.current.data).then((result) => {
-      if (result.ok) setProblem((p) => (p?.kind === "save" ? null : p));
-      else setProblem({ kind: "save", message: result.reason });
-    });
+  const saveNow = useCallback(async (): Promise<IpcResult> => {
+    if (!historyRef.current || replacing.current) return { ok: false, reason: IMPORTING_MESSAGE };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const result = await window.tasker.save(historyRef.current.data);
+    if (result.ok) setProblem((p) => (p?.kind === "save" ? null : p));
+    else setProblem({ kind: "save", message: result.reason });
+    return result;
   }, []);
 
   useEffect(() => {
@@ -83,10 +85,7 @@ export function useTasker() {
       setHistory(next);
       if (!shouldSave) return;
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        saveNow();
-      }, SAVE_DELAY_MS);
+      timer.current = setTimeout(() => void saveNow(), SAVE_DELAY_MS);
     },
     [saveNow],
   );
@@ -163,7 +162,7 @@ export function useTasker() {
         replacing.current = false;
       }
       if (!result.ok) {
-        if (hadPendingSave) saveNow();
+        if (hadPendingSave) void saveNow();
         return { ok: false, reason: result.reason };
       }
       adopt(incoming);
@@ -182,6 +181,6 @@ export function useTasker() {
     readLatestData,
     importData,
     problem,
-    retrySave: saveNow,
+    saveNow,
   };
 }

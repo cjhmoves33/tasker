@@ -79,16 +79,26 @@ const NOT_RUNNING = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
 const isNotRunning = (e: unknown) =>
   e instanceof Error && "code" in e && typeof e.code === "string" && NOT_RUNNING.has(e.code);
 
+const CUT_OFF = {
+  ok: false,
+  reason: "답을 받기 전에 Tasker와의 연결이 끊겼습니다. 바뀌었는지 다시 조회해 확인하세요",
+} as const;
+
+function resultFrom(text: string): IpcResult<unknown> {
+  try {
+    const result: unknown = JSON.parse(text);
+    return isIpcResult(result) ? result : CUT_OFF;
+  } catch {
+    return CUT_OFF;
+  }
+}
+
 export async function askTasker(dir: string, message: unknown): Promise<IpcResult<unknown> | null> {
   const socket = connect({ path: socketFile(dir), allowHalfOpen: true });
   socket.end(JSON.stringify(message));
-  let text: string;
   try {
-    text = await readAll(socket);
+    return resultFrom(await readAll(socket));
   } catch (e) {
-    if (isNotRunning(e)) return null;
-    throw e;
+    return isNotRunning(e) ? null : CUT_OFF;
   }
-  const result: unknown = JSON.parse(text);
-  return isIpcResult(result) ? result : { ok: false, reason: "Tasker의 답을 읽지 못했습니다" };
 }

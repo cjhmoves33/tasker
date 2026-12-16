@@ -33,6 +33,7 @@ const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 const initialState = devEnv("TASKER_STATE");
 const isHidden = devEnv("TASKER_HIDDEN") === "1";
 const isOpenedByAi = process.argv.includes(OPENED_BY_AI);
+// 켜지는 동안 다른 AI가 또 `open`을 부르면 macOS가 activate를 보내, 뒤에서 켜던 창이 앞으로 나온다.
 const LATE_REOPEN_MS = 3000;
 let ignoresReopen = isOpenedByAi;
 

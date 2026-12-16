@@ -94,14 +94,18 @@ export function createAiConnection({ dir, launch, line }: Options): AiConnection
   return {
     read,
     async set(on) {
-      if (on) await open();
+      if (!on) {
+        saveAiOn(dir, false);
+        await close();
+        return read();
+      }
+      await open();
       try {
-        saveAiOn(dir, on);
+        saveAiOn(dir, true);
       } catch (e) {
         await close();
         throw e;
       }
-      if (!on) await close();
       return read();
     },
     async openIfOn() {

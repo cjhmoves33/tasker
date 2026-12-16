@@ -92,6 +92,7 @@ describe("AI가 보낸 요청 확인", () => {
     ["달력에 없는 날짜", { title: "회의", scheduled: "2026-02-30" }],
     ["24시간이 아닌 시각", { title: "회의", scheduled: "2026-12-14", time: "3시" }],
     ["모르는 칸", { title: "회의", date: "2026-12-14" }],
+    ["요일이 빠진 매주 반복", { title: "회의", scheduled: "2026-12-14", recurrence: { kind: "weekly" } }],
   ])("%s는 조용히 버리지 않고 거절한다", (_, task) => {
     expect(aiRequestFrom({ tool: "add_items", input: { tasks: [task] } })).toMatchObject({ ok: false });
   });

@@ -5,6 +5,7 @@ import { remaining } from "./remaining";
 import {
   type DetailRef,
   type Row,
+  type TaskRow,
   type Scope,
   areaOf,
   indexOf,
@@ -34,7 +35,15 @@ import {
   WEEKDAY_NAMES,
 } from "./types";
 
-export type AiProblem = DomainErrorCode | "changed-since-read" | "memo-partly-read" | "time-needs-date" | "unknown-tag";
+export type AiProblem =
+  | DomainErrorCode
+  | "changed-since-read"
+  | "given-twice"
+  | "memo-partly-read"
+  | "time-needs-date"
+  | "unknown-area"
+  | "unknown-project"
+  | "unknown-tag";
 
 export class AiRejection extends Error {
   constructor(
@@ -231,6 +240,9 @@ function scopeId(scope: Scope): string {
   return scope.kind === "tag" ? scope.tagId : scope.kind;
 }
 
+const listsProjects = ({ kind }: Scope) => kind === "area" || kind === "unclassified" || kind === "deadlines";
+const inOneOf = (task: TaskRow, projectIds: Set<string>) => task.project !== null && projectIds.has(task.project.id);
+
 export function aiFind(data: Data, asked: AiSearch, today: ISODate, holidays: HolidayList): AiFound {
   const { text = "", skip = 0 } = asked;
   const scope = asked.scope ?? (text ? null : ({ kind: "today" } as const));
@@ -239,7 +251,7 @@ export function aiFind(data: Data, asked: AiSearch, today: ISODate, holidays: Ho
   const hits = text ? search(data, text, today, holidays) : null;
   const scopeIds = inScope && new Set(inScope.map((r) => r.id));
   const isInScope = (r: Row) =>
-    !scopeIds || scopeIds.has(r.id) || (r.kind === "task" && r.project !== null && scopeIds.has(r.project.id));
+    !scope || !scopeIds || scopeIds.has(r.id) || (listsProjects(scope) && r.kind === "task" && inOneOf(r, scopeIds));
   const rows = hits ? hits.filter(isInScope) : (inScope ?? []);
   const shown = rows.slice(skip, skip + LISTED_ITEMS);
   return {
@@ -256,9 +268,18 @@ function requireTags(data: Data, tagIds: string[], what: string): void {
   if (tagIds.some((id) => !indexOf(data).tagsById.has(id))) throw new AiRejection("unknown-tag", what);
 }
 
+function requireProject(data: Data, projectId: string | null | undefined, what: string): void {
+  if (projectId && !projectOf(data, projectId)) throw new AiRejection("unknown-project", what);
+}
+
+function requireArea(data: Data, areaId: string | null | undefined, what: string): void {
+  if (areaId && !data.areas.some((a) => a.id === areaId)) throw new AiRejection("unknown-area", what);
+}
+
 function newTaskCommands(data: Data, task: AiNewTask, id: string): Command[] {
   const { title, projectId = null, scheduled = null, time = null, memo, priority, recurrence, tagIds = [] } = task;
   if (time !== null && scheduled === null) throw new AiRejection("time-needs-date", title);
+  requireProject(data, projectId, title);
   requireTags(data, tagIds, title);
   return [
     { type: "task.create", id, title, projectId, scheduled, time, memo },
@@ -267,7 +288,9 @@ function newTaskCommands(data: Data, task: AiNewTask, id: string): Command[] {
   ];
 }
 
-function newProjectCommand({ name, due, start = null, areaId = null, memo }: AiNewProject, id: string): Command {
+function newProjectCommand(data: Data, project: AiNewProject, id: string): Command {
+  const { name, due, start = null, areaId = null, memo } = project;
+  requireArea(data, areaId, name);
   return { type: "project.create", id, name, areaId, start, due, memo };
 }
 
@@ -294,6 +317,7 @@ function taskEditCommands(data: Data, task: Task, edit: AiTaskEdit): Command[] {
   requireFresh(task, edit.version, edit.memo);
   if (time && (scheduled === undefined ? task.scheduled : scheduled) === null)
     throw new AiRejection("time-needs-date", task.title);
+  requireProject(data, projectId, task.title);
   requireTags(data, addTagIds, task.title);
   const memo = edit.memo && editedMemo(task.memo, edit.memo);
   const kept = task.tagIds.filter((tagId) => !removeTagIds.includes(tagId));
@@ -307,9 +331,10 @@ function taskEditCommands(data: Data, task: Task, edit: AiTaskEdit): Command[] {
   ];
 }
 
-function projectEditCommand(project: Project, edit: AiProjectEdit): Command {
+function projectEditCommand(data: Data, project: Project, edit: AiProjectEdit): Command {
   const { id, name, areaId, start, due } = edit;
   requireFresh(project, edit.version, edit.memo);
+  requireArea(data, areaId, project.name);
   const memo = edit.memo && editedMemo(project.memo, edit.memo);
   return { type: "project.update", id, patch: given({ name, areaId, start, due, memo }) };
 }
@@ -337,13 +362,18 @@ export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
     }
     commands.push(...next);
   };
+  const seen = new Set<string>();
+  const requireOnce = (item: Task | Project) => {
+    if (seen.has(item.id)) throw new AiRejection("given-twice", nameOf(item));
+    seen.add(item.id);
+  };
   const addTask = (task: AiNewTask) => add(task.title, newTaskCommands(draft, task, ctx.newId()));
 
   switch (change.kind) {
     case "add":
       for (const project of change.projects ?? []) {
         const projectId = ctx.newId();
-        add(project.name, [newProjectCommand(project, projectId)]);
+        add(project.name, [newProjectCommand(draft, project, projectId)]);
         for (const task of project.tasks ?? []) addTask({ ...task, projectId });
       }
       change.tasks?.forEach(addTask);
@@ -351,10 +381,12 @@ export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
     case "update":
       for (const edit of change.projects ?? []) {
         const project = live(draft.projects, edit.id);
-        add(project.name, [projectEditCommand(project, edit)]);
+        requireOnce(project);
+        add(project.name, [projectEditCommand(draft, project, edit)]);
       }
       for (const edit of change.tasks ?? []) {
         const task = live(draft.tasks, edit.id);
+        requireOnce(task);
         add(task.title, taskEditCommands(draft, task, edit));
       }
       break;
@@ -374,37 +406,99 @@ export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
   return { type: "batch", commands };
 }
 
-export type AiChanged = Named & {
-  did: "added" | "edited" | "completed" | "deleted";
-  kind: DetailRef["kind"];
-  version: string;
-};
+type Mark<K extends DetailRef["kind"], T> = { kind: K; before: T | null; after: T; isNextRepeat: boolean };
 
-function didTo(before: Task | Project | undefined, after: Task | Project): AiChanged["did"] | null {
-  if (before === after) return null;
-  if (!before) return "added";
-  if (isTrashed(after) && !isTrashed(before)) return "deleted";
-  if (after.completedAt !== null && before.completedAt === null) return "completed";
-  return contentHash(before) === contentHash(after) ? null : "edited";
+export type AiMark = Mark<"task", Task> | Mark<"project", Project>;
+
+export type AiChanged = Named & { did: "added" | "edited" | "completed" | "deleted"; kind: DetailRef["kind"] };
+
+const isSame = (a: Task | Project | null | undefined, b: Task | Project | null | undefined): boolean =>
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
+function marksOf<T extends Task | Project>(earlier: { before: T | null; after: T }[], was: T[], now: T[]) {
+  const old = new Map(was.map((x) => [x.id, x]));
+  const marked = new Map(earlier.map((m) => [m.after.id, m]));
+  return now.flatMap((after) => {
+    const before = old.get(after.id) ?? null;
+    if (isSame(before, after)) return [];
+    const mark = marked.get(after.id);
+    return [{ before: mark && isSame(mark.after, before) ? mark.before : before, after }];
+  });
 }
 
-export function aiChanges(before: Data, after: Data): AiChanged[] {
-  const changesIn = (kind: DetailRef["kind"], was: (Task | Project)[], now: (Task | Project)[]): AiChanged[] => {
-    const old = new Map(was.map((x) => [x.id, x]));
-    return now.flatMap((x) => {
-      const did = didTo(old.get(x.id), x);
-      return did ? [{ did, kind, id: x.id, name: nameOf(x), version: memoOf(x, "start").version }] : [];
-    });
-  };
+export function markAiChanges(marks: AiMark[], before: Data, after: Data): AiMark[] {
   const nextIds = nextRepeatIds(before, after);
-  return [
-    ...changesIn("project", before.projects, after.projects),
-    ...changesIn("task", before.tasks, after.tasks).filter((c) => !nextIds.has(c.id)),
+  const projects = marks.filter((m) => m.kind === "project");
+  const tasks = marks.filter((m) => m.kind === "task");
+  const fresh: AiMark[] = [
+    ...marksOf(projects, before.projects, after.projects).map((m) => ({
+      ...m,
+      kind: "project" as const,
+      isNextRepeat: false,
+    })),
+    ...marksOf(tasks, before.tasks, after.tasks).map((m) => ({
+      ...m,
+      kind: "task" as const,
+      isNextRepeat: nextIds.has(m.after.id),
+    })),
   ];
+  const freshIds = new Set(fresh.map((m) => m.after.id));
+  return [...marks.filter((m) => !freshIds.has(m.after.id)), ...fresh].filter((m) => !isSame(m.before, m.after));
 }
 
-export const aiTouches = (data: Data, command: Command, ctx: Ctx, { kind, id }: DetailRef): boolean =>
-  aiChanges(data, apply(data, command, ctx)).some((c) => c.kind === kind && c.id === id);
+function didTo({ before, after }: AiMark): AiChanged["did"] {
+  if (isTrashed(after)) return "deleted";
+  if (after.completedAt !== null && (before === null || before.completedAt === null)) return "completed";
+  return before === null ? "added" : "edited";
+}
+
+const changedOf = (mark: AiMark): AiChanged => ({
+  did: didTo(mark),
+  kind: mark.kind,
+  id: mark.after.id,
+  name: nameOf(mark.after),
+});
+
+export const describeMarks = (marks: AiMark[]): AiChanged[] => marks.filter((m) => !m.isNextRepeat).map(changedOf);
+
+export function aiReply(before: Data, after: Data, change: AiChange): (AiChanged & { version?: string })[] {
+  const hasRead = change.kind === "add" || change.kind === "update";
+  return markAiChanges([], before, after)
+    .filter((m) => !m.isNextRepeat)
+    .map((m) => ({ ...changedOf(m), ...(hasRead ? { version: memoOf(m.after, "start").version } : {}) }));
+}
+
+const currentOf = (data: Data, { kind, after }: AiMark): Task | Project | null =>
+  (kind === "task" ? data.tasks : data.projects).find((x) => x.id === after.id) ?? null;
+
+export const isReverted = (data: Data, marks: AiMark[]): boolean =>
+  marks.every((m) => isSame(currentOf(data, m), m.before));
+
+export function aiRevert(data: Data, marks: AiMark[]): { command: Command | null; kept: AiChanged[] } {
+  const isUntouched = (m: AiMark) => isSame(currentOf(data, m), m.after);
+  const tasks = marks.filter((m) => m.kind === "task").filter(isUntouched);
+  const taskPlaces = new Map(tasks.map((m) => [m.after.id, m.before]));
+  const isStillUsed = (projectId: string) =>
+    data.tasks.some((t) => {
+      const back = taskPlaces.get(t.id);
+      return (back === undefined ? t : back)?.projectId === projectId;
+    });
+  const projects = marks
+    .filter((m) => m.kind === "project")
+    .filter((m) => isUntouched(m) && !(m.before === null && isStillUsed(m.after.id)));
+  const reverted = new Set([...tasks, ...projects].map((m) => m.after.id));
+  return {
+    command:
+      reverted.size === 0
+        ? null
+        : {
+            type: "putBack",
+            projects: projects.map((m) => ({ id: m.after.id, to: m.before })),
+            tasks: tasks.map((m) => ({ id: m.after.id, to: m.before })),
+          },
+    kept: describeMarks(marks.filter((m) => !reverted.has(m.after.id) && !isSame(currentOf(data, m), m.before))),
+  };
+}
 
 function nextRepeatIds(before: Data, after: Data): Set<string> {
   const now = new Map(after.tasks.map((t) => [t.id, t]));
