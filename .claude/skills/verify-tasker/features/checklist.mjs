@@ -56,9 +56,9 @@ export default {
     },
     {
       name: "header-line",
-      title: "캘린더와 타임라인의 머리글 선은 업무 상세 패널의 머리글 선과 이어진다",
+      title: "업무 상세 패널의 머리글이 한 줄이면 캘린더와 타임라인의 머리글 선과 이어진다",
       steps: [
-        "click-text:접근성 점검",
+        "click-text:관리자 주문 목록 개선",
         "click-label:타임라인",
         "wait:500",
         HEADER_LINES_MEET,
