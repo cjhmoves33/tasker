@@ -3,6 +3,7 @@ import { RichTextEditor, type RichTextEditorRef, markdownToEditorStateJSON } fro
 import { $getRoot } from "lexical";
 import { type MouseEvent, type Ref, useImperativeHandle, useRef, useState } from "react";
 import type { Command } from "../../../shared/domain";
+import { useSaveWithoutLeaving } from "../app/editedField";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
 import { MemoSlashMenu } from "./MemoSlashMenu";
@@ -53,6 +54,10 @@ export function MemoEditor({
     setDraft(edited);
     save();
   };
+
+  useSaveWithoutLeaving(() => {
+    if (editor.current?.getEditor()?.getRootElement()?.contains(document.activeElement)) saveEdited();
+  });
 
   return (
     <VStack

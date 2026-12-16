@@ -39,7 +39,8 @@ export function PeriodButton({ project, dispatch }: { project: Project; dispatch
 }
 
 function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispatch: Dispatch; onClose: () => void }) {
-  const [period, setPeriod] = useState<Period>({ start: project.start, due: project.due });
+  const [edits, setEdits] = useState<Partial<Period>>({});
+  const period: Period = { start: project.start, due: project.due, ...edits };
   const [picking, setPicking] = useState<PeriodEnd>("start");
   const [shownMonth, setShownMonth] = useState<ISODate>(project.start ?? project.due);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispat
     setShownMonth(period[end] ?? period.due);
   };
   const change = (patch: Partial<Period>) => {
-    setPeriod({ ...period, ...patch });
+    setEdits({ ...edits, ...patch });
     setError(null);
   };
   const pickDate = (date: ISODate) => {
@@ -57,7 +58,7 @@ function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispat
     if (picking === "start") setPicking("due");
   };
   const confirm = () =>
-    dispatch({ type: "project.update", id: project.id, patch: period }, (message) =>
+    dispatch({ type: "project.update", id: project.id, patch: edits }, (message) =>
       message ? setError(message) : onClose(),
     );
 

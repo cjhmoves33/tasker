@@ -37,6 +37,11 @@ const fakeTasker: TaskerApi = {
   openLoginItemsSettings: () => Promise.resolve(macOnly),
   exportData: () => Promise.resolve(macOnly),
   openImportFile: () => Promise.resolve(macOnly),
+  getAiConnection: () => Promise.resolve(macOnly),
+  setAiConnection: () => Promise.resolve(macOnly),
+  onAiQuestion: neverFires,
+  sendAiReady: () => {},
+  sendAiAnswer: () => {},
 };
 
 window.tasker = fakeTasker;

@@ -60,13 +60,15 @@
     "@lexical/selection": "^0.52.0",
     "@lexical/table": "^0.52.0",
     "@lexical/utils": "^0.52.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@stylexjs/stylex": "^0.19.2",
     "date-fns": "^4.4.0",
     "lexical": "^0.52.0",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "temporal-polyfill": "^1.0.9"
+    "temporal-polyfill": "^1.0.9",
+    "zod": "^4.6.7"
   },
   "productName": "Tasker",
   "build": {

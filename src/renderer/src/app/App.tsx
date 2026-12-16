@@ -32,6 +32,7 @@ import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
+import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
 import { type Dispatch, useTasker } from "./useTasker";
@@ -76,7 +77,7 @@ function CauseText({ message }: { message: string }) {
 }
 
 export function App() {
-  const { data, today, dispatch, undo, redo, readLatestData, importData, problem, retrySave } = useTasker();
+  const { data, today, dispatch, undo, redo, readLatestData, importData, problem, saveNow } = useTasker();
   const [ui, setUi] = useState<UiState>(initialUi);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -172,6 +173,7 @@ export function App() {
 
   useUndoRedo(undo, redo);
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
+  useAiConnection({ data, dispatch, readLatestData, saveNow });
 
   const dispatchAndFollow: Dispatch = useCallback(
     (command, showRejection) => {
@@ -263,7 +265,7 @@ export function App() {
           title="저장하지 못했습니다"
           description="디스크 공간과 폴더 권한을 확인한 뒤, 앱을 닫기 전에 [다시 저장]을 누르세요."
           collapsible={{ defaultIsOpen: false }}
-          endContent={<Button label="다시 저장" size="sm" onClick={retrySave} />}
+          endContent={<Button label="다시 저장" size="sm" onClick={() => void saveNow()} />}
         >
           <CauseText message={problem.message} />
         </Banner>

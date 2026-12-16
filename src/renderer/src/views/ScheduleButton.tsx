@@ -87,20 +87,23 @@ function ScheduleWindow({
 }) {
   const { task, recurBlockedBy } = d;
   const [page, setPage] = useState<"date" | "recurrence">("date");
-  const [draft, setDraft] = useState<Draft>({
-    scheduled: task.scheduled,
-    time: task.time,
-    recurrence: task.recurrence,
-  });
+  const [edits, setEdits] = useState<Partial<Draft>>({});
   const [shownMonth, setShownMonth] = useState(task.scheduled ?? today);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef(draft);
+  const latest = useRef(edits);
   const hasUnreadableTime = useRef(false);
   const content = useRef<HTMLElement>(null);
 
+  const withEdits = (edited: Partial<Draft>): Draft => ({
+    scheduled: task.scheduled,
+    time: task.time,
+    recurrence: task.recurrence,
+    ...edited,
+  });
+  const draft = withEdits(edits);
   const change = (patch: Partial<Draft>) => {
     latest.current = { ...latest.current, ...patch };
-    setDraft(latest.current);
+    setEdits(latest.current);
     setError(null);
   };
   const pickDate = (scheduled: ISODate) => {
@@ -116,7 +119,7 @@ function ScheduleWindow({
   };
   const confirm = () => {
     if (hasUnreadableTime.current) return;
-    const { scheduled, time, recurrence } = latest.current;
+    const { scheduled, time, recurrence } = withEdits(latest.current);
     schedule(scheduled === null ? null : { scheduled, time, recurrence });
   };
 
