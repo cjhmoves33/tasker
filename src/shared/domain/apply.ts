@@ -32,6 +32,7 @@ import {
 export type DomainErrorCode =
   | "name-required"
   | "title-required"
+  | "due-required"
   | "invalid-date"
   | "start-after-due"
   | "not-found"
@@ -279,6 +280,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       }
       const areaId = scope.kind === "area" ? scope.areaId : null;
       const { start = null, due = null } = command;
+      if (scope.kind === "deadlines" && due === null) throw new DomainError("due-required");
       return apply(data, { type: "project.create", name: title, areaId, start, due }, ctx);
     }
     case "task.tag": {

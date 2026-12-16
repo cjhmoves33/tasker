@@ -265,7 +265,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
           onClick={() =>
             confirm.ask({
               title: "휴지통을 비울까요?",
-              description: `휴지통의 모든 업무와 할 일을 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
+              description: `휴지통의 모든 리스트, 업무, 할 일을 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
               actionLabel: "비우기",
               onConfirm: (showRejection) => dispatch({ type: "trash.empty" }, showRejection),
             })
@@ -322,13 +322,17 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   const clear = () => {
     setTitle("");
+    setDue(undefined);
     setIsIgnored(false);
     setKeepsPreviewLine(false);
   };
 
   const change = (value: string) => {
     enterOnce({ type: "input" });
-    if (value === "") return clear();
+    if (value === "") {
+      setIsIgnored(false);
+      setKeepsPreviewLine(false);
+    }
     setTitle(value);
   };
 
@@ -355,7 +359,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             label={`${what} 추가`}
             isLabelHidden
             width="100%"
-            placeholder={`${what} 추가 (⌘N)${spec.creates === "project" ? " · '금요일까지', '12/14~12/18'처럼 기간도 쓸 수 있습니다" : ""}`}
+            placeholder={`${what} 추가 (⌘N)${spec.creates === "project" ? " · '금요일까지'처럼 기간도 쓰세요" : ""}`}
             value={title}
             onChange={change}
             // TextInput의 onEnter는 조합 중 Enter를 넘겨 버리므로 쓰지 않는다. keydown과 조합 이벤트를 모두 판정에 넣는다
@@ -390,7 +394,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             <>
               <Icon icon="calendar" size="sm" color="secondary" />
               <Text size="sm" color="secondary" maxLines={1}>
-                {quickAddPreviewText(preview)}
+                {quickAddPreviewText({ ...preview, due: preview.due ?? due ?? null })}
               </Text>
               <IconButton
                 label="날짜로 읽지 않기"

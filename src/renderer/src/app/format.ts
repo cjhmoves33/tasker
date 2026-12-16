@@ -220,6 +220,8 @@ export function errorMessage(code: DomainErrorCode): string {
       return "이름은 비워 둘 수 없습니다.";
     case "title-required":
       return "제목은 비워 둘 수 없습니다.";
+    case "due-required":
+      return "마감 임박에는 마감이 있는 업무만 보입니다. 마감을 고르거나 '금요일까지'처럼 써 주세요.";
     case "start-after-due":
       return "시작일이 마감보다 늦을 수 없습니다.";
     case "not-found":

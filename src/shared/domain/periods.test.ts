@@ -125,13 +125,14 @@ describe("여러 날에 걸친 할 일", () => {
     expect(menuBar(sorted, TODAY, NO_HOLIDAYS).groups[0].tasks.map((t) => t.title)).toEqual(expected);
   });
 
-  it("줄에는 그 할 일의 남은 기간을 준다. 하루짜리(오늘에서는 모두 D-Day라 뜻이 없다), 밀린 것, 마감이 없는 것에는 없다", () => {
+  it("줄에는 그 할 일의 남은 기간을 준다. 하루짜리(오늘에서는 모두 D-Day라 뜻이 없다), 밀린 것, 날짜가 하나뿐인 것에는 없다", () => {
     const rows = run([
       project("결제 리뉴얼", null, null, "2026-12-30"),
       task("여러 날", "id1", "2026-12-08", "2026-12-10"),
       task("하루", "id1", "2026-12-09", "2026-12-09"),
       task("마감 없음", "id1", "2026-12-01", null),
       task("밀림", "id1", "2026-12-01", "2026-12-08"),
+      task("마감만", "id1", null, "2026-12-20"),
     ]);
     const labels = scopeView(rows, { kind: "project", projectId: "id1" }, TODAY, NO_HOLIDAYS).groups[0].rows.map(
       (r) => [r.title, r.remaining?.label ?? null],
@@ -142,6 +143,7 @@ describe("여러 날에 걸친 할 일", () => {
         ["하루", null],
         ["마감 없음", null],
         ["밀림", null],
+        ["마감만", null],
       ]),
     );
   });
@@ -203,13 +205,16 @@ describe("여러 날에 걸친 반복 할 일", () => {
     expect(codeOf(() => apply(repeating, { type: "task.update", id: "id1", patch: { due: null } }, ctx()))).toBeNull();
   });
 
-  it("캘린더의 앞으로의 반복 일정도 같은 길이다", () => {
+  it("캘린더의 앞으로의 반복 일정도 같은 길이다. 보이는 범위보다 먼저 시작해 범위에 걸치는 회차도 나온다", () => {
     const data = run([task("주간 점검", null, "2026-12-07", "2026-12-09"), weekly]);
-    const range = { first: "2026-12-14", last: "2026-12-27" };
-    expect(calendar(data, { hidden: [], range }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [u.first, u.last])).toEqual([
+    const upcoming = (first: string, last: string) =>
+      calendar(data, { hidden: [], range: { first, last } }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [u.first, u.last]);
+    expect(upcoming("2026-12-14", "2026-12-27")).toEqual([
       ["2026-12-14", "2026-12-16"],
       ["2026-12-21", "2026-12-23"],
     ]);
+    expect(upcoming("2026-12-16", "2026-12-16")).toEqual([["2026-12-14", "2026-12-16"]]);
+    expect(upcoming("2026-12-17", "2026-12-20")).toEqual([]);
   });
 });
 
@@ -224,6 +229,12 @@ describe("마감이 없는 업무", () => {
     expect(outline(data, { kind: "area", areaId: "id1" })).toEqual([["open", ["급함", "언젠가"]]]);
     expect(outline(data, { kind: "deadlines" })).toEqual([["soon", ["급함"]]]);
     expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).projects.map((p) => p.name)).toEqual(["급함"]);
+  });
+
+  it("마감 임박에서는 마감 없이 추가할 수 없다(추가해도 그 범위에 나오지 않아 사라진 것처럼 보인다)", () => {
+    const add = (scope: Scope) => codeOf(() => apply(data, { type: "quickAdd", scope, title: "언젠가" }, ctx()));
+    expect(add({ kind: "deadlines" })).toBe("due-required");
+    expect([add({ kind: "area", areaId: "id1" }), add({ kind: "unclassified" })]).toEqual([null, null]);
   });
 
   it("마감을 지울 수 있고, 시작일만 있으면 캘린더에 그 하루로 나온다", () => {
@@ -558,10 +569,11 @@ describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
       expect(read(title)).toEqual([title, null, null]);
   });
 
-  it("시각이나 반복을 함께 쓰면 하루짜리로 읽고, 기간과 함께 쓴 시각은 제목에 남긴다", () => {
+  it("시각이나 반복을 함께 쓰면 하루짜리로 읽고, 두 날짜와 함께 쓴 시각과 반복은 제목에 남긴다", () => {
     expect(read("금요일까지 3시 보고서")).toEqual(["보고서", "2026-12-11", "2026-12-11"]);
     expect(read("내일부터 매일 운동")).toEqual(["운동", "2026-12-10", "2026-12-10"]);
     expect(read("내일부터 금요일까지 3시 교육")).toEqual(["3시 교육", "2026-12-10", "2026-12-11"]);
+    expect(read("내일부터 금요일까지 매일 운동")).toEqual(["매일 운동", "2026-12-10", "2026-12-11"]);
   });
 
   it("업무를 만드는 범위에서도 기간을 읽고, 말 없이 쓴 날짜는 마감이다", () => {

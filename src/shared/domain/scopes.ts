@@ -203,7 +203,7 @@ export function taskRow(data: Data, t: Task, today: ISODate, holidays: HolidayLi
     recurring: t.recurrence !== null,
     deletedWithProject: t.deletedWithProject,
     ...flags,
-    remaining: flags.done || flags.slipped || isOneDay(t) ? null : remainingOf(t.due, today, off),
+    remaining: flags.done || flags.slipped || t.start === null || isOneDay(t) ? null : remainingOf(t.due, today, off),
     project: project ? { id: project.id, name: project.name, remaining: remainingOf(project.due, today, off) } : null,
   };
 }

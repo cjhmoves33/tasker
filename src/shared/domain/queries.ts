@@ -224,7 +224,8 @@ function upcomingIn(
   for (const { task, key } of repeating) {
     const { recurrence: rule, start: base } = task;
     let date = nextStart(rule, base, today);
-    if (date !== null && date < range.first) date = nextOccurrence(rule, base, addISODays(range.first, -1));
+    const earliest = addISODays(range.first, -daysBetween(base, lastDay(task) ?? base));
+    if (date !== null && date < earliest) date = nextOccurrence(rule, base, addISODays(earliest, -1));
     for (; date !== null && date <= range.last; date = nextOccurrence(rule, base, date))
       found.push({ task, date, key });
   }

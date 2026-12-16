@@ -112,14 +112,9 @@ function ScheduleWindow({
   const content = useRef<HTMLElement>(null);
 
   const change = (patch: Partial<SchedulePlan>) => {
-    const next = { ...latest.current, ...patch };
-    if (!isOneDay(next)) {
-      next.time = null;
-      hasUnreadableTime.current = false;
-    }
-    if (next.start === null) next.recurrence = null;
-    latest.current = next;
-    setDraft(next);
+    latest.current = { ...latest.current, ...patch };
+    if (!isOneDay(latest.current)) hasUnreadableTime.current = false;
+    setDraft(latest.current);
     setError(null);
   };
   const pickOneDay = (date: ISODate) => {
@@ -144,7 +139,9 @@ function ScheduleWindow({
   };
   const confirm = () => {
     if (hasUnreadableTime.current) return;
-    schedule(hasDate(latest.current) ? latest.current : null);
+    const { start, due, time, recurrence } = latest.current;
+    const plan = { start, due, time, recurrence: start === null ? null : recurrence };
+    schedule(hasDate(plan) ? plan : null);
   };
 
   const { start, recurrence } = draft;
@@ -181,7 +178,7 @@ function ScheduleWindow({
             label="시각"
             isLabelHidden
             placeholder={hasTime ? "시각" : "시각은 하루짜리에만 있습니다"}
-            value={asTime(draft.time)}
+            value={hasTime ? asTime(draft.time) : undefined}
             hasClear
             isDisabled={!hasTime}
             hourFormat="24h"

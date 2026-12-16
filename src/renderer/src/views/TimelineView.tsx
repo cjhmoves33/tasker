@@ -4,13 +4,14 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -379,12 +380,13 @@ function Track({
           scale={scale}
           isSelected={isSelected}
           dragEdge={dragEdge}
+          isOffscreen={offscreen !== null}
           onOpen={() => onSelect({ kind: item.kind, id: item.id })}
           onPress={onPress}
           wasDragged={wasDragged}
         />
       )}
-      {item && bar && offscreen && (
+      {item && period && bar && offscreen && (
         <HStack
           as="button"
           className="tk-tl-away"
@@ -393,9 +395,7 @@ function Track({
           aria-label={`${item.name}의 기간으로 스크롤`}
           onClick={() => onGoTo(bar.index)}
         >
-          {offscreen === "before"
-            ? `◂ ${shortDate(lastDay(item.period) ?? "")}`
-            : `${shortDate(firstDay(item.period) ?? "")} ▸`}
+          {offscreen === "before" ? `◂ ${shortDate(lastDay(period) ?? "")}` : `${shortDate(firstDay(period) ?? "")} ▸`}
         </HStack>
       )}
     </HStack>
@@ -411,6 +411,7 @@ function PlanBar({
   scale,
   isSelected,
   dragEdge,
+  isOffscreen,
   onOpen,
   onPress,
   wasDragged,
@@ -423,6 +424,7 @@ function PlanBar({
   scale: TimelineScale;
   isSelected: boolean;
   dragEdge: DragEdge | null;
+  isOffscreen: boolean;
   onOpen: () => void;
   onPress: LaneProps["onPress"];
   wasDragged: () => boolean;
@@ -472,7 +474,7 @@ function PlanBar({
       {limits.map((at) => (
         <HStack key={at} as="span" className="tk-tl-limit" style={{ left: cells(at) }} aria-hidden />
       ))}
-      {aside && (
+      {aside && !isOffscreen && (
         <HStack
           as="span"
           className="tk-tl-aside"
@@ -575,8 +577,10 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
   const isEmpty = view.groups.length === 0;
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
-  const foldable = view.groups.flatMap((g) => [g.key, ...g.projects.map((p) => p.id)]);
-  const isAllFolded = foldable.every((key) => folded.has(key));
+  const foldable = view.groups.flatMap((g) => [
+    g.key,
+    ...g.projects.filter((p) => p.tasks.length > 0).map((p) => p.id),
+  ]);
   const fold = useCallback((keys: ReadonlySet<string>) => {
     saveTimelineFolded(keys);
     setFolded(keys);
@@ -685,11 +689,23 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
                   variant="ghost"
                   onClick={() => setShowsDone(!showsDone)}
                 />
-                <Button
-                  label={isAllFolded ? "모두 펼치기" : "모두 접기"}
+                <IconButton
+                  label="모두 접기"
+                  tooltip="모두 접기"
+                  icon={<Icon icon={ChevronsDownUp} size="sm" />}
                   size="sm"
                   variant="ghost"
-                  onClick={() => fold(new Set(isAllFolded ? [] : foldable))}
+                  isDisabled={foldable.every((key) => folded.has(key))}
+                  onClick={() => fold(new Set(foldable))}
+                />
+                <IconButton
+                  label="모두 펼치기"
+                  tooltip="모두 펼치기"
+                  icon={<Icon icon={ChevronsUpDown} size="sm" />}
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={!foldable.some((key) => folded.has(key))}
+                  onClick={() => fold(new Set())}
                 />
                 <Button
                   label="오늘"
@@ -710,7 +726,7 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
               title="진행 중인 업무가 없습니다"
               description="체크리스트 뷰에서 업무나 할 일을 추가하면 여기에 기간이 막대로 보입니다."
               isCompact
-              actions={<Button label="업무 추가하러 가기" variant="secondary" onClick={onGoToDeadlines} />}
+              actions={<Button label="마감 임박으로 가기" variant="secondary" onClick={onGoToDeadlines} />}
             />
           </LayoutContent>
         ) : (
@@ -733,7 +749,9 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
                     <VStack key={head.key} className="tk-tl-group">
                       {[head, ...rest].map((line) => {
                         const { item } = line;
-                        const bar = item && !drag ? barOf(scale, item.period) : null;
+                        const preview = item && (previews.get(item.id) ?? null);
+                        const isDragged = item !== null && drag?.id === item.id;
+                        const bar = item && !isDragged ? barOf(scale, preview ?? item.period) : null;
                         return (
                           <Lane
                             key={line.key}
@@ -742,9 +760,9 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
                             today={today}
                             isFolded={folded.has(line.key)}
                             isSelected={item !== null && selected?.kind === item.kind && selected.id === item.id}
-                            preview={item && (previews.get(item.id) ?? null)}
+                            preview={preview}
                             parent={(line.parentId && previews.get(line.parentId)) || (item?.parent ?? null)}
-                            dragEdge={item && drag?.id === item.id ? drag.edge : null}
+                            dragEdge={isDragged ? drag.edge : null}
                             offscreen={bar && visible && offscreenSide(bar, visible)}
                             onFold={toggleFold}
                             onSelect={onSelect}

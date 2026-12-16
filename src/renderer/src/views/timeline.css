@@ -221,6 +221,11 @@
   color: var(--color-text-secondary);
   pointer-events: none;
 }
+/* 지난 마감을 잇는 점선이 글자를 가로지르지 않게 한다 */
+.tk-timeline .tk-tl-late ~ .tk-tl-aside {
+  padding-inline: var(--spacing-0-5);
+  background: var(--tk-tl-sticky-bg);
+}
 .tk-timeline .tk-tl-aside[data-out] {
   font-weight: var(--font-weight-medium);
   color: var(--color-text-yellow);
