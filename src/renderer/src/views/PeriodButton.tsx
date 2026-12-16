@@ -42,7 +42,7 @@ export function PeriodEndPicker({
   );
 }
 
-type Props = { period: Period; today: ISODate; toCommand: (period: Period) => Command; dispatch: Dispatch };
+type Props = { period: Period; today: ISODate; toCommand: (edits: Partial<Period>) => Command; dispatch: Dispatch };
 
 export function PeriodButton({ period, today, toCommand, dispatch }: Props) {
   const text = hasDate(period) ? periodLabel(period) : null;
@@ -76,7 +76,8 @@ function PeriodWindow({
   dispatch,
   onClose,
 }: Omit<Props, "period"> & { saved: Period; onClose: () => void }) {
-  const [period, setPeriod] = useState(saved);
+  const [edits, setEdits] = useState<Partial<Period>>({});
+  const period: Period = { start: saved.start, due: saved.due, ...edits };
   const [picking, setPicking] = useState<PeriodEnd>("start");
   const [shownMonth, setShownMonth] = useState<ISODate>(saved.start ?? saved.due ?? today);
   const [error, setError] = useState<string | null>(null);
@@ -86,14 +87,14 @@ function PeriodWindow({
     setShownMonth(period[end] ?? period.due ?? period.start ?? shownMonth);
   };
   const change = (patch: Partial<Period>) => {
-    setPeriod({ ...period, ...patch });
+    setEdits({ ...edits, ...patch });
     setError(null);
   };
   const pickDate = (date: ISODate) => {
     change({ [picking]: date });
     if (picking === "start") setPicking("due");
   };
-  const confirm = () => dispatch(toCommand(period), (message) => (message ? setError(message) : onClose()));
+  const confirm = () => dispatch(toCommand(edits), (message) => (message ? setError(message) : onClose()));
 
   return (
     <VStack gap={3} width="18rem">

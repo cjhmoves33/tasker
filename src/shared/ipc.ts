@@ -1,4 +1,4 @@
-import type { Data, MenuBarView } from "./domain";
+import type { AiChange, AiRef, AiSearch, Data, MenuBarView } from "./domain";
 import { isRecord } from "./isRecord";
 
 /** IPC 결과. 실패는 예외 대신 이유를 담아 돌려준다(Electron이 예외 문구에 붙이는 접두어 없이). */
@@ -18,6 +18,18 @@ export type FileMenuAction = "export" | "import";
 
 export type ExportOutcome = "saved" | "canceled";
 
+export type AiRequest =
+  | { kind: "overview" }
+  | { kind: "find"; search: AiSearch }
+  | { kind: "get"; items: AiRef[] }
+  | { kind: "change"; change: AiChange };
+
+export type AiQuestion = { id: number; request: AiRequest };
+
+export type AiLaunch = { command: string; args: string[]; env: Record<string, string> };
+
+export type AiConnection = { isOn: boolean; launch: AiLaunch };
+
 type Unsubscribe = () => void;
 
 export type TaskerApi = {
@@ -36,6 +48,11 @@ export type TaskerApi = {
   exportData(data: Data): Promise<IpcResult<ExportOutcome>>;
   openImportFile(): Promise<IpcResult<Data | null>>;
   importData(current: Data, incoming: Data): Promise<IpcResult>;
+  getAiConnection(): Promise<IpcResult<AiConnection>>;
+  setAiConnection(on: boolean): Promise<IpcResult<AiConnection>>;
+  onAiQuestion(listener: (question: AiQuestion) => void): Unsubscribe;
+  sendAiReady(): void;
+  sendAiAnswer(id: number, answer: IpcResult<unknown>): void;
 };
 
 export const IPC = {
@@ -54,6 +71,11 @@ export const IPC = {
   exportData: "tasker:export-data",
   importOpen: "tasker:import-open",
   importData: "tasker:import-data",
+  aiConnectionGet: "tasker:ai-connection-get",
+  aiConnectionSet: "tasker:ai-connection-set",
+  aiQuestion: "tasker:ai-question",
+  aiReady: "tasker:ai-ready",
+  aiAnswer: "tasker:ai-answer",
 } as const;
 
 export type AppEvents = {
@@ -62,4 +84,5 @@ export type AppEvents = {
   [IPC.menuBarCheck]: string;
   [IPC.menuBarOpen]: MenuBarOpenTarget;
   [IPC.fileMenu]: FileMenuAction;
+  [IPC.aiQuestion]: AiQuestion;
 };

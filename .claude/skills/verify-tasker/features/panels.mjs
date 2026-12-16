@@ -2,9 +2,12 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 숨�
 const SIDEBAR_HIDDEN = `!!document.querySelector('[aria-label="사이드바 보이기"]')`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
+// 사이드바는 미끄러지며 접히고 펴진다. 그동안 누르면 단추가 있던 자리를 누른다
+const SIDEBAR_SETTLED = "wait:900";
 
 export default {
-  title: "사이드바와 창 폭(좁은 창에서 숨기기, 다시 연 사이드바, 숨기기 단추), ⌘L로 목록에 포커스",
+  title:
+    "사이드바와 창 폭(숨기기 단추, 끌어서 접기, 접힌 상태 기억, 좁은 창에서 숨기기와 다시 열기, 상세 패널 닫기, 확인 창), ⌘L로 목록에 포커스",
   code: ["src/renderer/src/app/usePanels.ts", "src/renderer/src/app/panelLayout.ts", "src/renderer/src/app/App.tsx"],
   scenarios: [
     {
@@ -22,6 +25,21 @@ export default {
         `check:${SIDEBAR_SHOWN}`,
         `check:${DETAIL_OPEN}`,
         "shot:다시연뒤",
+      ],
+    },
+    {
+      name: "narrow-close",
+      title: "좁은 창에서 상세 패널을 닫으면 숨었던 사이드바가 돌아온다",
+      steps: [
+        "viewport:960,600",
+        "click-text:스탠드업",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        SIDEBAR_SETTLED,
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:${SIDEBAR_SHOWN}`,
+        `check:!(${DETAIL_OPEN})`,
+        SIDEBAR_SETTLED,
+        "shot:닫은뒤",
       ],
     },
     {
@@ -67,6 +85,64 @@ export default {
         "click-label:사이드바 보이기",
         `wait-for:${SIDEBAR_WIDTH} === "332"`,
         "shot:다시보인뒤",
+      ],
+    },
+    {
+      name: "hidden-memory",
+      title: "끝까지 끌면 접히고, 앱을 다시 열어도 접혀 있으며, 단추로 다시 보인다",
+      steps: [
+        'hover:[aria-label="사이드바 폭 조절"]',
+        "drag:-262,0",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        SIDEBAR_SETTLED,
+        "shot:접은뒤",
+        // 다시 불러오기 전 화면이 wait-for를 먼저 참으로 만들지 않게 표시를 두고 그것이 사라진 뒤를 본다
+        "eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)",
+        `wait-for:!window.tkBeforeReload && ${SIDEBAR_HIDDEN}`,
+        "click-label:사이드바 보이기",
+        `wait-for:${SIDEBAR_SHOWN} && ${SIDEBAR_WIDTH} === "272"`,
+      ],
+    },
+    {
+      name: "narrow-calendar",
+      title: "좁은 창의 캘린더는 사이드바를 숨기고, 단추로 다시 열어 리스트를 끄고 켤 수 있다",
+      steps: [
+        '--state={"view":"calendar"}',
+        "viewport:960,600",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "shot:숨은뒤",
+        "click-label:사이드바 보이기",
+        `wait-for:${SIDEBAR_SHOWN}`,
+        SIDEBAR_SETTLED,
+        "see:관리자 주문 목록 개선",
+        "click-label:샵바이",
+        'wait-for:!document.body.innerText.includes("관리자 주문 목록 개선")',
+        "shot:끈뒤",
+        "click-label:샵바이",
+        "see:관리자 주문 목록 개선",
+      ],
+    },
+    {
+      name: "confirm-stays",
+      title: "사이드바에서 연 확인 창은 창을 좁혀 사이드바가 숨어도 남고, Esc는 그 창만 닫는다",
+      fixes: ["#70"],
+      steps: [
+        "click-text:스탠드업",
+        "hover-text:대기 중",
+        "click-label:'대기 중' 태그 메뉴",
+        "wait:400",
+        "click-text:삭제",
+        "see:'대기 중' 태그를 삭제할까요?",
+        "viewport:960,600",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        SIDEBAR_SETTLED,
+        "see:'대기 중' 태그를 삭제할까요?",
+        "shot:좁힌뒤",
+        "key:Escape",
+        `wait-for:!document.body.innerText.includes("태그를 삭제할까요")`,
+        `check:${DETAIL_OPEN}`,
+        "click-label:캘린더",
+        "see:2026년 12월",
       ],
     },
     {

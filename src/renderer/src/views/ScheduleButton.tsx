@@ -98,23 +98,26 @@ function ScheduleWindow({
 }) {
   const { task, recurBlockedBy } = d;
   const [page, setPage] = useState<"date" | "recurrence">("date");
-  const [draft, setDraft] = useState<SchedulePlan>({
+  const [edits, setEdits] = useState<Partial<SchedulePlan>>({});
+  const [picking, setPicking] = useState<PeriodEnd>("start");
+  const [shownMonth, setShownMonth] = useState(task.start ?? task.due ?? today);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(edits);
+  const hasUnreadableTime = useRef(false);
+  const content = useRef<HTMLElement>(null);
+
+  const withEdits = (edited: Partial<SchedulePlan>): SchedulePlan => ({
     start: task.start,
     due: task.due,
     time: task.time,
     recurrence: task.recurrence,
+    ...edited,
   });
-  const [picking, setPicking] = useState<PeriodEnd>("start");
-  const [shownMonth, setShownMonth] = useState(task.start ?? task.due ?? today);
-  const [error, setError] = useState<string | null>(null);
-  const latest = useRef(draft);
-  const hasUnreadableTime = useRef(false);
-  const content = useRef<HTMLElement>(null);
-
+  const draft = withEdits(edits);
   const change = (patch: Partial<SchedulePlan>) => {
     latest.current = { ...latest.current, ...patch };
-    if (!isOneDay(latest.current)) hasUnreadableTime.current = false;
-    setDraft(latest.current);
+    if (!isOneDay(withEdits(latest.current))) hasUnreadableTime.current = false;
+    setEdits(latest.current);
     setError(null);
   };
   const pickOneDay = (date: ISODate) => {
@@ -122,12 +125,13 @@ function ScheduleWindow({
     setShownMonth(date);
   };
   const pickDate = (date: ISODate) => {
-    const { start, due } = latest.current;
+    const planned = withEdits(latest.current);
+    const { start, due } = planned;
     if (picking === "start") {
-      const movesWhole = isOneDay(latest.current) || !hasDate(latest.current) || (due !== null && due < date);
+      const movesWhole = isOneDay(planned) || !hasDate(planned) || (due !== null && due < date);
       change(movesWhole ? { start: date, due: date } : { start: date });
       setPicking("due");
-    } else change({ due: date, start: start !== null && start > date ? date : start });
+    } else change(start !== null && start > date ? { start: date, due: date } : { due: date });
     setShownMonth(date);
   };
   const schedule = (plan: SchedulePlan | null) =>
@@ -139,7 +143,7 @@ function ScheduleWindow({
   };
   const confirm = () => {
     if (hasUnreadableTime.current) return;
-    const { start, due, time, recurrence } = latest.current;
+    const { start, due, time, recurrence } = withEdits(latest.current);
     const plan = { start, due, time, recurrence: start === null ? null : recurrence };
     schedule(hasDate(plan) ? plan : null);
   };

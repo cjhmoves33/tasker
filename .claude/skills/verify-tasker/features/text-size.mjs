@@ -17,9 +17,11 @@ export default {
         ONLY_THREE_SIZES,
         "click-label:캘린더",
         "see:2026년 12월",
+        // 사이드바가 미끄러지며 접히는 동안 누르면 [주]를 빗맞는다
+        "wait:900",
         ONLY_THREE_SIZES,
         "click-label:주",
-        "wait:500",
+        `wait-for:document.querySelector('[data-time="10:00:00"]') && document.body.innerText.includes("7일 (월)")`,
         ONLY_THREE_SIZES,
         "click-label:타임라인",
         "see:접근성 점검",

@@ -1,5 +1,6 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -16,6 +17,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Data, type DayOffEntry, type ISODate, daysOffYear, yearOf } from "../../../shared/domain";
+import type { AiConnection, IpcResult } from "../../../shared/ipc";
+import { claudeAppConfig, claudeCodeCommand } from "../app/aiConnection";
 import { dayLabel } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import {
@@ -52,6 +55,8 @@ export function SettingsDialog({ data, today, isOpen, onOpenChange, dispatch }: 
             {isOpen && (
               <VStack gap={6}>
                 <LoginItemSettings />
+                <Divider />
+                <AiConnectionSettings />
                 <Divider />
                 <DaysOffSettings data={data} today={today} dispatch={dispatch} />
               </VStack>
@@ -168,6 +173,75 @@ function LoginItemSettings() {
             />
           }
         />
+      )}
+    </VStack>
+  );
+}
+
+function AiConnectionSettings() {
+  const [connection, setConnection] = useState<AiConnection | null>(null);
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const show = useCallback((result: IpcResult<AiConnection>) => {
+    if (result.ok) setConnection(result.value);
+    setProblem(result.ok ? null : result.reason);
+  }, []);
+
+  useEffect(() => {
+    let isClosed = false;
+    void window.tasker.getAiConnection().then((result) => {
+      if (!isClosed) show(result);
+    });
+    return () => {
+      isClosed = true;
+    };
+  }, [show]);
+
+  const change = async (on: boolean) => {
+    setPending(on);
+    show(await window.tasker.setAiConnection(on));
+    setPending(null);
+  };
+
+  return (
+    <VStack gap={4}>
+      <VStack gap={1}>
+        <Heading level={3}>AI 연결</Heading>
+        <Text size="sm" color="secondary">
+          Claude Code나 Claude 앱에서 말로 할 일과 업무를 조회·추가·수정·완료·삭제합니다. AI가 읽은 내용은 메모까지 그
+          AI 회사의 서버로 갑니다.
+        </Text>
+      </VStack>
+
+      <Switch
+        label="AI 연결"
+        value={pending ?? connection?.isOn ?? false}
+        onChange={(on) => void change(on)}
+        isLoading={pending !== null}
+        isDisabled={connection === null || pending !== null}
+      />
+
+      {problem && <Banner status="warning" title="AI 연결을 바꾸지 못했습니다" description={problem} />}
+
+      {connection?.isOn && (
+        <>
+          <VStack gap={2}>
+            <Text weight="semibold">Claude Code에 연결하기</Text>
+            <Text size="sm" color="secondary">
+              터미널에서 이 명령을 한 번 실행한 뒤 Claude Code를 새로 시작하세요.
+            </Text>
+            <CodeBlock code={claudeCodeCommand(connection.launch)} size="sm" width="100%" isWrapped />
+          </VStack>
+          <VStack gap={2}>
+            <Text weight="semibold">Claude 앱에 연결하기</Text>
+            <Text size="sm" color="secondary">
+              메뉴 막대의 Claude &gt; Settings… &gt; Developer &gt; Edit Config로 여는 파일에 넣고, Claude 앱을
+              종료했다가 다시 여세요. 파일에 mcpServers가 이미 있으면 그 안에 tasker 부분만 더하세요.
+            </Text>
+            <CodeBlock code={claudeAppConfig(connection.launch)} size="sm" width="100%" isWrapped />
+          </VStack>
+        </>
       )}
     </VStack>
   );

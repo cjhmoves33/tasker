@@ -10,7 +10,7 @@ const barStartsOn = (name, date) =>
 
 export default {
   title:
-    '캘린더(끌어서 옮기기와 ⌘Z, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
+    '캘린더(끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
   code: [
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
@@ -91,6 +91,29 @@ export default {
         "shot:옮긴뒤",
       ],
       look: "막대.png: 업무 막대는 색이 차 있고, 할 일 막대는 테두리만 있고 체크박스가 있다",
+    },
+    {
+      name: "drag-esc",
+      title: "끄는 중에 누른 Esc는 상세 패널을 닫지 않고, 할 일은 놓은 날짜로 저장된다",
+      fixes: ["#70"],
+      steps: [
+        OPEN,
+        "click-text:주간 보고 작성",
+        "see:메모를 쓰거나",
+        "wait:900",
+        "hover-text:스크린리더 테스트",
+        ...START_DRAG,
+        "key:Escape",
+        "wait:300",
+        "see:메모를 쓰거나",
+        `hover:[data-date="2026-12-23"]`,
+        "shot:끄는중",
+        "mouse-up",
+        'data:d.tasks.find((t) => t.title === "스크린리더 테스트").start === "2026-12-23"',
+        `wait-for:document.querySelector('[data-date="2026-12-23"]').innerText.includes("스크린리더")`,
+        "key:Escape",
+        "not-see:메모를 쓰거나",
+      ],
     },
     {
       name: "week-time-slot",

@@ -124,9 +124,6 @@
 .tk-timeline .tk-tl-name[data-depth="2"] {
   padding-left: var(--spacing-12);
 }
-.tk-timeline .tk-tl-name[data-selected] {
-  background: linear-gradient(var(--color-accent-muted), var(--color-accent-muted)), var(--tk-tl-sticky-bg);
-}
 .tk-timeline .tk-tl-fold {
   flex: none;
   display: grid;
@@ -143,8 +140,20 @@
   border-radius: var(--radius-inner);
   text-align: start;
 }
-.tk-timeline button.tk-tl-fold:hover,
-.tk-timeline button.tk-tl-open:hover {
+.tk-timeline .tk-tl-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--spacing-0-5) var(--spacing-2);
+  border-radius: var(--radius-element);
+}
+.tk-timeline .tk-tl-name:has(button.tk-tl-open:hover)::before {
+  background: var(--color-overlay-hover);
+}
+.tk-timeline .tk-tl-name[data-selected]::before {
+  background: var(--color-overlay-pressed);
+}
+.tk-timeline button.tk-tl-fold:hover {
   background: var(--color-overlay-hover);
 }
 .tk-timeline .tk-tl-date:focus-visible,

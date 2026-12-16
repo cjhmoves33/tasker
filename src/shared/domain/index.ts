@@ -8,6 +8,25 @@ export {
   type DomainErrorCode,
   type SchedulePlan,
 } from "./apply";
+export {
+  aiCommand,
+  aiFind,
+  aiGet,
+  aiOverview,
+  aiReply,
+  aiRevert,
+  describeMarks,
+  isReverted,
+  markAiChanges,
+  NO_MARKS,
+  AiRejection,
+  type AiChange,
+  type AiChanged,
+  type AiMarks,
+  type AiProblem,
+  type AiRef,
+  type AiSearch,
+} from "./ai";
 export { dataProblem } from "./dataCheck";
 export {
   addISODays,

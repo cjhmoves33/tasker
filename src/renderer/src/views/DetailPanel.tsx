@@ -1,5 +1,5 @@
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Divider } from "@astryxdesign/core/Divider";
+import { useHotkeys } from "@astryxdesign/core/hooks";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -11,8 +11,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Folder, ListTodo, Trash2 } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import type { AreaRow, Command, Detail, DetailRef, ISODate, Period, ProjectRow } from "../../../shared/domain";
+import type { AreaRow, Command, Detail, DetailRef, ISODate, ProjectRow } from "../../../shared/domain";
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, monthDayText, progressText, shortDate } from "../app/format";
+import { isTextField } from "../app/textField";
 import type { Dispatch, ShowRejection } from "../app/useTasker";
 import { MemoEditor, type MemoHandle } from "./MemoEditor";
 import { PeriodButton } from "./PeriodButton";
@@ -36,10 +37,24 @@ type Props<K extends Detail["kind"]> = {
   today: ISODate;
   dispatch: Dispatch;
   onDelete: OnDelete;
+  onClose: () => void;
 };
 
-export function DetailPanel({ d, today, dispatch, onDelete }: Props<Detail["kind"]>) {
-  const shared = { today, dispatch, onDelete };
+const isMouseHeld = () => document.querySelector(":active") !== null;
+
+export function DetailPanel({ d, today, dispatch, onDelete, onClose }: Props<Detail["kind"]>) {
+  useHotkeys([
+    {
+      keys: "escape",
+      allowInInputs: true,
+      onPress: ({ target, repeat }) => {
+        if (repeat || isMouseHeld()) return;
+        if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) target.blur();
+        else onClose();
+      },
+    },
+  ]);
+  const shared = { today, dispatch, onDelete, onClose };
   switch (d.kind) {
     case "area":
       return <AreaDetail key={d.area.id} d={d} {...shared} />;
@@ -54,33 +69,49 @@ function DetailFrame({
   check,
   when,
   status,
+  tags,
   children,
   memo,
   place,
   onDelete,
+  onClose,
 }: {
   check: ReactNode;
   when: ReactNode;
   status: ReactNode;
+  tags?: ReactNode;
   children: ReactNode;
   memo: ReactNode;
   place: ReactNode;
   onDelete: () => void;
+  onClose: () => void;
 }) {
   return (
     <Layout
       header={
-        <LayoutHeader hasDivider padding={4} paddingBlockEnd={3}>
-          <HStack gap={1} align="center" justify="between" wrap="wrap">
-            <HStack gap={1} align="center">
-              {check}
-              <StackItem crossAlignSelf="stretch">
-                <Divider orientation="vertical" />
+        <LayoutHeader hasDivider padding={4}>
+          <VStack gap={2}>
+            <HStack gap={1} align="start">
+              <StackItem size="fill">
+                <HStack gap={1} align="center" justify="between" wrap="wrap">
+                  <HStack gap={1} align="center">
+                    {check}
+                    {when}
+                  </HStack>
+                  {status}
+                </HStack>
               </StackItem>
-              {when}
+              <IconButton
+                label="상세 패널 닫기 (Esc)"
+                tooltip="상세 패널 닫기 (Esc)"
+                icon={<Icon icon="close" size="sm" color="secondary" />}
+                size="sm"
+                variant="ghost"
+                onClick={onClose}
+              />
             </HStack>
-            {status}
-          </HStack>
+            {tags}
+          </VStack>
         </LayoutHeader>
       }
       content={
@@ -114,7 +145,7 @@ function DetailFrame({
   );
 }
 
-function AreaDetail({ d, today, dispatch, onDelete }: Props<"area">) {
+function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
   const { area, row } = d;
   const memo = useRef<MemoHandle>(null);
   const updateCommand = (patch: AreaPatch): Command => ({ type: "area.update", id: area.id, patch });
@@ -141,9 +172,7 @@ function AreaDetail({ d, today, dispatch, onDelete }: Props<"area">) {
             onChange={() => completion.toggle(row)}
           />
         }
-        when={
-          <PeriodButton period={area} today={today} toCommand={(p) => updateCommand(datesOf(p))} dispatch={dispatch} />
-        }
+        when={<PeriodButton period={area} today={today} toCommand={updateCommand} dispatch={dispatch} />}
         status={<ContainerStatus completedOn={d.completedOn} row={row} />}
         memo={
           <MemoEditor ref={memo} memo={area.memo} toCommand={(memo) => updateCommand({ memo })} dispatch={dispatch} />
@@ -162,6 +191,7 @@ function AreaDetail({ d, today, dispatch, onDelete }: Props<"area">) {
                 onConfirm: remove,
               })
         }
+        onClose={onClose}
       >
         <TitleField
           label="리스트 이름"
@@ -178,8 +208,6 @@ function AreaDetail({ d, today, dispatch, onDelete }: Props<"area">) {
     </>
   );
 }
-
-const datesOf = ({ start, due }: Period): Period => ({ start, due });
 
 function ContainerStatus({ completedOn, row }: { completedOn: ISODate | null; row: AreaRow | ProjectRow }) {
   if (completedOn) return <StatusText tone="success">{`${monthDayText(completedOn)} 완료`}</StatusText>;
@@ -200,7 +228,7 @@ function ContainerProgress({ row }: { row: AreaRow | ProjectRow }) {
   );
 }
 
-function ProjectDetail({ d, today, dispatch, onDelete }: Props<"project">) {
+function ProjectDetail({ d, today, dispatch, onDelete, onClose }: Props<"project">) {
   const { project, row, areaOptions } = d;
   const memo = useRef<MemoHandle>(null);
   const updateCommand = (patch: ProjectPatch): Command => ({ type: "project.update", id: project.id, patch });
@@ -219,14 +247,7 @@ function ProjectDetail({ d, today, dispatch, onDelete }: Props<"project">) {
             onChange={() => completion.toggle(row)}
           />
         }
-        when={
-          <PeriodButton
-            period={project}
-            today={today}
-            toCommand={(p) => updateCommand(datesOf(p))}
-            dispatch={dispatch}
-          />
-        }
+        when={<PeriodButton period={project} today={today} toCommand={updateCommand} dispatch={dispatch} />}
         status={<ContainerStatus completedOn={d.completedOn} row={row} />}
         memo={
           <MemoEditor
@@ -253,6 +274,7 @@ function ProjectDetail({ d, today, dispatch, onDelete }: Props<"project">) {
           />
         }
         onDelete={() => onDelete({ kind: "project", id: project.id }, rejectionToast)}
+        onClose={onClose}
       >
         <TitleField
           label="업무 이름"
@@ -269,7 +291,7 @@ function ProjectDetail({ d, today, dispatch, onDelete }: Props<"project">) {
   );
 }
 
-function TaskDetail({ d, today, dispatch, onDelete }: Props<"task">) {
+function TaskDetail({ d, today, dispatch, onDelete, onClose }: Props<"task">) {
   const { task, row, projectOptions, tagOptions } = d;
   const memo = useRef<MemoHandle>(null);
   const updateCommand = (patch: TaskPatch): Command => ({ type: "task.update", id: task.id, patch });
@@ -293,6 +315,7 @@ function TaskDetail({ d, today, dispatch, onDelete }: Props<"task">) {
           onChange={(priority) => dispatch(updateCommand({ priority }), rejectionToast)}
         />
       }
+      tags={<TagLine taskId={task.id} tags={row.tags} tagOptions={tagOptions} dispatch={dispatch} />}
       memo={
         <MemoEditor ref={memo} memo={task.memo} toCommand={(memo) => updateCommand({ memo })} dispatch={dispatch} />
       }
@@ -322,6 +345,7 @@ function TaskDetail({ d, today, dispatch, onDelete }: Props<"task">) {
         </>
       }
       onDelete={() => onDelete({ kind: "task", id: task.id }, rejectionToast)}
+      onClose={onClose}
     >
       <TitleField
         label="할 일 제목"
@@ -331,7 +355,6 @@ function TaskDetail({ d, today, dispatch, onDelete }: Props<"task">) {
         dispatch={dispatch}
         onEnter={() => memo.current?.focusStart()}
       />
-      <TagLine taskId={task.id} tags={row.tags} tagOptions={tagOptions} dispatch={dispatch} />
     </DetailFrame>
   );
 }
