@@ -121,11 +121,18 @@
   border-right: var(--tk-tl-line);
   text-align: start;
 }
-.tk-timeline button.tk-tl-name:hover {
-  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-sticky-bg);
+.tk-timeline button.tk-tl-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--spacing-0-5) var(--spacing-2);
+  border-radius: var(--radius-element);
 }
-.tk-timeline button.tk-tl-name[data-selected] {
-  background: var(--color-accent-muted);
+.tk-timeline button.tk-tl-name:hover::before {
+  background: var(--color-overlay-hover);
+}
+.tk-timeline button.tk-tl-name[data-selected]::before {
+  background: var(--color-overlay-pressed);
 }
 .tk-timeline .tk-tl-date:focus-visible,
 .tk-timeline button.tk-tl-name:focus-visible {

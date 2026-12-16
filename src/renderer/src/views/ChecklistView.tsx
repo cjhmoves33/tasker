@@ -111,7 +111,7 @@ export function ChecklistView({
                 <Text type="label" color={g.kind === "slipped" || g.kind === "overdue" ? "accent" : "secondary"}>
                   {groupTitle(g, today)} · {g.rows.length}
                 </Text>
-                <List density="compact" hasDividers>
+                <List density="balanced" edge="outset">
                   {g.rows.map((row) =>
                     scope.kind === "trash" ? (
                       <TrashRowItem
@@ -134,9 +134,9 @@ export function ChecklistView({
                         key={row.id}
                         row={row}
                         today={today}
-                        showDate={!dateGrouped && g.kind !== "scheduled"}
+                        showDate={g.kind === "slipped" || (!dateGrouped && g.kind !== "scheduled")}
                         showProject={scope.kind !== "project"}
-                        showSlipped={g.kind !== "slipped" || dateGrouped}
+                        showSlipped={g.kind !== "slipped"}
                         isCompact={isCompactRows}
                         isSelected={isSel({ kind: "task", id: row.id })}
                         onSelect={() => onSelect({ kind: "task", id: row.id })}
@@ -329,7 +329,11 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
     );
   }
 
-  return <Heading level={3}>{title}</Heading>;
+  return (
+    <HStack align="center" minHeight="var(--size-element-sm)">
+      <Heading level={3}>{title}</Heading>
+    </HStack>
+  );
 }
 
 type QuickAddProps = {

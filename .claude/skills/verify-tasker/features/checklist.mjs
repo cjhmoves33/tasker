@@ -1,0 +1,72 @@
+const row = (name) => `[...document.querySelectorAll("li")].find((l) => l.innerText.startsWith("${name}"))`;
+const HEADER_LINES = `[...document.querySelectorAll(".astryx-layout-header")].filter((h) => h.checkVisibility()).map((h) => Math.round(h.getBoundingClientRect().bottom))`;
+const HEADER_LINES_MEET = `check:((lines) => lines.length === 2 && lines[0] === lines[1])(${HEADER_LINES})`;
+
+export default {
+  title: "목록의 줄 모양(둥근 강조와 간격, 밀린 할 일의 날짜, 사이드바의 남은 기간), 이어지는 머리글 선",
+  code: [
+    "src/renderer/src/views/ChecklistView.tsx",
+    "src/renderer/src/views/rows.tsx",
+    "src/renderer/src/views/Sidebar.tsx",
+    "src/renderer/src/views/timeline.css",
+    "src/themes/tasker/taskerTheme.ts",
+  ],
+  scenarios: [
+    {
+      name: "row-shape",
+      title:
+        "고른 줄은 모서리가 둥글고 옆 줄과 떨어져 있다(Astryx List는 hasDividers를 켜면 모서리를 각지게 하고 간격을 없앤다)",
+      steps: [
+        "click-text:스탠드업",
+        "wait:300",
+        `check:parseFloat(getComputedStyle(${row("스탠드업")}).borderRadius) > 0`,
+        `check:${row("리뷰 회의")}.getBoundingClientRect().top > ${row("스탠드업")}.getBoundingClientRect().bottom`,
+        "hover-text:리뷰 회의",
+        "wait:300",
+        "shot:줄",
+        "click-label:타임라인",
+        "click-text:접근성 점검",
+        "hover-text:쿠폰 API 연동",
+        "wait:300",
+        "shot:타임라인",
+      ],
+      look: "줄.png·타임라인.png: 고른 줄과 마우스를 올린 줄이 모두 둥글고, 고른 줄이 한 단계 더 진하다",
+    },
+    {
+      name: "next7-slipped",
+      title: "다음 7일의 밀린 할 일은 묶음 제목이 이미 말한 '밀림'을 줄마다 되풀이하지 않고 날짜를 보인다",
+      steps: [
+        "click-text:다음 7일",
+        "see:밀린 할 일 · 9",
+        "see:12월 7일 (월) · 관리자 주문 목록 개선",
+        "not-see:밀림",
+        "shot:다음7일",
+      ],
+    },
+    {
+      name: "sidebar-remaining",
+      title: "사이드바의 업무는 D-n만 보이고(영업일까지 쓰면 업무 이름이 잘린다), 마우스를 올리면 영업일도 보인다",
+      steps: [
+        `check:!${row("접근성 점검")}.innerText.includes("영업일")`,
+        `check:((name) => name.scrollWidth <= name.clientWidth)([...${row("2028 연간 계획")}.querySelectorAll("span")].find((s) => s.textContent === "2028 연간 계획"))`,
+        "hover-text:D-3",
+        'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText.includes("D-3 · 영업일 3"))',
+        "shot:툴팁",
+      ],
+    },
+    {
+      name: "header-line",
+      title: "업무 상세 패널의 머리글이 한 줄이면 캘린더와 타임라인의 머리글 선과 이어진다",
+      steps: [
+        "click-text:관리자 주문 목록 개선",
+        "click-label:타임라인",
+        "wait:500",
+        HEADER_LINES_MEET,
+        "click-label:캘린더",
+        "wait:500",
+        HEADER_LINES_MEET,
+        "shot:캘린더",
+      ],
+    },
+  ],
+};

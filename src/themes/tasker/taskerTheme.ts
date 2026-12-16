@@ -43,9 +43,11 @@ const TITLE_TEXT = {
   fontWeight: "var(--text-heading-3-weight)",
 };
 
-const DONE_TITLE = { "--title-decoration": "line-through", "--color-text-primary": "var(--color-text-secondary)" };
+const DONE_TITLE = { "--color-text-primary": "var(--color-text-secondary)" };
 
-const GROWING_TEXT = { fieldSizing: "content", resize: "none", textDecoration: "var(--title-decoration, none)" };
+const GROWING_TEXT = { fieldSizing: "content", resize: "none" };
+
+const SELECTED_ONE_STEP_ABOVE_HOVER = { "--color-accent-muted": "var(--color-overlay-pressed)" };
 
 const WRITE_ON_PANEL = {
   borderWidth: "0",
@@ -77,7 +79,7 @@ export const taskerTheme = defineTheme({
     tooltip: { base: KOREAN_LINE_BREAK },
     switch: { base: SWITCH_OFF_TRACK_AT_3_TO_1 },
     "segmented-control-item": { selected: SELECTED_SEGMENT_OUTLINED },
-    item: { base: FOCUS_RING_INSIDE_ROW },
+    item: { base: FOCUS_RING_INSIDE_ROW, selected: SELECTED_ONE_STEP_ABOVE_HOVER },
     "text-area": { "size:lg": { ...WRITE_ON_PANEL, ...TITLE_TEXT }, readonly: DONE_TITLE },
     "text-area-control": { base: GROWING_TEXT },
     "rich-text-editor": {

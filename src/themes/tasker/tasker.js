@@ -332,7 +332,8 @@ export const taskerTheme = {
     },
     "item": {
       "selected": {
-        "--color-text-secondary": "light-dark(#474747, #c6c6c6)"
+        "--color-text-secondary": "light-dark(#474747, #c6c6c6)",
+        "--color-accent-muted": "var(--color-overlay-pressed)"
       },
       "base": {
         "outlineOffset": "calc(-1 * var(--focus-outline-width))"
@@ -523,15 +524,13 @@ export const taskerTheme = {
         "fontWeight": "var(--text-heading-3-weight)"
       },
       "readonly": {
-        "--title-decoration": "line-through",
         "--color-text-primary": "var(--color-text-secondary)"
       }
     },
     "text-area-control": {
       "base": {
         "fieldSizing": "content",
-        "resize": "none",
-        "textDecoration": "var(--title-decoration, none)"
+        "resize": "none"
       }
     },
     "rich-text-editor": {

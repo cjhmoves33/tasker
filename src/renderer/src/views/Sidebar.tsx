@@ -64,7 +64,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm }: P
         key={p.id}
         label={<Text maxLines={1}>{p.name}</Text>}
         startContent={<Icon icon={Folder} size="xsm" color="tertiary" />}
-        endContent={<RemainingLabel remaining={p.remaining} />}
+        endContent={<RemainingLabel remaining={p.remaining} isShort />}
         isSelected={same(scope, { kind: "project", projectId: p.id })}
         onClick={() => onScope({ kind: "project", projectId: p.id })}
       />
