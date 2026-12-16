@@ -83,7 +83,7 @@ export type Command =
   | {
       type: "task.update";
       id: string;
-      patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority">>;
+      patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority" | "tagIds">>;
     }
   | { type: "task.move"; id: string; scheduled: ISODate; time: string | null; snapToSlotStart?: boolean }
   | { type: "task.delete"; id: string }
@@ -248,6 +248,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (next.scheduled === null) next.time = null;
       if (next.scheduled === null && next.recurrence !== null) throw new DomainError("recurrence-needs-date");
       requirePriority(next.priority);
+      command.patch.tagIds?.forEach((tagId) => find(data.tags, tagId));
       return replaceTask(data, next);
     }
     case "task.move": {

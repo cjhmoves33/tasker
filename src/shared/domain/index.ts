@@ -17,6 +17,7 @@ export {
   aiFind,
   aiGet,
   aiOverview,
+  aiTouches,
   AiRejection,
   type AiChange,
   type AiChanged,

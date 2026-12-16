@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAiConnection, createAppLine } from "./connection";
 import { type AiServer, askTasker, serveAi } from "./socket";
 
 const isSandboxDenied = (e: unknown) => e instanceof Error && "code" in e && e.code === "EPERM";
@@ -78,6 +79,21 @@ describe.skipIf(!(await canListen()))("연결 프로그램과 앱 사이(소켓�
     writeFileSync(join(dir, "ai.sock"), "");
     await serve(() => Promise.resolve({ ok: true, value: "다시 열림" }));
     expect(await askTasker(dir, {})).toEqual({ ok: true, value: "다시 열림" });
+  });
+
+  it("이미 열어 둔 Tasker가 있으면 그 소켓을 빼앗지 않는다", async () => {
+    await serve(() => Promise.resolve({ ok: true, value: "먼저 켠 Tasker" }));
+    await expect(serveAi(dir, () => Promise.resolve({ ok: true, value: "나중" }))).rejects.toThrow(/다른 Tasker/);
+    expect(await askTasker(dir, {})).toEqual({ ok: true, value: "먼저 켠 Tasker" });
+  });
+
+  it("스위치를 저장하지 못하면 켜기에 실패하고 소켓도 열어 두지 않는다", async () => {
+    mkdirSync(join(dir, "ai-connection.json"));
+    const line = createAppLine(() => {});
+    const connection = createAiConnection({ dir, launch: { command: "", args: [], env: {} }, line });
+    await expect(connection.set(true)).rejects.toThrow(/EISDIR/);
+    expect(connection.read().isOn).toBe(false);
+    expect(await askTasker(dir, {})).toBeNull();
   });
 
   it("이 맥의 다른 사용자는 소켓에 닿지 못한다", async () => {

@@ -158,7 +158,7 @@ export function App() {
 
   useUndoRedo(undo, redo);
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
-  useAiConnection({ data, dispatch, undo, readLatestData });
+  useAiConnection({ data, selected: ui.selected, dispatch, undo, readLatestData });
 
   const dispatchAndFollow: Dispatch = useCallback(
     (command, showRejection) => {

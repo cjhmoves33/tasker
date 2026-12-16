@@ -33,6 +33,8 @@ const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 const initialState = devEnv("TASKER_STATE");
 const isHidden = devEnv("TASKER_HIDDEN") === "1";
 const isOpenedByAi = process.argv.includes(OPENED_BY_AI);
+const LATE_REOPEN_MS = 3000;
+let ignoresReopen = isOpenedByAi;
 
 const devServerUrl = devEnv("ELECTRON_RENDERER_URL");
 const appLocation: AppLocation = devServerUrl
@@ -234,9 +236,7 @@ function createWindow(): void {
   if (isHidden) keepScenarioWindowSize(win);
   mainWindow = win;
   hideInsteadOfClosing(win);
-  win.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
-    if (isMainFrame && !isSameDocument) aiLine.gone();
-  });
+  win.webContents.on("did-navigate", () => aiLine.gone());
 
   const query = initialState ? { state: initialState } : undefined;
   if (appLocation.kind === "devServer") {
@@ -357,7 +357,10 @@ void app.whenReady().then(() => {
   if (theme === "dark" || theme === "light") nativeTheme.themeSource = theme;
   setAppMenu();
   createWindow();
-  aiConnection.openIfOn().catch((err: unknown) => console.error("[ai-connection]", err));
+  void aiConnection
+    .openIfOn()
+    .catch((err: unknown) => console.error("[ai-connection]", err))
+    .then(() => setTimeout(() => (ignoresReopen = false), LATE_REOPEN_MS));
   menuBarIcon = createMenuBarIcon(
     {
       check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
@@ -374,6 +377,7 @@ app.on("before-quit", () => {
 const stayRunningWithoutWindows = () => {};
 app.on("window-all-closed", stayRunningWithoutWindows);
 app.on("activate", () => {
+  if (ignoresReopen) return;
   if (!mainWindow) createWindow();
   showWindow();
 });

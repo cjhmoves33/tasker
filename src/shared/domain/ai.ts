@@ -4,6 +4,7 @@ import { search } from "./queries";
 import { remaining } from "./remaining";
 import {
   type DetailRef,
+  type Row,
   type Scope,
   areaOf,
   indexOf,
@@ -237,7 +238,9 @@ export function aiFind(data: Data, asked: AiSearch, today: ISODate, holidays: Ho
   const inScope = scope ? scopeView(data, scope, today, holidays).groups.flatMap((g) => g.rows) : null;
   const hits = text ? search(data, text, today, holidays) : null;
   const scopeIds = inScope && new Set(inScope.map((r) => r.id));
-  const rows = hits ? hits.filter((r) => scopeIds?.has(r.id) ?? true) : (inScope ?? []);
+  const isInScope = (r: Row) =>
+    !scopeIds || scopeIds.has(r.id) || (r.kind === "task" && r.project !== null && scopeIds.has(r.project.id));
+  const rows = hits ? hits.filter(isInScope) : (inScope ?? []);
   const shown = rows.slice(skip, skip + LISTED_ITEMS);
   return {
     items: shown.map(({ kind, id }) => aiItem(data, { kind, id }, today, holidays, "start")),
@@ -249,20 +252,17 @@ export function aiGet(data: Data, refs: DetailRef[], today: ISODate, holidays: H
   return { items: refs.map((ref) => aiItem(data, ref, today, holidays, "whole")) };
 }
 
-const tagCommands = (data: Data, id: string, what: string, tagIds: string[] = []): Command[] =>
-  tagIds.map((tagId) => {
-    const tag = indexOf(data).tagsById.get(tagId);
-    if (!tag) throw new AiRejection("unknown-tag", what);
-    return { type: "task.tag", id, name: tag.name };
-  });
+function requireTags(data: Data, tagIds: string[], what: string): void {
+  if (tagIds.some((id) => !indexOf(data).tagsById.has(id))) throw new AiRejection("unknown-tag", what);
+}
 
 function newTaskCommands(data: Data, task: AiNewTask, id: string): Command[] {
-  const { title, projectId = null, scheduled = null, time = null, memo, priority, recurrence, tagIds } = task;
+  const { title, projectId = null, scheduled = null, time = null, memo, priority, recurrence, tagIds = [] } = task;
   if (time !== null && scheduled === null) throw new AiRejection("time-needs-date", title);
+  requireTags(data, tagIds, title);
   return [
     { type: "task.create", id, title, projectId, scheduled, time, memo },
-    ...(priority ? [{ type: "task.update", id, patch: { priority } } as const] : []),
-    ...tagCommands(data, id, title, tagIds),
+    { type: "task.update", id, patch: given({ priority, tagIds: [...new Set(tagIds)] }) },
     ...(recurrence ? [{ type: "task.recur", id, recurrence } as const] : []),
   ];
 }
@@ -290,16 +290,19 @@ function given<T extends object>(fields: T): Partial<T> {
 }
 
 function taskEditCommands(data: Data, task: Task, edit: AiTaskEdit): Command[] {
-  const { id, title, projectId, scheduled, time, priority, recurrence, addTagIds, removeTagIds = [] } = edit;
+  const { id, title, projectId, scheduled, time, priority, recurrence, addTagIds = [], removeTagIds = [] } = edit;
   requireFresh(task, edit.version, edit.memo);
   if (time && (scheduled === undefined ? task.scheduled : scheduled) === null)
     throw new AiRejection("time-needs-date", task.title);
+  requireTags(data, addTagIds, task.title);
   const memo = edit.memo && editedMemo(task.memo, edit.memo);
+  const kept = task.tagIds.filter((tagId) => !removeTagIds.includes(tagId));
+  const tagIds = [...new Set([...kept, ...addTagIds])];
   return [
-    ...(recurrence === null ? [{ type: "task.recur", id, recurrence } as const] : []),
-    { type: "task.update", id, patch: given({ title, projectId, scheduled, time, priority, memo }) },
-    ...removeTagIds.map((tagId) => ({ type: "task.untag", id, tagId }) as const),
-    ...tagCommands(data, id, task.title, addTagIds),
+    ...(recurrence === null || (recurrence && scheduled)
+      ? [{ type: "task.recur", id, recurrence: null } as const]
+      : []),
+    { type: "task.update", id, patch: given({ title, projectId, scheduled, time, priority, memo, tagIds }) },
     ...(recurrence ? [{ type: "task.recur", id, recurrence } as const] : []),
   ];
 }
@@ -316,6 +319,11 @@ function completeCommands(item: Task | Project, done: boolean): Command[] {
   if (isOpenProject(item) !== done) return [];
   return [{ type: done ? "project.complete" : "project.reopen", id: item.id }];
 }
+
+const projectsFirst = (refs: DetailRef[]): DetailRef[] => [...refs].sort((a, b) => a.kind.localeCompare(b.kind));
+
+const isTrashedIn = (data: Data, { kind, id }: DetailRef): boolean =>
+  (kind === "task" ? data.tasks : data.projects).some((x) => x.id === id && isTrashed(x));
 
 export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
   const commands: Command[] = [];
@@ -351,15 +359,15 @@ export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
       }
       break;
     case "complete":
-      for (const ref of change.items) {
+      for (const ref of projectsFirst(change.items)) {
         const item = liveItem(draft, ref);
         add(nameOf(item), completeCommands(item, change.done));
       }
       break;
     case "delete":
-      for (const { kind, id } of [...change.items].sort((a, b) => b.kind.localeCompare(a.kind))) {
-        const item = liveItem(draft, { kind, id });
-        add(nameOf(item), [{ type: kind === "task" ? "task.delete" : "project.delete", id }]);
+      for (const ref of projectsFirst(change.items)) {
+        const item = liveItem(data, ref);
+        if (!isTrashedIn(draft, ref)) add(nameOf(item), [{ type: `${ref.kind}.delete`, id: ref.id }]);
       }
       break;
   }
@@ -394,6 +402,9 @@ export function aiChanges(before: Data, after: Data): AiChanged[] {
     ...changesIn("task", before.tasks, after.tasks).filter((c) => !nextIds.has(c.id)),
   ];
 }
+
+export const aiTouches = (data: Data, command: Command, ctx: Ctx, { kind, id }: DetailRef): boolean =>
+  aiChanges(data, apply(data, command, ctx)).some((c) => c.kind === kind && c.id === id);
 
 function nextRepeatIds(before: Data, after: Data): Set<string> {
   const now = new Map(after.tasks.map((t) => [t.id, t]));

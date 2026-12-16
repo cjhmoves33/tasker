@@ -35,8 +35,23 @@ async function answerOne(socket: Socket, answer: (message: unknown) => Promise<I
   if (!socket.destroyed) socket.end(JSON.stringify(result));
 }
 
-export function serveAi(dir: string, answer: (message: unknown) => Promise<IpcResult<unknown>>): Promise<AiServer> {
+const isAnswering = (file: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const socket = connect(file);
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+  });
+
+export async function serveAi(
+  dir: string,
+  answer: (message: unknown) => Promise<IpcResult<unknown>>,
+): Promise<AiServer> {
   const file = socketFile(dir);
+  if (await isAnswering(file))
+    throw new Error("다른 Tasker가 이미 AI 연결을 열어 두었습니다. 그 Tasker를 끄고 다시 켜세요");
   rmSync(file, { force: true });
   const open = new Set<Socket>();
   const server = createServer({ allowHalfOpen: true }, (socket) => {
