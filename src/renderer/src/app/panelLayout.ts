@@ -29,6 +29,7 @@ type PanelFitInput = {
 
 export type PanelFit = {
   isSidebarShown: boolean;
+  sidebarWidth: number;
   sidebarMax: number;
   detailWidth: number;
   center: number;
@@ -36,15 +37,19 @@ export type PanelFit = {
 
 export function fitPanels({ available, view, sidebar, openDetailWidth }: PanelFitInput): PanelFit {
   const min = CENTER_MIN[view];
-  const sidebarRoom = Math.floor(available - (openDetailWidth ?? 0) - min);
-  const isSidebarShown = hasSidebar(view) && sidebar <= sidebarRoom;
-  const sidebarWidth = isSidebarShown ? sidebar : 0;
-  const detailWidth =
-    openDetailWidth === null ? 0 : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - min));
+  const isDetailOpen = openDetailWidth !== null;
+  const room = Math.floor(available - (openDetailWidth ?? 0) - min);
+  const sidebarLimit = isDetailOpen ? room : Math.max(SIDEBAR_SIZE.default, room);
+  const isSidebarShown = hasSidebar(view) && (!isDetailOpen || sidebar <= room);
+  const isSidebarShrunk = isSidebarShown && sidebar > sidebarLimit;
+  const sidebarWidth = isSidebarShrunk ? sidebarLimit : sidebar;
+  const besideSidebar = available - (isSidebarShown ? sidebarWidth : 0);
+  const detailWidth = isDetailOpen ? Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, besideSidebar - min)) : 0;
   return {
     isSidebarShown,
-    sidebarMax: isSidebarShown ? Math.min(SIDEBAR_SIZE.max, sidebarRoom) : SIDEBAR_SIZE.max,
+    sidebarWidth,
+    sidebarMax: isSidebarShown && !isSidebarShrunk ? Math.min(SIDEBAR_SIZE.max, sidebarLimit) : SIDEBAR_SIZE.max,
     detailWidth,
-    center: available - sidebarWidth - detailWidth,
+    center: besideSidebar - detailWidth,
   };
 }

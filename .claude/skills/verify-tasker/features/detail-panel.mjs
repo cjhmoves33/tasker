@@ -16,6 +16,10 @@ const scheduleOf = (title) =>
 const periodOf = (name) =>
   `((p) => [p.start, p.due].map(String).join(" "))(d.projects.find((p) => p.name === "${name}"))`;
 
+const CLOSE_IS_CLEAR = `check:((close, b) => b.right >= close.closest("[aria-label=상세]").getBoundingClientRect().right - 20 && [...close.closest("[aria-label=상세]").querySelectorAll("*")].filter((e) => !close.contains(e) && !e.contains(close) && (e.matches("button") || [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()))).map((e) => e.getBoundingClientRect()).every((a) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom))(...((x) => [x, x.getBoundingClientRect()])(document.querySelector('[aria-label="상세 패널 닫기 (Esc)"]')))`;
+// 드라이버의 key:는 누르고 있는 키(repeat)를 보내지 못한다
+const pressEscape = (repeat) =>
+  `eval:document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, repeat: ${repeat}, bubbles: true, cancelable: true }))`;
 const typed = (text) => [...text].map((letter) => `type:${letter}`);
 const MEMO = `document.querySelector('[aria-label="메모"]')`;
 const emptyHeadingText = (tag) =>
@@ -286,12 +290,14 @@ export default {
         "wait:600",
         'check:document.querySelector("[aria-label=상세]").clientWidth === 332',
         `check:((a, b) => Math.abs(a.top - b.top) < 4 && a.right <= b.left)(${SCHEDULE}.getBoundingClientRect(), document.querySelector("button[aria-label^=우선순위]").getBoundingClientRect())`,
+        CLOSE_IS_CLEAR,
         "shot:할일",
         "click-text:상품 상세 SSR 포팅",
         "wait:600",
+        CLOSE_IS_CLEAR,
         "shot:업무",
       ],
-      look: "할일.png·업무.png: 기간 버튼, 남은 기간 글자, 닫기 버튼이 겹치지 않는다",
+      look: "업무.png: 기간 버튼과 남은 기간 글자가 겹치지 않는다",
     },
     {
       name: "close-esc",
@@ -339,19 +345,69 @@ export default {
         "click-text:스탠드업",
         "click-label:메모",
         ...typed("메모"),
+        CLOSE_IS_CLEAR,
         "shot:열린패널",
         "click-label:상세 패널 닫기 (Esc)",
         `wait-for:!${titleField("할 일 제목")}`,
         `data:${memoOf("스탠드업")} === "메모"`,
         "click-text:결제 페이지 리뉴얼",
         `wait-for:!!${titleField("업무 이름")}`,
+        CLOSE_IS_CLEAR,
         "shot:업무패널",
         "click-label:상세 패널 닫기 (Esc)",
         `wait-for:!${titleField("업무 이름")}`,
         'check:[...document.querySelectorAll("h3")].some((h) => h.textContent === "결제 페이지 리뉴얼")',
         "shot:업무닫은뒤",
       ],
-      look: "열린패널.png·업무패널.png: 닫기 버튼이 패널 오른쪽 위 끝에 있고 옆 글자와 겹치지 않는다",
+    },
+    {
+      name: "close-esc-held",
+      title: "Esc를 누르고 있어도 치던 칸에서만 나오고 상세 패널은 열려 있다",
+      fixes: ["#70"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("메모"),
+        pressEscape(false),
+        pressEscape(true),
+        pressEscape(true),
+        `data:${memoOf("스탠드업")} === "메모"`,
+        `check:!!${titleField("할 일 제목")} && document.activeElement !== ${MEMO}`,
+        pressEscape(false),
+        `wait-for:!${titleField("할 일 제목")}`,
+      ],
+    },
+    {
+      name: "close-focus",
+      title: "상세 패널을 닫으면 키보드 포커스가 연 줄이나 일정으로 돌아간다",
+      fixes: ["#70"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:document.activeElement.closest("li")?.innerText.includes("스탠드업")`,
+        "shot:목록",
+        "click-text:스탠드업",
+        "click-label:메모",
+        "key:Escape",
+        "key:Escape",
+        `wait-for:!${titleField("할 일 제목")} && document.activeElement.closest("li")?.innerText.includes("스탠드업")`,
+        "click-label:타임라인",
+        "click-text:접근성 점검",
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:document.activeElement.matches(".tk-tl-name") && document.activeElement.innerText.includes("접근성 점검")`,
+        "click-label:캘린더",
+        "see:2026년 12월",
+        "click-text:주간 보고 작성",
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:document.activeElement.closest('[data-date="2026-12-10"]') && document.activeElement.innerText.includes("주간 보고 작성")`,
+        "shot:캘린더",
+        "click-label:체크리스트",
+        "viewport:960,600",
+        "click-text:결제 페이지 리뉴얼",
+        `wait-for:!!${titleField("업무 이름")}`,
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:document.activeElement.closest("[aria-label=범위]") && document.activeElement.innerText.includes("결제 페이지 리뉴얼")`,
+      ],
     },
     {
       name: "project-check",

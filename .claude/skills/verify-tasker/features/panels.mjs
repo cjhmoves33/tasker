@@ -2,11 +2,14 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 폭 �
 const SIDEBAR_HIDDEN = `!(${SIDEBAR_SHOWN})`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
+const LEFT_RAIL = 56;
+const SIDEBAR_DRAWN = `(Math.round(document.querySelector('[aria-label="사이드바 폭 조절"]').getBoundingClientRect().left) - ${LEFT_RAIL})`;
 const COUNT_SCRIPTED_MOTIONS =
   "eval:((animate) => { window.motions = 0; Element.prototype.animate = function (...args) { window.motions++; return animate.apply(this, args); }; })(Element.prototype.animate)";
 
 export default {
-  title: "사이드바와 창 폭(좁은 창에서 숨기기, 넓어지면 다시 보이기, 끌 수 있는 폭), ⌘L로 목록에 포커스",
+  title:
+    "사이드바와 창 폭(좁은 창에서 숨기기, 넓어지면 다시 보이기, 좁은 캘린더, 확인 창, 끌 수 있는 폭), ⌘L로 목록에 포커스",
   code: ["src/renderer/src/app/usePanels.ts", "src/renderer/src/app/panelLayout.ts", "src/renderer/src/app/App.tsx"],
   scenarios: [
     {
@@ -40,6 +43,54 @@ export default {
         `wait-for:${SIDEBAR_SHOWN}`,
         `check:!(${DETAIL_OPEN})`,
         "shot:닫은뒤",
+      ],
+    },
+    {
+      name: "narrow-calendar",
+      title: "좁은 창의 캘린더도 상세 패널이 닫혀 있으면 사이드바를 두고, 넓혀 둔 폭은 잠시 줄였다가 되돌린다",
+      fixes: ["#70"],
+      steps: [
+        '--state={"view":"calendar"}',
+        'hover:[aria-label="사이드바 폭 조절"]',
+        "drag:148,0",
+        `check:${SIDEBAR_DRAWN} === 420`,
+        "viewport:960,600",
+        `wait-for:${SIDEBAR_SHOWN} && ${SIDEBAR_DRAWN} === 272`,
+        "see:관리자 주문 목록 개선",
+        "click-label:샵바이",
+        'wait-for:!document.body.innerText.includes("관리자 주문 목록 개선")',
+        "shot:끈뒤",
+        "click-label:샵바이",
+        "see:관리자 주문 목록 개선",
+        "click-text:주간 보고 작성",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "key:Escape",
+        `wait-for:${SIDEBAR_SHOWN}`,
+        "viewport:1320,828",
+        `wait-for:${SIDEBAR_DRAWN} === 420`,
+      ],
+    },
+    {
+      name: "confirm-stays",
+      title: "사이드바에서 연 확인 창은 창을 좁혀 사이드바가 숨어도 남고, Esc는 그 창만 닫는다",
+      fixes: ["#70"],
+      steps: [
+        "click-text:스탠드업",
+        "hover-text:대기 중",
+        "click-label:'대기 중' 태그 메뉴",
+        "wait:400",
+        "click-text:삭제",
+        "see:'대기 중' 태그를 삭제할까요?",
+        "viewport:960,600",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "wait:600",
+        "see:'대기 중' 태그를 삭제할까요?",
+        "shot:좁힌뒤",
+        "key:Escape",
+        `wait-for:!document.body.innerText.includes("태그를 삭제할까요")`,
+        `check:${DETAIL_OPEN}`,
+        "click-label:캘린더",
+        "see:2026년 12월",
       ],
     },
     {

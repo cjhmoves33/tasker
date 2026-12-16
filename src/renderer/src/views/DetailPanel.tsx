@@ -13,8 +13,8 @@ import { Folder, ListTodo, Trash2 } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import type { Command, Data, Detail, DetailRef, ISODate } from "../../../shared/domain";
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, monthDayText, progressText, shortDate } from "../app/format";
+import { isTextField } from "../app/textField";
 import type { Dispatch, ShowRejection } from "../app/useTasker";
-import { isTextField } from "../app/useUndoRedo";
 import { MemoEditor, type MemoHandle } from "./MemoEditor";
 import { PeriodButton } from "./PeriodButton";
 import { PriorityButton } from "./PriorityButton";
@@ -30,6 +30,8 @@ const INBOX = "__inbox";
 const NO_AREA = "__none";
 
 type OnDelete = (ref: DetailRef, showRejection: ShowRejection) => void;
+
+const isMouseHeld = () => document.querySelector(":active") !== null;
 
 export function DetailPanel({
   d,
@@ -50,7 +52,8 @@ export function DetailPanel({
     {
       keys: "escape",
       allowInInputs: true,
-      onPress: ({ target }) => {
+      onPress: ({ target, repeat }) => {
+        if (repeat || isMouseHeld()) return;
         if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) target.blur();
         else onClose();
       },
