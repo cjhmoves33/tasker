@@ -2,14 +2,78 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 숨�
 const SIDEBAR_HIDDEN = `!!document.querySelector('[aria-label="사이드바 보이기"]')`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
-// 사이드바는 미끄러지며 접히고 펴진다. 그동안 누르면 단추가 있던 자리를 누른다
-const SIDEBAR_SETTLED = "wait:900";
+// 단추로 접고 펴는 사이드바는 225ms 동안 움직인다
+const SIDEBAR_SETTLED = "wait:300";
+const TOGGLE_SIDEBAR = `document.querySelector('[aria-label="사이드바 숨기기"], [aria-label="사이드바 보이기"]').click()`;
+// 단추를 누르고 프레임마다 사이드바의 끝, 중앙 뷰의 오른쪽 끝, 창 안쪽 폭(스크롤바가 생기면 준다)을 잰다
+const whileToggling = (verdict) =>
+  `check:(async () => {
+    const edges = { sidebar: new Set(), center: new Set(), page: new Set() };
+    const measure = () => {
+      edges.sidebar.add(Math.round(document.querySelector('[aria-label="사이드바 폭 조절"]').getBoundingClientRect().left));
+      edges.center.add(Math.round([...document.querySelectorAll("button")].find((b) => b.textContent === "추가").getBoundingClientRect().right));
+      edges.page.add(document.documentElement.clientWidth);
+    };
+    measure();
+    ${TOGGLE_SIDEBAR};
+    for (const start = performance.now(); performance.now() - start < 400; ) await new Promise((r) => requestAnimationFrame(() => r(measure())));
+    return ${verdict};
+  })()`;
+const SLIDES_WITH_CENTER_PINNED = "edges.sidebar.size > 5 && edges.center.size === 1 && edges.page.size === 1";
+const JUMPS = "edges.sidebar.size === 2 && edges.center.size === 1";
+const COUNT_MOTIONS =
+  "eval:((animate) => { window.motions = 0; Element.prototype.animate = function (...args) { window.motions++; return animate.apply(this, args); }; })(Element.prototype.animate)";
 
 export default {
   title:
-    "사이드바와 창 폭(숨기기 단추, 끌어서 접기, 접힌 상태 기억, 좁은 창에서 숨기기와 다시 열기, 상세 패널 닫기, 확인 창), ⌘L로 목록에 포커스",
-  code: ["src/renderer/src/app/usePanels.ts", "src/renderer/src/app/panelLayout.ts", "src/renderer/src/app/App.tsx"],
+    "사이드바와 창 폭(숨기기 단추와 움직임, 끌어서 접기, 접힌 상태 기억, 좁은 창에서 숨기기와 다시 열기, 상세 패널 닫기, 확인 창), ⌘L로 목록에 포커스",
+  code: [
+    "src/renderer/src/app/usePanels.ts",
+    "src/renderer/src/app/slideWidth.ts",
+    "src/renderer/src/app/panelLayout.ts",
+    "src/renderer/src/app/App.tsx",
+  ],
   scenarios: [
+    {
+      name: "slide-together",
+      title: "단추로 접고 펴면 사이드바와 중앙 뷰의 폭이 함께 변하고, 중앙 뷰의 오른쪽 끝은 움직이지 않는다",
+      steps: [
+        whileToggling(SLIDES_WITH_CENTER_PINNED),
+        `check:${SIDEBAR_HIDDEN}`,
+        "shot:접은뒤",
+        whileToggling(SLIDES_WITH_CENTER_PINNED),
+        `check:${SIDEBAR_SHOWN}`,
+        "shot:편뒤",
+      ],
+    },
+    {
+      name: "slide-reduced-motion",
+      title: "맥의 동작 줄이기를 켜면 단추를 눌러도 움직임 없이 바로 바뀐다",
+      steps: [
+        "eval:((real) => { window.matchMedia = (query) => (query.includes('reduced-motion') ? { matches: true } : real(query)); })(window.matchMedia.bind(window))",
+        whileToggling(JUMPS),
+        whileToggling(JUMPS),
+      ],
+    },
+    {
+      name: "no-motion-without-button",
+      title: "창이 좁아져 숨을 때와 끌어서 접을 때는 움직임 없이 바로 바뀐다",
+      steps: [
+        "click-text:스탠드업",
+        `wait-for:${DETAIL_OPEN}`,
+        "wait:600",
+        COUNT_MOTIONS,
+        "viewport:960,600",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "viewport:1320,828",
+        `wait-for:${SIDEBAR_SHOWN}`,
+        'hover:[aria-label="사이드바 폭 조절"]',
+        "drag:-262,0",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "wait:100",
+        "check:window.motions === 0",
+      ],
+    },
     {
       name: "narrow-detail",
       title: "좁은 창에서 상세 패널을 열면 사이드바를 숨기고, 다시 열면 그대로 둔다",
@@ -34,11 +98,9 @@ export default {
         "viewport:960,600",
         "click-text:스탠드업",
         `wait-for:${SIDEBAR_HIDDEN}`,
-        SIDEBAR_SETTLED,
         "click-label:상세 패널 닫기 (Esc)",
         `wait-for:${SIDEBAR_SHOWN}`,
         `check:!(${DETAIL_OPEN})`,
-        SIDEBAR_SETTLED,
         "shot:닫은뒤",
       ],
     },
@@ -54,6 +116,7 @@ export default {
         "click-label:사이드바 숨기기",
         `wait-for:${SIDEBAR_HIDDEN}`,
         `check:${DETAIL_OPEN}`,
+        SIDEBAR_SETTLED,
         "shot:숨긴뒤",
       ],
     },
@@ -94,7 +157,6 @@ export default {
         'hover:[aria-label="사이드바 폭 조절"]',
         "drag:-262,0",
         `wait-for:${SIDEBAR_HIDDEN}`,
-        SIDEBAR_SETTLED,
         "shot:접은뒤",
         // 다시 불러오기 전 화면이 wait-for를 먼저 참으로 만들지 않게 표시를 두고 그것이 사라진 뒤를 본다
         "eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)",
