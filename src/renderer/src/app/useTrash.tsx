@@ -28,32 +28,29 @@ export function useTrash({
   }, [data]);
 
   return (ref, showRejection) =>
-    dispatch(
-      ref.kind === "project" ? { type: "project.delete", id: ref.id } : { type: "task.delete", id: ref.id },
-      (message) => {
-        showRejection(message);
-        const after = readLatestData();
-        if (message || !after) return;
-        const dismiss = showToast({
-          body: "삭제함",
-          uniqueID: "trash",
-          collisionBehavior: "overwrite",
-          endContent: (
-            <Button
-              label="실행 취소"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if (readLatestData() === after) undo();
-                dismiss();
-              }}
-            />
-          ),
-          onHide: () => {
-            if (shown.current?.dismiss === dismiss) shown.current = null;
-          },
-        });
-        shown.current = { dismiss, after };
-      },
-    );
+    dispatch({ type: `${ref.kind}.delete`, id: ref.id }, (message) => {
+      showRejection(message);
+      const after = readLatestData();
+      if (message || !after) return;
+      const dismiss = showToast({
+        body: "삭제함",
+        uniqueID: "trash",
+        collisionBehavior: "overwrite",
+        endContent: (
+          <Button
+            label="실행 취소"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (readLatestData() === after) undo();
+              dismiss();
+            }}
+          />
+        ),
+        onHide: () => {
+          if (shown.current?.dismiss === dismiss) shown.current = null;
+        },
+      });
+      shown.current = { dismiss, after };
+    });
 }

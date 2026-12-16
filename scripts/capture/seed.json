@@ -1,20 +1,35 @@
 {
-  "version": 2,
+  "version": 3,
   "areas": [
     {
       "id": "a1",
       "name": "샵바이",
-      "createdAt": "2026-12-01T09:00:00"
+      "start": null,
+      "due": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "deletedAt": null
     },
     {
       "id": "a2",
       "name": "고도몰",
-      "createdAt": "2026-12-01T09:00:00"
+      "start": null,
+      "due": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "deletedAt": null
     },
     {
       "id": "a3",
       "name": "리퀴드 스킨",
-      "createdAt": "2026-12-01T09:00:00"
+      "start": null,
+      "due": null,
+      "memo": "",
+      "completedAt": null,
+      "createdAt": "2026-12-01T09:00:00",
+      "deletedAt": null
     }
   ],
   "projects": [
@@ -27,7 +42,8 @@
       "memo": "## 배경\n- PG사 교체에 맞춰 결제 UI 개편\n- [기획 문서](https://example.com)\n\n## 결정\n1. 간편결제 버튼을 위로",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p2",
@@ -38,7 +54,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p3",
@@ -49,7 +66,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p4",
@@ -60,7 +78,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p5",
@@ -71,7 +90,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p6",
@@ -82,7 +102,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     },
     {
       "id": "p7",
@@ -93,7 +114,8 @@
       "memo": "",
       "completedAt": null,
       "createdAt": "2026-12-01T09:00:00",
-      "deletedAt": null
+      "deletedAt": null,
+      "deletedWithArea": false
     }
   ],
   "tasks": [
@@ -101,7 +123,8 @@
       "id": "t1",
       "title": "결제 수단 UI 수정",
       "projectId": "p1",
-      "scheduled": "2026-12-09",
+      "start": "2026-12-09",
+      "due": "2026-12-09",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -116,7 +139,8 @@
       "id": "t2",
       "title": "PG 연동 테스트",
       "projectId": "p1",
-      "scheduled": "2026-12-10",
+      "start": "2026-12-10",
+      "due": "2026-12-10",
       "time": "14:00",
       "memo": "",
       "completedAt": null,
@@ -131,7 +155,8 @@
       "id": "t3",
       "title": "QA 대응",
       "projectId": "p1",
-      "scheduled": "2026-12-19",
+      "start": "2026-12-19",
+      "due": "2026-12-19",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -146,7 +171,8 @@
       "id": "t4",
       "title": "SSR 데이터 로더 작성",
       "projectId": "p2",
-      "scheduled": "2026-12-09",
+      "start": "2026-12-09",
+      "due": "2026-12-09",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -161,7 +187,8 @@
       "id": "t5",
       "title": "쿠폰 응답 스키마 확인",
       "projectId": "p3",
-      "scheduled": "2026-12-08",
+      "start": "2026-12-08",
+      "due": "2026-12-08",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -176,7 +203,8 @@
       "id": "t6",
       "title": "리뷰 회의",
       "projectId": null,
-      "scheduled": "2026-12-09",
+      "start": "2026-12-09",
+      "due": "2026-12-09",
       "time": "16:00",
       "memo": "",
       "completedAt": null,
@@ -191,7 +219,8 @@
       "id": "t7",
       "title": "회의 자료 출력",
       "projectId": null,
-      "scheduled": "2026-12-10",
+      "start": "2026-12-10",
+      "due": "2026-12-10",
       "time": null,
       "memo": "",
       "completedAt": "2026-12-09T09:30:00",
@@ -206,7 +235,8 @@
       "id": "t8",
       "title": "주문 목록 필터 QA",
       "projectId": "p4",
-      "scheduled": "2026-12-07",
+      "start": "2026-12-07",
+      "due": "2026-12-07",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -221,7 +251,8 @@
       "id": "t9",
       "title": "배포 체크리스트 작성",
       "projectId": "p5",
-      "scheduled": "2026-12-22",
+      "start": "2026-12-22",
+      "due": "2026-12-22",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -236,7 +267,8 @@
       "id": "t10",
       "title": "스크린리더 테스트",
       "projectId": "p6",
-      "scheduled": "2026-12-15",
+      "start": "2026-12-15",
+      "due": "2026-12-15",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -251,7 +283,8 @@
       "id": "t11",
       "title": "SSR 캐시 정책 정리",
       "projectId": "p2",
-      "scheduled": "2026-12-11",
+      "start": "2026-12-11",
+      "due": "2026-12-11",
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -266,7 +299,8 @@
       "id": "t12",
       "title": "간편결제 버튼 배치",
       "projectId": "p1",
-      "scheduled": null,
+      "start": null,
+      "due": null,
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -281,7 +315,8 @@
       "id": "t13",
       "title": "결제 실패 문구 정리",
       "projectId": "p1",
-      "scheduled": null,
+      "start": null,
+      "due": null,
       "time": null,
       "memo": "",
       "completedAt": "2026-12-08T17:00:00",
@@ -296,7 +331,8 @@
       "id": "t14",
       "title": "스탠드업",
       "projectId": "p1",
-      "scheduled": "2026-12-09",
+      "start": "2026-12-09",
+      "due": "2026-12-09",
       "time": "09:30",
       "memo": "",
       "completedAt": null,
@@ -311,7 +347,8 @@
       "id": "t15",
       "title": "노트북 반납 신청",
       "projectId": null,
-      "scheduled": null,
+      "start": null,
+      "due": null,
       "time": null,
       "memo": "",
       "completedAt": null,
@@ -326,7 +363,8 @@
       "id": "t16",
       "title": "주간 보고 작성",
       "projectId": null,
-      "scheduled": "2026-12-10",
+      "start": "2026-12-10",
+      "due": "2026-12-10",
       "time": "10:00",
       "memo": "",
       "completedAt": null,
@@ -346,7 +384,8 @@
       "id": "t17",
       "title": "월말 배포 회고",
       "projectId": "p5",
-      "scheduled": "2026-12-31",
+      "start": "2026-12-31",
+      "due": "2026-12-31",
       "time": null,
       "memo": "",
       "completedAt": null,

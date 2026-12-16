@@ -92,7 +92,7 @@ describe("좁은 창의 틀 (fitPanels)", () => {
       });
     });
 
-    it("업무 이름 칸과 2주(가운데 칸 688)를 지키려고 상세 패널만 최소 폭까지 줄인다", () => {
+    it("업무 이름 칸과 2주(가운데 칸 768)를 지키려고 상세 패널만 최소 폭까지 줄인다", () => {
       expect(fitPanels({ ...timeline, available: IN_NARROWEST_WINDOW })).toEqual({
         isTooNarrowForSidebar: false,
         isSidebarHidden: false,

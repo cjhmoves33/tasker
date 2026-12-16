@@ -7,46 +7,83 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarRange } from "lucide-react";
 import { useState } from "react";
-import type { ISODate, Period, Project } from "../../../shared/domain";
-import { asDate, periodLabel, shortDate } from "../app/format";
+import type { Command, ISODate, Period } from "../../../shared/domain";
+import { NO_PERIOD_LABEL, asDate, hasDate, periodLabel, shortDate } from "../app/format";
 import type { Dispatch } from "../app/useTasker";
 import { PickerButton } from "./PickerButton";
 import { StatusText } from "./common";
 
-type PeriodEnd = keyof Period;
+export type PeriodEnd = keyof Period;
+export const PERIOD_END_LABEL: Record<PeriodEnd, string> = { start: "시작일", due: "마감" };
 
-export function PeriodButton({ project, dispatch }: { project: Project; dispatch: Dispatch }) {
-  const text = periodLabel(project);
+export function PeriodEndPicker({
+  period,
+  picking,
+  onPick,
+}: {
+  period: Period;
+  picking: PeriodEnd;
+  onPick: (end: PeriodEnd) => void;
+}) {
+  const labelOf = (end: PeriodEnd) => {
+    const date = period[end];
+    return `${PERIOD_END_LABEL[end]} ${date ? shortDate(date) : "없음"}`;
+  };
+  return (
+    <SegmentedControl
+      label="고칠 날짜"
+      layout="fill"
+      value={picking}
+      onChange={(v) => onPick(v === "start" ? "start" : "due")}
+    >
+      <SegmentedControlItem value="start" label={labelOf("start")} />
+      <SegmentedControlItem value="due" label={labelOf("due")} />
+    </SegmentedControl>
+  );
+}
+
+type Props = { period: Period; today: ISODate; toCommand: (period: Period) => Command; dispatch: Dispatch };
+
+export function PeriodButton({ period, today, toCommand, dispatch }: Props) {
+  const text = hasDate(period) ? periodLabel(period) : null;
   return (
     <PickerButton
-      windowLabel="업무 기간"
+      windowLabel="기간"
       button={
         <Button
-          label={`업무 기간, ${text}`}
+          label={text === null ? NO_PERIOD_LABEL : `기간, ${text}`}
           variant="ghost"
           size="sm"
           icon={<Icon icon={CalendarRange} size="sm" color="secondary" />}
         >
-          <Text textWrap="nowrap" hasTabularNumbers>
-            {text}
+          <Text color={text === null ? "secondary" : "primary"} textWrap="nowrap" hasTabularNumbers>
+            {text ?? "기간"}
           </Text>
         </Button>
       }
     >
-      {(close) => <PeriodWindow project={project} dispatch={dispatch} onClose={close} />}
+      {(close) => (
+        <PeriodWindow saved={period} today={today} toCommand={toCommand} dispatch={dispatch} onClose={close} />
+      )}
     </PickerButton>
   );
 }
 
-function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispatch: Dispatch; onClose: () => void }) {
-  const [period, setPeriod] = useState<Period>({ start: project.start, due: project.due });
+function PeriodWindow({
+  saved,
+  today,
+  toCommand,
+  dispatch,
+  onClose,
+}: Omit<Props, "period"> & { saved: Period; onClose: () => void }) {
+  const [period, setPeriod] = useState(saved);
   const [picking, setPicking] = useState<PeriodEnd>("start");
-  const [shownMonth, setShownMonth] = useState<ISODate>(project.start ?? project.due);
+  const [shownMonth, setShownMonth] = useState<ISODate>(saved.start ?? saved.due ?? today);
   const [error, setError] = useState<string | null>(null);
 
   const pickEnd = (end: PeriodEnd) => {
     setPicking(end);
-    setShownMonth(period[end] ?? period.due);
+    setShownMonth(period[end] ?? period.due ?? period.start ?? shownMonth);
   };
   const change = (patch: Partial<Period>) => {
     setPeriod({ ...period, ...patch });
@@ -56,22 +93,11 @@ function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispat
     change({ [picking]: date });
     if (picking === "start") setPicking("due");
   };
-  const confirm = () =>
-    dispatch({ type: "project.update", id: project.id, patch: period }, (message) =>
-      message ? setError(message) : onClose(),
-    );
+  const confirm = () => dispatch(toCommand(period), (message) => (message ? setError(message) : onClose()));
 
   return (
     <VStack gap={3} width="18rem">
-      <SegmentedControl
-        label="고칠 날짜"
-        layout="fill"
-        value={picking}
-        onChange={(v) => pickEnd(v === "start" ? "start" : "due")}
-      >
-        <SegmentedControlItem value="start" label={`시작일 ${period.start ? shortDate(period.start) : "없음"}`} />
-        <SegmentedControlItem value="due" label={`마감 ${shortDate(period.due)}`} />
-      </SegmentedControl>
+      <PeriodEndPicker period={period} picking={picking} onPick={pickEnd} />
       <Calendar
         value={asDate(period[picking]) ?? null}
         onChange={pickDate}
@@ -81,11 +107,11 @@ function PeriodWindow({ project, dispatch, onClose }: { project: Project; dispat
       {error && <StatusText tone="error">{error}</StatusText>}
       <HStack gap={2}>
         <Button
-          label="시작일 지우기"
+          label={`${PERIOD_END_LABEL[picking]} 지우기`}
           variant="secondary"
           width="100%"
-          isDisabled={period.start === null}
-          onClick={() => change({ start: null })}
+          isDisabled={period[picking] === null}
+          onClick={() => change({ [picking]: null })}
         />
         <Button label="확인" variant="primary" width="100%" onClick={confirm} />
       </HStack>

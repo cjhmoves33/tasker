@@ -6,6 +6,7 @@ import {
   type Group,
   type ISODate,
   MAX_INTERVAL,
+  type Outside,
   type ParsedQuickAdd,
   type Period,
   type Priority,
@@ -20,6 +21,7 @@ import {
   dateParts,
   daysBetween,
   isISODate,
+  isOneDay,
   weekdayOf,
 } from "../../../shared/domain";
 import { TODAY_GROUP_LABEL } from "../../../shared/labels";
@@ -76,9 +78,9 @@ function sentenceRecurrenceText(rule: QuickAddRecurrence): string {
 }
 
 export function quickAddPreviewText(parsed: ParsedQuickAdd): string {
-  if (parsed.creates === "project")
-    return [parsed.due && `마감 ${dayLabel(parsed.due)}`, `이름: ${parsed.title}`].filter(Boolean).join(" · ");
-  const when = [parsed.scheduled && dayLabel(parsed.scheduled), parsed.time].filter(Boolean).join(" ");
+  const period = hasDate(parsed) && periodWith(dayLabel, parsed);
+  if (parsed.creates === "project") return [period, `이름: ${parsed.title}`].filter(Boolean).join(" · ");
+  const when = [period, parsed.time].filter(Boolean).join(" ");
   return [when, parsed.recurrence && sentenceRecurrenceText(parsed.recurrence), `제목: ${parsed.title}`]
     .filter(Boolean)
     .join(" · ");
@@ -110,22 +112,35 @@ export function relativeDay(iso: ISODate, today: ISODate): string {
   return dayLabel(iso);
 }
 
-export function scheduleText(scheduled: ISODate, time: string | null, today: ISODate): string {
-  const daysAway = daysBetween(today, scheduled);
+export function scheduleText(date: ISODate, time: string | null, today: ISODate): string {
+  const daysAway = daysBetween(today, date);
   const nearDay = new Map([
     [-1, "어제"],
     [0, "오늘"],
     [1, "내일"],
   ]).get(daysAway);
-  return [nearDay, nearDay ? monthDayText(scheduled) : dayLabel(scheduled), time].filter(Boolean).join(", ");
+  return [nearDay, nearDay ? monthDayText(date) : dayLabel(date), time].filter(Boolean).join(", ");
 }
 
-export const periodLabel = ({ start, due }: Period) =>
-  start ? `${monthDayText(start)} ~ ${monthDayText(due)}` : `${monthDayText(due)} 마감`;
+export function taskPeriodText(task: Period & { time: string | null }, today: ISODate): string {
+  return isOneDay(task) && task.start ? scheduleText(task.start, task.time, today) : periodLabel(task);
+}
 
-export function periodText({ start, due }: Period, { datesOnly = false }: { datesOnly?: boolean } = {}): string {
-  const dates = start ? `${shortDate(start)} ~ ${shortDate(due)}` : shortDate(due);
-  return datesOnly ? dates : `${dates} 마감`;
+export const NO_PERIOD_LABEL = "기간 없음";
+export const hasDate = ({ start, due }: Period) => start !== null || due !== null;
+
+function periodWith(format: (iso: ISODate) => string, { start, due }: Period): string {
+  if (start && due) return start === due ? format(due) : `${format(start)} ~ ${format(due)}`;
+  if (start) return `${format(start)}부터`;
+  return due ? `${format(due)} 마감` : NO_PERIOD_LABEL;
+}
+
+export const periodLabel = (period: Period) => periodWith(monthDayText, period);
+export const periodText = (period: Period) => periodWith(shortDate, period);
+
+export function outsideText({ before, after }: Outside): string | null {
+  const parts = [before > 0 && `시작 ${before}일 앞섬`, after > 0 && `마감 ${after}일 넘김`].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 export const progressText = (p: Progress) => `${p.done}/${p.total}`;
@@ -147,7 +162,7 @@ export function remainingText(r: Remaining, { withReason = false }: { withReason
 export function groupTitle(group: Group, today: ISODate): string {
   switch (group.kind) {
     case "slipped":
-    case "scheduled":
+    case "ongoing":
       return TODAY_GROUP_LABEL[group.kind];
     case "date":
       return group.date === today ? `${dayLabel(group.date)} · 오늘` : dayLabel(group.date);
@@ -205,8 +220,6 @@ export function errorMessage(code: DomainErrorCode): string {
       return "이름은 비워 둘 수 없습니다.";
     case "title-required":
       return "제목은 비워 둘 수 없습니다.";
-    case "due-required":
-      return "업무에는 마감이 필요합니다. 마감 날짜를 골라 주세요.";
     case "start-after-due":
       return "시작일이 마감보다 늦을 수 없습니다.";
     case "not-found":
@@ -217,6 +230,8 @@ export function errorMessage(code: DomainErrorCode): string {
       return "달력에 없는 날짜입니다.";
     case "project-completed":
       return "완료된 업무에는 할 일을 넣을 수 없습니다. 업무를 먼저 되돌려 주세요.";
+    case "area-completed":
+      return "완료된 리스트에는 업무를 넣을 수 없습니다. 리스트를 먼저 되돌려 주세요.";
     case "invalid-priority":
       return "우선순위는 높음·보통·낮음·없음 중 하나입니다.";
     case "tag-exists":
@@ -224,7 +239,7 @@ export function errorMessage(code: DomainErrorCode): string {
     case "invalid-recurrence":
       return `간격은 1~${MAX_INTERVAL}, 매주 반복은 요일을 하나 이상 고르세요.`;
     case "recurrence-needs-date":
-      return "반복 할 일에는 예정일이 필요합니다. 예정일을 지우려면 반복을 먼저 꺼 주세요.";
+      return "반복 할 일에는 시작일이 필요합니다. 시작일을 지우려면 반복을 먼저 꺼 주세요.";
     case "task-completed":
       return "완료 체크를 풀면 반복할 수 있습니다.";
     case "not-movable":

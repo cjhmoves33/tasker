@@ -35,9 +35,12 @@ export function purgeExpiredTrash(history: UndoHistory, today: ISODate): UndoHis
     const keptIds = new Set(kept.map((x) => x.id));
     return new Set(items.filter((x) => !keptIds.has(x.id)).map((x) => x.id));
   };
-  const goneProjects = goneIds(history.data.projects, data.projects);
-  const goneTasks = goneIds(history.data.tasks, data.tasks);
-  const purge = (d: Data) => removeItems(purgeExpired(d, today), goneProjects, goneTasks);
+  const gone = {
+    areas: goneIds(history.data.areas, data.areas),
+    projects: goneIds(history.data.projects, data.projects),
+    tasks: goneIds(history.data.tasks, data.tasks),
+  };
+  const purge = (d: Data) => removeItems(purgeExpired(d, today), gone);
   const past = history.past.map(purge);
   const future = history.future.map(purge);
   const unchanged = (before: readonly Data[], after: Data[]) => after.every((d, i) => d === before[i]);

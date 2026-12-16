@@ -1,6 +1,6 @@
 .tk-timeline {
   --tk-tl-day: var(--spacing-8);
-  --tk-tl-name: calc(var(--spacing-12) * 5);
+  --tk-tl-name: calc(var(--spacing-8) * 10); /* panelLayout.ts의 TIMELINE_NAME_COLUMN과 같다 */
   --tk-tl-sticky-bg: Canvas;
   --tk-tl-line: var(--border-width) solid var(--color-border);
   --tk-hue-stripe: 3px; /* 왼쪽 띠 두께는 대응 토큰이 없다 */
@@ -94,19 +94,17 @@
   background: var(--color-accent);
 }
 
-.tk-timeline .tk-tl-row {
-  height: var(--size-element-lg);
-}
-.tk-timeline .tk-tl-row[data-kind="group"] {
-  height: var(--size-element-md);
-}
-.tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) {
+.tk-timeline .tk-tl-group + .tk-tl-group {
   border-top: var(--tk-tl-line);
 }
-.tk-timeline .tk-tl-row[data-kind="group"]:not([data-first]) .tk-tl-name {
-  box-shadow:
-    0 calc(-1 * var(--border-width)) 0 var(--color-border),
-    0 calc(-1 * var(--border-width)) 0 var(--tk-tl-sticky-bg);
+.tk-timeline .tk-tl-row {
+  height: var(--size-element-md);
+}
+.tk-timeline .tk-tl-row[data-kind="area"] {
+  height: var(--size-element-lg);
+}
+.tk-timeline .tk-tl-row[data-kind="task"] {
+  height: var(--size-element-sm);
 }
 
 .tk-timeline .tk-tl-name {
@@ -116,19 +114,42 @@
   flex: none;
   width: var(--tk-tl-name);
   min-width: 0;
-  padding-inline: var(--spacing-4);
+  padding-inline: var(--spacing-2) var(--spacing-4);
   background: var(--tk-tl-sticky-bg);
   border-right: var(--tk-tl-line);
+}
+.tk-timeline .tk-tl-name[data-depth="1"] {
+  padding-left: var(--spacing-6);
+}
+.tk-timeline .tk-tl-name[data-depth="2"] {
+  padding-left: var(--spacing-12);
+}
+.tk-timeline .tk-tl-name[data-selected] {
+  background: linear-gradient(var(--color-accent-muted), var(--color-accent-muted)), var(--tk-tl-sticky-bg);
+}
+.tk-timeline .tk-tl-fold {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-6);
+  height: var(--spacing-6);
+  border-radius: var(--radius-inner);
+}
+.tk-timeline .tk-tl-open {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-inline: var(--spacing-1);
+  border-radius: var(--radius-inner);
   text-align: start;
 }
-.tk-timeline button.tk-tl-name:hover {
-  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-sticky-bg);
-}
-.tk-timeline button.tk-tl-name[data-selected] {
-  background: var(--color-accent-muted);
+.tk-timeline button.tk-tl-fold:hover,
+.tk-timeline button.tk-tl-open:hover {
+  background: var(--color-overlay-hover);
 }
 .tk-timeline .tk-tl-date:focus-visible,
-.tk-timeline button.tk-tl-name:focus-visible {
+.tk-timeline button.tk-tl-fold:focus-visible,
+.tk-timeline button.tk-tl-open:focus-visible {
   outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
   outline-offset: calc(-1 * var(--focus-outline-width));
 }
@@ -144,13 +165,100 @@
 .tk-timeline .tk-tl-track {
   position: relative;
   flex: none;
+  align-items: center;
+  height: 100%;
+}
+
+/* 기간이 없는 줄은 빈 칸을 끌어 기간을 넣는다 */
+.tk-timeline .tk-tl-track[data-empty] {
+  cursor: crosshair;
+}
+.tk-timeline .tk-tl-empty {
+  position: absolute;
+  z-index: 1;
+  padding-inline: var(--spacing-2);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-inner);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  background: var(--tk-tl-sticky-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+.tk-timeline .tk-tl-track[data-empty]:hover .tk-tl-empty {
+  opacity: 1;
+}
+/* 기간을 정하지 않은 리스트와 업무에, 안에 든 것들이 걸친 기간 */
+.tk-timeline .tk-tl-covered {
+  position: absolute;
+  border-top: var(--border-width) dashed var(--tk-hue-edge);
+  pointer-events: none;
+}
+/* 마감이 지난 만큼 오늘까지 잇는다 */
+.tk-timeline .tk-tl-late {
+  position: absolute;
+  border-top: var(--tk-today-line) dotted var(--color-border-error);
+  pointer-events: none;
+}
+/* 위 단계의 시작일이나 마감 자리 */
+.tk-timeline .tk-tl-limit {
+  position: absolute;
+  z-index: 2;
+  inset-block: var(--border-width);
+  width: var(--tk-today-line);
+  margin-left: calc(var(--tk-today-line) / -2);
+  background: var(--color-icon-yellow);
+  pointer-events: none;
+}
+.tk-timeline .tk-tl-aside {
+  position: absolute;
+  z-index: 1;
+  margin-left: var(--spacing-1-5);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+.tk-timeline .tk-tl-aside[data-out] {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-yellow);
+}
+
+/* 막대가 화면 밖에 있을 때 그리로 가는 단추 */
+.tk-timeline .tk-tl-away {
+  position: sticky;
+  z-index: 2;
+  flex: none;
+  padding-inline: var(--spacing-1-5);
+  border-radius: var(--radius-inner);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  background: var(--tk-tl-sticky-bg);
+}
+.tk-timeline .tk-tl-away[data-side="before"] {
+  left: calc(var(--tk-tl-name) + var(--spacing-1));
+}
+.tk-timeline .tk-tl-away[data-side="after"] {
+  right: var(--spacing-1);
+  margin-left: auto;
+}
+.tk-timeline .tk-tl-away[data-late] {
+  color: var(--color-text-error);
+}
+.tk-timeline .tk-tl-away:hover {
+  background: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover)), var(--tk-tl-sticky-bg);
+}
+.tk-timeline .tk-tl-away:focus-visible {
+  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
 }
 
 .tk-timeline .tk-tl-bar {
   position: absolute;
   z-index: 1;
-  top: 50%;
-  translate: 0 -50%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -167,13 +275,40 @@
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
-.tk-timeline .tk-tl-bar[data-selected] {
-  box-shadow:
-    inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge),
-    0 0 0 var(--focus-outline-width) var(--color-accent);
+.tk-timeline .tk-tl-bar[data-shape="open"] {
+  mask-image: linear-gradient(to right, #000 30%, transparent);
 }
+
+/* 리스트는 가는 띠, 업무는 옅은 막대, 할 일은 지금 하는 것이 가장 진하다 */
+.tk-timeline .tk-tl-bar[data-level="area"] {
+  height: var(--spacing-2);
+  border-radius: var(--radius-full);
+  background:
+    linear-gradient(var(--tk-hue-dot), var(--tk-hue-dot)) left / var(--tk-progress, 0%) 100% no-repeat,
+    var(--tk-hue-edge);
+  box-shadow: none;
+}
+.tk-timeline .tk-tl-bar[data-level="task"] {
+  height: var(--spacing-5);
+  background: var(--tk-tl-sticky-bg);
+  box-shadow: inset 0 0 0 var(--border-width) var(--tk-hue-edge);
+}
+.tk-timeline .tk-tl-bar[data-state="ongoing"] {
+  background: var(--tk-hue-dot);
+  box-shadow: none;
+}
+.tk-timeline .tk-tl-bar[data-state="slipped"] {
+  background: var(--color-error-muted);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border-error);
+}
+.tk-timeline .tk-tl-bar[data-state="done"] {
+  background: var(--tk-hue-bg);
+  box-shadow: none;
+}
+
 .tk-timeline .tk-tl-bar[data-shape="mark"] {
   justify-content: center;
+  height: var(--spacing-6);
   padding: 0;
   background: none;
   box-shadow: none;
@@ -186,20 +321,21 @@
   border-radius: var(--radius-none);
   background: var(--tk-hue-dot);
 }
-.tk-timeline .tk-tl-bar[data-shape="mark"][data-selected] {
-  box-shadow: 0 0 0 var(--focus-outline-width) var(--color-accent);
+.tk-timeline .tk-tl-bar[data-shape="mark"][data-state="later"]::before {
+  background: var(--tk-tl-sticky-bg);
+  box-shadow: inset 0 0 0 var(--tk-today-line) var(--tk-hue-dot);
+}
+.tk-timeline .tk-tl-bar[data-shape="mark"][data-state="slipped"]::before {
+  background: var(--color-icon-red);
+}
+.tk-timeline .tk-tl-bar[data-selected] {
+  outline: var(--focus-outline-width) solid var(--color-accent);
+  outline-offset: var(--border-width);
 }
 
 .tk-timeline .tk-tl-label {
   display: inline-flex;
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
-}
-.tk-timeline .tk-tl-bar[data-label="outside"] .tk-tl-label {
-  position: absolute;
-  left: calc(100% + var(--spacing-1-5));
-}
-.tk-timeline .tk-tl-bar[data-label="inside"] .tk-tl-label {
   color: var(--tk-hue-text);
 }
 
@@ -248,16 +384,13 @@
 .tk-timeline[data-dragging="end"] {
   cursor: ew-resize;
 }
-.tk-timeline .tk-tl-bar[data-drag] {
+.tk-timeline .tk-tl-bar[data-drag]:not([data-shape="mark"]) {
   box-shadow:
     inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge),
     var(--shadow-low);
 }
-.tk-timeline .tk-tl-bar[data-shape="mark"][data-drag] {
-  box-shadow: none;
-}
-.tk-timeline .tk-tl-bar[data-drag] .tk-tl-label {
-  color: var(--color-text-primary);
+.tk-timeline .tk-tl-bar[data-state="ongoing"] .tk-tl-label {
+  color: var(--color-background-surface);
 }
 .tk-timeline .tk-tl-bar[data-invalid] {
   background: var(--color-error-muted);
@@ -266,8 +399,5 @@
     var(--shadow-low);
 }
 .tk-timeline .tk-tl-bar[data-invalid] .tk-tl-label {
-  color: var(--color-text-error);
-}
-.tk-timeline .tk-tl-bar[data-invalid][data-label="inside"] .tk-tl-label {
   color: var(--color-text-red);
 }

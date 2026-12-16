@@ -87,7 +87,12 @@ export function App() {
       ...u,
       view: "checklist",
       scope,
-      selected: scope.kind === "project" ? { kind: "project", id: scope.projectId } : null,
+      selected:
+        scope.kind === "project"
+          ? { kind: "project", id: scope.projectId }
+          : scope.kind === "area"
+            ? { kind: "area", id: scope.areaId }
+            : null,
     }));
   const select = useCallback((selected: DetailRef | null) => setUi((u) => ({ ...u, selected })), []);
   const setCalendarPeriod = (calendarPeriod: CalendarPeriod) => {
@@ -357,13 +362,7 @@ export function App() {
                     isDisabled={isDetailShrunk}
                   />
                   <LayoutPanel width={panels.fit.detailWidth} padding={0} isScrollable={false} label="상세">
-                    <DetailPanel
-                      d={selected}
-                      data={data}
-                      today={today}
-                      dispatch={dispatchAndFollow}
-                      onDelete={moveToTrash}
-                    />
+                    <DetailPanel d={selected} today={today} dispatch={dispatchAndFollow} onDelete={moveToTrash} />
                   </LayoutPanel>
                 </>
               ) : undefined

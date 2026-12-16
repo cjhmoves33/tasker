@@ -1,6 +1,7 @@
 import { addISODays, dateOf } from "./dates";
 import { daysOffOf } from "./daysOff";
-import { remaining } from "./remaining";
+import { type Outside, firstDay, isOneDay, outsideOf } from "./period";
+import { remainingOf } from "./remaining";
 import {
   type Area,
   type Data,
@@ -8,6 +9,7 @@ import {
   type ISODate,
   type LocalDateTime,
   PRIORITIES,
+  type Period,
   type Priority,
   type Progress,
   type Project,
@@ -28,34 +30,44 @@ export type Scope =
   | { kind: "completed" }
   | { kind: "trash" };
 
-export type TaskRow = {
+export type TaskRow = Period & {
   kind: "task";
   id: string;
   title: string;
   done: boolean;
-  scheduled: ISODate | null;
   time: string | null;
   priority: Priority;
   tags: Tag[];
   recurring: boolean;
   deletedWithProject: boolean;
   slipped: boolean;
-  afterDue: boolean;
-  project: { id: string; name: string; remaining: Remaining } | null;
+  outside: Outside;
+  remaining: Remaining | null;
+  project: { id: string; name: string; remaining: Remaining | null } | null;
   restoreTo?: RestorePlace;
 };
 
-export type ProjectRow = {
+export type ProjectRow = Period & {
   kind: "project";
   id: string;
   title: string;
   done: boolean;
   area: { id: string; name: string } | null;
-  start: ISODate | null;
-  due: ISODate;
-  remaining: Remaining;
+  outside: Outside;
+  remaining: Remaining | null;
   progress: Progress;
+  deletedWithArea: boolean;
   restoreTo?: RestorePlace;
+};
+
+export type AreaRow = Period & {
+  kind: "area";
+  id: string;
+  title: string;
+  done: boolean;
+  remaining: Remaining | null;
+  progress: Progress;
+  projects: { open: number; total: number };
 };
 
 export type RestorePlace =
@@ -64,10 +76,10 @@ export type RestorePlace =
   | { kind: "project"; id: string; name: string }
   | { kind: "inbox" };
 
-export type Row = TaskRow | ProjectRow;
+export type Row = TaskRow | ProjectRow | AreaRow;
 
 export type GroupKind =
-  "slipped" | "scheduled" | "done" | "date" | "overdue" | "soon" | "later" | "open" | "completedOn" | "deletedOn";
+  "slipped" | "ongoing" | "done" | "date" | "overdue" | "soon" | "later" | "open" | "completedOn" | "deletedOn";
 type DatedGroupKind = "date" | "completedOn" | "deletedOn";
 export type Group =
   | { kind: Exclude<GroupKind, DatedGroupKind>; date?: never; rows: Row[] }
@@ -97,28 +109,32 @@ type DoneTask = Task & { completedAt: LocalDateTime };
 
 export const isDone = (t: Task): t is DoneTask => t.completedAt !== null;
 export const isOpenProject = (p: Project) => p.completedAt === null;
-export const isTrashed = <T extends Task | Project>(item: T): item is T & { deletedAt: LocalDateTime } =>
+export const isOpenArea = (a: Area) => a.completedAt === null;
+export const isTrashed = <T extends Task | Project | Area>(item: T): item is T & { deletedAt: LocalDateTime } =>
   item.deletedAt !== null;
 export const isTrashedWith = (t: Task, projectId: string) =>
   t.projectId === projectId && t.deletedWithProject && isTrashed(t);
-const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.scheduled !== null && t.scheduled < today;
-const isAfterDue = (t: Task, project: Project | undefined) =>
-  !!project && t.scheduled !== null && t.scheduled > project.due;
+export const isTrashedWithArea = (p: Project, areaId: string) =>
+  p.areaId === areaId && p.deletedWithArea && isTrashed(p);
+export const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.due !== null && t.due < today;
+export const isOngoing = (t: Task, today: ISODate) =>
+  !isDone(t) && (t.start === null ? t.due === today : t.start <= today && (t.due === null || t.due >= today));
 export const inTagScope = (t: Task, tagId: string) => !isDone(t) && t.tagIds.includes(tagId);
-export const isMovableTask = (t: Task) => !isDone(t);
-export const isMovableProject = (p: Project) => isOpenProject(p);
 
+const byDate = (a: ISODate | null, b: ISODate | null) => (a ?? "9999").localeCompare(b ?? "9999");
 export const byTime = (a: Task, b: Task) =>
   (a.time ?? "").localeCompare(b.time ?? "") ||
   (a.time === null ? PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) : 0) ||
+  byDate(a.due, b.due) ||
   a.createdAt.localeCompare(b.createdAt);
-export const bySchedule = (a: Task, b: Task) =>
-  (a.scheduled ?? "9999").localeCompare(b.scheduled ?? "9999") || byTime(a, b);
+export const byFirstDay = (a: Task, b: Task) => byDate(firstDay(a), firstDay(b)) || byTime(a, b);
+const bySlippedDays = (a: Task, b: Task) => byDate(a.due, b.due) || byTime(a, b);
 const byCompletedDesc = (a: DoneTask, b: DoneTask) => b.completedAt.localeCompare(a.completedAt);
 const byAtDesc = (a: { at: string }, b: { at: string }) => b.at.localeCompare(a.at);
-const byDue = (a: Project, b: Project) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name);
+const byDue = (a: Project, b: Project) => byDate(a.due, b.due) || a.name.localeCompare(b.name);
 
 type Index = {
+  areas: Area[];
   projects: Project[];
   tasks: Task[];
   projectsById: Map<string, Project>;
@@ -130,6 +146,7 @@ const indexes = new WeakMap<Data, Index>();
 export function indexOf(data: Data): Index {
   const cached = indexes.get(data);
   if (cached) return cached;
+  const areas = data.areas.filter((a) => !isTrashed(a));
   const projects = data.projects.filter((p) => !isTrashed(p));
   const tasks = data.tasks.filter((t) => !isTrashed(t));
   const progressByProject = new Map<string, Progress>();
@@ -139,6 +156,7 @@ export function indexOf(data: Data): Index {
     progressByProject.set(t.projectId, { done: p.done + (isDone(t) ? 1 : 0), total: p.total + 1 });
   }
   const index: Index = {
+    areas,
     projects,
     tasks,
     projectsById: new Map(projects.map((p) => [p.id, p])),
@@ -158,7 +176,12 @@ export const tagsOf = (data: Data, t: Task): Tag[] => {
   return t.tagIds.flatMap((id) => tagsById.get(id) ?? []);
 };
 export const restoredProjectOf = (data: Data, t: Task): Project | undefined => projectOf(data, t.projectId);
-export const areaOf = (data: Data, p: Project): Area | undefined => data.areas.find((a) => a.id === p.areaId);
+export const areaOf = (data: Data, p: Project): Area | undefined => indexOf(data).areas.find((a) => a.id === p.areaId);
+export const projectsIn = (data: Data, areaId: string) => indexOf(data).projects.filter((p) => p.areaId === areaId);
+export const sumProgress = (parts: Progress[]): Progress => ({
+  done: parts.reduce((n, p) => n + p.done, 0),
+  total: parts.reduce((n, p) => n + p.total, 0),
+});
 export const openProjectsOf = (data: Data, areaId: string | null) =>
   indexOf(data)
     .projects.filter((p) => p.areaId === areaId && isOpenProject(p))
@@ -166,27 +189,29 @@ export const openProjectsOf = (data: Data, areaId: string | null) =>
 
 export function taskRow(data: Data, t: Task, today: ISODate, holidays: HolidayList): TaskRow {
   const project = projectOf(data, t.projectId);
+  const off = daysOffOf(data, holidays);
+  const flags = taskFlags(data, t, today);
   return {
     kind: "task",
     id: t.id,
     title: t.title,
-    scheduled: t.scheduled,
+    start: t.start,
+    due: t.due,
     time: t.time,
     priority: t.priority,
     tags: tagsOf(data, t),
     recurring: t.recurrence !== null,
     deletedWithProject: t.deletedWithProject,
-    ...taskFlags(data, t, today),
-    project: project
-      ? { id: project.id, name: project.name, remaining: remaining(project.due, today, daysOffOf(data, holidays)) }
-      : null,
+    ...flags,
+    remaining: flags.done || flags.slipped || isOneDay(t) ? null : remainingOf(t.due, today, off),
+    project: project ? { id: project.id, name: project.name, remaining: remainingOf(project.due, today, off) } : null,
   };
 }
 
 export const taskFlags = (data: Data, t: Task, today: ISODate) => ({
   done: isDone(t),
   slipped: isSlipped(t, today),
-  afterDue: isAfterDue(t, projectOf(data, t.projectId)),
+  outside: outsideOf(t, projectOf(data, t.projectId)),
 });
 
 export function projectRow(data: Data, p: Project, today: ISODate, holidays: HolidayList): ProjectRow {
@@ -199,8 +224,25 @@ export function projectRow(data: Data, p: Project, today: ISODate, holidays: Hol
     area: area ? { id: area.id, name: area.name } : null,
     start: p.start,
     due: p.due,
-    remaining: remaining(p.due, today, daysOffOf(data, holidays)),
+    outside: outsideOf(p, area),
+    remaining: remainingOf(p.due, today, daysOffOf(data, holidays)),
     progress: progressOf(data, p.id),
+    deletedWithArea: p.deletedWithArea,
+  };
+}
+
+export function areaRow(data: Data, a: Area, today: ISODate, holidays: HolidayList): AreaRow {
+  const projects = projectsIn(data, a.id);
+  return {
+    kind: "area",
+    id: a.id,
+    title: a.name,
+    done: !isOpenArea(a),
+    start: a.start,
+    due: a.due,
+    remaining: remainingOf(a.due, today, daysOffOf(data, holidays)),
+    progress: sumProgress(projects.map((p) => progressOf(data, p.id))),
+    projects: { open: projects.filter(isOpenProject).length, total: projects.length },
   };
 }
 
@@ -209,24 +251,39 @@ function group(kind: Exclude<GroupKind, DatedGroupKind>, rows: Row[]): Group[] {
 }
 
 export function scopeView(data: Data, scope: Scope, today: ISODate, holidays: HolidayList): ScopeView {
-  const project = scope.kind === "project" ? projectOf(data, scope.projectId) : undefined;
-  const closed = project !== undefined && !isOpenProject(project);
-  return { groups: groupsOf(data, scope, today, holidays), quickAdd: closed ? null : quickAddSpec(scope) };
+  return {
+    groups: groupsOf(data, scope, today, holidays),
+    quickAdd: isClosedScope(data, scope) ? null : quickAddSpec(scope),
+  };
 }
 
+function isClosedScope(data: Data, scope: Scope): boolean {
+  if (scope.kind === "project") {
+    const project = projectOf(data, scope.projectId);
+    return project !== undefined && !isOpenProject(project);
+  }
+  if (scope.kind !== "area") return false;
+  const area = liveArea(data, scope.areaId);
+  return area !== undefined && !isOpenArea(area);
+}
+
+export const liveArea = (data: Data, areaId: string): Area | undefined =>
+  indexOf(data).areas.find((a) => a.id === areaId);
+
 export function resolveScope(data: Data, scope: Scope): Scope {
-  if (scope.kind === "area" && !data.areas.some((a) => a.id === scope.areaId)) return { kind: "today" };
+  if (scope.kind === "area" && !liveArea(data, scope.areaId)) return { kind: "today" };
   if (scope.kind === "project" && !projectOf(data, scope.projectId)) return { kind: "today" };
   if (scope.kind === "tag" && !indexOf(data).tagsById.has(scope.tagId)) return { kind: "today" };
   return scope;
 }
 
 function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayList): Group[] {
-  const { tasks, projects } = indexOf(data);
+  const { tasks, projects, areas } = indexOf(data);
   const rowsOf = (tasks: Task[]) => tasks.map((t) => taskRow(data, t, today, holidays));
   const projectRows = (projects: Project[]) => projects.map((p) => projectRow(data, p, today, holidays));
-  const slipped = () => group("slipped", rowsOf(tasks.filter((t) => isSlipped(t, today)).sort(bySchedule)));
-  const openOn = (day: ISODate) => rowsOf(tasks.filter((t) => !isDone(t) && t.scheduled === day).sort(byTime));
+  const slipped = () => group("slipped", rowsOf(tasks.filter((t) => isSlipped(t, today)).sort(bySlippedDays)));
+  const ongoing = () => rowsOf(tasks.filter((t) => isOngoing(t, today)).sort(byTime));
+  const startingOn = (day: ISODate) => rowsOf(tasks.filter((t) => !isDone(t) && firstDay(t) === day).sort(byTime));
   const doneToday = () =>
     group(
       "done",
@@ -240,11 +297,11 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
 
   switch (scope.kind) {
     case "today":
-      return [...slipped(), ...group("scheduled", openOn(today)), ...doneToday()];
+      return [...slipped(), ...group("ongoing", ongoing()), ...doneToday()];
     case "next7": {
       const days = Array.from({ length: 7 }, (_, i) => addISODays(today, i));
       const dated = days.flatMap((d): Group[] => {
-        const rows = openOn(d);
+        const rows = d === today ? ongoing() : startingOn(d);
         return rows.length ? [{ kind: "date", date: d, rows }] : [];
       });
       return [...slipped(), ...dated, ...doneToday()];
@@ -254,15 +311,15 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
       return [
         ...group(
           "overdue",
-          rows.filter((r) => r.remaining.state === "overdue"),
+          rows.filter((r) => r.remaining?.state === "overdue"),
         ),
         ...group(
           "soon",
-          rows.filter((r) => r.remaining.state === "soon"),
+          rows.filter((r) => r.remaining?.state === "soon"),
         ),
         ...group(
           "later",
-          rows.filter((r) => r.remaining.state === "normal"),
+          rows.filter((r) => r.remaining?.state === "normal"),
         ),
       ];
     }
@@ -271,11 +328,16 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
     case "project":
       return taskList(tasks.filter((t) => t.projectId === scope.projectId));
     case "area":
-      return group("open", projectRows(openProjectsOf(data, scope.areaId)));
+      return [
+        ...group("open", projectRows(openProjectsOf(data, scope.areaId))),
+        ...(isClosedScope(data, scope)
+          ? group("done", projectRows(projectsIn(data, scope.areaId).filter((p) => !isOpenProject(p))))
+          : []),
+      ];
     case "unclassified":
       return group("open", projectRows(openProjectsOf(data, null)));
     case "tag":
-      return group("open", rowsOf(tasks.filter((t) => inTagScope(t, scope.tagId)).sort(bySchedule)));
+      return group("open", rowsOf(tasks.filter((t) => inTagScope(t, scope.tagId)).sort(byFirstDay)));
     case "completed":
       return completedGroups();
     case "trash":
@@ -288,7 +350,7 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
         "open",
         tasks
           .filter((t) => !isDone(t))
-          .sort(bySchedule)
+          .sort(byFirstDay)
           .map(toRow),
       ),
       ...group("done", tasks.filter(isDone).sort(byCompletedDesc).map(toRow)),
@@ -297,6 +359,9 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
 
   function completedGroups(): Group[] {
     const done = [
+      ...areas.flatMap((a) =>
+        a.completedAt === null ? [] : [{ at: a.completedAt, rows: [areaRow(data, a, today, holidays)] }],
+      ),
       ...projects.flatMap((p) =>
         p.completedAt === null ? [] : [{ at: p.completedAt, rows: [projectRow(data, p, today, holidays)] }],
       ),
@@ -319,16 +384,27 @@ function groupsOf(data: Data, scope: Scope, today: ISODate, holidays: HolidayLis
       return { ...projectRow(data, p, today, holidays), restoreTo };
     };
     const bundled = new Set<string>();
-    const projectEntries = data.projects.filter(isTrashed).map((p) => {
-      const bundle = data.tasks.filter((t) => isTrashedWith(t, p.id));
-      bundle.forEach((t) => bundled.add(t.id));
-      return { at: p.deletedAt, rows: [trashProjectRow(p), ...taskList(bundle, trashTaskRow).flatMap((g) => g.rows)] };
-    });
+    const bundleOf = (p: Project): Row[] => {
+      const tasks = data.tasks.filter((t) => isTrashedWith(t, p.id));
+      for (const item of [p, ...tasks]) bundled.add(item.id);
+      return [trashProjectRow(p), ...taskList(tasks, trashTaskRow).flatMap((g) => g.rows)];
+    };
+    const areaEntries = data.areas.filter(isTrashed).map((a) => ({
+      at: a.deletedAt,
+      rows: [
+        areaRow(data, a, today, holidays),
+        ...data.projects.filter((p) => isTrashedWithArea(p, a.id)).flatMap(bundleOf),
+      ],
+    }));
+    const projectEntries = data.projects
+      .filter(isTrashed)
+      .filter((p) => !bundled.has(p.id))
+      .map((p) => ({ at: p.deletedAt, rows: bundleOf(p) }));
     const taskEntries = data.tasks
       .filter(isTrashed)
       .filter((t) => !bundled.has(t.id))
       .map((t) => ({ at: t.deletedAt, rows: [trashTaskRow(t)] }));
-    return byDay("deletedOn", [...projectEntries, ...taskEntries].sort(byAtDesc));
+    return byDay("deletedOn", [...areaEntries, ...projectEntries, ...taskEntries].sort(byAtDesc));
   }
 }
 
@@ -343,9 +419,10 @@ function byDay(kind: "completedOn" | "deletedOn", entries: { at: string; rows: R
   return groups;
 }
 
-export type DetailRef = { kind: "project" | "task"; id: string };
+export type DetailRef = { kind: "area" | "project" | "task"; id: string };
 
 export function homeScopeOf(data: Data, ref: DetailRef): Scope {
+  if (ref.kind === "area") return { kind: "area", areaId: ref.id };
   if (ref.kind === "project") return { kind: "project", projectId: ref.id };
   const task = data.tasks.find((t) => t.id === ref.id);
   return task?.projectId ? { kind: "project", projectId: task.projectId } : { kind: "inbox" };

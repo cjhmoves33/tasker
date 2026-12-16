@@ -1,23 +1,26 @@
 import { addISODays, dateOf, daysBetween, isISODate } from "./dates";
-import { makeRecurrence, nextScheduled } from "./recurrence";
+import { NO_PERIOD, isOneDay, movedPeriod, oneDay, periodFrom, periodProblem } from "./period";
+import { makeRecurrence, nextStart } from "./recurrence";
 import {
   type Scope,
   areaOf,
   isDone,
-  isMovableProject,
-  isMovableTask,
+  isOpenArea,
   isOpenProject,
   isTrashed,
   isTrashedWith,
+  isTrashedWithArea,
   quickAddSpec,
   restoredProjectOf,
 } from "./scopes";
 import {
+  type Area,
   type Ctx,
   type Data,
   type ISODate,
   type LocalDateTime,
   PRIORITIES,
+  type Period,
   type Priority,
   type Project,
   type Recurrence,
@@ -29,12 +32,12 @@ import {
 export type DomainErrorCode =
   | "name-required"
   | "title-required"
-  | "due-required"
   | "invalid-date"
   | "start-after-due"
   | "not-found"
   | "not-allowed"
   | "project-completed"
+  | "area-completed"
   | "invalid-priority"
   | "tag-exists"
   | "invalid-recurrence"
@@ -49,41 +52,32 @@ export class DomainError extends Error {
   }
 }
 
-export type SchedulePlan = { scheduled: ISODate; time: string | null; recurrence: RecurrenceInput | null };
+type PeriodKind = "area" | "project" | "task";
+export type SchedulePlan = Period & { time: string | null; recurrence: RecurrenceInput | null };
 
 export type Command =
   | { type: "area.create"; name: string }
-  | {
-      type: "project.create";
-      name: string;
-      areaId: string | null;
-      start: ISODate | null;
-      due: ISODate | null;
-      memo?: string;
-    }
-  | {
-      type: "task.create";
-      title: string;
-      projectId: string | null;
-      scheduled: ISODate | null;
-      time: string | null;
-      memo?: string;
-    }
+  | ({ type: "project.create"; name: string; areaId: string | null; memo?: string } & Period)
+  | ({ type: "task.create"; title: string; projectId: string | null; time: string | null; memo?: string } & Period)
   | { type: "task.toggle"; id: string; done?: boolean }
   | { type: "project.complete"; id: string }
   | { type: "project.reopen"; id: string }
-  | { type: "area.rename"; id: string; name: string }
+  | { type: "area.update"; id: string; patch: Partial<Pick<Area, "name" | "start" | "due" | "memo">> }
+  | { type: "area.complete"; id: string }
+  | { type: "area.reopen"; id: string }
   | { type: "area.delete"; id: string }
+  | { type: "area.restore"; id: string }
+  | { type: "area.purge"; id: string }
   | { type: "project.update"; id: string; patch: Partial<Pick<Project, "name" | "areaId" | "start" | "due" | "memo">> }
-  | { type: "project.move"; id: string; due: ISODate }
   | { type: "project.delete"; id: string }
   | { type: "project.restore"; id: string }
   | {
       type: "task.update";
       id: string;
-      patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority">>;
+      patch: Partial<Pick<Task, "title" | "projectId" | "start" | "due" | "time" | "memo" | "priority">>;
     }
-  | { type: "task.move"; id: string; scheduled: ISODate; time: string | null; snapToSlotStart?: boolean }
+  | { type: "task.move"; id: string; date: ISODate; time: string | null; snapToSlotStart?: boolean }
+  | { type: "period.move"; kind: PeriodKind; id: string; days: number }
   | { type: "task.delete"; id: string }
   | { type: "task.restore"; id: string }
   | { type: "task.purge"; id: string }
@@ -99,8 +93,8 @@ export type Command =
       type: "quickAdd";
       scope: Scope;
       title: string;
+      start?: ISODate | null;
       due?: ISODate | null;
-      scheduled?: ISODate | null;
       time?: string | null;
       recurrence?: RecurrenceInput | null;
     }
@@ -122,22 +116,9 @@ function requireDate(iso: string): void {
   if (!isISODate(iso)) throw new DomainError("invalid-date");
 }
 
-export type Period = Pick<Project, "start" | "due">;
-
-export function periodProblem(start: ISODate | null, due: ISODate | null): DomainErrorCode | null {
-  if (!due) return "due-required";
-  if (!isISODate(due) || (start !== null && !isISODate(start))) return "invalid-date";
-  return start !== null && start > due ? "start-after-due" : null;
-}
-
-function requirePeriod(start: ISODate | null, due: ISODate | null): asserts due is ISODate {
-  const problem = periodProblem(start, due);
+function requirePeriod(period: Period): void {
+  const problem = periodProblem(period);
   if (problem) throw new DomainError(problem);
-}
-
-export function shiftedPeriod(period: Period, due: ISODate): Period {
-  const days = daysBetween(period.due, due);
-  return { start: period.start === null ? null : addISODays(period.start, days), due };
 }
 
 function requirePriority(priority: Priority): void {
@@ -145,19 +126,23 @@ function requirePriority(priority: Priority): void {
 }
 
 function requireArea(data: Data, areaId: string | null): void {
-  if (areaId !== null && !data.areas.some((a) => a.id === areaId)) throw new DomainError("not-found");
+  if (areaId !== null) findLive(data.areas, areaId);
+}
+
+function requireOpenArea(data: Data, areaId: string | null): void {
+  if (areaId !== null && !isOpenArea(findLive(data.areas, areaId))) throw new DomainError("area-completed");
 }
 
 export function apply(data: Data, command: Command, ctx: Ctx): Data {
   switch (command.type) {
     case "area.create": {
       const name = requireName(command.name);
-      return { ...data, areas: [...data.areas, { id: ctx.newId(), name, createdAt: ctx.now }] };
+      return { ...data, areas: [...data.areas, newArea(ctx, name)] };
     }
     case "project.create": {
       const name = requireName(command.name);
-      requirePeriod(command.start, command.due);
-      requireArea(data, command.areaId);
+      requirePeriod(command);
+      requireOpenArea(data, command.areaId);
       return {
         ...data,
         projects: [
@@ -172,6 +157,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
             completedAt: null,
             createdAt: ctx.now,
             deletedAt: null,
+            deletedWithArea: false,
           },
         ],
       };
@@ -180,80 +166,78 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       return createTask(data, command, [], ctx).data;
     case "project.complete": {
       const project = findLive(data.projects, command.id);
-      return {
-        ...replaceProject(data, { ...project, completedAt: ctx.now }),
-        tasks: data.tasks.map((t) =>
-          t.projectId === project.id && !isDone(t) && !isTrashed(t) ? completed(t, ctx.now) : t,
-        ),
-      };
+      return completeProjects(data, (p) => p.id === project.id, ctx.now);
     }
     case "project.reopen": {
       const project = findLive(data.projects, command.id);
-      return replaceProject(data, { ...project, completedAt: null });
+      const area = areaOf(data, project);
+      const reopened = replaceProject(data, { ...project, completedAt: null });
+      return area && !isOpenArea(area) ? replaceArea(reopened, { ...area, completedAt: null }) : reopened;
     }
-    case "area.rename": {
-      const area = find(data.areas, command.id);
-      const name = requireName(command.name);
-      return { ...data, areas: data.areas.map((a) => (a.id === area.id ? { ...a, name } : a)) };
+    case "area.update": {
+      const next = { ...findLive(data.areas, command.id), ...command.patch };
+      next.name = requireName(next.name);
+      requirePeriod(next);
+      return replaceArea(data, next);
+    }
+    case "area.complete": {
+      const area = findLive(data.areas, command.id);
+      const completed = completeProjects(data, (p) => p.areaId === area.id, ctx.now);
+      return replaceArea(completed, { ...area, completedAt: ctx.now });
+    }
+    case "area.reopen": {
+      const area = findLive(data.areas, command.id);
+      return replaceArea(data, { ...area, completedAt: null });
     }
     case "area.delete": {
-      const area = find(data.areas, command.id);
-      return {
-        ...data,
-        areas: data.areas.filter((a) => a.id !== area.id),
-        projects: data.projects.map((p) => (p.areaId === area.id ? { ...p, areaId: null } : p)),
-      };
+      const area = findLive(data.areas, command.id);
+      const trashed = trashProjects(data, (p) => p.areaId === area.id, { deletedWithArea: true }, ctx.now);
+      return replaceArea(trashed, { ...area, deletedAt: ctx.now });
+    }
+    case "area.restore": {
+      const area = findTrashed(data.areas, command.id);
+      const restored = replaceArea(data, { ...area, deletedAt: null });
+      return data.projects
+        .filter((p) => isTrashedWithArea(p, area.id))
+        .reduce((next, project) => restoreProject(next, project), restored);
     }
     case "project.update": {
-      const next = { ...findLive(data.projects, command.id), ...command.patch };
+      const current = findLive(data.projects, command.id);
+      const next = { ...current, ...command.patch };
       next.name = requireName(next.name);
-      requirePeriod(next.start, next.due);
-      requireArea(data, next.areaId);
+      requirePeriod(next);
+      if (next.areaId !== current.areaId) requireOpenArea(data, next.areaId);
+      else requireArea(data, next.areaId);
       return replaceProject(data, next);
-    }
-    case "project.move": {
-      const project = findLive(data.projects, command.id);
-      if (!isMovableProject(project)) throw new DomainError("not-movable");
-      requireDate(command.due);
-      return replaceProject(data, { ...project, ...shiftedPeriod(project, command.due) });
     }
     case "project.delete": {
       const project = findLive(data.projects, command.id);
-      return {
-        ...replaceProject(data, { ...project, deletedAt: ctx.now }),
-        tasks: data.tasks.map((t) =>
-          t.projectId === project.id && !isTrashed(t) ? { ...t, deletedAt: ctx.now, deletedWithProject: true } : t,
-        ),
-      };
+      return trashProjects(data, (p) => p.id === project.id, { deletedWithArea: false }, ctx.now);
     }
-    case "project.restore": {
-      const project = findTrashed(data.projects, command.id);
-      return {
-        ...replaceProject(data, { ...project, areaId: areaOf(data, project)?.id ?? null, deletedAt: null }),
-        tasks: data.tasks.map((t) =>
-          isTrashedWith(t, project.id) ? { ...t, deletedAt: null, deletedWithProject: false } : t,
-        ),
-      };
-    }
+    case "project.restore":
+      return restoreProject(data, findTrashed(data.projects, command.id));
     case "task.update": {
       const current = findLive(data.tasks, command.id);
       const next = { ...current, ...command.patch };
       next.title = requireTitle(next.title);
       if (next.projectId !== current.projectId) requireOpenProject(data, next.projectId);
       else requireProject(data, next.projectId);
-      if (next.scheduled !== null) requireDate(next.scheduled);
-      if (next.scheduled === null) next.time = null;
-      if (next.scheduled === null && next.recurrence !== null) throw new DomainError("recurrence-needs-date");
+      requirePeriod(next);
+      if (next.start === null && next.recurrence !== null) throw new DomainError("recurrence-needs-date");
       requirePriority(next.priority);
-      return replaceTask(data, next);
+      return replaceTask(data, withTimeOnlyOnOneDay(next));
     }
     case "task.move": {
       const task = findLive(data.tasks, command.id);
-      if (!isMovableTask(task)) throw new DomainError("not-movable");
-      requireDate(command.scheduled);
+      if (isDone(task)) throw new DomainError("not-movable");
+      requireDate(command.date);
       const time = command.snapToSlotStart && command.time !== null ? timeSlotStart(command.time) : command.time;
-      return replaceTask(data, { ...task, scheduled: command.scheduled, time });
+      const hasOneDate = task.start === null || task.due === null;
+      const period = time !== null && hasOneDate ? oneDay(command.date) : periodFrom(task, command.date);
+      return replaceTask(data, withTimeOnlyOnOneDay({ ...task, ...period, time }));
     }
+    case "period.move":
+      return movePeriods(data, command.kind, command.id, command.days);
     case "task.delete": {
       const task = findLive(data.tasks, command.id);
       return replaceTask(data, { ...task, deletedAt: ctx.now, deletedWithProject: false });
@@ -274,6 +258,10 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const project = findTrashed(data.projects, command.id);
       return removeFromTrash(data, (item) => item === project);
     }
+    case "area.purge": {
+      const area = findTrashed(data.areas, command.id);
+      return removeFromTrash(data, (item) => item === area);
+    }
     case "trash.empty":
       return removeFromTrash(data, () => true);
     case "quickAdd": {
@@ -281,15 +269,17 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const spec = quickAddSpec(scope);
       if (!spec) throw new DomainError("not-allowed");
       if (spec.creates === "task") {
-        const scheduled = command.scheduled ?? (scope.kind === "today" || scope.kind === "next7" ? ctx.today : null);
+        const asked = { start: command.start ?? null, due: command.due ?? null };
+        const period = scope.kind === "today" || scope.kind === "next7" ? startingToday(asked, ctx.today) : asked;
         const projectId = scope.kind === "project" ? scope.projectId : null;
         const tagIds = scope.kind === "tag" ? [find(data.tags, scope.tagId).id] : [];
-        const created = createTask(data, { title, projectId, scheduled, time: command.time ?? null }, tagIds, ctx);
+        const created = createTask(data, { title, projectId, ...period, time: command.time ?? null }, tagIds, ctx);
         if (!command.recurrence) return created.data;
         return apply(created.data, { type: "task.recur", id: created.task.id, recurrence: command.recurrence }, ctx);
       }
       const areaId = scope.kind === "area" ? scope.areaId : null;
-      return apply(data, { type: "project.create", name: title, areaId, start: null, due: command.due ?? null }, ctx);
+      const { start = null, due = null } = command;
+      return apply(data, { type: "project.create", name: title, areaId, start, due }, ctx);
     }
     case "task.tag": {
       const task = findLive(data.tasks, command.id);
@@ -324,10 +314,10 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     }
     case "task.schedule": {
       const task = findLive(data.tasks, command.id);
-      if (command.plan === null) return replaceTask(data, { ...task, scheduled: null, time: null, recurrence: null });
-      const { scheduled, time, recurrence } = command.plan;
-      requireDate(scheduled);
-      return replaceTask(data, withRecurrence(data, { ...task, scheduled, time, recurrence: null }, recurrence));
+      const { start, due, time, recurrence } = command.plan ?? { ...NO_PERIOD, time: null, recurrence: null };
+      requirePeriod({ start, due });
+      const planned = withTimeOnlyOnOneDay({ ...task, start, due, time, recurrence: null });
+      return replaceTask(data, withRecurrence(data, planned, recurrence));
     }
     case "dayOff.add":
     case "dayOff.remove":
@@ -347,8 +337,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (command.done === isDone(task)) return data;
       if (isDone(task)) return replaceTask(data, { ...task, completedAt: null });
       const checked = replaceTask(data, completed(task, ctx.now));
-      const { recurrence, scheduled } = task;
-      return recurrence && scheduled !== null ? repeatNext(checked, task, recurrence, scheduled, ctx) : checked;
+      const { recurrence, start } = task;
+      return recurrence && start !== null ? repeatNext(checked, task, recurrence, start, ctx) : checked;
     }
   }
 }
@@ -359,13 +349,15 @@ function find<T extends { id: string }>(items: T[], id: string): T {
   return item;
 }
 
-function findLive<T extends Task | Project>(items: T[], id: string): T {
+type Trashable = Area | Project | Task;
+
+function findLive<T extends Trashable>(items: T[], id: string): T {
   const item = find(items, id);
   if (isTrashed(item)) throw new DomainError("not-found");
   return item;
 }
 
-function findTrashed<T extends Task | Project>(items: T[], id: string): T {
+function findTrashed<T extends Trashable>(items: T[], id: string): T {
   const item = find(items, id);
   if (!isTrashed(item)) throw new DomainError("not-found");
   return item;
@@ -389,16 +381,16 @@ function requireOpenProject(data: Data, projectId: string | null): void {
 
 export function recurBlockedBy(data: Data, task: Task): DomainErrorCode | null {
   if (isDone(task)) return "task-completed";
-  if (task.scheduled === null) return "recurrence-needs-date";
+  if (task.start === null) return "recurrence-needs-date";
   return openProjectBlockedBy(data, task.projectId);
 }
 
 function withRecurrence(data: Data, task: Task, input: RecurrenceInput | null): Task {
   if (input === null) return { ...task, recurrence: null };
   const blocked = recurBlockedBy(data, task);
-  if (blocked || task.scheduled === null) throw new DomainError(blocked ?? "recurrence-needs-date");
+  if (blocked || task.start === null) throw new DomainError(blocked ?? "recurrence-needs-date");
   if (input.until !== null) requireDate(input.until);
-  const recurrence = makeRecurrence(input, task.scheduled, task.recurrence);
+  const recurrence = makeRecurrence(input, task.start, task.recurrence);
   if (!recurrence) throw new DomainError("invalid-recurrence");
   return { ...task, recurrence };
 }
@@ -420,7 +412,25 @@ const tagNamed = (data: Data, name: string, exceptId?: string): Tag | undefined 
 
 const withoutTag = (task: Task, tagId: string): Task => ({ ...task, tagIds: task.tagIds.filter((id) => id !== tagId) });
 
-function newTask(ctx: Ctx, fields: Pick<Task, "title" | "projectId" | "scheduled"> & Partial<Task>): Task {
+const withTimeOnlyOnOneDay = (task: Task): Task => (isOneDay(task) ? task : { ...task, time: null });
+
+function startingToday(period: Period, today: ISODate): Period {
+  if (period.start !== null) return period;
+  if (period.due === null) return oneDay(today);
+  return { start: period.due < today ? null : today, due: period.due };
+}
+
+const newArea = (ctx: Ctx, name: string): Area => ({
+  id: ctx.newId(),
+  name,
+  ...NO_PERIOD,
+  memo: "",
+  completedAt: null,
+  createdAt: ctx.now,
+  deletedAt: null,
+});
+
+function newTask(ctx: Ctx, fields: Pick<Task, "title" | "projectId" | keyof Period> & Partial<Task>): Task {
   return {
     id: ctx.newId(),
     time: null,
@@ -444,28 +454,87 @@ function createTask(
 ): { data: Data; task: Task } {
   const title = requireTitle(fields.title);
   requireOpenProject(data, fields.projectId);
-  if (fields.scheduled !== null) requireDate(fields.scheduled);
-  const task = newTask(ctx, {
-    title,
-    projectId: fields.projectId,
-    scheduled: fields.scheduled,
-    time: fields.scheduled ? fields.time : null,
-    memo: fields.memo ?? "",
-    tagIds,
-  });
+  const { projectId, start, due, time, memo = "" } = fields;
+  requirePeriod({ start, due });
+  const task = withTimeOnlyOnOneDay(newTask(ctx, { title, projectId, start, due, time, memo, tagIds }));
   return { data: { ...data, tasks: [...data.tasks, task] }, task };
 }
 
 const completed = (t: Task, at: LocalDateTime): Task => ({ ...t, completedAt: at, recurrence: null });
 
-function repeatNext(data: Data, task: Task, rule: Recurrence, scheduled: ISODate, ctx: Ctx): Data {
-  const nextDate = nextScheduled(rule, scheduled, ctx.today);
+function completeProjects(data: Data, isChosen: (p: Project) => boolean, at: LocalDateTime): Data {
+  const chosen = new Set(data.projects.filter((p) => !isTrashed(p) && isChosen(p)).map((p) => p.id));
+  return {
+    ...data,
+    projects: data.projects.map((p) => (chosen.has(p.id) && isOpenProject(p) ? { ...p, completedAt: at } : p)),
+    tasks: data.tasks.map((t) =>
+      t.projectId !== null && chosen.has(t.projectId) && !isDone(t) && !isTrashed(t) ? completed(t, at) : t,
+    ),
+  };
+}
+
+function trashProjects(
+  data: Data,
+  isChosen: (p: Project) => boolean,
+  mark: Pick<Project, "deletedWithArea">,
+  at: LocalDateTime,
+): Data {
+  const chosen = new Set(data.projects.filter((p) => !isTrashed(p) && isChosen(p)).map((p) => p.id));
+  return {
+    ...data,
+    projects: data.projects.map((p) => (chosen.has(p.id) ? { ...p, ...mark, deletedAt: at } : p)),
+    tasks: data.tasks.map((t) =>
+      t.projectId !== null && chosen.has(t.projectId) && !isTrashed(t)
+        ? { ...t, deletedAt: at, deletedWithProject: true }
+        : t,
+    ),
+  };
+}
+
+function restoreProject(data: Data, project: Project): Data {
+  const area = areaOf(data, project);
+  const restored = {
+    ...replaceProject(data, { ...project, areaId: area?.id ?? null, deletedAt: null, deletedWithArea: false }),
+    tasks: data.tasks.map((t) =>
+      isTrashedWith(t, project.id) ? { ...t, deletedAt: null, deletedWithProject: false } : t,
+    ),
+  };
+  return area && area.completedAt !== null && isOpenProject(project)
+    ? completeProjects(restored, (p) => p.id === project.id, area.completedAt)
+    : restored;
+}
+
+function movePeriods(data: Data, kind: PeriodKind, id: string, days: number): Data {
+  const moved = <T extends Period>(item: T): T => ({ ...item, ...movedPeriod(item, days) });
+  if (kind === "task") {
+    const task = findLive(data.tasks, id);
+    if (isDone(task)) throw new DomainError("not-movable");
+    return replaceTask(data, moved(task));
+  }
+  const container = findLive(kind === "area" ? data.areas : data.projects, id);
+  if (container.completedAt !== null) throw new DomainError("not-movable");
+  const isInside = (p: Project) => (kind === "area" ? p.areaId === id : p.id === id);
+  const projects = new Set(
+    data.projects.filter((p) => isInside(p) && isOpenProject(p) && !isTrashed(p)).map((p) => p.id),
+  );
+  return {
+    ...data,
+    areas: kind === "area" ? data.areas.map((a) => (a.id === id ? moved(a) : a)) : data.areas,
+    projects: data.projects.map((p) => (projects.has(p.id) ? moved(p) : p)),
+    tasks: data.tasks.map((t) =>
+      t.projectId !== null && projects.has(t.projectId) && !isDone(t) && !isTrashed(t) ? moved(t) : t,
+    ),
+  };
+}
+
+function repeatNext(data: Data, task: Task, rule: Recurrence, start: ISODate, ctx: Ctx): Data {
+  const nextDate = nextStart(rule, start, ctx.today);
   if (nextDate === null) return data;
   const { title, projectId, time, memo, priority, tagIds } = task;
   const next = newTask(ctx, {
     title,
     projectId,
-    scheduled: nextDate,
+    ...movedPeriod(task, daysBetween(start, nextDate)),
     time,
     memo: uncheckBoxes(memo),
     priority,
@@ -482,30 +551,41 @@ function uncheckBoxes(memo: string): string {
 export const TRASH_KEEP_DAYS = 30;
 
 export function purgeExpired(data: Data, today: ISODate): Data {
-  const isExpired = (item: Task | Project) =>
-    isTrashed(item) && addISODays(dateOf(item.deletedAt), TRASH_KEEP_DAYS) < today;
+  const isExpired = (item: Trashable) => isTrashed(item) && addISODays(dateOf(item.deletedAt), TRASH_KEEP_DAYS) < today;
   return removeFromTrash(data, isExpired);
 }
 
-function removeFromTrash(data: Data, isGone: (item: Task | Project) => boolean): Data {
-  const ids = (items: (Task | Project)[]) => new Set(items.filter((x) => isTrashed(x) && isGone(x)).map((x) => x.id));
-  return removeItems(data, ids(data.projects), ids(data.tasks));
+function removeFromTrash(data: Data, isGone: (item: Trashable) => boolean): Data {
+  const ids = (items: Trashable[]) => new Set(items.filter((x) => isTrashed(x) && isGone(x)).map((x) => x.id));
+  return removeItems(data, { areas: ids(data.areas), projects: ids(data.projects), tasks: ids(data.tasks) });
 }
 
-export function removeItems(data: Data, projectIds: ReadonlySet<string>, taskIds: ReadonlySet<string>): Data {
-  const gone = new Set(data.projects.filter((p) => projectIds.has(p.id)).map((p) => p.id));
+export type Gone = Record<"areas" | "projects" | "tasks", ReadonlySet<string>>;
+
+export function removeItems(data: Data, gone: Gone): Data {
+  const areas = new Set(data.areas.filter((a) => gone.areas.has(a.id)).map((a) => a.id));
+  const isGoneProject = (p: Project) =>
+    gone.projects.has(p.id) || (p.areaId !== null && areas.has(p.areaId) && isTrashedWithArea(p, p.areaId));
+  const projects = new Set(data.projects.filter(isGoneProject).map((p) => p.id));
   const isGoneTask = (t: Task) =>
-    taskIds.has(t.id) || (t.projectId !== null && gone.has(t.projectId) && isTrashedWith(t, t.projectId));
-  if (gone.size === 0 && !data.tasks.some(isGoneTask)) return data;
+    gone.tasks.has(t.id) || (t.projectId !== null && projects.has(t.projectId) && isTrashedWith(t, t.projectId));
+  if (areas.size === 0 && projects.size === 0 && !data.tasks.some(isGoneTask)) return data;
   return {
     ...data,
-    projects: data.projects.filter((p) => !gone.has(p.id)),
+    areas: data.areas.filter((a) => !areas.has(a.id)),
+    projects: data.projects
+      .filter((p) => !projects.has(p.id))
+      .map((p) => (p.areaId !== null && areas.has(p.areaId) ? { ...p, areaId: null } : p)),
     tasks: data.tasks
       .filter((t) => !isGoneTask(t))
-      .map((t) => (t.projectId !== null && gone.has(t.projectId) ? { ...t, projectId: null } : t)),
+      .map((t) => (t.projectId !== null && projects.has(t.projectId) ? { ...t, projectId: null } : t)),
   };
 }
 
+const replaceArea = (data: Data, area: Area): Data => ({
+  ...data,
+  areas: data.areas.map((a) => (a.id === area.id ? area : a)),
+});
 const replaceProject = (data: Data, project: Project): Data => ({
   ...data,
   projects: data.projects.map((p) => (p.id === project.id ? project : p)),

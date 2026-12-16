@@ -63,7 +63,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         key={p.id}
         label={<Text maxLines={1}>{p.name}</Text>}
         startContent={<Icon icon={Folder} size="xsm" color="tertiary" />}
-        endContent={<RemainingLabel remaining={p.remaining} />}
+        endContent={p.remaining && <RemainingLabel remaining={p.remaining} />}
         isSelected={same(scope, { kind: "project", projectId: p.id })}
         onClick={() => onScope({ kind: "project", projectId: p.id })}
       />
@@ -118,8 +118,14 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
           {nav.areas.map((a) => [
             <ListItem
               key={a.id}
-              label={<Text weight="semibold">{a.name}</Text>}
-              endContent={<Count n={a.projects.length} />}
+              label={
+                <Text weight="semibold" maxLines={1}>
+                  {a.name}
+                </Text>
+              }
+              endContent={
+                a.remaining ? <RemainingLabel remaining={a.remaining} isShort /> : <Count n={a.projects.length} />
+              }
               isSelected={same(scope, { kind: "area", areaId: a.id })}
               onClick={() => onScope({ kind: "area", areaId: a.id })}
             />,

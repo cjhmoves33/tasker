@@ -6,7 +6,7 @@ export type CenterView = (typeof CENTER_VIEWS)[number];
 
 const MONTH_DAY_CELL_MIN = 100;
 const CALENDAR_SIDE_PADDING = 16;
-const TIMELINE_NAME_COLUMN = 240;
+const TIMELINE_NAME_COLUMN = 320;
 const TIMELINE_DAY_CELL = 32;
 const TIMELINE_MIN_DAYS = 14;
 

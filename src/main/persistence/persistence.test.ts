@@ -21,7 +21,18 @@ const at = (iso: string) => () => new Date(iso);
 const blockWithFolder = (path: string) => mkdirSync(path);
 const sample = (name: string): Data => ({
   ...emptyData(),
-  areas: [{ id: "a1", name, createdAt: "2026-12-09T10:00:00" }],
+  areas: [
+    {
+      id: "a1",
+      name,
+      start: null,
+      due: null,
+      memo: "",
+      completedAt: null,
+      createdAt: "2026-12-09T10:00:00",
+      deletedAt: null,
+    },
+  ],
 });
 
 describe("저장", () => {
@@ -70,7 +81,7 @@ describe("저장", () => {
 
     expect(() => store.save({})).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
     expect(() => store.save(V1)).toThrow(/^저장할 데이터의 형식이 올바르지 않습니다$/);
-    expect(() => store.save({ version: 2, areas: [], projects: [], tasks: [] })).toThrow(
+    expect(() => store.save({ version: 3, areas: [], projects: [], tasks: [] })).toThrow(
       /^저장할 데이터의 형식이 올바르지 않습니다$/,
     );
     expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("원래 데이터"));
@@ -184,9 +195,20 @@ const V1 = {
   ],
 };
 
-const V1_AS_V2: Data = {
-  version: 2,
-  areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
+const V1_AS_V3: Data = {
+  version: 3,
+  areas: [
+    {
+      id: "a1",
+      name: "샵바이",
+      start: null,
+      due: null,
+      memo: "",
+      completedAt: null,
+      createdAt: "2026-12-01T09:00:00",
+      deletedAt: null,
+    },
+  ],
   projects: [
     {
       id: "p1",
@@ -198,6 +220,7 @@ const V1_AS_V2: Data = {
       completedAt: null,
       createdAt: "2026-12-01T09:00:00",
       deletedAt: null,
+      deletedWithArea: false,
     },
   ],
   tasks: [
@@ -205,7 +228,8 @@ const V1_AS_V2: Data = {
       id: "t1",
       title: "시안 검토",
       projectId: "p1",
-      scheduled: "2026-12-09",
+      start: "2026-12-09",
+      due: "2026-12-09",
       time: "14:00",
       memo: "",
       completedAt: null,
@@ -220,7 +244,8 @@ const V1_AS_V2: Data = {
       id: "t2",
       title: "주간 보고",
       projectId: null,
-      scheduled: null,
+      start: null,
+      due: null,
       time: null,
       memo: "",
       completedAt: "2026-12-08T18:00:00",
@@ -236,37 +261,73 @@ const V1_AS_V2: Data = {
   daysOff: { added: [], removed: [] },
 };
 
-describe("v1 데이터 옮기기", () => {
-  it("버전 1 파일을 읽으면 버전 2로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다. data.json은 첫 저장 때까지 그대로다", () => {
+const V2 = {
+  ...V1,
+  version: 2,
+  projects: [{ ...V1.projects[0], deletedAt: "2026-12-08T19:00:00" }],
+  tasks: [
+    {
+      ...V1.tasks[0],
+      priority: "high",
+      tagIds: ["g1"],
+      recurrence: { kind: "weekly", interval: 2, weekdays: [1, 3], until: "2027-03-31" },
+      deletedAt: "2026-12-08T19:00:00",
+      deletedWithProject: true,
+    },
+  ],
+  tags: [{ id: "g1", name: "회의" }],
+  daysOff: { added: ["2026-12-24"], removed: ["2026-12-25"] },
+};
+
+describe("옛 데이터 옮기기", () => {
+  it("버전 1 파일을 읽으면 버전 3으로 옮겨 돌려주고, 옮기기 전 파일을 data.v1.json으로 남긴다. data.json은 첫 저장 때까지 그대로다", () => {
     const v1Text = JSON.stringify(V1, null, 2);
     writeFileSync(join(dir, "data.json"), v1Text);
 
     const loaded = createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load();
 
-    expect(loaded).toEqual(V1_AS_V2);
+    expect(loaded).toEqual(V1_AS_V3);
     expect(readdirSync(dir).sort()).toEqual(["data.json", "data.v1.json"]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
     expect(readFileSync(join(dir, "data.json"), "utf8")).toBe(v1Text);
   });
 
-  it("버전 2 파일은 그대로 읽고 사본을 만들지 않는다", () => {
-    const v2: Data = {
-      ...V1_AS_V2,
+  it("버전 2 파일을 읽으면 예정일을 하루짜리 기간으로, 리스트를 날짜 없이 옮기고, 옮기기 전 파일을 data.v2.json으로 남긴다", () => {
+    const v2Text = JSON.stringify(V2);
+    writeFileSync(join(dir, "data.json"), v2Text);
+
+    expect(createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toEqual({
+      ...V1_AS_V3,
+      projects: [{ ...V1_AS_V3.projects[0], deletedAt: "2026-12-08T19:00:00" }],
       tasks: [
         {
-          ...V1_AS_V2.tasks[0],
+          ...V1_AS_V3.tasks[0],
+          start: "2026-12-09",
+          due: "2026-12-09",
+          time: "14:00",
           priority: "high",
           tagIds: ["g1"],
           recurrence: { kind: "weekly", interval: 2, weekdays: [1, 3], until: "2027-03-31" },
+          deletedAt: "2026-12-08T19:00:00",
+          deletedWithProject: true,
         },
-        { ...V1_AS_V2.tasks[1], deletedAt: "2026-12-08T19:00:00", deletedWithProject: false },
       ],
       tags: [{ id: "g1", name: "회의" }],
       daysOff: { added: ["2026-12-24"], removed: ["2026-12-25"] },
-    };
-    writeFileSync(join(dir, "data.json"), JSON.stringify(v2));
+    });
+    expect(readdirSync(dir).sort()).toEqual(["data.json", "data.v2.json"]);
+    expect(readFileSync(join(dir, "data.v2.json"), "utf8")).toBe(v2Text);
+  });
 
-    expect(createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toEqual(v2);
+  it("버전 3 파일은 그대로 읽고 사본을 만들지 않는다", () => {
+    const v3: Data = {
+      ...V1_AS_V3,
+      areas: [{ ...V1_AS_V3.areas[0], start: "2026-12-01", due: null, memo: "배경" }],
+      tasks: [{ ...V1_AS_V3.tasks[0], due: "2026-12-11", time: null }],
+    };
+    writeFileSync(join(dir, "data.json"), JSON.stringify(v3));
+
+    expect(createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toEqual(v3);
     expect(readdirSync(dir)).toEqual(["data.json"]);
   });
 
@@ -279,7 +340,7 @@ describe("v1 데이터 옮기기", () => {
 
     const loaded = createPersistence({ dir, now: at("2026-12-09T12:34:56") }).load();
 
-    expect(loaded).toEqual(V1_AS_V2);
+    expect(loaded).toEqual(V1_AS_V3);
     expect(readdirSync(dir).sort()).toEqual([
       "backups",
       "data.corrupt-20261209-123456.json",
@@ -287,7 +348,7 @@ describe("v1 데이터 옮기기", () => {
       "data.v1.json",
     ]);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe(v1Text);
-    expect(createPersistence({ dir, now: at("2026-12-09T13:00:00") }).load()).toEqual(V1_AS_V2);
+    expect(createPersistence({ dir, now: at("2026-12-09T13:00:00") }).load()).toEqual(V1_AS_V3);
   });
 
   it("사본을 못 남기면 옮기지 않고 불러오기를 실패로 돌린다. 원래 파일은 그대로 둔다", () => {
@@ -309,17 +370,17 @@ describe("v1 데이터 옮기기", () => {
     writeFileSync(join(dir, "data.v1.json"), "처음 사본");
     writeFileSync(join(dir, "data.json"), JSON.stringify(V1));
 
-    expect(createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toEqual(V1_AS_V2);
+    expect(createPersistence({ dir, now: at("2026-12-09T10:00:00") }).load()).toEqual(V1_AS_V3);
     expect(readFileSync(join(dir, "data.v1.json"), "utf8")).toBe("처음 사본");
   });
 
-  it("옮긴 데이터를 저장하면 버전 2 파일이 되고, 다음에는 옮기지 않고 그대로 읽는다", () => {
+  it("옮긴 데이터를 저장하면 버전 3 파일이 되고, 다음에는 옮기지 않고 그대로 읽는다", () => {
     writeFileSync(join(dir, "data.json"), JSON.stringify(V1));
     const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
     store.save(store.load());
     rmSync(join(dir, "data.v1.json"));
 
-    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(V1_AS_V2);
+    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(V1_AS_V3);
     expect(readdirSync(dir).sort()).toEqual(["backups", "data.json"]);
   });
 });
@@ -335,12 +396,12 @@ describe("내보내기와 가져오기", () => {
     expect(readdirSync(picked)).toEqual(["Tasker 백업 2026-12-11.json"]);
   });
 
-  it("버전 1 백업을 가져오면 버전 2로 옮겨 읽는다. 고른 파일은 그대로고 데이터 보관 폴더에 사본(data.v1.json)도 만들지 않는다", () => {
+  it("버전 1 백업을 가져오면 버전 3으로 옮겨 읽는다. 고른 파일은 그대로고 데이터 보관 폴더에 사본(data.v1.json)도 만들지 않는다", () => {
     const v1Text = JSON.stringify(V1, null, 2);
     const file = join(picked, "v1 백업.json");
     writeFileSync(file, v1Text);
 
-    expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).readImport(file)).toEqual(V1_AS_V2);
+    expect(createPersistence({ dir, now: at("2026-12-11T10:00:00") }).readImport(file)).toEqual(V1_AS_V3);
     expect(readFileSync(file, "utf8")).toBe(v1Text);
     expect(readdirSync(picked)).toEqual(["v1 백업.json"]);
     expect(readdirSync(dir)).toEqual([]);
@@ -478,10 +539,10 @@ describe("내보내기와 가져오기", () => {
 
 describe("가져오기의 형식 확인", () => {
   const full = (): Data => ({
-    version: 2,
-    areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
+    version: 3,
+    areas: [...V1_AS_V3.areas],
     projects: [
-      { ...V1_AS_V2.projects[0] },
+      { ...V1_AS_V3.projects[0] },
       {
         id: "p2",
         name: "미분류 업무",
@@ -492,25 +553,26 @@ describe("가져오기의 형식 확인", () => {
         completedAt: "2026-12-10T18:00:00",
         createdAt: "2026-12-01T09:00:00",
         deletedAt: "2026-12-10T19:00:00",
+        deletedWithArea: false,
       },
     ],
     tasks: [
       {
-        ...V1_AS_V2.tasks[0],
+        ...V1_AS_V3.tasks[0],
         priority: "high",
         tagIds: ["g1"],
         recurrence: { kind: "weekly", interval: 2, weekdays: [1, 3], until: "2027-03-31" },
       },
-      { ...V1_AS_V2.tasks[1], projectId: "p2", deletedAt: "2026-12-10T19:00:00", deletedWithProject: true },
-      { ...V1_AS_V2.tasks[0], id: "t3", time: null, recurrence: { kind: "daily", interval: 1, until: null } },
+      { ...V1_AS_V3.tasks[1], projectId: "p2", deletedAt: "2026-12-10T19:00:00", deletedWithProject: true },
+      { ...V1_AS_V3.tasks[0], id: "t3", time: null, recurrence: { kind: "daily", interval: 1, until: null } },
       {
-        ...V1_AS_V2.tasks[0],
+        ...V1_AS_V3.tasks[0],
         id: "t4",
         time: "00:00",
         recurrence: { kind: "monthly", interval: 1, until: null, monthDay: 31 },
       },
       {
-        ...V1_AS_V2.tasks[0],
+        ...V1_AS_V3.tasks[0],
         id: "t5",
         time: "23:59",
         priority: "low",
@@ -581,7 +643,7 @@ describe("가져오기의 형식 확인", () => {
       ["id가 빈 할 일", withTask({ id: "" })],
       ["이름 없는 리스트", { ...full(), areas: [{ id: "a1", createdAt: "2026-12-01T09:00:00" }] }],
       ["이름이 null인 태그", { ...full(), tags: [{ id: "g1", name: null }] }],
-      ["마감 없는 업무", withProject({ due: null })],
+      ["마감 칸이 없는 업무", withProject({ due: undefined })],
       ["메모가 null인 업무", withProject({ memo: null })],
     ];
     for (const [label, value] of bad) expect(reasonOf(value), label).toContain("Tasker 백업 파일이 아닙니다");
@@ -589,8 +651,8 @@ describe("가져오기의 형식 확인", () => {
 
   it("날짜는 달력에 있는 yyyy-MM-dd, 시각은 HH:mm, 기록 시각은 yyyy-MM-ddTHH:mm:ss만 받는다", () => {
     const bad: [string, unknown][] = [
-      ["예정일 2/30", withTask({ scheduled: "2026-02-30" })],
-      ["예정일 빗금", withTask({ scheduled: "2026/12/09" })],
+      ["할 일 시작일 2/30", withTask({ start: "2026-02-30" })],
+      ["할 일 마감 빗금", withTask({ due: "2026/12/09" })],
       ["마감 숫자", withProject({ due: 20261218 })],
       ["시작일 형식", withProject({ start: "12/01" })],
       ["시각 한 자리", withTask({ time: "9:30" })],
@@ -603,7 +665,7 @@ describe("가져오기의 형식 확인", () => {
     for (const [label, value] of bad) expect(reasonOf(value), label).toContain("Tasker 백업 파일이 아닙니다");
   });
 
-  it("우선순위와 반복 규칙은 앱이 쓰는 값만 받고, 반복 할 일에는 예정일이 있어야 한다", () => {
+  it("우선순위와 반복 규칙은 앱이 쓰는 값만 받고, 반복 할 일에는 시작일이 있어야 한다", () => {
     const recur = (recurrence: object) => withTask({ recurrence });
     const bad: [string, unknown][] = [
       ["우선순위", withTask({ priority: "urgent" })],
@@ -616,7 +678,7 @@ describe("가져오기의 형식 확인", () => {
       ["매주 요일 8", recur({ kind: "weekly", interval: 1, until: null, weekdays: [8] })],
       ["매월 날짜 32", recur({ kind: "monthly", interval: 1, until: null, monthDay: 32 })],
       ["매년 월 없음", recur({ kind: "yearly", interval: 1, until: null, monthDay: 1 })],
-      ["예정일 없는 반복 할 일", withTask({ scheduled: null, time: null })],
+      ["시작일 없는 반복 할 일", withTask({ start: null, time: null })],
     ];
     for (const [label, value] of bad) expect(reasonOf(value), label).toContain("Tasker 백업 파일이 아닙니다");
   });
@@ -642,8 +704,13 @@ describe("가져오기의 형식 확인", () => {
     expect(reasonOf(withTask({ title: "/Users/someone/비밀 경로", time: "x" }))).not.toContain("/Users/");
   });
 
-  it("버전 1 파일은 옮긴 결과를 같은 규칙으로 본다", () => {
+  it("버전 1·2 파일은 옮긴 결과를 같은 규칙으로 본다", () => {
     expect(reasonOf(V1)).toBeNull();
+    expect(reasonOf(V2)).toBeNull();
+    expect(reasonOf({ ...V2, tasks: [{ ...V2.tasks[0], scheduled: "12/9" }] })).toBe(
+      "Tasker 백업 파일이 아닙니다(할 일의 시작일 형식이 맞지 않습니다)",
+    );
+    expect(reasonOf({ ...V2, tasks: [null] })).toContain("Tasker 백업 파일이 아닙니다");
     expect(reasonOf({ ...V1, tasks: [{ ...V1.tasks[0], projectId: "p9" }] })).toBe(
       "Tasker 백업 파일이 아닙니다(할 일이 가리키는 업무가 없습니다)",
     );

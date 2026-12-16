@@ -25,7 +25,12 @@ const field = (label: string, check: Check): Field => ({ label, check });
 const AREA = {
   id: field("id", id),
   name: field("이름", text),
+  start: field("시작일", nullable(isISODate)),
+  due: field("마감", nullable(isISODate)),
+  memo: field("메모", text),
+  completedAt: field("완료 시각", nullable(localDateTime)),
   createdAt: field("만든 시각", localDateTime),
+  deletedAt: field("휴지통에 넣은 시각", nullable(localDateTime)),
 } satisfies Record<keyof Area, Field>;
 
 const PROJECT = {
@@ -33,18 +38,20 @@ const PROJECT = {
   name: field("이름", text),
   areaId: field("리스트", nullable(id)),
   start: field("시작일", nullable(isISODate)),
-  due: field("마감", isISODate),
+  due: field("마감", nullable(isISODate)),
   memo: field("메모", text),
   completedAt: field("완료 시각", nullable(localDateTime)),
   createdAt: field("만든 시각", localDateTime),
   deletedAt: field("휴지통에 넣은 시각", nullable(localDateTime)),
+  deletedWithArea: field("리스트와 함께 지운 표시", bool),
 } satisfies Record<keyof Project, Field>;
 
 const TASK = {
   id: field("id", id),
   title: field("제목", text),
   projectId: field("업무", nullable(id)),
-  scheduled: field("예정일", nullable(isISODate)),
+  start: field("시작일", nullable(isISODate)),
+  due: field("마감", nullable(isISODate)),
   time: field("시각", nullable(isTime)),
   memo: field("메모", text),
   completedAt: field("완료 시각", nullable(localDateTime)),
@@ -75,7 +82,7 @@ function itemsProblem(items: unknown[], kind: string, fields: Record<string, Fie
 }
 
 type DataShape = {
-  version: 2;
+  version: 3;
   areas: unknown[];
   projects: unknown[];
   tasks: unknown[];
@@ -110,6 +117,6 @@ function referenceProblem(data: Data): string | null {
   if (data.tasks.some((t) => t.projectId !== null && !projectIds.has(t.projectId)))
     return "할 일이 가리키는 업무가 없습니다";
   if (data.tasks.some((t) => t.tagIds.some((tagId) => !tagIds.has(tagId)))) return "할 일이 가리키는 태그가 없습니다";
-  if (data.tasks.some((t) => t.recurrence !== null && t.scheduled === null)) return "반복 할 일에 예정일이 없습니다";
+  if (data.tasks.some((t) => t.recurrence !== null && t.start === null)) return "반복 할 일에 시작일이 없습니다";
   return null;
 }

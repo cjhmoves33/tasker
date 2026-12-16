@@ -4,6 +4,7 @@ import {
   anchorText,
   businessDaysText,
   dayLabel,
+  outsideText,
   periodLabel,
   periodText,
   progressText,
@@ -13,6 +14,7 @@ import {
   scheduleText,
   shortDate,
   tagsText,
+  taskPeriodText,
 } from "./format";
 
 const SUNDAY = "2026-12-13";
@@ -51,8 +53,8 @@ describe("날짜 버튼 글자 (scheduleText)", () => {
     ["2026-12-12", null, "어제, 12월 12일"],
     ["2026-12-20", "09:00", "12월 20일 (일), 09:00"],
     ["2026-12-11", null, "12월 11일 (금)"],
-  ])("%s %s → %s", (scheduled, time, expected) => {
-    expect(scheduleText(scheduled, time, SUNDAY)).toBe(expected);
+  ])("%s %s → %s", (date, time, expected) => {
+    expect(scheduleText(date, time, SUNDAY)).toBe(expected);
   });
 });
 
@@ -78,16 +80,29 @@ describe("반복 줄 글자 (recurrenceText)", () => {
   });
 });
 
-describe("업무 기간 (periodText)", () => {
-  it('"3/1 ~ 3/10 마감", 시작일이 없으면 "3/10 마감"', () => {
-    expect(periodText({ start: "2027-03-01", due: "2027-03-10" })).toBe("3/1 ~ 3/10 마감");
-    expect(periodText({ start: null, due: "2027-03-10" })).toBe("3/10 마감");
+describe("기간 글자 (periodText)", () => {
+  it.each([
+    ["2026-12-24", "2027-01-03", "12/24 ~ 1/3"],
+    ["2026-12-24", "2026-12-24", "12/24"],
+    [null, "2027-03-10", "3/10 마감"],
+    ["2027-03-10", null, "3/10부터"],
+    [null, null, "기간 없음"],
+  ])("%s ~ %s → %s", (start, due, expected) => {
+    expect(periodText({ start, due })).toBe(expected);
   });
+});
 
-  it('datesOnly면 "마감" 없이 날짜만: "12/24 ~ 1/3", 시작일이 없으면 "12/9"', () => {
-    expect(periodText({ start: "2026-12-24", due: "2027-01-03" }, { datesOnly: true })).toBe("12/24 ~ 1/3");
-    expect(periodText({ start: null, due: "2026-12-09" }, { datesOnly: true })).toBe("12/9");
-  });
+it("위 단계를 벗어난 날 수는 앞선 쪽과 넘긴 쪽을 따로 적고, 벗어나지 않았으면 글자가 없다", () => {
+  expect(outsideText({ before: 0, after: 4 })).toBe("마감 4일 넘김");
+  expect(outsideText({ before: 2, after: 0 })).toBe("시작 2일 앞섬");
+  expect(outsideText({ before: 2, after: 4 })).toBe("시작 2일 앞섬 · 마감 4일 넘김");
+  expect(outsideText({ before: 0, after: 0 })).toBeNull();
+});
+
+it("할 일의 날짜 버튼은 하루짜리면 시각까지, 여러 날짜리면 기간을 보인다", () => {
+  expect(taskPeriodText({ start: SUNDAY, due: SUNDAY, time: "19:30" }, SUNDAY)).toBe("오늘, 12월 13일, 19:30");
+  expect(taskPeriodText({ start: SUNDAY, due: "2026-12-15", time: null }, SUNDAY)).toBe("12월 13일 ~ 12월 15일");
+  expect(taskPeriodText({ start: null, due: "2026-12-15", time: null }, SUNDAY)).toBe("12월 15일 마감");
 });
 
 it('진행률은 "끝낸 수/전체 수": 3/10', () => {
@@ -160,8 +175,8 @@ describe("빠른 추가 미리보기 줄 (quickAddPreviewText)", () => {
     expect(preview("회의록 정리", { kind: "today" })).toBe("제목: 회의록 정리");
   });
 
-  it('업무는 "마감 12월 18일 (금) · 이름: 기획서"', () => {
-    expect(preview("12월 18일 기획서", { kind: "deadlines" })).toBe("마감 12월 18일 (금) · 이름: 기획서");
+  it('업무는 "12월 18일 (금) 마감 · 이름: 기획서"', () => {
+    expect(preview("12월 18일 기획서", { kind: "deadlines" })).toBe("12월 18일 (금) 마감 · 이름: 기획서");
     expect(preview("기획서", { kind: "deadlines" })).toBe("이름: 기획서");
   });
 });

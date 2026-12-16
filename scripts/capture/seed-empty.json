@@ -1,8 +1,11 @@
 {
-  "version": 2,
+  "version": 3,
   "areas": [],
   "projects": [],
   "tasks": [],
   "tags": [],
-  "daysOff": { "added": [], "removed": [] }
+  "daysOff": {
+    "added": [],
+    "removed": []
+  }
 }

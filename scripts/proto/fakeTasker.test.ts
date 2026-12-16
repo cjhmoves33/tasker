@@ -25,6 +25,6 @@ it("몇 달 뒤에 띄워도 표본의 날짜가 오늘 근처이고, 반복 할
   const data = await loadOn("2027-04-07");
   expect(dataProblem(data)).toBeNull();
   const weekly = data.tasks.find((task) => task.title === "주간 보고 작성");
-  expect(Math.abs(daysBetween(weekly?.scheduled ?? "", "2027-04-07"))).toBeLessThanOrEqual(7);
-  expect(weekly?.recurrence).toMatchObject({ weekdays: [weekdayOf(weekly?.scheduled ?? "")] });
+  expect(Math.abs(daysBetween(weekly?.start ?? "", "2027-04-07"))).toBeLessThanOrEqual(7);
+  expect(weekly?.recurrence).toMatchObject({ weekdays: [weekdayOf(weekly?.start ?? "")] });
 });

@@ -18,16 +18,26 @@ import {
   type SchedulePlan,
   addISODays,
   addISOMonths,
+  isOneDay,
   makeRecurrence,
 } from "../../../shared/domain";
-import { asDate, asTime, errorMessage, recurrenceText, scheduleText } from "../app/format";
+import {
+  NO_PERIOD_LABEL,
+  asDate,
+  asTime,
+  errorMessage,
+  hasDate,
+  outsideText,
+  recurrenceText,
+  taskPeriodText,
+} from "../app/format";
 import type { Dispatch } from "../app/useTasker";
+import { PERIOD_END_LABEL, type PeriodEnd, PeriodEndPicker } from "./PeriodButton";
 import { PickerButton } from "./PickerButton";
 import { RecurrenceFields } from "./RecurrenceFields";
 import { RecurringMark, StatusText } from "./common";
 
 type TaskDetail = Extract<Detail, { kind: "task" }>;
-type Draft = Omit<SchedulePlan, "scheduled"> & { scheduled: ISODate | null };
 
 const quickDates = (today: ISODate) => [
   { label: "오늘", date: today },
@@ -36,8 +46,8 @@ const quickDates = (today: ISODate) => [
   { label: "한 달 뒤", date: addISOMonths(today, 1) },
 ];
 
-function recurrenceHint(blockedBy: DomainErrorCode | null, hasDate: boolean): string | null {
-  if (!hasDate) return "날짜를 고르면 반복할 수 있습니다.";
+function recurrenceHint(blockedBy: DomainErrorCode | null, hasStart: boolean): string | null {
+  if (!hasStart) return "시작일을 고르면 반복할 수 있습니다.";
   if (blockedBy === null || blockedBy === "recurrence-needs-date") return null;
   return blockedBy === "project-completed"
     ? "완료한 업무의 할 일은 반복할 수 없습니다. 업무를 먼저 되돌리세요."
@@ -46,23 +56,24 @@ function recurrenceHint(blockedBy: DomainErrorCode | null, hasDate: boolean): st
 
 export function ScheduleButton({ d, today, dispatch }: { d: TaskDetail; today: ISODate; dispatch: Dispatch }) {
   const { task, row } = d;
-  const text = task.scheduled ? scheduleText(task.scheduled, task.time, today) : "날짜";
-  const tone = row.slipped ? "error" : row.afterDue ? "warning" : null;
-  const reason = row.slipped ? "밀린 할 일" : row.afterDue ? "업무 마감 뒤에 예정됨" : undefined;
+  const text = hasDate(task) ? taskPeriodText(task, today) : null;
+  const outside = outsideText(row.outside);
+  const tone = row.slipped ? "error" : outside ? "warning" : null;
+  const reason = row.slipped ? "밀린 할 일" : outside ? `업무 ${outside}` : undefined;
   return (
     <PickerButton
-      windowLabel="예정일"
+      windowLabel="기간"
       button={
         <Button
-          label={["예정일", task.scheduled ? text : "없음", reason].filter(Boolean).join(", ")}
+          label={[text === null ? NO_PERIOD_LABEL : `기간, ${text}`, reason].filter(Boolean).join(", ")}
           variant="ghost"
           size="sm"
           icon={<Icon icon={CalendarDays} size="sm" color={tone ?? "secondary"} />}
           tooltip={reason}
         >
           <HStack gap={1} align="center">
-            <Text color={tone ?? (task.scheduled ? "primary" : "secondary")} textWrap="nowrap" hasTabularNumbers>
-              {text}
+            <Text color={tone ?? (text === null ? "secondary" : "primary")} textWrap="nowrap" hasTabularNumbers>
+              {text ?? "기간"}
             </Text>
             {task.recurrence && <RecurringMark />}
           </HStack>
@@ -87,25 +98,42 @@ function ScheduleWindow({
 }) {
   const { task, recurBlockedBy } = d;
   const [page, setPage] = useState<"date" | "recurrence">("date");
-  const [draft, setDraft] = useState<Draft>({
-    scheduled: task.scheduled,
+  const [draft, setDraft] = useState<SchedulePlan>({
+    start: task.start,
+    due: task.due,
     time: task.time,
     recurrence: task.recurrence,
   });
-  const [shownMonth, setShownMonth] = useState(task.scheduled ?? today);
+  const [picking, setPicking] = useState<PeriodEnd>("start");
+  const [shownMonth, setShownMonth] = useState(task.start ?? task.due ?? today);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(draft);
   const hasUnreadableTime = useRef(false);
   const content = useRef<HTMLElement>(null);
 
-  const change = (patch: Partial<Draft>) => {
-    latest.current = { ...latest.current, ...patch };
-    setDraft(latest.current);
+  const change = (patch: Partial<SchedulePlan>) => {
+    const next = { ...latest.current, ...patch };
+    if (!isOneDay(next)) {
+      next.time = null;
+      hasUnreadableTime.current = false;
+    }
+    if (next.start === null) next.recurrence = null;
+    latest.current = next;
+    setDraft(next);
     setError(null);
   };
-  const pickDate = (scheduled: ISODate) => {
-    change({ scheduled });
-    setShownMonth(scheduled);
+  const pickOneDay = (date: ISODate) => {
+    change({ start: date, due: date });
+    setShownMonth(date);
+  };
+  const pickDate = (date: ISODate) => {
+    const { start, due } = latest.current;
+    if (picking === "start") {
+      const movesWhole = isOneDay(latest.current) || !hasDate(latest.current) || (due !== null && due < date);
+      change(movesWhole ? { start: date, due: date } : { start: date });
+      setPicking("due");
+    } else change({ due: date, start: start !== null && start > date ? date : start });
+    setShownMonth(date);
   };
   const schedule = (plan: SchedulePlan | null) =>
     dispatch({ type: "task.schedule", id: task.id, plan }, (message) => (message ? setError(message) : onClose()));
@@ -116,13 +144,13 @@ function ScheduleWindow({
   };
   const confirm = () => {
     if (hasUnreadableTime.current) return;
-    const { scheduled, time, recurrence } = latest.current;
-    schedule(scheduled === null ? null : { scheduled, time, recurrence });
+    schedule(hasDate(latest.current) ? latest.current : null);
   };
 
-  const { scheduled, recurrence } = draft;
-  const rule = scheduled && recurrence ? makeRecurrence(recurrence, scheduled, null) : null;
-  const hint = recurrenceHint(recurBlockedBy, scheduled !== null);
+  const { start, recurrence } = draft;
+  const rule = start && recurrence ? makeRecurrence(recurrence, start, null) : null;
+  const hint = recurrenceHint(recurBlockedBy, start !== null);
+  const hasTime = isOneDay(draft);
 
   return (
     <VStack ref={content} gap={3} width="18rem">
@@ -130,23 +158,32 @@ function ScheduleWindow({
         <>
           <HStack gap={1} justify="between">
             {quickDates(today).map(({ label, date }) => (
-              <Button key={label} label={label} size="sm" variant="secondary" onClick={() => pickDate(date)} />
+              <Button key={label} label={label} size="sm" variant="secondary" onClick={() => pickOneDay(date)} />
             ))}
           </HStack>
+          <PeriodEndPicker period={draft} picking={picking} onPick={setPicking} />
           <Calendar
-            value={asDate(scheduled) ?? null}
+            value={asDate(draft[picking]) ?? null}
             onChange={pickDate}
             focusDate={asDate(shownMonth)}
             onFocusDateChange={setShownMonth}
           />
+          <Button
+            label={`${PERIOD_END_LABEL[picking]}만 지우기`}
+            size="sm"
+            variant="ghost"
+            isDisabled={draft[picking] === null}
+            onClick={() => change({ [picking]: null })}
+          />
           <Divider />
           <TimeInput
+            key={hasTime ? "one-day" : "no-time"}
             label="시각"
             isLabelHidden
-            placeholder="시각"
+            placeholder={hasTime ? "시각" : "시각은 하루짜리에만 있습니다"}
             value={asTime(draft.time)}
             hasClear
-            isDisabled={!scheduled}
+            isDisabled={!hasTime}
             hourFormat="24h"
             onChange={(v) => change({ time: v ? v.slice(0, 5) : null })}
             onEntryErrorChange={(entry) => {
@@ -187,7 +224,7 @@ function ScheduleWindow({
           <RecurrenceFields
             input={recurrence}
             rule={rule}
-            scheduled={scheduled}
+            start={start}
             onChange={(next) => change({ recurrence: next })}
           />
         </>

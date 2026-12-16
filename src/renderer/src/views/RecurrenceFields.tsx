@@ -22,12 +22,12 @@ const NO_RECURRENCE = "none";
 export function RecurrenceFields({
   input,
   rule,
-  scheduled,
+  start,
   onChange,
 }: {
   input: RecurrenceInput | null;
   rule: Recurrence | null;
-  scheduled: ISODate | null;
+  start: ISODate | null;
   onChange: (input: RecurrenceInput | null) => void;
 }) {
   const [intervalError, setIntervalError] = useState<string | null>(null);
@@ -100,7 +100,7 @@ export function RecurrenceFields({
             label="끝나는 날"
             placeholder="없음"
             value={asDate(rule.until)}
-            min={asDate(scheduled)}
+            min={asDate(start)}
             hasClear
             onChange={(v) => onChange({ ...input, until: v ?? null })}
           />

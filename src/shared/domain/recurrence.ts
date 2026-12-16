@@ -12,21 +12,17 @@ const isWeekdays = (v: unknown): v is number[] => Array.isArray(v) && v.length >
 const isMonthDay = (v: unknown) => isIntIn(v, 1, 31);
 const isMonth = (v: unknown) => isIntIn(v, 1, 12);
 
-export function makeRecurrence(
-  input: RecurrenceInput,
-  scheduled: ISODate,
-  current: Recurrence | null,
-): Recurrence | null {
+export function makeRecurrence(input: RecurrenceInput, start: ISODate, current: Recurrence | null): Recurrence | null {
   const { interval, until } = input;
   if (!RECURRENCE_KINDS.includes(input.kind)) return null;
   if (!isInterval(interval)) return null;
   if (input.kind === "daily") return { kind: "daily", interval, until };
   if (input.kind === "weekly") {
-    const weekdays = input.weekdays ?? [weekdayOf(scheduled)];
+    const weekdays = input.weekdays ?? [weekdayOf(start)];
     if (!isWeekdays(weekdays)) return null;
     return { kind: "weekly", interval, until, weekdays: [...new Set(weekdays)].sort((a, b) => a - b) };
   }
-  const { month, day } = dateParts(scheduled);
+  const { month, day } = dateParts(start);
   if (input.kind === "monthly") {
     if (input.monthDay !== undefined && !isMonthDay(input.monthDay)) return null;
     const monthDay = input.monthDay ?? (current?.kind === "monthly" ? current.monthDay : day);
@@ -60,8 +56,8 @@ export function nextOccurrence(rule: Recurrence, base: ISODate, after: ISODate):
   return rule.until !== null && next > rule.until ? null : next;
 }
 
-export function nextScheduled(rule: Recurrence, scheduled: ISODate, today: ISODate): ISODate | null {
-  return nextOccurrence(rule, scheduled, scheduled > today ? scheduled : today);
+export function nextStart(rule: Recurrence, start: ISODate, today: ISODate): ISODate | null {
+  return nextOccurrence(rule, start, start > today ? start : today);
 }
 
 function firstAfter(rule: Recurrence, base: ISODate, after: ISODate): ISODate | null {
