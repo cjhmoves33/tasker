@@ -1,0 +1,87 @@
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type AiServer, askTasker, serveAi } from "./socket";
+
+const isSandboxDenied = (e: unknown) => e instanceof Error && "code" in e && e.code === "EPERM";
+
+async function canListen(): Promise<boolean> {
+  const trial = mkdtempSync(join(tmpdir(), "tk-"));
+  try {
+    const server = await serveAi(trial, () => Promise.reject(new Error("받지 않는다")));
+    await server.close();
+    return true;
+  } catch (e) {
+    if (isSandboxDenied(e)) return false;
+    throw e;
+  } finally {
+    rmSync(trial, { recursive: true, force: true });
+  }
+}
+
+let dir: string;
+let servers: AiServer[];
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "tk-"));
+  servers = [];
+});
+afterEach(async () => {
+  await Promise.all(servers.map((s) => s.close()));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function serve(answer: Parameters<typeof serveAi>[1]): Promise<AiServer> {
+  const server = await serveAi(dir, answer);
+  servers.push(server);
+  return server;
+}
+
+describe.skipIf(!(await canListen()))("연결 프로그램과 앱 사이(소켓을 막는 샌드박스에서는 건너뜀)", () => {
+  it("요청을 그대로 넘기고 답을 돌려준다. 긴 한글 메모도 깨지지 않는다", async () => {
+    const memo = "가나다 😀\n".repeat(50_000);
+    await serve((message) => Promise.resolve({ ok: true, value: message }));
+    expect(await askTasker(dir, { tool: "add_items", input: { memo } })).toEqual({
+      ok: true,
+      value: { tool: "add_items", input: { memo } },
+    });
+  });
+
+  it("거절한 이유를 그대로 돌려준다", async () => {
+    await serve(() => Promise.resolve({ ok: false, reason: "제목은 비워 둘 수 없습니다." }));
+    expect(await askTasker(dir, {})).toEqual({ ok: false, reason: "제목은 비워 둘 수 없습니다." });
+  });
+
+  it("답을 만들다 오류가 나도 답한다", async () => {
+    await serve(() => Promise.reject(new Error("화면이 답하지 않습니다")));
+    expect(await askTasker(dir, {})).toEqual({ ok: false, reason: "화면이 답하지 않습니다" });
+  });
+
+  it("한꺼번에 온 요청에 저마다의 답을 준다", async () => {
+    await serve((message) => Promise.resolve({ ok: true, value: message }));
+    const asked = [1, 2, 3, 4, 5];
+    expect(await Promise.all(asked.map((n) => askTasker(dir, n)))).toEqual(asked.map((value) => ({ ok: true, value })));
+  });
+
+  it("앱이 없으면 null을 준다", async () => {
+    expect(await askTasker(dir, {})).toBeNull();
+  });
+
+  it("닫으면 더는 받지 않는다", async () => {
+    const server = await serve(() => Promise.resolve({ ok: true, value: 1 }));
+    await server.close();
+    expect(await askTasker(dir, {})).toBeNull();
+  });
+
+  it("앱이 갑자기 꺼져 남은 소켓 파일이 있어도 다시 연다", async () => {
+    writeFileSync(join(dir, "ai.sock"), "");
+    await serve(() => Promise.resolve({ ok: true, value: "다시 열림" }));
+    expect(await askTasker(dir, {})).toEqual({ ok: true, value: "다시 열림" });
+  });
+
+  it("이 맥의 다른 사용자는 소켓에 닿지 못한다", async () => {
+    await serve(() => Promise.resolve({ ok: true, value: 1 }));
+    expect(statSync(join(dir, "ai.sock")).mode & 0o077).toBe(0);
+  });
+});

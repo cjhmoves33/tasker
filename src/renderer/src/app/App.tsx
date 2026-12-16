@@ -30,6 +30,7 @@ import { Sidebar } from "../views/Sidebar";
 import { TimelineView } from "../views/TimelineView";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
+import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
 import { type Dispatch, useTasker } from "./useTasker";
@@ -157,6 +158,7 @@ export function App() {
 
   useUndoRedo(undo, redo);
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
+  useAiConnection({ data, dispatch, undo, readLatestData });
 
   const dispatchAndFollow: Dispatch = useCallback(
     (command, showRejection) => {

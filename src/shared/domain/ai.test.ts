@@ -1,0 +1,422 @@
+import { describe, expect, it } from "vitest";
+import {
+  type AiChange,
+  AiRejection,
+  type Command,
+  type Ctx,
+  type Data,
+  type HolidayList,
+  aiChanges,
+  aiCommand,
+  aiFind,
+  aiGet,
+  aiOverview,
+  apply,
+  dataProblem,
+  emptyData,
+  record,
+  startHistory,
+  undo,
+} from "./index";
+
+const TODAY = "2026-12-09";
+const NO_HOLIDAYS: HolidayList = { coveredYears: [2026, 2027], holidays: [] };
+
+function ctx(now = `${TODAY}T10:00:00`): Ctx {
+  return { today: now.slice(0, 10), now, newId: () => crypto.randomUUID() };
+}
+
+const run = (commands: Command[], start: Data = emptyData()): Data =>
+  commands.reduce((data, command) => apply(data, command, ctx()), start);
+
+const change = (data: Data, asked: AiChange): Data => apply(data, aiCommand(data, asked, ctx()), ctx());
+
+function rejectionOf(data: Data, asked: AiChange): { problem: string; what: string } | null {
+  try {
+    aiCommand(data, asked, ctx());
+    return null;
+  } catch (e) {
+    if (!(e instanceof AiRejection)) throw e;
+    return { problem: e.problem, what: e.what };
+  }
+}
+
+function task(data: Data, title: string) {
+  const found = data.tasks.find((t) => t.title === title);
+  if (!found) throw new Error(`할 일이 없다: ${title}`);
+  return found;
+}
+
+function project(data: Data, name: string) {
+  const found = data.projects.find((p) => p.name === name);
+  if (!found) throw new Error(`업무가 없다: ${name}`);
+  return found;
+}
+
+const taskRef = (data: Data, title: string) => ({ kind: "task", id: task(data, title).id }) as const;
+const projectRef = (data: Data, name: string) => ({ kind: "project", id: project(data, name).id }) as const;
+
+const itemIn = (data: Data, ref: { kind: "task" | "project"; id: string }) =>
+  aiGet(data, [ref], TODAY, NO_HOLIDAYS).items[0];
+
+const versionOf = (data: Data, title: string) => itemIn(data, taskRef(data, title)).version;
+
+const newTask = (title: string, more: Partial<Extract<Command, { type: "task.create" }>> = {}): Command => ({
+  type: "task.create",
+  title,
+  projectId: null,
+  scheduled: null,
+  time: null,
+  ...more,
+});
+
+const work = run([
+  { type: "area.create", name: "쇼핑몰" },
+  { type: "project.create", name: "디자인 개편", areaId: null, start: null, due: "2026-12-20" },
+  newTask("시안 만들기", { scheduled: TODAY, memo: "배너 먼저" }),
+  { type: "task.create", title: "태그 붙은 일", projectId: null, scheduled: null, time: null },
+]);
+const tagged = run([{ type: "task.tag", id: task(work, "태그 붙은 일").id, name: "급함" }], work);
+
+describe("AI가 추가하기", () => {
+  it("할 일의 예정일·시각·업무·우선순위·태그·반복·메모를 모두 넣는다", () => {
+    const after = change(tagged, {
+      kind: "add",
+      tasks: [
+        {
+          title: "디자인 회의",
+          projectId: project(tagged, "디자인 개편").id,
+          scheduled: "2026-12-14",
+          time: "15:00",
+          priority: "high",
+          tagIds: [tagged.tags[0].id],
+          recurrence: { kind: "weekly", interval: 1, weekdays: [1], until: null },
+          memo: "안건: 배너",
+        },
+      ],
+    });
+    expect(task(after, "디자인 회의")).toMatchObject({
+      projectId: project(tagged, "디자인 개편").id,
+      scheduled: "2026-12-14",
+      time: "15:00",
+      priority: "high",
+      tagIds: [tagged.tags[0].id],
+      recurrence: { kind: "weekly", interval: 1, weekdays: [1], until: null },
+      memo: "안건: 배너",
+    });
+    expect(dataProblem(after)).toBeNull();
+  });
+
+  it("업무와 그 안의 할 일을 한 번에 만들고, 실행 취소 한 번으로 모두 없앤다", () => {
+    const before = startHistory(work);
+    const asked: AiChange = {
+      kind: "add",
+      projects: [
+        {
+          name: "가을 기획전",
+          due: "2026-12-30",
+          areaId: work.areas[0].id,
+          tasks: [{ title: "상품 고르기" }, { title: "배너 문구", scheduled: "2026-12-15" }],
+        },
+      ],
+      tasks: [{ title: "따로 놓는 일" }],
+    };
+    const after = record(before, aiCommand(work, asked, ctx()), ctx());
+    const made = project(after.data, "가을 기획전");
+    expect(made).toMatchObject({ areaId: work.areas[0].id, start: null, due: "2026-12-30" });
+    expect(task(after.data, "상품 고르기").projectId).toBe(made.id);
+    expect(task(after.data, "배너 문구").projectId).toBe(made.id);
+    expect(task(after.data, "따로 놓는 일").projectId).toBeNull();
+    expect(undo(after).data).toEqual(work);
+  });
+
+  it("하나라도 넣을 수 없으면 어느 것이 왜 안 되는지 알리고 아무것도 넣지 않는다", () => {
+    expect(
+      rejectionOf(work, {
+        kind: "add",
+        tasks: [{ title: "되는 일" }, { title: "안 되는 일", projectId: "없는 업무" }],
+      }),
+    ).toEqual({ problem: "not-found", what: "안 되는 일" });
+    expect(
+      rejectionOf(work, { kind: "add", projects: [{ name: "거꾸로", start: "2026-12-30", due: "2026-12-20" }] }),
+    ).toEqual({ problem: "start-after-due", what: "거꾸로" });
+  });
+
+  it("예정일 없이 시각만 주면 시각을 버리지 않고 거절한다", () => {
+    expect(rejectionOf(work, { kind: "add", tasks: [{ title: "회의", time: "15:00" }] })).toEqual({
+      problem: "time-needs-date",
+      what: "회의",
+    });
+  });
+
+  it("없는 태그는 만들지 않고 거절한다", () => {
+    expect(rejectionOf(work, { kind: "add", tasks: [{ title: "회의", tagIds: ["새 태그"] }] })).toEqual({
+      problem: "unknown-tag",
+      what: "회의",
+    });
+  });
+});
+
+describe("AI가 고치기", () => {
+  it("준 칸만 바꾸고 나머지는 그대로 둔다", () => {
+    const after = change(tagged, {
+      kind: "update",
+      tasks: [
+        {
+          id: task(tagged, "시안 만들기").id,
+          version: versionOf(tagged, "시안 만들기"),
+          scheduled: "2026-12-10",
+          time: "09:30",
+          addTagIds: [tagged.tags[0].id],
+        },
+      ],
+    });
+    expect(task(after, "시안 만들기")).toEqual({
+      ...task(tagged, "시안 만들기"),
+      scheduled: "2026-12-10",
+      time: "09:30",
+      tagIds: [tagged.tags[0].id],
+    });
+  });
+
+  it("업무의 이름·리스트·기간·메모를 바꾼다", () => {
+    const ref = projectRef(work, "디자인 개편");
+    const after = change(work, {
+      kind: "update",
+      projects: [
+        {
+          id: ref.id,
+          version: itemIn(work, ref).version,
+          name: "디자인 새로 하기",
+          areaId: work.areas[0].id,
+          start: "2026-12-10",
+          due: "2026-12-24",
+          memo: { append: "범위: 첫 화면" },
+        },
+      ],
+    });
+    expect(project(after, "디자인 새로 하기")).toMatchObject({
+      areaId: work.areas[0].id,
+      start: "2026-12-10",
+      due: "2026-12-24",
+      memo: "범위: 첫 화면",
+    });
+  });
+
+  it("반복과 예정일을 함께 지울 수 있다", () => {
+    const repeating = run([newTask("주간 보고", { scheduled: TODAY })]);
+    const { id } = task(repeating, "주간 보고");
+    const start = run([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }], repeating);
+    const after = change(start, {
+      kind: "update",
+      tasks: [{ id, version: versionOf(start, "주간 보고"), scheduled: null, recurrence: null }],
+    });
+    expect(task(after, "주간 보고")).toMatchObject({ scheduled: null, time: null, recurrence: null });
+  });
+
+  it("메모 덧붙이기는 있던 메모를 남기고 새 문단으로 붙인다", () => {
+    const after = change(work, {
+      kind: "update",
+      tasks: [
+        {
+          id: task(work, "시안 만들기").id,
+          version: versionOf(work, "시안 만들기"),
+          memo: { append: "- 색은 파랑" },
+        },
+      ],
+    });
+    expect(task(after, "시안 만들기").memo).toBe("배너 먼저\n\n- 색은 파랑");
+  });
+
+  it("읽은 뒤 앱에서 바뀐 할 일은 고치지 않고 거절한다", () => {
+    const { id } = task(work, "시안 만들기");
+    const version = versionOf(work, "시안 만들기");
+    const edited = run([{ type: "task.update", id, patch: { memo: "배너 먼저, 색은 초록" } }], work);
+    expect(
+      rejectionOf(edited, { kind: "update", tasks: [{ id, version, memo: { replace: "AI가 정리한 메모" } }] }),
+    ).toEqual({ problem: "changed-since-read", what: "시안 만들기" });
+  });
+
+  describe("300자가 넘어 목록에서 잘린 메모", () => {
+    const long = run([newTask("긴 메모", { memo: "가".repeat(301) })]);
+    const { id } = task(long, "긴 메모");
+    const listed = aiFind(long, { scope: { kind: "inbox" } }, TODAY, NO_HOLIDAYS).items[0];
+
+    it("앞부분만 읽고는 통째로 바꿀 수 없다", () => {
+      expect(
+        rejectionOf(long, { kind: "update", tasks: [{ id, version: listed.version, memo: { replace: "짧게" } }] }),
+      ).toEqual({ problem: "memo-partly-read", what: "긴 메모" });
+    });
+
+    it("전체를 읽은 뒤에는 바꿀 수 있다", () => {
+      const version = versionOf(long, "긴 메모");
+      const after = change(long, { kind: "update", tasks: [{ id, version, memo: { replace: "짧게" } }] });
+      expect(task(after, "긴 메모").memo).toBe("짧게");
+    });
+
+    it("앞부분만 읽었어도 덧붙이기와 다른 칸 고치기는 된다", () => {
+      const after = change(long, {
+        kind: "update",
+        tasks: [{ id, version: listed.version, priority: "low", memo: { append: "끝" } }],
+      });
+      expect(task(after, "긴 메모")).toMatchObject({ priority: "low", memo: `${"가".repeat(301)}\n\n끝` });
+    });
+  });
+});
+
+describe("AI가 완료하기", () => {
+  it("할 일을 체크하고 다시 푼다", () => {
+    const done = change(work, { kind: "complete", items: [taskRef(work, "시안 만들기")], done: true });
+    expect(task(done, "시안 만들기").completedAt).toBe(`${TODAY}T10:00:00`);
+    const reopened = change(done, { kind: "complete", items: [taskRef(work, "시안 만들기")], done: false });
+    expect(task(reopened, "시안 만들기").completedAt).toBeNull();
+  });
+
+  it("업무를 완료하면 남은 할 일도 함께 완료하고, 되돌리면 업무만 다시 연다", () => {
+    const start = run([newTask("남은 일", { projectId: project(work, "디자인 개편").id })], work);
+    const done = change(start, { kind: "complete", items: [projectRef(start, "디자인 개편")], done: true });
+    expect(project(done, "디자인 개편").completedAt).not.toBeNull();
+    expect(task(done, "남은 일").completedAt).not.toBeNull();
+    const reopened = change(done, { kind: "complete", items: [projectRef(start, "디자인 개편")], done: false });
+    expect(project(reopened, "디자인 개편").completedAt).toBeNull();
+  });
+
+  it("이미 완료한 것을 또 완료해도 완료한 시각이 바뀌지 않는다", () => {
+    const done = change(work, { kind: "complete", items: [projectRef(work, "디자인 개편")], done: true });
+    const later = ctx("2026-12-11T09:00:00");
+    const again = apply(
+      done,
+      aiCommand(done, { kind: "complete", items: [projectRef(work, "디자인 개편")], done: true }, later),
+      later,
+    );
+    expect(again).toEqual(done);
+  });
+});
+
+describe("AI가 삭제하기", () => {
+  it("휴지통으로 보낸다. 업무와 그 안의 할 일을 함께 골라도 된다", () => {
+    const start = run([newTask("남은 일", { projectId: project(work, "디자인 개편").id })], work);
+    const after = change(start, {
+      kind: "delete",
+      items: [projectRef(start, "디자인 개편"), taskRef(start, "남은 일")],
+    });
+    expect(project(after, "디자인 개편").deletedAt).not.toBeNull();
+    expect(task(after, "남은 일").deletedAt).not.toBeNull();
+  });
+
+  it("이미 휴지통에 있는 것은 거절한다", () => {
+    const ref = taskRef(work, "시안 만들기");
+    const trashed = change(work, { kind: "delete", items: [ref] });
+    expect(rejectionOf(trashed, { kind: "delete", items: [ref] })).toEqual({
+      problem: "not-found",
+      what: "시안 만들기",
+    });
+  });
+});
+
+describe("AI가 조회하기", () => {
+  it("한눈에 보기는 오늘, 리스트, 태그, 진행 중인 업무를 준다", () => {
+    const done = run([{ type: "project.create", name: "끝난 업무", areaId: null, start: null, due: TODAY }], tagged);
+    const data = run([{ type: "project.complete", id: project(done, "끝난 업무").id }], done);
+    const view = aiOverview(data, TODAY, NO_HOLIDAYS);
+    expect(view.today).toBe(TODAY);
+    expect(view.weekday).toBe("수");
+    expect(view.areas).toEqual([{ id: data.areas[0].id, name: "쇼핑몰" }]);
+    expect(view.tags).toEqual([{ id: data.tags[0].id, name: "급함" }]);
+    expect(view.projects.map((p) => p.name)).toEqual(["디자인 개편"]);
+  });
+
+  it("할 일에는 메모와 소속, 밀렸는지가 있고 짧은 메모는 전체를 준다", () => {
+    const data = run([newTask("어제 일", { scheduled: "2026-12-08", memo: "서버 주소 확인" })], work);
+    const [item] = aiFind(data, { scope: { kind: "today" } }, TODAY, NO_HOLIDAYS).items;
+    expect(item).toMatchObject({
+      kind: "task",
+      title: "어제 일",
+      memo: "서버 주소 확인",
+      slipped: true,
+      done: false,
+      project: null,
+    });
+    expect(item).not.toHaveProperty("memoLength");
+  });
+
+  it("목록의 긴 메모는 앞 300자와 전체 길이를 주고, 열어 보면 전체를 준다", () => {
+    const memo = "😀".repeat(400);
+    const data = run([newTask("긴 메모", { memo })]);
+    const [listed] = aiFind(data, { scope: { kind: "inbox" } }, TODAY, NO_HOLIDAYS).items;
+    expect(listed.memo).toBe("😀".repeat(300));
+    expect(listed.memoLength).toBe(400);
+    const opened = itemIn(data, taskRef(data, "긴 메모"));
+    expect(opened.memo).toBe(memo);
+    expect(opened).not.toHaveProperty("memoLength");
+  });
+
+  it("검색은 메모 안까지 찾고, 범위를 함께 주면 그 안에서만 찾는다", () => {
+    const { id } = project(work, "디자인 개편");
+    const data = run([newTask("문구 쓰기", { projectId: id, memo: "배너 두 줄" })], work);
+    const titles = (asked: Parameters<typeof aiFind>[1]) =>
+      aiFind(data, asked, TODAY, NO_HOLIDAYS).items.map((i) => (i.kind === "task" ? i.title : i.name));
+    expect(titles({ text: "배너" })).toEqual(["시안 만들기", "문구 쓰기"]);
+    expect(titles({ text: "배너", scope: { kind: "project", projectId: id } })).toEqual(["문구 쓰기"]);
+  });
+
+  it("50개까지 주고 남은 수를 알리며, 건너뛰어 이어서 볼 수 있다", () => {
+    const data = run(Array.from({ length: 53 }, (_, i) => newTask(`일 ${i}`)));
+    const first = aiFind(data, { scope: { kind: "inbox" } }, TODAY, NO_HOLIDAYS);
+    expect(first.items).toHaveLength(50);
+    expect(first.more).toBe(3);
+    const rest = aiFind(data, { scope: { kind: "inbox" }, skip: 50 }, TODAY, NO_HOLIDAYS);
+    expect(rest.items).toHaveLength(3);
+    expect(rest.more).toBe(0);
+  });
+
+  it("휴지통에 있거나 없는 것을 열어 보려 하면 거절한다", () => {
+    const ref = taskRef(work, "시안 만들기");
+    const trashed = change(work, { kind: "delete", items: [ref] });
+    expect(() => itemIn(trashed, ref)).toThrow(new AiRejection("not-found", "시안 만들기"));
+    expect(() => itemIn(work, { kind: "project", id: "없는 것" })).toThrow(new AiRejection("not-found", "없는 것"));
+  });
+
+  it("없는 업무·리스트·태그의 범위는 빈 목록 대신 거절한다", () => {
+    expect(() => aiFind(work, { scope: { kind: "project", projectId: "없는 업무" } }, TODAY, NO_HOLIDAYS)).toThrow(
+      new AiRejection("not-found", "없는 업무"),
+    );
+  });
+});
+
+describe("AI가 바꾼 것 요약", () => {
+  it("추가·수정·완료·삭제로 나눠 준다", () => {
+    const start = run([newTask("고칠 일"), newTask("끝낼 일"), newTask("지울 일")]);
+    let after = change(start, { kind: "add", tasks: [{ title: "새 일" }] });
+    after = change(after, {
+      kind: "update",
+      tasks: [{ id: task(after, "고칠 일").id, version: versionOf(after, "고칠 일"), priority: "high" }],
+    });
+    after = change(after, { kind: "complete", items: [taskRef(after, "끝낼 일")], done: true });
+    after = change(after, { kind: "delete", items: [taskRef(after, "지울 일")] });
+    expect(aiChanges(start, after).map((c) => [c.did, c.name])).toEqual([
+      ["edited", "고칠 일"],
+      ["completed", "끝낼 일"],
+      ["deleted", "지울 일"],
+      ["added", "새 일"],
+    ]);
+  });
+
+  it("반복 할 일을 완료해 생긴 다음 할 일은 추가로 세지 않는다", () => {
+    const made = run([newTask("주간 보고", { scheduled: TODAY })]);
+    const { id } = task(made, "주간 보고");
+    const start = run([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }], made);
+    const after = change(start, { kind: "complete", items: [{ kind: "task", id }], done: true });
+    expect(after.tasks).toHaveLength(2);
+    expect(aiChanges(start, after).map((c) => c.did)).toEqual(["completed"]);
+  });
+
+  it("추가한 뒤 이어서 고치면 추가 하나로 센다", () => {
+    const added = change(emptyData(), { kind: "add", tasks: [{ title: "새 일" }] });
+    const edited = change(added, {
+      kind: "update",
+      tasks: [{ id: task(added, "새 일").id, version: versionOf(added, "새 일"), title: "새 이름" }],
+    });
+    expect(aiChanges(emptyData(), edited).map((c) => [c.did, c.name])).toEqual([["added", "새 이름"]]);
+  });
+});

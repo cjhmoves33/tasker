@@ -21,7 +21,7 @@ const SAVE_DELAY_MS = 300;
 
 const todayISO = () => toISODate(new Date());
 
-function makeCtx(): Ctx {
+export function makeCtx(): Ctx {
   const now = new Date();
   return { today: toISODate(now), now: toLocalDateTime(now), newId: () => crypto.randomUUID() };
 }

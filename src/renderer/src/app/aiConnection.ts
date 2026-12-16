@@ -1,0 +1,53 @@
+import type { AiChanged, AiProblem, AiRejection, DomainErrorCode } from "../../../shared/domain";
+import type { AiLaunch } from "../../../shared/ipc";
+import { errorMessage } from "./format";
+
+const DID_TEXT: Record<AiChanged["did"], string> = {
+  added: "추가함",
+  edited: "고침",
+  completed: "완료함",
+  deleted: "삭제함",
+};
+const DID_ORDER: AiChanged["did"][] = ["added", "edited", "completed", "deleted"];
+
+function countText(changes: AiChanged[]): string {
+  const projects = changes.filter((c) => c.kind === "project").length;
+  const tasks = changes.length - projects;
+  return [projects > 0 && `업무 ${projects}개`, tasks > 0 && `할 일 ${tasks}개`].filter(Boolean).join(", ");
+}
+
+export function changeNotice(changes: AiChanged[]): string | null {
+  if (changes.length === 0) return null;
+  if (changes.length === 1) return `AI가 ${DID_TEXT[changes[0].did]}: ${changes[0].name}`;
+  const parts = DID_ORDER.flatMap((did) => {
+    const same = changes.filter((c) => c.did === did);
+    return same.length > 0 ? [`${countText(same)} ${DID_TEXT[did]}`] : [];
+  });
+  return `AI가 ${parts.join(", ")}`;
+}
+
+const AI_PROBLEM_TEXT: Record<Exclude<AiProblem, DomainErrorCode>, string> = {
+  "changed-since-read": "읽은 뒤 Tasker에서 바뀌었습니다. 다시 읽고 고치세요.",
+  "memo-partly-read": "메모의 앞부분만 읽었습니다. get_items로 전체를 읽은 뒤 바꾸거나 append로 덧붙이세요.",
+  "time-needs-date": "시각을 정하려면 예정일이 필요합니다.",
+  "unknown-tag": "없는 태그입니다. overview에 있는 태그만 붙일 수 있습니다. 새 태그는 사용자가 Tasker에서 만듭니다.",
+};
+
+const isOnlyForAi = (problem: AiProblem): problem is keyof typeof AI_PROBLEM_TEXT =>
+  Object.hasOwn(AI_PROBLEM_TEXT, problem);
+
+const problemText = (problem: AiProblem): string =>
+  isOnlyForAi(problem) ? AI_PROBLEM_TEXT[problem] : errorMessage(problem);
+
+export const aiRejectionText = ({ problem, what }: AiRejection): string => `"${what}": ${problemText(problem)}`;
+
+const shellWord = (word: string) => (/^[\w./:=@-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`);
+
+export function claudeCodeCommand({ command, args, env }: AiLaunch): string {
+  const envArgs = Object.entries(env).flatMap(([name, value]) => ["--env", `${name}=${value}`]);
+  const options = [...envArgs, "--transport", "stdio", "--scope", "user"];
+  return ["claude", "mcp", "add", ...options, "tasker", "--", command, ...args].map(shellWord).join(" ");
+}
+
+export const claudeAppConfig = (launch: AiLaunch): string =>
+  JSON.stringify({ mcpServers: { tasker: launch } }, null, 2);

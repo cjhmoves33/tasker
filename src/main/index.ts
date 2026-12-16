@@ -13,7 +13,9 @@ import {
   nativeTheme,
   shell,
 } from "electron";
-import { type AppEvents, type EditAction, type ExportOutcome, IPC, type IpcResult } from "../shared/ipc";
+import { type AppEvents, type EditAction, type ExportOutcome, IPC, type IpcResult, isIpcResult } from "../shared/ipc";
+import { createAiConnection, createAppLine } from "./ai/connection";
+import { OPENED_BY_AI, aiLaunch } from "./ai/launch";
 import { backupFileName } from "./backupFile";
 import { LOGIN_ITEMS_SETTINGS_URL, createLoginItem } from "./loginItem";
 import { createMenuBarIcon } from "./menuBarIcon";
@@ -30,6 +32,7 @@ const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 
 const initialState = devEnv("TASKER_STATE");
 const isHidden = devEnv("TASKER_HIDDEN") === "1";
+const isOpenedByAi = process.argv.includes(OPENED_BY_AI);
 
 const devServerUrl = devEnv("ELECTRON_RENDERER_URL");
 const appLocation: AppLocation = devServerUrl
@@ -218,7 +221,7 @@ function createWindow(): void {
     ...WINDOW_SIZE,
     minWidth: 960,
     minHeight: 600,
-    show: !isHidden,
+    show: !isHidden && !isOpenedByAi,
     enableLargerThanScreen: isHidden,
     title: "Tasker",
     webPreferences: {
@@ -231,6 +234,9 @@ function createWindow(): void {
   if (isHidden) keepScenarioWindowSize(win);
   mainWindow = win;
   hideInsteadOfClosing(win);
+  win.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) aiLine.gone();
+  });
 
   const query = initialState ? { state: initialState } : undefined;
   if (appLocation.kind === "devServer") {
@@ -269,6 +275,28 @@ ipcMain.handle(IPC.loginItemsSettingsOpen, (e) =>
       void shell
         .openExternal(LOGIN_ITEMS_SETTINGS_URL)
         .catch((err: unknown) => console.error("[login-items-settings]", err));
+  }),
+);
+
+const aiLine = createAppLine((question) => sendToApp(IPC.aiQuestion, question));
+const aiConnection = createAiConnection({
+  dir: dataDir,
+  launch: aiLaunch({ execPath: process.execPath, mainDir: __dirname, dataDir, isPackaged: app.isPackaged }),
+  line: aiLine,
+});
+
+ipcMain.on(IPC.aiReady, (e) => void fromApp(e, () => aiLine.ready()));
+ipcMain.on(IPC.aiAnswer, (e, id: unknown, answer: unknown) => {
+  fromApp(e, () => {
+    if (typeof id !== "number" || !isIpcResult(answer)) throw new Error("형식이 맞지 않는 AI 요청의 답을 버렸습니다");
+    aiLine.answered(id, answer);
+  });
+});
+ipcMain.handle(IPC.aiConnectionGet, (e) => fromApp(e, () => aiConnection.read()));
+ipcMain.handle(IPC.aiConnectionSet, (e, on: unknown) =>
+  fromAppAsync(e, () => {
+    if (typeof on !== "boolean") throw new Error("형식이 맞지 않는 AI 연결 켜기·끄기를 받아 쓰지 않았습니다");
+    return aiConnection.set(on);
   }),
 );
 
@@ -329,6 +357,7 @@ void app.whenReady().then(() => {
   if (theme === "dark" || theme === "light") nativeTheme.themeSource = theme;
   setAppMenu();
   createWindow();
+  aiConnection.openIfOn().catch((err: unknown) => console.error("[ai-connection]", err));
   menuBarIcon = createMenuBarIcon(
     {
       check: (taskId) => sendToApp(IPC.menuBarCheck, taskId),
@@ -337,7 +366,7 @@ void app.whenReady().then(() => {
     },
     { hasIcon: !isHidden },
   );
-  if (!app.isPackaged) Object.assign(globalThis, { taskerDev: { menuBar: menuBarIcon, loginItem } });
+  if (!app.isPackaged) Object.assign(globalThis, { taskerDev: { menuBar: menuBarIcon, loginItem, aiConnection } });
 });
 app.on("before-quit", () => {
   quitting = true;
@@ -345,6 +374,6 @@ app.on("before-quit", () => {
 const stayRunningWithoutWindows = () => {};
 app.on("window-all-closed", stayRunningWithoutWindows);
 app.on("activate", () => {
-  if (mainWindow) showWindow();
-  else createWindow();
+  if (!mainWindow) createWindow();
+  showWindow();
 });

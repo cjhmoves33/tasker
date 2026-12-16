@@ -11,6 +11,18 @@ export {
   type Period,
   type SchedulePlan,
 } from "./apply";
+export {
+  aiChanges,
+  aiCommand,
+  aiFind,
+  aiGet,
+  aiOverview,
+  AiRejection,
+  type AiChange,
+  type AiChanged,
+  type AiProblem,
+  type AiSearch,
+} from "./ai";
 export { dataProblem } from "./dataCheck";
 export {
   addISODays,

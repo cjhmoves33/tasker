@@ -29,6 +29,11 @@ const api: TaskerApi = {
   exportData: (data) => ipcRenderer.invoke(IPC.exportData, data),
   openImportFile: () => ipcRenderer.invoke(IPC.importOpen),
   importData: (current, incoming) => ipcRenderer.invoke(IPC.importData, current, incoming),
+  getAiConnection: () => ipcRenderer.invoke(IPC.aiConnectionGet),
+  setAiConnection: (on) => ipcRenderer.invoke(IPC.aiConnectionSet, on),
+  onAiQuestion: (listener) => listen(IPC.aiQuestion, listener),
+  sendAiReady: () => ipcRenderer.send(IPC.aiReady),
+  sendAiAnswer: (id, answer) => ipcRenderer.send(IPC.aiAnswer, id, answer),
 };
 
 contextBridge.exposeInMainWorld("tasker", api);
