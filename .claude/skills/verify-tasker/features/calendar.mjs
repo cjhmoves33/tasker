@@ -60,7 +60,7 @@ export default {
         OPEN,
         "click-text:주간 보고 작성",
         "see:메모를 쓰거나",
-        "wait:900",
+        "wait:400",
         "hover-text:스크린리더 테스트",
         ...START_DRAG,
         "key:Escape",

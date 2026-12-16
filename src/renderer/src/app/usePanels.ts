@@ -1,5 +1,5 @@
 import { type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import {
   COMPACT_ROWS_BELOW,
   type CenterView,
@@ -8,6 +8,7 @@ import {
   SIDEBAR_SIZE,
   fitPanels,
 } from "./panelLayout";
+import { slideWidth } from "./slideWidth";
 import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCollapsed } from "./uiPrefs";
 
 type Panels = {
@@ -16,6 +17,8 @@ type Panels = {
   detail: ResizableRegion;
   fit: PanelFit;
   isSidebarShown: boolean;
+  sidebarWidth: number;
+  sidebarRef: RefObject<HTMLDivElement | null>;
   toggleSidebar: () => void;
   isCompactRows: boolean;
 };
@@ -82,13 +85,16 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow) setSidebarReopenedWhileNarrow(false);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
+  const sidebarRef = useRef<HTMLDivElement>(null);
   return {
     layoutRef,
     sidebar,
     detail,
     fit,
     isSidebarShown,
-    toggleSidebar: isSidebarShown ? collapse : open,
+    sidebarWidth: lastExpandedSidebarWidth,
+    sidebarRef,
+    toggleSidebar: () => slideWidth(sidebarRef.current, isSidebarShown ? collapse : open),
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }
