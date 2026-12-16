@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   type AiChange,
-  type AiMark,
+  type AiMarks,
   AiRejection,
   type Command,
   type Ctx,
   type Data,
   type HolidayList,
+  NO_MARKS,
   aiCommand,
   aiFind,
   aiGet,
@@ -517,8 +518,8 @@ describe("AI에게 주는 답", () => {
 
 describe("AI가 바꾼 것 요약과 되돌리기", () => {
   let data: Data;
-  let marks: AiMark[];
-  const did = () => describeMarks(marks).map((c) => [c.did, c.name]);
+  let marks: AiMarks;
+  const did = () => describeMarks(data, marks).map((c) => [c.did, c.name]);
   const ai = (asked: AiChange) => {
     const before = data;
     data = change(data, asked);
@@ -535,7 +536,7 @@ describe("AI가 바꾼 것 요약과 되돌리기", () => {
   };
   const start = (commands: Command[]) => {
     data = run(commands, work);
-    marks = [];
+    marks = NO_MARKS;
     return data;
   };
 
@@ -643,6 +644,88 @@ describe("AI가 바꾼 것 요약과 되돌리기", () => {
     expect(revert()).toEqual([]);
     expect(task(data, "옮긴 일")).toMatchObject({ projectId: null, tagIds: [], deletedAt: null });
     expect(project(data, "다른 업무").areaId).toBeNull();
+  });
+
+  it("AI가 이어서 바꾼 것을 사용자가 ⌘Z로 일부만 되돌렸어도 나머지를 되돌린다", () => {
+    const before = start([]);
+    ai({ kind: "add", tasks: [{ title: "AI가 넣은 일" }] });
+    const added = data;
+    const { id } = task(data, "AI가 넣은 일");
+    ai({ kind: "update", tasks: [{ id, version: versionOf(data, "AI가 넣은 일"), priority: "high" }] });
+    data = added;
+    expect(revert()).toEqual([]);
+    expect(data).toEqual(before);
+  });
+
+  it("AI가 풀었던 완료를 사용자가 ⌘Z로 되살린 뒤 AI가 삭제했어도, 완료하기 전으로 되돌린다", () => {
+    const before = start([]);
+    const items = [taskRef(data, "시안 만들기")];
+    ai({ kind: "complete", items, done: true });
+    const completed = data;
+    ai({ kind: "complete", items, done: false });
+    expect(did()).toEqual([]);
+    data = completed;
+    ai({ kind: "delete", items });
+    expect(revert()).toEqual([]);
+    expect(data).toEqual(before);
+  });
+
+  it("사용자가 ⌘Z로 없앤 것은, AI가 또 바꿨을 때 세지 않는다", () => {
+    start([]);
+    ai({ kind: "add", tasks: [{ title: "하나" }] });
+    const first = data;
+    ai({ kind: "add", tasks: [{ title: "둘" }] });
+    data = first;
+    ai({ kind: "add", tasks: [{ title: "셋" }] });
+    expect(did()).toEqual([
+      ["added", "하나"],
+      ["added", "셋"],
+    ]);
+  });
+
+  describe("AI가 반복 할 일을 완료한 뒤", () => {
+    const finish = () => {
+      start([newTask("주간 보고", { scheduled: TODAY })]);
+      const { id } = task(data, "주간 보고");
+      user([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }]);
+      const before = data;
+      ai({ kind: "complete", items: [{ kind: "task", id }], done: true });
+      const next = data.tasks[data.tasks.length - 1];
+      return { id, next, before };
+    };
+    const open = () => data.tasks.filter((t) => t.title === "주간 보고" && t.completedAt === null);
+
+    it("완료한 할 일에 사용자가 메모를 남겼으면, 다음 할 일도 남겨 반복이 끊기지 않는다", () => {
+      const { id, next } = finish();
+      user([{ type: "task.update", id, patch: { memo: "결과 공유함" } }]);
+      expect(revert().map((c) => c.name)).toEqual(["주간 보고"]);
+      expect(open()).toEqual([next]);
+    });
+
+    it("다음 할 일을 사용자가 고쳤으면 완료도 되돌리지 않아, 같은 반복이 둘이 되지 않는다", () => {
+      const { next } = finish();
+      user([{ type: "task.update", id: next.id, patch: { memo: "내가 쓴 메모" } }]);
+      expect(revert().map((c) => c.name)).toEqual(["주간 보고"]);
+      expect(open().map((t) => t.memo)).toEqual(["내가 쓴 메모"]);
+    });
+
+    it("다음 할 일까지 이어서 완료했어도 처음으로 돌아간다", () => {
+      const { next, before } = finish();
+      ai({ kind: "complete", items: [{ kind: "task", id: next.id }], done: true });
+      expect(revert()).toEqual([]);
+      expect(data).toEqual(before);
+    });
+  });
+
+  it("AI가 만든 업무에 사용자가 할 일을 넣은 뒤 AI가 그 업무를 삭제했으면, 업무를 만든 그대로 살려 할 일을 지킨다", () => {
+    start([]);
+    ai({ kind: "add", projects: [{ name: "AI 업무", due: "2026-12-30" }] });
+    const { id } = project(data, "AI 업무");
+    user([newTask("내 일", { projectId: id })]);
+    ai({ kind: "delete", items: [{ kind: "project", id }] });
+    expect(revert().map((c) => c.name)).toEqual(["AI 업무"]);
+    expect(project(data, "AI 업무").deletedAt).toBeNull();
+    expect(task(data, "내 일")).toMatchObject({ projectId: id, deletedAt: null });
   });
 
   it("사용자가 ⌘Z로 이미 되돌렸으면 남은 것이 없다고 본다", () => {

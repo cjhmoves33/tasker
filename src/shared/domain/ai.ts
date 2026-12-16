@@ -406,109 +406,127 @@ export function aiCommand(data: Data, change: AiChange, ctx: Ctx): Command {
   return { type: "batch", commands };
 }
 
-type Mark<K extends DetailRef["kind"], T> = { kind: K; before: T | null; after: T; isNextRepeat: boolean };
+type Item = Task | Project;
 
-export type AiMark = Mark<"task", Task> | Mark<"project", Project>;
+type Mark<T extends Item> = { before: T | null; made: T[]; repeatOf: string | null };
+
+export type AiMarks = { projects: Mark<Project>[]; tasks: Mark<Task>[] };
+
+export const NO_MARKS: AiMarks = { projects: [], tasks: [] };
 
 export type AiChanged = Named & { did: "added" | "edited" | "completed" | "deleted"; kind: DetailRef["kind"] };
 
-const isSame = (a: Task | Project | null | undefined, b: Task | Project | null | undefined): boolean =>
+const isSame = (a: Item | null | undefined, b: Item | null | undefined): boolean =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 
-function marksOf<T extends Task | Project>(earlier: { before: T | null; after: T }[], was: T[], now: T[]) {
+const lastOf = <T extends Item>({ made }: Mark<T>): T => made[made.length - 1];
+const idOf = (mark: Mark<Item>): string => lastOf(mark).id;
+const currentOf = <T extends Item>(items: T[], mark: Mark<T>): T | null =>
+  items.find((x) => x.id === lastOf(mark).id) ?? null;
+const isBack = <T extends Item>(items: T[], mark: Mark<T>): boolean => isSame(currentOf(items, mark), mark.before);
+const isAiMade = <T extends Item>(items: T[], mark: Mark<T>): boolean =>
+  mark.made.some((made) => isSame(made, currentOf(items, mark)));
+
+function marksOf<T extends Item>(earlier: Mark<T>[], was: T[], now: T[], repeats: Map<string, string>): Mark<T>[] {
   const old = new Map(was.map((x) => [x.id, x]));
-  const marked = new Map(earlier.map((m) => [m.after.id, m]));
-  return now.flatMap((after) => {
-    const before = old.get(after.id) ?? null;
-    if (isSame(before, after)) return [];
-    const mark = marked.get(after.id);
-    return [{ before: mark && isSame(mark.after, before) ? mark.before : before, after }];
-  });
+  const marks = new Map(earlier.map((m) => [idOf(m), m]));
+  for (const item of now) {
+    const before = old.get(item.id) ?? null;
+    if (isSame(before, item)) continue;
+    const mark = marks.get(item.id);
+    const isOurs = mark && (isBack(was, mark) || isAiMade(was, mark));
+    marks.set(
+      item.id,
+      isOurs
+        ? { ...mark, made: [...mark.made, item] }
+        : { before, made: [item], repeatOf: repeats.get(item.id) ?? null },
+    );
+  }
+  return [...marks.values()];
 }
 
-export function markAiChanges(marks: AiMark[], before: Data, after: Data): AiMark[] {
-  const nextIds = nextRepeatIds(before, after);
-  const projects = marks.filter((m) => m.kind === "project");
-  const tasks = marks.filter((m) => m.kind === "task");
-  const fresh: AiMark[] = [
-    ...marksOf(projects, before.projects, after.projects).map((m) => ({
-      ...m,
-      kind: "project" as const,
-      isNextRepeat: false,
-    })),
-    ...marksOf(tasks, before.tasks, after.tasks).map((m) => ({
-      ...m,
-      kind: "task" as const,
-      isNextRepeat: nextIds.has(m.after.id),
-    })),
-  ];
-  const freshIds = new Set(fresh.map((m) => m.after.id));
-  return [...marks.filter((m) => !freshIds.has(m.after.id)), ...fresh].filter((m) => !isSame(m.before, m.after));
+export function markAiChanges(marks: AiMarks, before: Data, after: Data): AiMarks {
+  const repeats = nextRepeats(before, after);
+  return {
+    projects: marksOf(marks.projects, before.projects, after.projects, repeats),
+    tasks: marksOf(marks.tasks, before.tasks, after.tasks, repeats),
+  };
 }
 
-function didTo({ before, after }: AiMark): AiChanged["did"] {
+function didTo(before: Item | null, after: Item): AiChanged["did"] {
   if (isTrashed(after)) return "deleted";
   if (after.completedAt !== null && (before === null || before.completedAt === null)) return "completed";
   return before === null ? "added" : "edited";
 }
 
-const changedOf = (mark: AiMark): AiChanged => ({
-  did: didTo(mark),
-  kind: mark.kind,
-  id: mark.after.id,
-  name: nameOf(mark.after),
-});
+const changedOf = <T extends Item>(kind: DetailRef["kind"], items: T[], mark: Mark<T>): AiChanged => {
+  const item = currentOf(items, mark) ?? lastOf(mark);
+  return { did: didTo(mark.before, item), kind, id: item.id, name: nameOf(item) };
+};
 
-export const describeMarks = (marks: AiMark[]): AiChanged[] => marks.filter((m) => !m.isNextRepeat).map(changedOf);
+const isOnlyNextRepeat = (mark: Mark<Task>) => mark.repeatOf !== null && mark.made.length === 1;
+
+export const describeMarks = (data: Data, { projects, tasks }: AiMarks): AiChanged[] => [
+  ...projects.filter((m) => !isBack(data.projects, m)).map((m) => changedOf("project", data.projects, m)),
+  ...tasks.filter((m) => !isBack(data.tasks, m) && !isOnlyNextRepeat(m)).map((m) => changedOf("task", data.tasks, m)),
+];
 
 export function aiReply(before: Data, after: Data, change: AiChange): (AiChanged & { version?: string })[] {
-  const hasRead = change.kind === "add" || change.kind === "update";
-  return markAiChanges([], before, after)
-    .filter((m) => !m.isNextRepeat)
-    .map((m) => ({ ...changedOf(m), ...(hasRead ? { version: memoOf(m.after, "start").version } : {}) }));
+  const changed = describeMarks(after, markAiChanges(NO_MARKS, before, after));
+  if (change.kind !== "add" && change.kind !== "update") return changed;
+  return changed.map((c) => ({ ...c, version: memoOf(liveItem(after, c), "start").version }));
 }
 
-const currentOf = (data: Data, { kind, after }: AiMark): Task | Project | null =>
-  (kind === "task" ? data.tasks : data.projects).find((x) => x.id === after.id) ?? null;
+export const isReverted = (data: Data, { projects, tasks }: AiMarks): boolean =>
+  projects.every((m) => isBack(data.projects, m)) && tasks.every((m) => isBack(data.tasks, m));
 
-export const isReverted = (data: Data, marks: AiMark[]): boolean =>
-  marks.every((m) => isSame(currentOf(data, m), m.before));
+export function aiRevert(data: Data, marks: AiMarks): { command: Command | null; kept: AiChanged[] } {
+  const repeatOf = new Map(marks.tasks.map((m) => [idOf(m), m.repeatOf]));
+  const firstOf = (id: string): string => {
+    const source = repeatOf.get(id);
+    return source ? firstOf(source) : id;
+  };
+  const tasks = marks.tasks.filter((m) => !isBack(data.tasks, m));
+  const touched = new Set(tasks.filter((m) => !isAiMade(data.tasks, m)).map((m) => firstOf(idOf(m))));
+  const keptTasks = new Map(
+    tasks.filter((m) => touched.has(firstOf(idOf(m)))).map((m) => [firstOf(idOf(m)), changedOf("task", data.tasks, m)]),
+  );
+  const taskPlaces = new Map(tasks.filter((m) => !touched.has(firstOf(idOf(m)))).map((m) => [idOf(m), m.before]));
 
-export function aiRevert(data: Data, marks: AiMark[]): { command: Command | null; kept: AiChanged[] } {
-  const isUntouched = (m: AiMark) => isSame(currentOf(data, m), m.after);
-  const tasks = marks.filter((m) => m.kind === "task").filter(isUntouched);
-  const taskPlaces = new Map(tasks.map((m) => [m.after.id, m.before]));
-  const isStillUsed = (projectId: string) =>
+  const isUsed = (projectId: string) =>
     data.tasks.some((t) => {
       const back = taskPlaces.get(t.id);
       return (back === undefined ? t : back)?.projectId === projectId;
     });
-  const projects = marks
-    .filter((m) => m.kind === "project")
-    .filter((m) => isUntouched(m) && !(m.before === null && isStillUsed(m.after.id)));
-  const reverted = new Set([...tasks, ...projects].map((m) => m.after.id));
+  const projects = marks.projects.filter((m) => !isBack(data.projects, m));
+  const ours = projects.filter((m) => isAiMade(data.projects, m));
+  const cannotGo = new Set(ours.filter((m) => m.before === null && isUsed(idOf(m))));
+  const projectPlaces = new Map(ours.map((m) => [idOf(m), cannotGo.has(m) ? m.made[0] : m.before]));
+
+  const placesOf = <T extends Item>(places: Map<string, T | null>) => [...places].map(([id, to]) => ({ id, to }));
   return {
     command:
-      reverted.size === 0
+      taskPlaces.size + projectPlaces.size === 0
         ? null
-        : {
-            type: "putBack",
-            projects: projects.map((m) => ({ id: m.after.id, to: m.before })),
-            tasks: tasks.map((m) => ({ id: m.after.id, to: m.before })),
-          },
-    kept: describeMarks(marks.filter((m) => !reverted.has(m.after.id) && !isSame(currentOf(data, m), m.before))),
+        : { type: "putBack", projects: placesOf(projectPlaces), tasks: placesOf(taskPlaces) },
+    kept: [
+      ...projects
+        .filter((m) => !ours.includes(m) || cannotGo.has(m))
+        .map((m) => changedOf("project", data.projects, m)),
+      ...keptTasks.values(),
+    ],
   };
 }
 
-function nextRepeatIds(before: Data, after: Data): Set<string> {
+function nextRepeats(before: Data, after: Data): Map<string, string> {
   const now = new Map(after.tasks.map((t) => [t.id, t]));
   const old = new Set(before.tasks.map((t) => t.id));
   const added = after.tasks.filter((t) => !old.has(t.id) && t.recurrence !== null);
-  const next = new Set<string>();
+  const sourceOf = new Map<string, string>();
   for (const task of before.tasks) {
     if (task.recurrence === null || isDone(task) || now.get(task.id)?.completedAt == null) continue;
-    const found = added.find((t) => !next.has(t.id) && t.title === task.title && t.projectId === task.projectId);
-    if (found) next.add(found.id);
+    const next = added.find((t) => !sourceOf.has(t.id) && t.title === task.title && t.projectId === task.projectId);
+    if (next) sourceOf.set(next.id, task.id);
   }
-  return next;
+  return sourceOf;
 }

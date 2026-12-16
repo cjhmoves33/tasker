@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../shared/isRecord";
 
@@ -15,5 +15,7 @@ export function isAiOn(dir: string): boolean {
 
 export function saveAiOn(dir: string, on: boolean): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(switchFile(dir), JSON.stringify({ on }));
+  const file = switchFile(dir);
+  writeFileSync(`${file}.tmp`, JSON.stringify({ on }));
+  renameSync(`${file}.tmp`, file);
 }

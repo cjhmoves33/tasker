@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -107,6 +107,15 @@ describe.skipIf(!(await canListen()))("연결 프로그램과 앱 사이(소켓�
     expect(await askTasker(dir, {})).toMatchObject({ ok: false, reason: "모르는 요청입니다" });
     rmSync(join(dir, "ai-connection.json"), { recursive: true });
     await connection.set(false);
+  });
+
+  it("답이 너무 길거나 소켓에 닿지 못하면, 끊겼다고 하지 않고 그 이유를 알린다", async () => {
+    const server = await serve(() => Promise.resolve({ ok: true, value: "가".repeat(3 * 1024 * 1024) }));
+    expect(JSON.stringify(await askTasker(dir, {}))).toContain("너무 깁니다");
+    chmodSync(join(dir, "ai.sock"), 0);
+    expect(JSON.stringify(await askTasker(dir, {}))).toContain("닿지 못했습니다(EACCES)");
+    chmodSync(join(dir, "ai.sock"), 0o600);
+    await server.close();
   });
 
   it("답을 받기 전에 앱이 꺼지면, 바뀌었을 수 있으니 다시 조회하라고 알린다", async () => {

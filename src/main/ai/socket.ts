@@ -5,6 +5,8 @@ import { type IpcResult, isIpcResult } from "../../shared/ipc";
 
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 
+const CUT_OFF = "답을 받기 전에 Tasker와의 연결이 끊겼습니다. 바뀌었는지 다시 조회해 확인하세요";
+
 const socketFile = (dir: string) => join(dir, "ai.sock");
 
 export type AiServer = { close(): Promise<void> };
@@ -15,12 +17,12 @@ function readAll(socket: Socket): Promise<string> {
     let size = 0;
     socket.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_MESSAGE_BYTES) socket.destroy(new Error("요청이 너무 깁니다"));
+      if (size > MAX_MESSAGE_BYTES) socket.destroy(new Error("한 번에 주고받기에 너무 깁니다. 나눠서 요청하세요"));
       else chunks.push(chunk);
     });
     socket.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     socket.on("error", reject);
-    socket.on("close", () => reject(new Error("답을 받기 전에 연결이 끊겼습니다")));
+    socket.on("close", () => reject(new Error(CUT_OFF)));
   });
 }
 
@@ -74,23 +76,22 @@ export async function serveAi(
   });
 }
 
-const NOT_RUNNING = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
+const NO_APP_CODES = ["ENOENT", "ECONNREFUSED", "ENOTSOCK"];
+const CUT_OFF_CODES = ["ECONNRESET", "EPIPE"];
 
-const isNotRunning = (e: unknown) =>
-  e instanceof Error && "code" in e && typeof e.code === "string" && NOT_RUNNING.has(e.code);
-
-const CUT_OFF = {
-  ok: false,
-  reason: "답을 받기 전에 Tasker와의 연결이 끊겼습니다. 바뀌었는지 다시 조회해 확인하세요",
-} as const;
+function failureOf(e: unknown): IpcResult<unknown> | null {
+  const code = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : null;
+  if (code === null) return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+  if (NO_APP_CODES.includes(code)) return null;
+  return { ok: false, reason: CUT_OFF_CODES.includes(code) ? CUT_OFF : `Tasker에 닿지 못했습니다(${code})` };
+}
 
 function resultFrom(text: string): IpcResult<unknown> {
   try {
     const result: unknown = JSON.parse(text);
-    return isIpcResult(result) ? result : CUT_OFF;
-  } catch {
-    return CUT_OFF;
-  }
+    if (isIpcResult(result)) return result;
+  } catch {}
+  return { ok: false, reason: CUT_OFF };
 }
 
 export async function askTasker(dir: string, message: unknown): Promise<IpcResult<unknown> | null> {
@@ -99,6 +100,6 @@ export async function askTasker(dir: string, message: unknown): Promise<IpcResul
   try {
     return resultFrom(await readAll(socket));
   } catch (e) {
-    return isNotRunning(e) ? null : CUT_OFF;
+    return failureOf(e);
   }
 }

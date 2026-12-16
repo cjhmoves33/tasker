@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -77,6 +77,13 @@ describe("AI 연결 스위치", () => {
     expect(isAiOn(dir)).toBe(true);
     saveAiOn(dir, false);
     expect(isAiOn(dir)).toBe(false);
+  });
+
+  it("저장하다 실패해도 앞서 저장한 상태를 잃지 않는다", () => {
+    saveAiOn(dir, true);
+    mkdirSync(join(dir, "ai-connection.json.tmp"));
+    expect(() => saveAiOn(dir, false)).toThrow(/EISDIR/);
+    expect(isAiOn(dir)).toBe(true);
   });
 });
 

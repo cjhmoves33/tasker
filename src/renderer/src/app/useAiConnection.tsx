@@ -3,8 +3,9 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { useEffect, useEffectEvent, useRef } from "react";
 import {
   type AiChange,
-  type AiMark,
+  type AiMarks,
   AiRejection,
+  NO_MARKS,
   type Data,
   aiCommand,
   aiFind,
@@ -33,7 +34,7 @@ const NOTICE_MS = 10_000;
 
 function useChangeNotice({ data, dispatch, readLatestData }: Omit<Options, "saveNow">) {
   const showToast = useToast();
-  const shown = useRef<{ dismiss: () => void; marks: AiMark[] } | null>(null);
+  const shown = useRef<{ dismiss: () => void; marks: AiMarks } | null>(null);
 
   const close = () => {
     shown.current?.dismiss();
@@ -45,7 +46,7 @@ function useChangeNotice({ data, dispatch, readLatestData }: Omit<Options, "save
     if (shown.current && latest && isReverted(latest, shown.current.marks)) close();
   }, [data, readLatestData]);
 
-  const revert = (marks: AiMark[]) => {
+  const revert = (marks: AiMarks) => {
     const latest = readLatestData();
     close();
     if (!latest) return;
@@ -61,8 +62,8 @@ function useChangeNotice({ data, dispatch, readLatestData }: Omit<Options, "save
   };
 
   return (before: Data, after: Data) => {
-    const marks = markAiChanges(shown.current?.marks ?? [], before, after);
-    const body = changeNotice(describeMarks(marks));
+    const marks = markAiChanges(shown.current?.marks ?? NO_MARKS, before, after);
+    const body = changeNotice(describeMarks(after, marks));
     if (!body) return close();
     const dismiss = showToast({
       body,

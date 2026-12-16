@@ -23,7 +23,8 @@ export function TitleField({
   const title = useDraft(value, toCommand, dispatch);
   const [isEditing, setIsEditing] = useState(false);
   useSaveWithoutLeaving(() => {
-    if (isEditing && title.draft.trim() !== "") title.save();
+    const isBetweenWords = title.draft !== title.draft.trim();
+    if (isEditing && title.draft !== "" && !isBetweenWords) title.save();
   });
   return (
     <TextArea

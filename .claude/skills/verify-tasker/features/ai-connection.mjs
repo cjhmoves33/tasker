@@ -8,7 +8,6 @@ const NOTICE = '(document.querySelector("[data-toast-id]")?.innerText ?? "")';
 // type:은 커서를 잃은 칸에도 글자를 넣으므로, 커서가 남아 있는지는 key:로 쳐서 본다
 const keys = (letters) => [...letters].map((letter) => `key:Key${letter.toUpperCase()}`);
 const inField = (text) => `check:document.activeElement.value === "${text}"`;
-// 화면을 다시 로드하는 순간에 추가를 시키고, "추가했다"고 답한 것이 저장됐는지 본다
 const ANSWERED_MEANS_SAVED = `main:(async () => {
   const { connect } = require("node:net");
   const { readFileSync } = require("node:fs");
@@ -142,6 +141,27 @@ export default {
         "shot:남긴것알림",
       ],
       look: "남긴것알림.png: 알림 글이 잘리지 않는다",
+    },
+    {
+      name: "undo-repeating",
+      title:
+        "AI가 완료한 반복 할 일에 메모를 쓰던 중 [실행 취소]를 누르면, 완료도 다음 할 일도 그대로 두어 반복이 끊기지 않는다",
+      fixes: ["fe0e511"],
+      steps: [
+        ...turnOnAndClose,
+        "click-text:주간 보고 작성",
+        "click:[data-own-undo] [contenteditable]",
+        "wait:300",
+        "type:보고 결과",
+        `ai:complete_items { items: [{ kind: "task", id: ${task("주간 보고 작성")}.id }] }`,
+        'data:d.tasks.filter((t) => t.title === "주간 보고 작성").length === 2',
+        ...keys("ok"),
+        "wait:200",
+        "click-text:실행 취소",
+        `wait-for:${NOTICE}.includes("직접 고친 것은 그대로 두었습니다: 주간 보고 작성")`,
+        `data:${task("주간 보고 작성")}.memo.includes("보고 결과ok")`,
+        'data:d.tasks.some((t) => t.title === "주간 보고 작성" && t.recurrence && t.completedAt === null)',
+      ],
     },
     {
       name: "memo-safe",

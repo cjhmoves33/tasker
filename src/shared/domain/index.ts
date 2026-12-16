@@ -21,10 +21,11 @@ export {
   describeMarks,
   isReverted,
   markAiChanges,
+  NO_MARKS,
   AiRejection,
   type AiChange,
   type AiChanged,
-  type AiMark,
+  type AiMarks,
   type AiProblem,
   type AiSearch,
 } from "./ai";
