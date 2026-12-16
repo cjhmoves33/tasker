@@ -10,7 +10,7 @@ const barStartsOn = (name, date) =>
 
 export default {
   title:
-    '캘린더(끌어서 옮기기와 ⌘Z, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
+    '캘린더(끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
   code: [
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
@@ -50,6 +50,29 @@ export default {
         'data:(p => p.start === "2026-12-15" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "접근성 점검"))',
         `wait-for:${barStartsOn("접근성 점검", "2026-12-15")}`,
         "shot:옮긴뒤",
+      ],
+    },
+    {
+      name: "drag-esc",
+      title: "끄는 중에 누른 Esc는 상세 패널을 닫지 않고, 할 일은 놓은 날짜로 저장된다",
+      fixes: ["#70"],
+      steps: [
+        OPEN,
+        "click-text:주간 보고 작성",
+        "see:메모를 쓰거나",
+        "wait:400",
+        "hover-text:스크린리더 테스트",
+        ...START_DRAG,
+        "key:Escape",
+        "wait:300",
+        "see:메모를 쓰거나",
+        `hover:[data-date="2026-12-23"]`,
+        "shot:끄는중",
+        "mouse-up",
+        'data:d.tasks.find((t) => t.title === "스크린리더 테스트").scheduled === "2026-12-23"',
+        `wait-for:document.querySelector('[data-date="2026-12-23"]').innerText.includes("스크린리더")`,
+        "key:Escape",
+        "not-see:메모를 쓰거나",
       ],
     },
     {

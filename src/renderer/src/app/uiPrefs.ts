@@ -26,12 +26,3 @@ export function saveCalendarPeriod(period: CalendarPeriod): void {
 
 export const SIDEBAR_SIZE_KEY = "tasker.sidebar";
 export const DETAIL_SIZE_KEY = "tasker.detailPanel";
-const SIDEBAR_COLLAPSED_KEY = "tasker.sidebarCollapsed";
-
-export function loadSidebarCollapsed(): boolean {
-  return readPref(SIDEBAR_COLLAPSED_KEY, (saved) => saved === "true", false);
-}
-
-export function saveSidebarCollapsed(isCollapsed: boolean): void {
-  writePrefBestEffort(SIDEBAR_COLLAPSED_KEY, String(isCollapsed));
-}

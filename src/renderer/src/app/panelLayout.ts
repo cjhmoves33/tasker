@@ -1,5 +1,5 @@
 export const SIDEBAR_SIZE = { default: 272, min: 200, max: 420 };
-export const DETAIL_SIZE = { default: 360, min: 300, max: 560 };
+export const DETAIL_SIZE = { default: 360, min: 332, max: 560 };
 
 export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
@@ -24,33 +24,32 @@ type PanelFitInput = {
   available: number;
   view: CenterView;
   sidebar: number;
-  isSidebarCollapsed: boolean;
-  isSidebarReopenedWhileNarrow: boolean;
   openDetailWidth: number | null;
 };
 
 export type PanelFit = {
-  isTooNarrowForSidebar: boolean;
-  isSidebarHidden: boolean;
+  isSidebarShown: boolean;
+  sidebarWidth: number;
+  sidebarMax: number;
   detailWidth: number;
   center: number;
 };
 
-export function fitPanels({
-  available,
-  view,
-  sidebar,
-  isSidebarCollapsed,
-  isSidebarReopenedWhileNarrow,
-  openDetailWidth,
-}: PanelFitInput): PanelFit {
+export function fitPanels({ available, view, sidebar, openDetailWidth }: PanelFitInput): PanelFit {
   const min = CENTER_MIN[view];
-  const isCollapsed = isSidebarCollapsed || !hasSidebar(view);
-  const detailWanted = openDetailWidth ?? 0;
-  const isTooNarrowForSidebar = !isCollapsed && available - sidebar - detailWanted < min;
-  const isSidebarHidden = isTooNarrowForSidebar && !isSidebarReopenedWhileNarrow;
-  const sidebarWidth = isCollapsed || isSidebarHidden ? 0 : sidebar;
-  const detailWidth =
-    openDetailWidth === null ? 0 : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - min));
-  return { isTooNarrowForSidebar, isSidebarHidden, detailWidth, center: available - sidebarWidth - detailWidth };
+  const isDetailOpen = openDetailWidth !== null;
+  const room = Math.floor(available - (openDetailWidth ?? 0) - min);
+  const sidebarLimit = isDetailOpen ? room : Math.max(SIDEBAR_SIZE.default, room);
+  const isSidebarShown = hasSidebar(view) && (!isDetailOpen || sidebar <= room);
+  const isSidebarShrunk = isSidebarShown && sidebar > sidebarLimit;
+  const sidebarWidth = isSidebarShrunk ? sidebarLimit : sidebar;
+  const besideSidebar = available - (isSidebarShown ? sidebarWidth : 0);
+  const detailWidth = isDetailOpen ? Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, besideSidebar - min)) : 0;
+  return {
+    isSidebarShown,
+    sidebarWidth,
+    sidebarMax: isSidebarShown && !isSidebarShrunk ? Math.min(SIDEBAR_SIZE.max, sidebarLimit) : SIDEBAR_SIZE.max,
+    detailWidth,
+    center: besideSidebar - detailWidth,
+  };
 }

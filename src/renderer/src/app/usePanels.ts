@@ -8,15 +8,13 @@ import {
   SIDEBAR_SIZE,
   fitPanels,
 } from "./panelLayout";
-import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCollapsed } from "./uiPrefs";
+import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY } from "./uiPrefs";
 
 type Panels = {
   layoutRef: (el: HTMLDivElement | null) => void;
   sidebar: ResizableRegion;
   detail: ResizableRegion;
   fit: PanelFit;
-  isSidebarShown: boolean;
-  toggleSidebar: () => void;
   isCompactRows: boolean;
 };
 
@@ -30,9 +28,13 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     return () => observer.disconnect();
   }, [layoutEl]);
 
-  const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
-  const [isSidebarReopenedWhileNarrow, setSidebarReopenedWhileNarrow] = useState(false);
-  const [lastExpandedSidebarWidth, setLastExpandedSidebarWidth] = useState(SIDEBAR_SIZE.default);
+  const [sidebarMax, setSidebarMax] = useState(SIDEBAR_SIZE.max);
+  const sidebar = useResizable({
+    defaultSize: SIDEBAR_SIZE.default,
+    minSize: SIDEBAR_SIZE.min,
+    maxSize: sidebarMax,
+    autoSaveId: SIDEBAR_SIZE_KEY,
+  });
   const detail = useResizable({
     defaultSize: DETAIL_SIZE.default,
     minSize: DETAIL_SIZE.min,
@@ -40,55 +42,13 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     autoSaveId: DETAIL_SIZE_KEY,
   });
 
-  const input = {
+  const fit = fitPanels({
     available: available ?? Number.POSITIVE_INFINITY,
     view,
-    sidebar: lastExpandedSidebarWidth,
-    isSidebarCollapsed,
-    isSidebarReopenedWhileNarrow,
+    sidebar: sidebar.size,
     openDetailWidth: isDetailOpen ? detail.size : null,
-  };
-  const fit = fitPanels(input);
-
-  const setCollapsed = (value: boolean) => {
-    setSidebarCollapsed(value);
-    saveSidebarCollapsed(value);
-  };
-  const open = () => {
-    if (isSidebarCollapsed) setCollapsed(false);
-    if (fitPanels({ ...input, isSidebarCollapsed: false }).isTooNarrowForSidebar) setSidebarReopenedWhileNarrow(true);
-  };
-  const collapse = () => {
-    setCollapsed(true);
-    setSidebarReopenedWhileNarrow(false);
-  };
-  const sidebar = useResizable({
-    defaultSize: SIDEBAR_SIZE.default,
-    minSize: SIDEBAR_SIZE.min,
-    maxSize: SIDEBAR_SIZE.max,
-    autoSaveId: SIDEBAR_SIZE_KEY,
-    collapsible: true,
-    isCollapsed: isSidebarCollapsed || fit.isSidebarHidden,
-    onCollapseChange: (isCollapsed) => {
-      if (isCollapsed) collapse();
-      else open();
-    },
-    onSizeChange: (size) => {
-      if (size > 0) setLastExpandedSidebarWidth(size);
-    },
   });
-  if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
+  if (fit.sidebarMax !== sidebarMax) setSidebarMax(fit.sidebarMax);
 
-  if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow) setSidebarReopenedWhileNarrow(false);
-
-  const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
-  return {
-    layoutRef,
-    sidebar,
-    detail,
-    fit,
-    isSidebarShown,
-    toggleSidebar: isSidebarShown ? collapse : open,
-    isCompactRows: fit.center < COMPACT_ROWS_BELOW,
-  };
+  return { layoutRef, sidebar, detail, fit, isCompactRows: fit.center < COMPACT_ROWS_BELOW };
 }
