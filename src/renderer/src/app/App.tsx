@@ -2,6 +2,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useHotkeys } from "@astryxdesign/core/hooks";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutPanel } from "@astryxdesign/core/Layout";
@@ -316,28 +317,38 @@ export function App() {
             start={
               isSidebarView ? (
                 <>
-                  <LayoutPanel
-                    resizable={panels.sidebar}
-                    padding={3}
-                    label={ui.view === "checklist" ? "범위" : "걸러 보기"}
-                  >
-                    {ui.view === "checklist" ? (
-                      <Sidebar
-                        data={data}
-                        today={today}
-                        scope={scope}
-                        onScope={setScope}
-                        dispatch={dispatch}
-                        askConfirm={confirm.ask}
-                      />
-                    ) : (
-                      <CalendarFilters
-                        data={data}
-                        hidden={ui.hidden}
-                        onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))}
-                      />
-                    )}
-                  </LayoutPanel>
+                  <HStack>
+                    <LayoutPanel
+                      ref={panels.sidebarRef}
+                      width={panels.isSidebarShown ? panels.sidebarWidth : 0}
+                      padding={0}
+                      isScrollable={false}
+                      inert={!panels.isSidebarShown}
+                    >
+                      <LayoutPanel
+                        width={panels.sidebarWidth}
+                        padding={3}
+                        label={ui.view === "checklist" ? "범위" : "걸러 보기"}
+                      >
+                        {ui.view === "checklist" ? (
+                          <Sidebar
+                            data={data}
+                            today={today}
+                            scope={scope}
+                            onScope={setScope}
+                            dispatch={dispatch}
+                            askConfirm={confirm.ask}
+                          />
+                        ) : (
+                          <CalendarFilters
+                            data={data}
+                            hidden={ui.hidden}
+                            onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))}
+                          />
+                        )}
+                      </LayoutPanel>
+                    </LayoutPanel>
+                  </HStack>
                   <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
                 </>
               ) : undefined
