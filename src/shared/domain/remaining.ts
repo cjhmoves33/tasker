@@ -8,7 +8,7 @@ export const SOON_DAYS = 3;
 const weekdaysAfterThrough = (start: ISODate, end: ISODate): number =>
   Math.max(0, differenceInBusinessDays(addDays(parseISO(end), 1), addDays(parseISO(start), 1)));
 
-export function remaining(due: ISODate, today: ISODate, off: DaysOffIndex): Remaining {
+function remaining(due: ISODate, today: ISODate, off: DaysOffIndex): Remaining {
   const days = daysBetween(today, due);
   const weekdays = weekdaysAfterThrough(today, due);
   const weekdaysOff = Math.max(0, countUpTo(off.weekdaysOff, due) - countUpTo(off.weekdaysOff, today));
@@ -20,6 +20,9 @@ export function remaining(due: ISODate, today: ISODate, off: DaysOffIndex): Rema
     noHolidayInfo: days > 0 && !off.covers(yearOf(due)),
   };
 }
+
+export const remainingOf = (due: ISODate | null, today: ISODate, off: DaysOffIndex): Remaining | null =>
+  due === null ? null : remaining(due, today, off);
 
 function countUpTo(sorted: ISODate[], date: ISODate): number {
   let lo = 0;

@@ -94,6 +94,15 @@
   font-weight: var(--font-weight-bold);
 }
 
+/* 여러 날짜리 할 일은 채운 업무 막대와 달리 테두리만 그린다 */
+.tk-span {
+  box-sizing: border-box;
+  height: var(--spacing-5);
+  padding-inline: var(--spacing-1);
+  border-radius: var(--radius-inner);
+  box-shadow: inset 0 0 0 var(--border-width) var(--tk-hue-edge);
+}
+
 .tk-dot {
   flex: none;
   width: var(--spacing-1-5);

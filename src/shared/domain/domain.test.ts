@@ -25,7 +25,9 @@ import {
   isTime,
   isWeekend,
   menuBar,
+  movedPeriod,
   nextTaskOf,
+  outsideOf,
   parseQuickAdd,
   periodProblem,
   purgeExpiredTrash,
@@ -35,7 +37,6 @@ import {
   resolveScope,
   scopeView,
   search,
-  shiftedPeriod,
   sidebar,
   startHistory,
   timeline,
@@ -49,6 +50,8 @@ import {
 const TODAY = "2026-12-09";
 
 const NO_HOLIDAYS: HolidayList = { coveredYears: [2026, 2027], holidays: [] };
+
+const day = (date: string | null) => ({ start: date, due: date });
 
 const weeklyOnMonday: RecurrenceInput = { kind: "weekly", interval: 1, weekdays: [1], until: null };
 
@@ -96,7 +99,7 @@ function repeating(data: Data, scope: Scope, today = TODAY) {
     g.kind,
     g.rows.map((r) =>
       r.kind === "task"
-        ? [r.title, r.scheduled ?? "날짜 없음", r.recurring ? "반복" : ""].filter(Boolean).join(" ")
+        ? [r.title, r.start ?? "날짜 없음", r.recurring ? "반복" : ""].filter(Boolean).join(" ")
         : r.title,
     ),
   ]);
@@ -141,10 +144,6 @@ describe("사이드바", () => {
 describe("잘못된 명령", () => {
   const codeOf = (commands: Command[]) => errorCodeOf(() => run(commands));
 
-  it("마감 없는 업무는 만들 수 없다", () => {
-    expect(codeOf([{ type: "project.create", name: "업무", areaId: null, start: null, due: "" }])).toBe("due-required");
-  });
-
   it("시작일이 마감보다 늦은 업무는 만들 수 없다", () => {
     expect(
       codeOf([{ type: "project.create", name: "업무", areaId: null, start: "2026-12-20", due: "2026-12-10" }]),
@@ -159,7 +158,7 @@ describe("잘못된 명령", () => {
   });
 
   it("제목이 비어 있으면 할 일을 만들 수도 고칠 수도 없다", () => {
-    const create: Command = { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null };
+    const create: Command = { type: "task.create", title: "배포", projectId: null, ...day(null), time: null };
     expect(codeOf([{ ...create, title: "  " }])).toBe("title-required");
     expect(codeOf([create, { type: "task.update", id: "id1", patch: { title: " " } }])).toBe("title-required");
   });
@@ -175,20 +174,20 @@ describe("오늘 범위", () => {
   const base = run([
     { type: "area.create", name: "샵바이" },
     { type: "project.create", name: "결제 페이지 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-    { type: "task.create", title: "API 연동", projectId: "id2", scheduled: "2026-12-09", time: null },
-    { type: "task.create", title: "리뷰 회의", projectId: null, scheduled: "2026-12-09", time: "16:00" },
-    { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
-    { type: "task.create", title: "스키마 확인", projectId: "id2", scheduled: "2026-12-07", time: null },
-    { type: "task.create", title: "내일 할 일", projectId: null, scheduled: "2026-12-10", time: null },
-    { type: "task.create", title: "날짜 없는 일", projectId: null, scheduled: null, time: null },
-    { type: "task.create", title: "끝낸 일", projectId: null, scheduled: "2026-12-09", time: null },
+    { type: "task.create", title: "API 연동", projectId: "id2", ...day("2026-12-09"), time: null },
+    { type: "task.create", title: "리뷰 회의", projectId: null, ...day("2026-12-09"), time: "16:00" },
+    { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
+    { type: "task.create", title: "스키마 확인", projectId: "id2", ...day("2026-12-07"), time: null },
+    { type: "task.create", title: "내일 할 일", projectId: null, ...day("2026-12-10"), time: null },
+    { type: "task.create", title: "날짜 없는 일", projectId: null, ...day(null), time: null },
+    { type: "task.create", title: "끝낸 일", projectId: null, ...day("2026-12-09"), time: null },
   ]);
   const data = apply(base, { type: "task.toggle", id: taskId(base, "끝낸 일") }, ctx());
 
   it("밀린 할 일, 오늘 할 일(시각 없는 것 먼저), 오늘 끝낸 일 순으로 묶인다", () => {
     expect(outline(data, { kind: "today" })).toEqual([
       ["slipped", ["스키마 확인"]],
-      ["scheduled", ["API 연동", "스탠드업", "리뷰 회의"]],
+      ["ongoing", ["API 연동", "스탠드업", "리뷰 회의"]],
       ["done", ["끝낸 일"]],
     ]);
   });
@@ -206,18 +205,18 @@ describe("오늘 범위", () => {
 
   it("밀린 할 일은 끝내면 밀린 할 일 그룹에서 빠진다", () => {
     const done = apply(data, { type: "task.toggle", id: taskId(data, "스키마 확인") }, ctx());
-    expect(outline(done, { kind: "today" })[0]).toEqual(["scheduled", ["API 연동", "스탠드업", "리뷰 회의"]]);
+    expect(outline(done, { kind: "today" })[0]).toEqual(["ongoing", ["API 연동", "스탠드업", "리뷰 회의"]]);
   });
 });
 
 describe("다음 7일 범위", () => {
   it("밀린 할 일 다음에 오늘부터 7일째까지의 할 일을 날짜별로 묶는다", () => {
     const data = run([
-      { type: "task.create", title: "8일째", projectId: null, scheduled: "2026-12-16", time: null },
-      { type: "task.create", title: "7일째", projectId: null, scheduled: "2026-12-15", time: null },
-      { type: "task.create", title: "모레", projectId: null, scheduled: "2026-12-11", time: null },
-      { type: "task.create", title: "오늘", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "어제 못 한 일", projectId: null, scheduled: "2026-12-08", time: null },
+      { type: "task.create", title: "8일째", projectId: null, ...day("2026-12-16"), time: null },
+      { type: "task.create", title: "7일째", projectId: null, ...day("2026-12-15"), time: null },
+      { type: "task.create", title: "모레", projectId: null, ...day("2026-12-11"), time: null },
+      { type: "task.create", title: "오늘", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "어제 못 한 일", projectId: null, ...day("2026-12-08"), time: null },
     ]);
 
     const view = scopeView(data, { kind: "next7" }, TODAY, NO_HOLIDAYS);
@@ -253,8 +252,8 @@ describe("마감 임박 범위", () => {
     const data = run([
       { type: "area.create", name: "고도몰" },
       { type: "project.create", name: "쿠폰 API 연동", areaId: "id1", start: null, due: "2026-12-11" },
-      { type: "task.create", title: "스키마 확인", projectId: "id2", scheduled: null, time: null },
-      { type: "task.create", title: "연동 테스트", projectId: "id2", scheduled: null, time: null },
+      { type: "task.create", title: "스키마 확인", projectId: "id2", ...day(null), time: null },
+      { type: "task.create", title: "연동 테스트", projectId: "id2", ...day(null), time: null },
       { type: "task.toggle", id: "id3" },
     ]);
 
@@ -272,9 +271,9 @@ describe("업무 완료", () => {
   const base = run([
     { type: "area.create", name: "샵바이" },
     { type: "project.create", name: "주문 목록 개선", areaId: "id1", start: null, due: "2026-12-08" },
-    { type: "task.create", title: "필터 QA", projectId: "id2", scheduled: "2026-12-07", time: null },
-    { type: "task.create", title: "정렬 수정", projectId: "id2", scheduled: null, time: null },
-    { type: "task.create", title: "어제 끝낸 일", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "필터 QA", projectId: "id2", ...day("2026-12-07"), time: null },
+    { type: "task.create", title: "정렬 수정", projectId: "id2", ...day(null), time: null },
+    { type: "task.create", title: "어제 끝낸 일", projectId: null, ...day(null), time: null },
   ]);
   const yesterday = apply(base, { type: "task.toggle", id: taskId(base, "어제 끝낸 일") }, ctx("2026-12-08"));
   const completed = apply(yesterday, { type: "project.complete", id: projectId(base, "주문 목록 개선") }, ctx());
@@ -321,23 +320,23 @@ describe("기본함 · 업무 · 리스트 · 미분류 범위", () => {
       { type: "project.create", name: "나중 업무", areaId: "id1", start: null, due: "2026-12-30" },
       { type: "project.create", name: "급한 업무", areaId: "id1", start: null, due: "2026-12-10" },
       { type: "project.create", name: "미분류 업무", areaId: null, start: null, due: "2026-12-20" },
-      { type: "task.create", title: "날짜 없는 잡일", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "내일 잡일", projectId: null, scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "끝낸 잡일", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "업무 안 할 일 B", projectId: "id3", scheduled: "2026-12-12", time: null },
-      { type: "task.create", title: "업무 안 할 일 A", projectId: "id3", scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "날짜 없는 잡일", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "내일 잡일", projectId: null, ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "끝낸 잡일", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "업무 안 할 일 B", projectId: "id3", ...day("2026-12-12"), time: null },
+      { type: "task.create", title: "업무 안 할 일 A", projectId: "id3", ...day("2026-12-10"), time: null },
     ]);
     return apply(d, { type: "task.toggle", id: taskId(d, "끝낸 잡일") }, ctx());
   })();
 
-  it("기본함은 업무에 속하지 않은 할 일을 예정일 순(날짜 없는 것은 뒤)으로 보여준다", () => {
+  it("기본함은 업무에 속하지 않은 할 일을 시작하는 날 순(날짜 없는 것은 뒤)으로 보여준다", () => {
     expect(outline(data, { kind: "inbox" })).toEqual([
       ["open", ["내일 잡일", "날짜 없는 잡일"]],
       ["done", ["끝낸 잡일"]],
     ]);
   });
 
-  it("업무 범위는 그 업무의 할 일을 예정일 순으로 보여준다", () => {
+  it("업무 범위는 그 업무의 할 일을 시작하는 날 순으로 보여준다", () => {
     expect(outline(data, { kind: "project", projectId: "id3" })).toEqual([
       ["open", ["업무 안 할 일 A", "업무 안 할 일 B"]],
     ]);
@@ -353,18 +352,12 @@ describe("고치기와 지우기", () => {
   const base = run([
     { type: "area.create", name: "샵바이" },
     { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-    { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: "14:00" },
-    { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: "14:00" },
+    { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
   ]);
 
-  it("리스트를 지우면 그 리스트의 업무는 미분류로 옮겨 간다", () => {
-    const data = apply(base, { type: "area.delete", id: "id1" }, ctx());
-    expect(sidebar(data, TODAY, NO_HOLIDAYS).areas).toEqual([]);
-    expect(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 리뉴얼"]);
-  });
-
   it("리스트 이름을 바꿀 수 있다", () => {
-    const data = apply(base, { type: "area.rename", id: "id1", name: "샵바이 FE" }, ctx());
+    const data = apply(base, { type: "area.update", id: "id1", patch: { name: "샵바이 FE" } }, ctx());
     expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0].name).toBe("샵바이 FE");
   });
 
@@ -386,20 +379,20 @@ describe("고치기와 지우기", () => {
     );
   });
 
-  it("할 일의 예정일을 지우면 시각도 지워진다", () => {
+  it("할 일의 날짜를 지우면 시각도 지워진다", () => {
     const id = taskId(base, "PG 연동");
-    const data = apply(base, { type: "task.update", id, patch: { scheduled: null } }, ctx());
-    expect(data.tasks.find((t) => t.id === id)).toMatchObject({ scheduled: null, time: null });
+    const data = apply(base, { type: "task.update", id, patch: { ...day(null) } }, ctx());
+    expect(data.tasks.find((t) => t.id === id)).toMatchObject({ ...day(null), time: null });
   });
 
-  it("예정일이 소속 업무 마감보다 늦으면 경고 표시가 붙는다", () => {
+  it("소속 업무의 마감을 넘기면 넘긴 날 수를 준다", () => {
     const id = taskId(base, "PG 연동");
-    const data = apply(base, { type: "task.update", id, patch: { scheduled: "2026-12-19" } }, ctx());
+    const data = apply(base, { type: "task.update", id, patch: { ...day("2026-12-19") } }, ctx());
     expect(scopeView(data, { kind: "project", projectId: "id2" }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({
-      afterDue: true,
+      outside: { before: 0, after: 1 },
     });
     expect(scopeView(base, { kind: "project", projectId: "id2" }, TODAY, NO_HOLIDAYS).groups[0].rows[0]).toMatchObject({
-      afterDue: false,
+      outside: { before: 0, after: 0 },
     });
   });
 
@@ -421,21 +414,21 @@ describe("빠른 추가", () => {
     const task = data.tasks.find((t) => t.title === "새 일");
     const project = data.projects.find((p) => p.name === "새 일");
     return task
-      ? { made: "task", projectId: task.projectId, scheduled: task.scheduled }
+      ? { made: "task", projectId: task.projectId, start: task.start, due: task.due }
       : { made: "project", areaId: project?.areaId, due: project?.due };
   };
 
-  it("오늘·다음 7일에서는 예정일이 오늘인 기본함 할 일을 만든다", () => {
-    expect(added(add({ kind: "today" }))).toEqual({ made: "task", projectId: null, scheduled: TODAY });
-    expect(added(add({ kind: "next7" }))).toEqual({ made: "task", projectId: null, scheduled: TODAY });
+  it("오늘·다음 7일에서는 오늘 하루짜리 기본함 할 일을 만든다", () => {
+    expect(added(add({ kind: "today" }))).toEqual({ made: "task", projectId: null, ...day(TODAY) });
+    expect(added(add({ kind: "next7" }))).toEqual({ made: "task", projectId: null, ...day(TODAY) });
   });
 
-  it("기본함에서는 예정일 없는 할 일, 업무에서는 그 업무의 할 일을 만든다", () => {
-    expect(added(add({ kind: "inbox" }))).toEqual({ made: "task", projectId: null, scheduled: null });
+  it("기본함에서는 날짜 없는 할 일, 업무에서는 그 업무의 할 일을 만든다", () => {
+    expect(added(add({ kind: "inbox" }))).toEqual({ made: "task", projectId: null, ...day(null) });
     expect(added(add({ kind: "project", projectId: "id2" }))).toEqual({
       made: "task",
       projectId: "id2",
-      scheduled: null,
+      ...day(null),
     });
   });
 
@@ -457,8 +450,8 @@ describe("빠른 추가", () => {
     });
   });
 
-  it("업무를 만드는 범위에서 마감이 없으면 거부하고, 완료 목록에서는 만들 수 없다", () => {
-    expect(() => add({ kind: "area", areaId: "id1" })).toThrow(new DomainError("due-required"));
+  it("업무를 만드는 범위에서 마감이 없으면 마감 없는 업무를 만들고, 완료 목록에서는 만들 수 없다", () => {
+    expect(added(add({ kind: "area", areaId: "id1" }))).toEqual({ made: "project", areaId: "id1", due: null });
     expect(() => add({ kind: "completed" })).toThrow(new DomainError("not-allowed"));
   });
 
@@ -483,14 +476,14 @@ describe("빠른 추가 문장으로 만들기", () => {
   function madeTask(data: Data, title: string, today = TODAY) {
     const d = detail(data, { kind: "task", id: taskId(data, title) }, today, NO_HOLIDAYS);
     if (d?.kind !== "task") throw new Error("할 일이 없다");
-    const { scheduled, time, recurrence, projectId } = d.task;
-    return { scheduled, time, recurrence, projectId };
+    const { start, due, time, recurrence, projectId } = d.task;
+    return { start, due, time, recurrence, projectId };
   }
 
-  it("할 일을 만드는 범위에서는 문장의 예정일·시각으로 할 일을 만든다", () => {
+  it("할 일을 만드는 범위에서는 문장의 날짜·시각으로 할 일을 만든다", () => {
     const data = apply(base, fromSentence("모레 오후 3시 리뷰", { kind: "today" }), ctx());
     expect(madeTask(data, "리뷰")).toEqual({
-      scheduled: "2026-12-11",
+      ...day("2026-12-11"),
       time: "15:00",
       recurrence: null,
       projectId: null,
@@ -500,7 +493,7 @@ describe("빠른 추가 문장으로 만들기", () => {
   it("반복이 있으면 같은 명령에서 반복 규칙까지 정한다. 실행 취소 한 번에 통째로 사라지고, 다시 실행하면 반복까지 돌아온다", () => {
     const added = record(startHistory(base), fromSentence("매주 월요일 주간 보고", inbox), ctx());
     expect(madeTask(added.data, "주간 보고")).toEqual({
-      scheduled: "2026-12-14",
+      ...day("2026-12-14"),
       time: null,
       recurrence: weeklyOnMonday,
       projectId: null,
@@ -516,37 +509,37 @@ describe("빠른 추가 문장으로 만들기", () => {
   describe("매월 반복은 문장에 쓴 날짜를 기준 날짜로 쓴다", () => {
     function nextAfterCompleting(data: Data, title: string, c: Ctx): string | null {
       const id = taskId(data, title);
-      const { scheduled } = madeTask(data, title, c.today);
-      if (scheduled === null) throw new Error(`예정일이 없다: ${title}`);
-      const on = { ...c, today: scheduled, now: `${scheduled}T10:00:00` };
+      const { start } = madeTask(data, title, c.today);
+      if (start === null) throw new Error(`시작일이 없다: ${title}`);
+      const on = { ...c, today: start, now: `${start}T10:00:00` };
       const after = apply(data, { type: "task.toggle", id }, on);
       const next = nextTaskOf(data, after, id);
       const d = next ? detail(after, { kind: "task", id: next }, on.today, NO_HOLIDAYS) : null;
-      return d?.kind === "task" ? d.task.scheduled : null;
+      return d?.kind === "task" ? d.task.start : null;
     }
 
-    it('11월에 "매월 31일"이면 첫 예정일은 11/30이고, 다음은 12/31이다', () => {
+    it('11월에 "매월 31일"이면 첫 시작일은 11/30이고, 다음은 12/31이다', () => {
       const c = ctx("2026-11-10");
       const data = apply(base, fromSentence("매월 31일 정산", inbox, c.today), c);
       expect(madeTask(data, "정산", c.today)).toMatchObject({
-        scheduled: "2026-11-30",
+        ...day("2026-11-30"),
         recurrence: { kind: "monthly", interval: 1, until: null, monthDay: 31 },
       });
       expect(nextAfterCompleting(data, "정산", c)).toBe("2026-12-31");
     });
 
-    it('"12/14 매월 25일"이면 첫 예정일은 12/14이고, 다음은 12/25다', () => {
+    it('"12/14 매월 25일"이면 첫 시작일은 12/14이고, 다음은 12/25다', () => {
       const c = ctx();
       const data = apply(base, fromSentence("12/14 매월 25일 정산", inbox), c);
       expect(madeTask(data, "정산")).toMatchObject({
-        scheduled: "2026-12-14",
+        ...day("2026-12-14"),
         recurrence: { kind: "monthly", interval: 1, until: null, monthDay: 25 },
       });
       expect(nextAfterCompleting(data, "정산", c)).toBe("2026-12-25");
     });
 
     it("반복 규칙 정하기도 매월의 날짜를 받고, 1~31의 정수가 아니면 거부한다", () => {
-      const made = run([{ type: "task.create", title: "정산", projectId: null, scheduled: "2026-12-14", time: null }]);
+      const made = run([{ type: "task.create", title: "정산", projectId: null, ...day("2026-12-14"), time: null }]);
       const recur = (monthDay: number) =>
         apply(
           made,
@@ -563,28 +556,28 @@ describe("빠른 추가 문장으로 만들기", () => {
     });
   });
 
-  it("반복 할 일에는 예정일이 있어야 한다는 규칙을 그대로 검사한다. 거부한 명령은 할 일도 만들지 않는다", () => {
+  it("반복 할 일에는 시작일이 있어야 한다는 규칙을 그대로 검사한다. 거부한 명령은 할 일도 만들지 않는다", () => {
     const h = startHistory(base);
     const daily = { kind: "daily", interval: 1, until: null } as const;
     expect(() =>
-      record(h, { type: "quickAdd", scope: inbox, title: "운동", scheduled: null, recurrence: daily }, ctx()),
+      record(h, { type: "quickAdd", scope: inbox, title: "운동", ...day(null), recurrence: daily }, ctx()),
     ).toThrow(new DomainError("recurrence-needs-date"));
     expect(outline(h.data, inbox)).toEqual([]);
   });
 
-  it("받은 예정일이 없으면 범위의 기본값을 쓴다", () => {
+  it("받은 날짜가 없으면 범위의 기본값을 쓴다", () => {
     expect(
       madeTask(
         apply(base, { type: "quickAdd", scope: { kind: "today" }, title: "리뷰", time: "15:00" }, ctx()),
         "리뷰",
       ),
     ).toMatchObject({
-      scheduled: TODAY,
+      ...day(TODAY),
       time: "15:00",
     });
     expect(
-      madeTask(apply(base, { type: "quickAdd", scope: inbox, title: "리뷰", scheduled: null }, ctx()), "리뷰"),
-    ).toMatchObject({ scheduled: null });
+      madeTask(apply(base, { type: "quickAdd", scope: inbox, title: "리뷰", ...day(null) }, ctx()), "리뷰"),
+    ).toMatchObject({ ...day(null) });
   });
 
   it("받은 값이 하나도 없으면 v2와 똑같이 만든다", () => {
@@ -592,7 +585,7 @@ describe("빠른 추가 문장으로 만들기", () => {
     for (const scope of scopes) {
       const v2 = apply(base, { type: "quickAdd", scope, title: "새 일" }, ctx());
       expect(
-        apply(base, { type: "quickAdd", scope, title: "새 일", scheduled: null, time: null, recurrence: null }, ctx()),
+        apply(base, { type: "quickAdd", scope, title: "새 일", ...day(null), time: null, recurrence: null }, ctx()),
       ).toEqual(v2);
       expect(apply(base, fromSentence("새 일", scope), ctx())).toEqual(v2);
     }
@@ -617,26 +610,23 @@ describe("빠른 추가 문장으로 만들기", () => {
       });
     });
 
-    it("문장에 마감이 없으면 지금처럼 고른 마감을 쓰고, 고른 마감도 없으면 거부한다", () => {
+    it("문장에 마감이 없으면 고른 마감을 쓰고, 고른 마감도 없으면 마감 없이 만든다", () => {
       expect(
         madeProject(apply(base, fromSentence("기획서", area, TODAY, "2026-12-20"), ctx()), "기획서"),
       ).toMatchObject({ due: "2026-12-20" });
-      expect(() => apply(base, fromSentence("기획서", area), ctx())).toThrow(new DomainError("due-required"));
-      expect(() => apply(base, { type: "quickAdd", scope: area, title: "기획서", due: null }, ctx())).toThrow(
-        new DomainError("due-required"),
-      );
+      expect(madeProject(apply(base, fromSentence("기획서", area), ctx()), "기획서")).toMatchObject({ due: null });
     });
   });
 
   it("업무·태그 범위에서도 소속 업무와 태그는 그대로 두고 문장의 값을 더한다", () => {
     const c = ctx();
-    const tagged = apply(base, { type: "task.create", title: "준비", projectId: null, scheduled: null, time: null }, c);
+    const tagged = apply(base, { type: "task.create", title: "준비", projectId: null, ...day(null), time: null }, c);
     const withTag = apply(tagged, { type: "task.tag", id: taskId(tagged, "준비"), name: "보고" }, c);
     const tag: Scope = { kind: "tag", tagId: withTag.tags[0].id };
 
     const inProject = apply(withTag, fromSentence("내일 10:30 PG 점검", { kind: "project", projectId: "id2" }), c);
     expect(madeTask(inProject, "PG 점검")).toEqual({
-      scheduled: "2026-12-10",
+      ...day("2026-12-10"),
       time: "10:30",
       recurrence: null,
       projectId: "id2",
@@ -653,10 +643,10 @@ describe("범위별 개수와 업무 진행률", () => {
     const d = run([
       { type: "project.create", name: "급한 업무", areaId: null, start: null, due: "2026-12-10" },
       { type: "project.create", name: "여유 업무", areaId: null, start: null, due: "2026-12-30" },
-      { type: "task.create", title: "밀린 일", projectId: "id1", scheduled: "2026-12-08", time: null },
-      { type: "task.create", title: "오늘 일", projectId: "id1", scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "사흘 뒤 일", projectId: null, scheduled: "2026-12-12", time: null },
-      { type: "task.create", title: "기본함 일", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "밀린 일", projectId: "id1", ...day("2026-12-08"), time: null },
+      { type: "task.create", title: "오늘 일", projectId: "id1", ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "사흘 뒤 일", projectId: null, ...day("2026-12-12"), time: null },
+      { type: "task.create", title: "기본함 일", projectId: null, ...day(null), time: null },
     ]);
     const data = apply(d, { type: "task.toggle", id: taskId(d, "오늘 일") }, ctx());
 
@@ -676,19 +666,19 @@ describe("캘린더", () => {
     { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: "2026-12-01", due: "2026-12-18" },
     { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-11" },
     { type: "project.create", name: "끝난 업무", areaId: null, start: null, due: "2026-12-05" },
-    { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: "14:00" },
-    { type: "task.create", title: "회의", projectId: null, scheduled: "2026-12-09", time: null },
-    { type: "task.create", title: "날짜 없는 일", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: "14:00" },
+    { type: "task.create", title: "회의", projectId: null, ...day("2026-12-09"), time: null },
+    { type: "task.create", title: "날짜 없는 일", projectId: null, ...day(null), time: null },
   ]);
   const data = apply(base, { type: "project.complete", id: "id4" }, ctx());
 
-  it("완료되지 않은 업무는 시작일(없으면 마감)부터 마감까지, 할 일은 예정일에 놓인다", () => {
+  it("완료되지 않은 업무는 시작일(없으면 마감)부터 마감까지, 할 일은 그 날짜에 놓인다", () => {
     const cal = calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS);
     expect(cal.projects.map((p) => [p.name, p.start, p.due, p.filterKey])).toEqual([
       ["결제 리뉴얼", "2026-12-01", "2026-12-18", "id1"],
       ["쿠폰 연동", "2026-12-11", "2026-12-11", "unclassified"],
     ]);
-    expect(cal.tasks.map((t) => [t.title, t.date, t.time, t.filterKey])).toEqual([
+    expect(cal.tasks.map((t) => [t.title, t.first, t.time, t.filterKey])).toEqual([
       ["회의", "2026-12-09", null, "inbox"],
       ["PG 연동", "2026-12-10", "14:00", "id1"],
     ]);
@@ -715,12 +705,12 @@ describe("캘린더", () => {
 
   it("주·일 뷰: 할 일은 날짜 순, 같은 날 안에서는 시각 없는 것(종일 줄, 우선순위 순) 먼저, 시각 있는 것(시간 칸) 시각 순이다", () => {
     const week = run([
-      { type: "task.create", title: "목요일 회고", projectId: null, scheduled: "2026-12-10", time: "17:00" },
-      { type: "task.create", title: "리뷰 회의", projectId: null, scheduled: "2026-12-09", time: "16:00" },
-      { type: "task.create", title: "메일 답장", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
-      { type: "task.create", title: "배포 확인", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "월요일 정리", projectId: null, scheduled: "2026-12-07", time: null },
+      { type: "task.create", title: "목요일 회고", projectId: null, ...day("2026-12-10"), time: "17:00" },
+      { type: "task.create", title: "리뷰 회의", projectId: null, ...day("2026-12-09"), time: "16:00" },
+      { type: "task.create", title: "메일 답장", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
+      { type: "task.create", title: "배포 확인", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "월요일 정리", projectId: null, ...day("2026-12-07"), time: null },
     ]);
     const high = apply(
       week,
@@ -731,7 +721,7 @@ describe("캘린더", () => {
 
     const cal = calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS);
 
-    expect(cal.tasks.map((t) => [t.title, t.date, t.time, t.done])).toEqual([
+    expect(cal.tasks.map((t) => [t.title, t.first, t.time, t.done])).toEqual([
       ["월요일 정리", "2026-12-07", null, true],
       ["배포 확인", "2026-12-09", null, false],
       ["메일 답장", "2026-12-09", null, false],
@@ -752,7 +742,11 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).projects.map((p) => [p.name, p.start, p.due]);
 
   it("업무 막대를 끌면 시작일과 마감이 같은 날수만큼 옮겨 간다", () => {
-    const moved = apply(base, { type: "project.move", id: projectId(base, "결제 리뉴얼"), due: "2026-12-21" }, ctx());
+    const moved = apply(
+      base,
+      { type: "period.move", kind: "project", id: projectId(base, "결제 리뉴얼"), days: 3 },
+      ctx(),
+    );
 
     expect(bars(moved)).toEqual([
       ["결제 리뉴얼", "2026-12-04", "2026-12-21"],
@@ -762,7 +756,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("시작일이 없는 업무를 끌면 마감만 옮기고, 시작일은 계속 없다", () => {
     const id = projectId(base, "쿠폰 연동");
-    const moved = apply(base, { type: "project.move", id, due: "2026-12-08" }, ctx());
+    const moved = apply(base, { type: "period.move", kind: "project", id, days: -3 }, ctx());
 
     expect(bars(moved)).toEqual([
       ["결제 리뉴얼", "2026-12-01", "2026-12-18"],
@@ -774,23 +768,23 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     });
   });
 
-  it("할 일을 끌면 예정일이 바뀌고, 시각은 놓은 자리를 따른다", () => {
+  it("할 일을 끌면 날짜가 바뀌고, 시각은 놓은 자리를 따른다", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
-      { type: "task.create", title: "메일 답장", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "리뷰 회의", projectId: null, scheduled: "2026-12-09", time: "16:00" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
+      { type: "task.create", title: "메일 답장", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "리뷰 회의", projectId: null, ...day("2026-12-09"), time: "16:00" },
     ]);
     const moved = run(
       [
-        { type: "task.move", id: taskId(data, "스탠드업"), scheduled: "2026-12-11", time: "09:30" },
-        { type: "task.move", id: taskId(data, "메일 답장"), scheduled: "2026-12-10", time: "13:30" },
-        { type: "task.move", id: taskId(data, "리뷰 회의"), scheduled: "2026-12-10", time: null },
+        { type: "task.move", id: taskId(data, "스탠드업"), date: "2026-12-11", time: "09:30" },
+        { type: "task.move", id: taskId(data, "메일 답장"), date: "2026-12-10", time: "13:30" },
+        { type: "task.move", id: taskId(data, "리뷰 회의"), date: "2026-12-10", time: null },
       ],
       ctx(),
       data,
     );
 
-    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.time])).toEqual([
+    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.first, t.time])).toEqual([
       ["리뷰 회의", "2026-12-10", null],
       ["메일 답장", "2026-12-10", "13:30"],
       ["스탠드업", "2026-12-11", "09:30"],
@@ -799,49 +793,49 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("주·일 뷰의 시간 칸에 놓으면 놓은 시각이 든 30분 칸의 시작으로 맞추고, 월 뷰에서는 시각을 그대로 둔다", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:15" },
-      { type: "task.create", title: "점심 약속", projectId: null, scheduled: "2026-12-09", time: "09:40" },
-      { type: "task.create", title: "메일 답장", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "같은 칸", projectId: null, scheduled: "2026-12-09", time: "09:15" },
-      { type: "task.create", title: "월 뷰", projectId: null, scheduled: "2026-12-09", time: "09:15" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:15" },
+      { type: "task.create", title: "점심 약속", projectId: null, ...day("2026-12-09"), time: "09:40" },
+      { type: "task.create", title: "메일 답장", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "같은 칸", projectId: null, ...day("2026-12-09"), time: "09:15" },
+      { type: "task.create", title: "월 뷰", projectId: null, ...day("2026-12-09"), time: "09:15" },
     ]);
     const moved = run(
       [
         {
           type: "task.move",
           id: taskId(data, "스탠드업"),
-          scheduled: "2026-12-09",
+          date: "2026-12-09",
           time: "09:45",
           snapToSlotStart: true,
         },
         {
           type: "task.move",
           id: taskId(data, "점심 약속"),
-          scheduled: "2026-12-10",
+          date: "2026-12-10",
           time: "10:10",
           snapToSlotStart: true,
         },
         {
           type: "task.move",
           id: taskId(data, "메일 답장"),
-          scheduled: "2026-12-10",
+          date: "2026-12-10",
           time: "13:30",
           snapToSlotStart: true,
         },
         {
           type: "task.move",
           id: taskId(data, "같은 칸"),
-          scheduled: "2026-12-11",
+          date: "2026-12-11",
           time: "09:15",
           snapToSlotStart: true,
         },
-        { type: "task.move", id: taskId(data, "월 뷰"), scheduled: "2026-12-11", time: "09:15" },
+        { type: "task.move", id: taskId(data, "월 뷰"), date: "2026-12-11", time: "09:15" },
       ],
       ctx(),
       data,
     );
 
-    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.time])).toEqual([
+    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.first, t.time])).toEqual([
       ["스탠드업", "2026-12-09", "09:30"],
       ["점심 약속", "2026-12-10", "10:00"],
       ["메일 답장", "2026-12-10", "13:30"],
@@ -852,15 +846,15 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("캘린더가 준 놓은 자리(Date)를 toISODate·toTime으로 바꿔 보내면 그 날짜와 시각이 된다", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
     ]);
     const droppedAt = (dropped: Date) =>
       calendar(
-        apply(data, { type: "task.move", id: "id1", scheduled: toISODate(dropped), time: toTime(dropped) }, ctx()),
+        apply(data, { type: "task.move", id: "id1", date: toISODate(dropped), time: toTime(dropped) }, ctx()),
         { hidden: [] },
         TODAY,
         NO_HOLIDAYS,
-      ).tasks.map((t) => [t.date, t.time]);
+      ).tasks.map((t) => [t.first, t.time]);
 
     expect(droppedAt(new Date(2026, 11, 10, 9, 5))).toEqual([["2026-12-10", "09:05"]]);
     expect(droppedAt(new Date(2026, 11, 11, 0, 0))).toEqual([["2026-12-11", "00:00"]]);
@@ -869,13 +863,13 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("시간 칸에 맞춘 끌기도 실행 취소 한 단계다", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:15" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:15" },
     ]);
     const times = (d: Data) => calendar(d, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => t.time);
 
     const moved = record(
       startHistory(data),
-      { type: "task.move", id: "id1", scheduled: "2026-12-09", time: "09:45", snapToSlotStart: true },
+      { type: "task.move", id: "id1", date: "2026-12-09", time: "09:45", snapToSlotStart: true },
       ctx(),
     );
 
@@ -887,15 +881,15 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
   it("완료한 할 일과 업무는 끌어 옮길 수 없다", () => {
     const data = run([
       { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-11" },
-      { type: "task.create", title: "회의 자료 출력", projectId: null, scheduled: "2026-12-09", time: null },
+      { type: "task.create", title: "회의 자료 출력", projectId: null, ...day("2026-12-09"), time: null },
       { type: "task.toggle", id: "id2" },
       { type: "project.complete", id: "id1" },
     ]);
 
-    expect(() => apply(data, { type: "task.move", id: "id2", scheduled: "2026-12-10", time: null }, ctx())).toThrow(
+    expect(() => apply(data, { type: "task.move", id: "id2", date: "2026-12-10", time: null }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
-    expect(() => apply(data, { type: "project.move", id: "id1", due: "2026-12-14" }, ctx())).toThrow(
+    expect(() => apply(data, { type: "period.move", kind: "project", id: "id1", days: 3 }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
   });
@@ -912,36 +906,36 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
   it("할 일을 업무 마감보다 늦은 날에 놓아도 막지 않고 경고를 붙인다", () => {
     const data = run([
       { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-11" },
-      { type: "task.create", title: "쿠폰 QA", projectId: "id1", scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "쿠폰 QA", projectId: "id1", ...day("2026-12-10"), time: null },
     ]);
 
-    const moved = apply(data, { type: "task.move", id: "id2", scheduled: "2026-12-14", time: null }, ctx());
+    const moved = apply(data, { type: "task.move", id: "id2", date: "2026-12-14", time: null }, ctx());
 
-    expect(calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.date, t.afterDue])).toEqual(
-      [["쿠폰 QA", "2026-12-14", true]],
-    );
+    expect(
+      calendar(moved, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.title, t.first, t.outside.after]),
+    ).toEqual([["쿠폰 QA", "2026-12-14", 3]]);
   });
 
   it("반복 할 일을 끌어 옮기면 옮긴 날부터 간격을 세고, 요일은 규칙대로다", () => {
     const weekly = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
       { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
-      { type: "task.move", id: "id1", scheduled: "2026-12-16", time: null },
+      { type: "task.move", id: "id1", date: "2026-12-16", time: null },
       { type: "task.toggle", id: "id1" },
     ]);
-    expect(calendar(weekly, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.date, t.done])).toEqual([
+    expect(calendar(weekly, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.first, t.done])).toEqual([
       ["2026-12-16", true],
       ["2026-12-21", false],
     ]);
 
     const data = run([
-      { type: "task.create", title: "격주 회의", projectId: null, scheduled: "2026-12-14", time: "10:00" },
+      { type: "task.create", title: "격주 회의", projectId: null, ...day("2026-12-14"), time: "10:00" },
       { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 2, weekdays: [1], until: null } },
-      { type: "task.move", id: "id1", scheduled: "2026-12-21", time: "10:00" },
+      { type: "task.move", id: "id1", date: "2026-12-21", time: "10:00" },
       { type: "task.toggle", id: "id1" },
     ]);
 
-    expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.date, t.time, t.done])).toEqual([
+    expect(calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).tasks.map((t) => [t.first, t.time, t.done])).toEqual([
       ["2026-12-21", "10:00", true],
       ["2027-01-04", "10:00", false],
     ]);
@@ -949,7 +943,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("끌기 한 번은 실행 취소 한 단계다", () => {
     const id = projectId(base, "결제 리뉴얼");
-    const moved = record(startHistory(base), { type: "project.move", id, due: "2026-12-25" }, ctx());
+    const moved = record(startHistory(base), { type: "period.move", kind: "project", id, days: 7 }, ctx());
 
     expect(bars(moved.data)[0]).toEqual(["결제 리뉴얼", "2026-12-08", "2026-12-25"]);
     expect(bars(undo(moved).data)[0]).toEqual(["결제 리뉴얼", "2026-12-01", "2026-12-18"]);
@@ -961,14 +955,14 @@ describe("캘린더의 앞으로의 반복 일정", () => {
   function upcoming(data: Data, first: string, last: string, hidden: string[] = []) {
     return calendar(data, { hidden, range: { first, last } }, TODAY, NO_HOLIDAYS).upcoming.map((u) => [
       u.title,
-      u.date,
+      u.first,
       u.time,
     ]);
   }
 
-  it("보이는 기간 안에서 열린 반복 할 일의 다음 날짜들을 계산한다. 열린 할 일 자신의 예정일은 할 일로 놓인다", () => {
+  it("보이는 기간 안에서 열린 반복 할 일의 다음 날짜들을 계산한다. 열린 할 일 자신의 날짜는 할 일로 놓인다", () => {
     const data = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: "09:30" },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: "09:30" },
       { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
     ]);
 
@@ -978,14 +972,14 @@ describe("캘린더의 앞으로의 반복 일정", () => {
     ]);
     expect(
       calendar(data, { hidden: [], range: { first: "2026-11-30", last: "2027-01-03" } }, TODAY, NO_HOLIDAYS).tasks.map(
-        (t) => [t.title, t.date],
+        (t) => [t.title, t.first],
       ),
     ).toEqual([["주간 보고", "2026-12-14"]]);
   });
 
   it("밀린 반복 할 일의 앞으로의 일정은 오늘 다음부터다(오늘 완료하면 생길 날짜부터). 지난 날짜는 그리지 않는다", () => {
     const data = run([
-      { type: "task.create", title: "메일 정리", projectId: null, scheduled: "2026-12-07", time: null },
+      { type: "task.create", title: "메일 정리", projectId: null, ...day("2026-12-07"), time: null },
       { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
     ]);
 
@@ -999,7 +993,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("n주마다 여러 요일도 완료할 때와 같은 날짜다: 2주마다 월·수, 밀린 12/7 할 일 → 12/21 · 12/23 · 1/4 · 1/6", () => {
     const data = run([
-      { type: "task.create", title: "격주 회의", projectId: null, scheduled: "2026-12-07", time: "14:00" },
+      { type: "task.create", title: "격주 회의", projectId: null, ...day("2026-12-07"), time: "14:00" },
       { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 2, weekdays: [1, 3], until: null } },
     ]);
 
@@ -1013,7 +1007,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("끝나는 날을 넘지 않는다", () => {
     const data = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
       {
         type: "task.recur",
         id: "id1",
@@ -1026,7 +1020,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("손으로 고친 파일에서 온 형식이 맞지 않는 규칙(요일 0)은 다음 날짜가 없는 곳에서 끝난다", () => {
     const data = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-07"), time: null },
       { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
     ]);
     const corrupt: Data = {
@@ -1039,7 +1033,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("매월 31일 반복은 그 날짜가 없는 달에는 말일에 놓이고, 다음 달에는 다시 31일이다", () => {
     const data = run([
-      { type: "task.create", title: "월말 정산", projectId: null, scheduled: "2026-12-31", time: null },
+      { type: "task.create", title: "월말 정산", projectId: null, ...day("2026-12-31"), time: null },
       { type: "task.recur", id: "id1", recurrence: { kind: "monthly", interval: 1, until: null } },
     ]);
 
@@ -1052,9 +1046,9 @@ describe("캘린더의 앞으로의 반복 일정", () => {
     const base = run([
       { type: "area.create", name: "샵바이" },
       { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-31" },
-      { type: "task.create", title: "배포 점검", projectId: "id2", scheduled: "2026-12-16", time: null },
+      { type: "task.create", title: "배포 점검", projectId: "id2", ...day("2026-12-16"), time: null },
       { type: "task.recur", id: "id3", recurrence: { kind: "daily", interval: 2, until: null } },
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-07"), time: null },
       { type: "task.recur", id: "id4", recurrence: weeklyOnMonday },
     ]);
     const week = (data: Data, hidden: string[] = []) => upcoming(data, "2026-12-14", "2026-12-20", hidden);
@@ -1101,7 +1095,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("오늘·다음 7일 범위에는 앞으로의 반복 일정이 나오지 않는다", () => {
     const data = run([
-      { type: "task.create", title: "메일 정리", projectId: null, scheduled: "2026-12-09", time: null },
+      { type: "task.create", title: "메일 정리", projectId: null, ...day("2026-12-09"), time: null },
       { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
     ]);
 
@@ -1111,20 +1105,20 @@ describe("캘린더의 앞으로의 반복 일정", () => {
       "2026-12-12",
       "2026-12-13",
     ]);
-    expect(outline(data, { kind: "today" })).toEqual([["scheduled", ["메일 정리"]]]);
+    expect(outline(data, { kind: "today" })).toEqual([["ongoing", ["메일 정리"]]]);
     expect(outline(data, { kind: "next7" })).toEqual([["date", ["메일 정리"]]]);
   });
 
   it("같은 날 안의 순서는 할 일과 같다: 시각 없는 것 우선순위 순(같으면 만든 순서), 그다음 시각 순", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-10", time: "09:30" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-10"), time: "09:30" },
       { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
-      { type: "task.create", title: "메일 정리", projectId: null, scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "메일 정리", projectId: null, ...day("2026-12-10"), time: null },
       { type: "task.recur", id: "id2", recurrence: { kind: "daily", interval: 1, until: null } },
-      { type: "task.create", title: "배포 확인", projectId: null, scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "배포 확인", projectId: null, ...day("2026-12-10"), time: null },
       { type: "task.recur", id: "id3", recurrence: { kind: "daily", interval: 1, until: null } },
       { type: "task.update", id: "id3", patch: { priority: "high" } },
-      { type: "task.create", title: "회고", projectId: null, scheduled: "2026-12-10", time: "08:00" },
+      { type: "task.create", title: "회고", projectId: null, ...day("2026-12-10"), time: "08:00" },
       { type: "task.recur", id: "id4", recurrence: { kind: "daily", interval: 1, until: null } },
     ]);
 
@@ -1142,7 +1136,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
   it("일정 id는 할 일 id와 날짜로 만들어 업무·할 일 id와 겹치지 않고, 누르면 지금 열린 반복 할 일(taskId)을 연다", () => {
     const data = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
       { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
     ]);
 
@@ -1154,7 +1148,7 @@ describe("캘린더의 앞으로의 반복 일정", () => {
 
 describe("타임라인", () => {
   const lanes = (data: Data) =>
-    timeline(data, TODAY, NO_HOLIDAYS).groups.map((g) => [g.area?.name ?? null, g.rows.map((r) => r.name)]);
+    timeline(data, TODAY, NO_HOLIDAYS).groups.map((g) => [g.area?.name ?? null, g.projects.map((p) => p.name)]);
 
   it("리스트마다 묶고 순서는 사이드바와 같다. 미분류는 맨 아래, 묶음 안은 마감 순(같으면 이름 순)이다", () => {
     const data = run([
@@ -1203,10 +1197,10 @@ describe("타임라인", () => {
       { type: "project.create", name: "결제 리뉴얼", areaId: null, start: "2026-12-01", due: "2026-12-18" },
       { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-11" },
       { type: "project.create", name: "주문 목록", areaId: null, start: "2026-11-24", due: "2026-12-08" },
-      { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: null, time: null },
-      { type: "task.create", title: "결제 수단 UI", projectId: "id1", scheduled: null, time: null },
-      { type: "task.create", title: "QA", projectId: "id1", scheduled: null, time: null },
-      { type: "task.create", title: "지운 할 일", projectId: "id1", scheduled: null, time: null },
+      { type: "task.create", title: "PG 연동", projectId: "id1", ...day(null), time: null },
+      { type: "task.create", title: "결제 수단 UI", projectId: "id1", ...day(null), time: null },
+      { type: "task.create", title: "QA", projectId: "id1", ...day(null), time: null },
+      { type: "task.create", title: "지운 할 일", projectId: "id1", ...day(null), time: null },
     ]);
     const data = run(
       [
@@ -1217,7 +1211,9 @@ describe("타임라인", () => {
       base,
     );
 
-    const rows = timeline(data, TODAY, NO_HOLIDAYS).groups[0].rows;
+    const rows = timeline(data, TODAY, NO_HOLIDAYS).groups[0].projects.map(
+      ({ id, name, period, progress, remaining, movable }) => ({ id, name, ...period, progress, remaining, movable }),
+    );
 
     expect(rows).toEqual([
       {
@@ -1248,7 +1244,7 @@ describe("타임라인", () => {
         movable: true,
       },
     ]);
-    expect(rows.map((r) => r.remaining)).toEqual(
+    expect(rows.map((row) => row.remaining)).toEqual(
       sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.remaining),
     );
   });
@@ -1329,7 +1325,8 @@ describe("타임라인에서 끌어서 기간 바꾸기", () => {
   const base = run([
     { type: "project.create", name: "결제 리뉴얼", areaId: null, start: "2026-12-01", due: "2026-12-18" },
   ]);
-  const bar = (data: Data) => timeline(data, TODAY, NO_HOLIDAYS).groups[0].rows.map((r) => [r.name, r.start, r.due])[0];
+  const bar = (data: Data) =>
+    timeline(data, TODAY, NO_HOLIDAYS).groups[0].projects.map((p) => [p.name, p.period.start, p.period.due])[0];
 
   it("왼쪽 끝을 끌면 시작일만 바뀐다. 마감과 같은 날까지 당길 수 있고, 실행 취소 한 단계다", () => {
     const later = record(
@@ -1370,15 +1367,15 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
   it("오늘 범위와 같이 밀린 할 일, 오늘 할 일 순으로 묶고 순서도 같다. 오늘 끝낸 일과 다른 날 할 일은 없다", () => {
     const base = run([
       { type: "project.create", name: "결제 페이지 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-      { type: "task.create", title: "API 연동", projectId: "id1", scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "리뷰 회의", projectId: null, scheduled: "2026-12-09", time: "16:00" },
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
-      { type: "task.create", title: "스키마 확인", projectId: "id1", scheduled: "2026-12-07", time: null },
-      { type: "task.create", title: "지난주 보고", projectId: null, scheduled: "2026-12-04", time: "10:00" },
-      { type: "task.create", title: "내일 할 일", projectId: null, scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "날짜 없는 일", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "끝낸 일", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "지운 일", projectId: null, scheduled: "2026-12-09", time: null },
+      { type: "task.create", title: "API 연동", projectId: "id1", ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "리뷰 회의", projectId: null, ...day("2026-12-09"), time: "16:00" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
+      { type: "task.create", title: "스키마 확인", projectId: "id1", ...day("2026-12-07"), time: null },
+      { type: "task.create", title: "지난주 보고", projectId: null, ...day("2026-12-04"), time: "10:00" },
+      { type: "task.create", title: "내일 할 일", projectId: null, ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "날짜 없는 일", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "끝낸 일", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "지운 일", projectId: null, ...day("2026-12-09"), time: null },
     ]);
     const data = run(
       [
@@ -1391,7 +1388,7 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
 
     expect(menuOutline(data)).toEqual([
       ["slipped", ["10:00 지난주 보고", "스키마 확인"]],
-      ["scheduled", ["API 연동", "09:30 스탠드업", "16:00 리뷰 회의"]],
+      ["ongoing", ["API 연동", "09:30 스탠드업", "16:00 리뷰 회의"]],
     ]);
     expect(menuBar(data, TODAY, NO_HOLIDAYS).groups[1].tasks[1]).toEqual({
       id: taskId(data, "스탠드업"),
@@ -1401,12 +1398,12 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
   });
 
   describe("할 일이 10개를 넘으면 앞의 10개만 주고 남은 수를 준다. 전체 수는 사이드바의 오늘 개수와 같다", () => {
-    const tasksOn = (prefix: string, scheduled: string, n: number): Command[] =>
+    const tasksOn = (prefix: string, date: string, n: number): Command[] =>
       Array.from({ length: n }, (_, i) => ({
         type: "task.create",
         title: `${prefix} ${i + 1}`,
         projectId: null,
-        scheduled,
+        ...day(date),
         time: null,
       }));
 
@@ -1416,7 +1413,7 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
 
       expect(menuOutline(data)).toEqual([
         ["slipped", ["밀린 일 1", "밀린 일 2", "밀린 일 3", "밀린 일 4", "밀린 일 5", "밀린 일 6", "밀린 일 7"]],
-        ["scheduled", ["오늘 일 1", "오늘 일 2", "오늘 일 3"]],
+        ["ongoing", ["오늘 일 1", "오늘 일 2", "오늘 일 3"]],
       ]);
       expect([view.more, view.total]).toEqual([3, 13]);
       expect(view.total).toBe(sidebar(data, TODAY, NO_HOLIDAYS).counts.today);
@@ -1436,7 +1433,7 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
 
       expect(view.groups.map((g) => [g.kind, g.tasks.length])).toEqual([
         ["slipped", 4],
-        ["scheduled", 6],
+        ["ongoing", 6],
       ]);
       expect([view.more, view.total]).toEqual([0, 10]);
     });
@@ -1444,8 +1441,8 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
 
   it("오늘 범위에 할 일이 없으면 묶음이 없고 수는 0이다(오늘 끝낸 일만 있어도 같다)", () => {
     const base = run([
-      { type: "task.create", title: "끝낸 일", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "내일 할 일", projectId: null, scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "끝낸 일", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "내일 할 일", projectId: null, ...day("2026-12-10"), time: null },
     ]);
     const data = apply(base, { type: "task.toggle", id: taskId(base, "끝낸 일") }, ctx());
 
@@ -1455,21 +1452,21 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
 
   it("날짜가 바뀌면 그 날을 기준으로 다시 묶는다: 끝내지 못한 오늘 할 일은 밀린 할 일이 되고 내일 할 일이 오늘 할 일이 된다", () => {
     const data = run([
-      { type: "task.create", title: "오늘 할 일", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "내일 할 일", projectId: null, scheduled: "2026-12-10", time: "09:00" },
+      { type: "task.create", title: "오늘 할 일", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "내일 할 일", projectId: null, ...day("2026-12-10"), time: "09:00" },
     ]);
 
-    expect(menuOutline(data, "2026-12-09")).toEqual([["scheduled", ["오늘 할 일"]]]);
+    expect(menuOutline(data, "2026-12-09")).toEqual([["ongoing", ["오늘 할 일"]]]);
     expect(menuOutline(data, "2026-12-10")).toEqual([
       ["slipped", ["오늘 할 일"]],
-      ["scheduled", ["09:00 내일 할 일"]],
+      ["ongoing", ["09:00 내일 할 일"]],
     ]);
     expect(menuBar(data, "2026-12-10", NO_HOLIDAYS).total).toBe(2);
   });
 
   it("메뉴에서 반복 할 일을 체크하면(task.toggle) 체크리스트에서와 같이 다음 할 일이 생기고, 실행 취소 한 단계로 되돌린다", () => {
     const base = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
       { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
     ]);
     const id = menuBar(base, TODAY, NO_HOLIDAYS).groups[0].tasks[0].id;
@@ -1480,7 +1477,7 @@ describe("메뉴 막대 아이콘의 메뉴", () => {
       ["date", ["스탠드업"]],
       ["done", ["스탠드업"]],
     ]);
-    expect(menuOutline(undo(checked).data)).toEqual([["scheduled", ["09:30 스탠드업"]]]);
+    expect(menuOutline(undo(checked).data)).toEqual([["ongoing", ["09:30 스탠드업"]]]);
   });
 });
 
@@ -1492,10 +1489,10 @@ describe("가져오기 확인 창의 개수", () => {
       { type: "project.create", name: "결제 페이지", areaId: "id1", start: null, due: "2026-12-18" },
       { type: "project.create", name: "지운 업무", areaId: null, start: null, due: "2026-12-20" },
       { type: "project.create", name: "끝낸 업무", areaId: "id2", start: null, due: "2026-12-01" },
-      { type: "task.create", title: "시안 검토", projectId: "id3", scheduled: TODAY, time: null },
-      { type: "task.create", title: "지운 업무의 할 일", projectId: "id4", scheduled: null, time: null },
-      { type: "task.create", title: "끝낸 할 일", projectId: null, scheduled: TODAY, time: null },
-      { type: "task.create", title: "지운 할 일", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "시안 검토", projectId: "id3", ...day(TODAY), time: null },
+      { type: "task.create", title: "지운 업무의 할 일", projectId: "id4", ...day(null), time: null },
+      { type: "task.create", title: "끝낸 할 일", projectId: null, ...day(TODAY), time: null },
+      { type: "task.create", title: "지운 할 일", projectId: null, ...day(null), time: null },
       { type: "task.toggle", id: "id8" },
       { type: "project.complete", id: "id5" },
       { type: "project.delete", id: "id4" },
@@ -1517,9 +1514,9 @@ describe("검색", () => {
       due: "2026-12-18",
       memo: "PG사 문서 링크",
     },
-    { type: "task.create", title: "pg 연동 테스트", projectId: "id1", scheduled: null, time: null },
-    { type: "task.create", title: "회의", projectId: null, scheduled: null, time: null, memo: "PG 일정 공유" },
-    { type: "task.create", title: "끝난 PG 작업", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "pg 연동 테스트", projectId: "id1", ...day(null), time: null },
+    { type: "task.create", title: "회의", projectId: null, ...day(null), time: null, memo: "PG 일정 공유" },
+    { type: "task.create", title: "끝난 PG 작업", projectId: null, ...day(null), time: null },
   ]);
   const data = apply(base, { type: "task.toggle", id: taskId(base, "끝난 PG 작업") }, ctx());
 
@@ -1538,7 +1535,7 @@ describe("검색", () => {
         type: "task.create",
         title: "표",
         projectId: null,
-        scheduled: null,
+        ...day(null),
         time: null,
         memo: "order\\_item\\_id \\[초안\\]",
       },
@@ -1556,7 +1553,7 @@ describe("상세", () => {
   const data = run([
     { type: "area.create", name: "샵바이" },
     { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18", memo: "# 배경" },
-    { type: "task.create", title: "QA 대응", projectId: "id2", scheduled: "2026-12-19", time: null },
+    { type: "task.create", title: "QA 대응", projectId: "id2", ...day("2026-12-19"), time: null },
   ]);
 
   it("업무 상세는 고칠 수 있는 값과 남은 기간·진행률을 함께 준다", () => {
@@ -1582,8 +1579,8 @@ describe("상세", () => {
   it("할 일 상세는 업무 마감 뒤 경고를 함께 준다", () => {
     expect(detail(data, { kind: "task", id: "id3" }, TODAY, NO_HOLIDAYS)).toMatchObject({
       kind: "task",
-      task: { title: "QA 대응", scheduled: "2026-12-19" },
-      row: { afterDue: true, project: { name: "결제 리뉴얼" } },
+      task: { title: "QA 대응", ...day("2026-12-19") },
+      row: { outside: { before: 0, after: 1 }, project: { name: "결제 리뉴얼" } },
     });
   });
 
@@ -1592,7 +1589,7 @@ describe("상세", () => {
       { type: "project.create", name: "진행 중 업무", areaId: null, start: null, due: "2026-12-20" },
       { type: "project.create", name: "끝난 업무", areaId: null, start: null, due: "2026-12-05" },
       { type: "project.create", name: "또 끝난 업무", areaId: null, start: null, due: "2026-12-06" },
-      { type: "task.create", title: "끝난 업무의 일", projectId: "id2", scheduled: null, time: null },
+      { type: "task.create", title: "끝난 업무의 일", projectId: "id2", ...day(null), time: null },
       { type: "project.complete", id: "id2" },
       { type: "project.complete", id: "id3" },
     ]);
@@ -1610,10 +1607,10 @@ describe("상세", () => {
     const d = run(
       [
         { type: "project.create", name: "끝난 업무", areaId: null, start: null, due: "2026-12-20" },
-        { type: "task.create", title: "다시 연 일", projectId: "id1", scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "날짜 없는 일", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "끝낸 일", projectId: null, scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "반복할 일", projectId: null, scheduled: "2026-12-10", time: null },
+        { type: "task.create", title: "다시 연 일", projectId: "id1", ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "날짜 없는 일", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "끝낸 일", projectId: null, ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "반복할 일", projectId: null, ...day("2026-12-10"), time: null },
         { type: "task.toggle", id: "id4" },
         { type: "project.complete", id: "id1" },
         { type: "task.toggle", id: "id2" },
@@ -1639,13 +1636,13 @@ describe("완료된 업무와 날짜 검증", () => {
   const base = run([
     { type: "project.create", name: "끝난 업무", areaId: null, start: null, due: "2026-12-08" },
     { type: "project.create", name: "진행 중 업무", areaId: null, start: null, due: "2026-12-20" },
-    { type: "task.create", title: "기본함 일", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "기본함 일", projectId: null, ...day(null), time: null },
   ]);
   const data = apply(base, { type: "project.complete", id: "id1" }, ctx());
   const codeOf = (cmd: Command) => errorCodeOf(() => apply(data, cmd, ctx()));
 
   it("완료된 업무에는 할 일을 새로 만들거나 옮길 수 없다", () => {
-    expect(codeOf({ type: "task.create", title: "새 일", projectId: "id1", scheduled: null, time: null })).toBe(
+    expect(codeOf({ type: "task.create", title: "새 일", projectId: "id1", ...day(null), time: null })).toBe(
       "project-completed",
     );
     expect(codeOf({ type: "task.update", id: "id3", patch: { projectId: "id1" } })).toBe("project-completed");
@@ -1661,17 +1658,17 @@ describe("완료된 업무와 날짜 검증", () => {
     });
   });
 
-  it("달력에 없는 날짜는 마감·시작일·예정일로 쓸 수 없다", () => {
+  it("달력에 없는 날짜는 마감·시작일로 쓸 수 없다", () => {
     expect(codeOf({ type: "project.create", name: "업무", areaId: null, start: null, due: "2026-02-31" })).toBe(
       "invalid-date",
     );
     expect(codeOf({ type: "project.create", name: "업무", areaId: null, start: "2026-13-01", due: "2026-12-20" })).toBe(
       "invalid-date",
     );
-    expect(codeOf({ type: "task.create", title: "일", projectId: null, scheduled: "2026-02-30", time: null })).toBe(
+    expect(codeOf({ type: "task.create", title: "일", projectId: null, ...day("2026-02-30"), time: null })).toBe(
       "invalid-date",
     );
-    expect(codeOf({ type: "task.update", id: "id3", patch: { scheduled: "not-a-date" } })).toBe("invalid-date");
+    expect(codeOf({ type: "task.update", id: "id3", patch: { ...day("not-a-date") } })).toBe("invalid-date");
   });
 });
 
@@ -1698,8 +1695,8 @@ describe("사라진 범위", () => {
 describe("항목이 속한 범위", () => {
   const data = run([
     { type: "project.create", name: "업무", areaId: null, start: null, due: "2026-12-20" },
-    { type: "task.create", title: "업무 안 일", projectId: "id1", scheduled: null, time: null },
-    { type: "task.create", title: "기본함 일", projectId: null, scheduled: null, time: null },
+    { type: "task.create", title: "업무 안 일", projectId: "id1", ...day(null), time: null },
+    { type: "task.create", title: "기본함 일", projectId: null, ...day(null), time: null },
   ]);
 
   it("업무는 그 업무 범위, 할 일은 소속 업무 범위(없으면 기본함)다", () => {
@@ -1711,9 +1708,7 @@ describe("항목이 속한 범위", () => {
 
 describe("실행 취소와 다시 실행", () => {
   it("할 일을 만든 뒤 실행 취소하면 사라지고, 다시 실행하면 돌아온다", () => {
-    const made = recorded([
-      { type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null },
-    ]);
+    const made = recorded([{ type: "task.create", title: "보고서 쓰기", projectId: null, ...day(null), time: null }]);
 
     const undone = undo(made);
 
@@ -1726,15 +1721,15 @@ describe("실행 취소와 다시 실행", () => {
     const undone = undo(
       recorded(
         [
-          { type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null },
-          { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
+          { type: "task.create", title: "보고서 쓰기", projectId: null, ...day(null), time: null },
+          { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
         ],
         c,
       ),
     );
     const changed = record(
       undone,
-      { type: "task.create", title: "회의 준비", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "회의 준비", projectId: null, ...day(null), time: null },
       c,
     );
 
@@ -1744,7 +1739,7 @@ describe("실행 취소와 다시 실행", () => {
   it("최근 50단계까지만 실행 취소한다", () => {
     const titles = Array.from({ length: 51 }, (_, i) => `할 일 ${i + 1}`);
     let h = recorded(
-      titles.map((title) => ({ type: "task.create", title, projectId: null, scheduled: null, time: null })),
+      titles.map((title) => ({ type: "task.create", title, projectId: null, ...day(null), time: null })),
     );
 
     for (let i = 0; i < 60; i++) h = undo(h);
@@ -1756,8 +1751,8 @@ describe("실행 취소와 다시 실행", () => {
     const loaded = run([
       { type: "area.create", name: "샵바이" },
       { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-      { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
     ]);
     const project = { kind: "project", projectId: "id2" } as const;
     function afterLoad(): Ctx {
@@ -1801,10 +1796,10 @@ describe("실행 취소와 다시 실행", () => {
       expect(() =>
         record(
           h,
-          { type: "project.create", name: "마감 없는 업무", areaId: null, start: null, due: null },
+          { type: "project.create", name: "거꾸로 된 업무", areaId: null, start: "2026-12-20", due: "2026-12-10" },
           afterLoad(),
         ),
-      ).toThrow(new DomainError("due-required"));
+      ).toThrow(new DomainError("start-after-due"));
     });
 
     it("내용이 바뀌지 않는 명령은 단계로 남지 않고, 다시 실행할 것도 그대로 둔다", () => {
@@ -1826,7 +1821,7 @@ describe("실행 취소와 다시 실행", () => {
 
     it("리스트를 지운 것을 실행 취소하면 리스트와 그 업무가 돌아온다", () => {
       const deleted = fromLoaded([{ type: "area.delete", id: "id1" }]);
-      expect(sidebar(deleted.data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 리뉴얼"]);
+      expect(sidebar(deleted.data, TODAY, NO_HOLIDAYS)).toMatchObject({ areas: [], unclassified: [] });
 
       const nav = sidebar(undo(deleted).data, TODAY, NO_HOLIDAYS);
       expect(nav.areas.map((a) => [a.name, a.projects.map((p) => p.name)])).toEqual([["샵바이", ["결제 리뉴얼"]]]);
@@ -1855,7 +1850,7 @@ describe("우선순위", () => {
   const withPriority = (r: Row) => (r.kind === "task" && r.priority !== "none" ? `${r.title}(${r.priority})` : r.title);
 
   it("새 할 일은 우선순위 없음이고, 높음·보통·낮음·없음으로 바꿀 수 있다", () => {
-    const made = run([{ type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null }]);
+    const made = run([{ type: "task.create", title: "보고서 쓰기", projectId: null, ...day(null), time: null }]);
     const priorityOf = (data: Data) => {
       const d = detail(data, { kind: "task", id: "id1" }, TODAY, NO_HOLIDAYS);
       return d?.kind === "task" ? d.row.priority : undefined;
@@ -1871,7 +1866,7 @@ describe("우선순위", () => {
   });
 
   function tasksWith(
-    specs: { title: string; scheduled: string | null; time?: string; priority?: Priority }[],
+    specs: { title: string; start: string | null; due: string | null; time?: string; priority?: Priority }[],
     projectId: string | null = null,
     start: Data = emptyData(),
   ) {
@@ -1880,7 +1875,7 @@ describe("우선순위", () => {
     for (const s of specs) {
       data = apply(
         data,
-        { type: "task.create", title: s.title, projectId, scheduled: s.scheduled, time: s.time ?? null },
+        { type: "task.create", title: s.title, projectId, start: s.start, due: s.due, time: s.time ?? null },
         c,
       );
       if (s.priority)
@@ -1889,21 +1884,21 @@ describe("우선순위", () => {
     return data;
   }
 
-  it("같은 예정일 안에서 시각 없는 할 일은 높음→보통→낮음→없음, 같으면 만든 순서다. 시각 있는 할 일은 그 뒤에 시각 순이다", () => {
+  it("같은 날 안에서 시각 없는 할 일은 높음→보통→낮음→없음, 같으면 만든 순서다. 시각 있는 할 일은 그 뒤에 시각 순이다", () => {
     const data = tasksWith([
-      { title: "리뷰 회의", scheduled: "2026-12-09", time: "16:00", priority: "high" },
-      { title: "메일 답장", scheduled: "2026-12-09" },
-      { title: "경비 정리", scheduled: "2026-12-09", priority: "low" },
-      { title: "배포 확인", scheduled: "2026-12-09", priority: "high" },
-      { title: "스탠드업", scheduled: "2026-12-09", time: "09:30", priority: "low" },
-      { title: "문서 검토", scheduled: "2026-12-09", priority: "medium" },
-      { title: "장애 대응", scheduled: "2026-12-09", priority: "high" },
-      { title: "자료 찾기", scheduled: "2026-12-09" },
+      { title: "리뷰 회의", ...day("2026-12-09"), time: "16:00", priority: "high" },
+      { title: "메일 답장", ...day("2026-12-09") },
+      { title: "경비 정리", ...day("2026-12-09"), priority: "low" },
+      { title: "배포 확인", ...day("2026-12-09"), priority: "high" },
+      { title: "스탠드업", ...day("2026-12-09"), time: "09:30", priority: "low" },
+      { title: "문서 검토", ...day("2026-12-09"), priority: "medium" },
+      { title: "장애 대응", ...day("2026-12-09"), priority: "high" },
+      { title: "자료 찾기", ...day("2026-12-09") },
     ]);
 
     expect(outline(data, { kind: "today" }, withPriority)).toEqual([
       [
-        "scheduled",
+        "ongoing",
         [
           "배포 확인(high)",
           "장애 대응(high)",
@@ -1918,15 +1913,15 @@ describe("우선순위", () => {
     ]);
   });
 
-  it("예정일 없는 할 일끼리도 우선순위 순, 같으면 만든 순서다. 예정일 있는 할 일 뒤에 온다", () => {
+  it("날짜 없는 할 일끼리도 우선순위 순, 같으면 만든 순서다. 날짜 있는 할 일 뒤에 온다", () => {
     const data = tasksWith([
-      { title: "책상 정리", scheduled: null },
-      { title: "내일 회의 준비", scheduled: "2026-12-10", priority: "low" },
-      { title: "견적 요청", scheduled: null, priority: "medium" },
-      { title: "계약서 확인", scheduled: null, priority: "high" },
-      { title: "모레 발표", scheduled: "2026-12-11" },
-      { title: "내일 보고", scheduled: "2026-12-10", priority: "high" },
-      { title: "명함 주문", scheduled: null, priority: "medium" },
+      { title: "책상 정리", ...day(null) },
+      { title: "내일 회의 준비", ...day("2026-12-10"), priority: "low" },
+      { title: "견적 요청", ...day(null), priority: "medium" },
+      { title: "계약서 확인", ...day(null), priority: "high" },
+      { title: "모레 발표", ...day("2026-12-11") },
+      { title: "내일 보고", ...day("2026-12-10"), priority: "high" },
+      { title: "명함 주문", ...day(null), priority: "medium" },
     ]);
 
     expect(outline(data, { kind: "inbox" }, withPriority)).toEqual([
@@ -1951,13 +1946,13 @@ describe("우선순위", () => {
     ]);
     const data = tasksWith(
       [
-        { title: "지난주 정리", scheduled: "2026-12-07" },
-        { title: "지난주 장애 보고", scheduled: "2026-12-07", priority: "high" },
-        { title: "어제 테스트", scheduled: "2026-12-08" },
-        { title: "내일 QA", scheduled: "2026-12-10", priority: "low" },
-        { title: "내일 배포", scheduled: "2026-12-10", priority: "high" },
-        { title: "날짜 없는 조사", scheduled: null },
-        { title: "날짜 없는 정리", scheduled: null, priority: "medium" },
+        { title: "지난주 정리", ...day("2026-12-07") },
+        { title: "지난주 장애 보고", ...day("2026-12-07"), priority: "high" },
+        { title: "어제 테스트", ...day("2026-12-08") },
+        { title: "내일 QA", ...day("2026-12-10"), priority: "low" },
+        { title: "내일 배포", ...day("2026-12-10"), priority: "high" },
+        { title: "날짜 없는 조사", ...day(null) },
+        { title: "날짜 없는 정리", ...day(null), priority: "medium" },
       ],
       "id1",
       project,
@@ -1985,21 +1980,21 @@ describe("우선순위", () => {
 
   it("우선순위 바꾸기는 실행 취소 한 단계다", () => {
     const h = recorded([
-      { type: "task.create", title: "배포 확인", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "메일 답장", projectId: null, scheduled: "2026-12-09", time: null },
+      { type: "task.create", title: "배포 확인", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "메일 답장", projectId: null, ...day("2026-12-09"), time: null },
       { type: "task.update", id: "id2", patch: { priority: "high" } },
     ]);
-    expect(outline(h.data, { kind: "today" }, withPriority)).toEqual([["scheduled", ["메일 답장(high)", "배포 확인"]]]);
+    expect(outline(h.data, { kind: "today" }, withPriority)).toEqual([["ongoing", ["메일 답장(high)", "배포 확인"]]]);
 
     const undone = undo(h);
-    expect(outline(undone.data, { kind: "today" }, withPriority)).toEqual([["scheduled", ["배포 확인", "메일 답장"]]]);
+    expect(outline(undone.data, { kind: "today" }, withPriority)).toEqual([["ongoing", ["배포 확인", "메일 답장"]]]);
     expect(outline(redo(undone).data, { kind: "today" }, withPriority)).toEqual([
-      ["scheduled", ["메일 답장(high)", "배포 확인"]],
+      ["ongoing", ["메일 답장(high)", "배포 확인"]],
     ]);
   });
 
   it("정해진 네 값이 아닌 우선순위는 거부한다", () => {
-    const made = run([{ type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null }]);
+    const made = run([{ type: "task.create", title: "보고서 쓰기", projectId: null, ...day(null), time: null }]);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 타입이 막는 틀린 우선순위를 일부러 넣어 apply의 확인을 본다
     const bad = { type: "task.update", id: "id1", patch: { priority: "urgent" } } as unknown as Command;
     expect(() => apply(made, bad, ctx())).toThrow(new DomainError("invalid-priority"));
@@ -2018,8 +2013,8 @@ describe("태그", () => {
 
   it("이름을 넣어 붙이면 없는 태그는 새로 생기고, 있는 태그는 다시 쓴다. 여러 개를 붙이고 뗄 수 있다", () => {
     const data = run([
-      { type: "task.create", title: "주간 보고", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "주간 보고", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
       { type: "task.tag", id: "id1", name: " 회의 " },
       { type: "task.tag", id: "id1", name: "대기 중" },
       { type: "task.tag", id: "id2", name: "회의" },
@@ -2035,16 +2030,16 @@ describe("태그", () => {
     ]);
   });
 
-  it("태그 범위는 그 태그가 붙은 진행 중인 할 일을 예정일 순(같은 날은 다른 범위와 같은 정렬)으로 보여 준다", () => {
+  it("태그 범위는 그 태그가 붙은 진행 중인 할 일을 시작하는 날 순(같은 날은 다른 범위와 같은 정렬)으로 보여 준다", () => {
     const base = run([
       { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-      { type: "task.create", title: "날짜 없는 회의 메모", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "리뷰 회의", projectId: "id1", scheduled: "2026-12-10", time: "16:00" },
-      { type: "task.create", title: "킥오프", projectId: "id1", scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "지난주 회고", projectId: null, scheduled: "2026-12-07", time: null },
-      { type: "task.create", title: "끝난 회의", projectId: null, scheduled: "2026-12-08", time: null },
-      { type: "task.create", title: "태그 없는 일", projectId: null, scheduled: "2026-12-09", time: null },
-      { type: "task.create", title: "내일 스탠드업", projectId: null, scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "날짜 없는 회의 메모", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "리뷰 회의", projectId: "id1", ...day("2026-12-10"), time: "16:00" },
+      { type: "task.create", title: "킥오프", projectId: "id1", ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "지난주 회고", projectId: null, ...day("2026-12-07"), time: null },
+      { type: "task.create", title: "끝난 회의", projectId: null, ...day("2026-12-08"), time: null },
+      { type: "task.create", title: "태그 없는 일", projectId: null, ...day("2026-12-09"), time: null },
+      { type: "task.create", title: "내일 스탠드업", projectId: null, ...day("2026-12-10"), time: null },
       { type: "task.tag", id: "id2", name: "회의" },
       { type: "task.tag", id: "id3", name: "회의" },
       { type: "task.tag", id: "id4", name: "회의" },
@@ -2077,12 +2072,12 @@ describe("태그", () => {
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
         { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-20" },
         { type: "project.create", name: "끝난 업무", areaId: null, start: null, due: "2026-12-20" },
-        { type: "task.create", title: "리뷰 회의", projectId: "id1", scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "쿠폰 회의", projectId: "id2", scheduled: null, time: null },
-        { type: "task.create", title: "기본함 회의", projectId: null, scheduled: "2026-12-07", time: null },
-        { type: "task.create", title: "끝난 회의", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "지운 회의", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "끝난 업무의 회의", projectId: "id3", scheduled: null, time: null },
+        { type: "task.create", title: "리뷰 회의", projectId: "id1", ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "쿠폰 회의", projectId: "id2", ...day(null), time: null },
+        { type: "task.create", title: "기본함 회의", projectId: null, ...day("2026-12-07"), time: null },
+        { type: "task.create", title: "끝난 회의", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "지운 회의", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "끝난 업무의 회의", projectId: "id3", ...day(null), time: null },
         { type: "task.tag", id: "id4", name: "회의" },
         { type: "task.tag", id: "id4", name: "검토 요청" },
         { type: "task.tag", id: "id5", name: "회의" },
@@ -2113,11 +2108,11 @@ describe("태그", () => {
     }
   });
 
-  it("태그 범위의 입력창은 그 태그를 붙인 기본함 할 일(예정일 없음)을 만든다", () => {
+  it("태그 범위의 입력창은 그 태그를 붙인 기본함 할 일(날짜 없음)을 만든다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-09", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-09"), time: null },
         { type: "task.tag", id: "id1", name: "보고" },
       ],
       c,
@@ -2135,8 +2130,8 @@ describe("태그", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "API 리뷰", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "API 리뷰", projectId: null, ...day(null), time: null },
         { type: "task.tag", id: "id1", name: "리뷰" },
         { type: "task.tag", id: "id2", name: "리뷰" },
         { type: "task.tag", id: "id2", name: "대기 중" },
@@ -2157,7 +2152,7 @@ describe("태그", () => {
 
   it("태그 이름의 대소문자만 바꾸는 것은 이미 있는 이름으로 거부하지 않는다", () => {
     const upper = run([
-      { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "배포", projectId: null, ...day(null), time: null },
       { type: "task.tag", id: "id1", name: "qa" },
     ]);
     expect(tagNames(apply(upper, { type: "tag.rename", id: tagIdOf(upper, "qa"), name: "QA" }, ctx()))).toEqual(["QA"]);
@@ -2165,7 +2160,7 @@ describe("태그", () => {
 
   it("이미 있는 태그와 대소문자만 다른 이름을 붙이면 있는 태그를 쓴다", () => {
     const data = run([
-      { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "배포", projectId: null, ...day(null), time: null },
       { type: "task.tag", id: "id1", name: "QA" },
       { type: "task.tag", id: "id1", name: "qa" },
     ]);
@@ -2177,7 +2172,7 @@ describe("태그", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: "2026-12-09", time: null },
+        { type: "task.create", title: "디자인 리뷰", projectId: null, ...day("2026-12-09"), time: null },
         { type: "task.tag", id: "id1", name: "리뷰" },
         { type: "task.tag", id: "id1", name: "대기 중" },
       ],
@@ -2187,7 +2182,7 @@ describe("태그", () => {
 
     const data = apply(base, { type: "tag.delete", id: tagIdOf(base, "리뷰") }, c);
 
-    expect(outline(data, { kind: "today" }, withTags)).toEqual([["scheduled", ["디자인 리뷰 #대기 중"]]]);
+    expect(outline(data, { kind: "today" }, withTags)).toEqual([["ongoing", ["디자인 리뷰 #대기 중"]]]);
     expect(tagNames(data)).toEqual(["대기 중"]);
     expect(resolveScope(data, scope)).toEqual({ kind: "today" });
     expect(resolveScope(base, scope)).toEqual(scope);
@@ -2197,16 +2192,16 @@ describe("태그", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
         {
           type: "task.create",
           title: "보고서 초안",
           projectId: null,
-          scheduled: null,
+          ...day(null),
           time: null,
           memo: "대기 목록 정리",
         },
-        { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "배포", projectId: null, ...day(null), time: null },
         { type: "task.tag", id: "id1", name: "대기 중" },
       ],
       c,
@@ -2224,7 +2219,7 @@ describe("태그", () => {
     const c = ctx();
     const h1 = recorded(
       [
-        { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
         { type: "task.tag", id: "id1", name: "리뷰" },
       ],
       c,
@@ -2250,8 +2245,8 @@ describe("태그", () => {
 
   it("할 일 상세는 붙은 태그와 고를 수 있는 모든 태그(이름 순)를 준다", () => {
     const data = run([
-      { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
-      { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null },
+      { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
+      { type: "task.create", title: "배포", projectId: null, ...day(null), time: null },
       { type: "task.tag", id: "id1", name: "회의" },
       { type: "task.tag", id: "id2", name: "대기 중" },
       { type: "task.tag", id: "id1", name: "검토" },
@@ -2262,7 +2257,7 @@ describe("태그", () => {
   });
 
   it("없는 할 일이나 태그를 가리키면 거부한다", () => {
-    const data = run([{ type: "task.create", title: "배포", projectId: null, scheduled: null, time: null }]);
+    const data = run([{ type: "task.create", title: "배포", projectId: null, ...day(null), time: null }]);
     expect(() => apply(data, { type: "task.tag", id: "nope", name: "회의" }, ctx())).toThrow(
       new DomainError("not-found"),
     );
@@ -2290,8 +2285,8 @@ describe("태그", () => {
     const c = ctx();
     const data = run(
       [
-        { type: "task.create", title: "디자인 리뷰", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "배포", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "디자인 리뷰", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "배포", projectId: null, ...day(null), time: null },
         { type: "task.tag", id: "id1", name: "#회의" },
         { type: "task.tag", id: "id2", name: "회의" },
       ],
@@ -2308,22 +2303,22 @@ describe("태그", () => {
 
 describe("반복 할 일", () => {
   const inbox = { kind: "inbox" } as const;
-  function scheduledInTurn(data: Data, completions: number, c: Ctx): string[] {
+  function startsInTurn(data: Data, completions: number, c: Ctx): string[] {
     const openTask = (d: Data) => {
       const row = scopeView(d, inbox, c.today, NO_HOLIDAYS).groups.find((g) => g.kind === "open")?.rows[0];
       return row?.kind === "task" ? row : undefined;
     };
-    const dates = [openTask(data)?.scheduled ?? "없음"];
+    const dates = [openTask(data)?.start ?? "없음"];
     for (let i = 0; i < completions; i++) {
       const open = openTask(data);
       if (!open) break;
       data = apply(data, { type: "task.toggle", id: open.id }, c);
-      dates.push(openTask(data)?.scheduled ?? "없음");
+      dates.push(openTask(data)?.start ?? "없음");
     }
     return dates;
   }
 
-  it("완료하면 그 할 일은 완료로 남아 진행률과 완료 목록에 세고, 다음 예정일에 제목·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
+  it("완료하면 그 할 일은 완료로 남아 진행률과 완료 목록에 세고, 다음 날짜에 제목·메모·시각·우선순위·태그·소속 업무·반복 규칙을 이어받은 새 할 일이 생긴다", () => {
     const c = ctx();
     const base = run(
       [
@@ -2332,7 +2327,7 @@ describe("반복 할 일", () => {
           type: "task.create",
           title: "주간 보고",
           projectId: "id1",
-          scheduled: "2026-12-07",
+          ...day("2026-12-07"),
           time: "09:30",
           memo: "지난주 한 일",
         },
@@ -2381,7 +2376,7 @@ describe("반복 할 일", () => {
     ].join("\n");
     const base = run(
       [
-        { type: "task.create", title: "출근 루틴", projectId: null, scheduled: "2026-12-09", time: null, memo },
+        { type: "task.create", title: "출근 루틴", projectId: null, ...day("2026-12-09"), time: null, memo },
         { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
       ],
       c,
@@ -2389,8 +2384,8 @@ describe("반복 할 일", () => {
 
     const done = apply(base, { type: "task.toggle", id: "id1" }, c);
 
-    const memoOf = (title: string, scheduled: string) =>
-      done.tasks.find((t) => t.title === title && t.scheduled === scheduled)?.memo;
+    const memoOf = (title: string, start: string) =>
+      done.tasks.find((t) => t.title === title && t.start === start)?.memo;
     expect(memoOf("출근 루틴", "2026-12-10")).toBe(
       [
         "# 출근 체크",
@@ -2410,7 +2405,7 @@ describe("반복 할 일", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "메일 정리", projectId: null, scheduled: "2026-12-07", time: null },
+        { type: "task.create", title: "메일 정리", projectId: null, ...day("2026-12-07"), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "daily", interval: 1, until: null } },
       ],
       c,
@@ -2424,11 +2419,11 @@ describe("반복 할 일", () => {
     ]);
   });
 
-  it("일찍 완료하면 지금 예정일 다음 날짜로 간다: 매주 월요일, 12/14 할 일을 12/10(목)에 완료 → 12/21", () => {
+  it("일찍 완료하면 지금 시작일 다음 날짜로 간다: 매주 월요일, 12/14 할 일을 12/10(목)에 완료 → 12/21", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
         { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
       ],
       c,
@@ -2442,50 +2437,50 @@ describe("반복 할 일", () => {
     ]);
   });
 
-  it("매월 반복은 처음 예정일의 날짜를 기억하고, 그 날짜가 없는 달은 말일이다: 1/31 → 2/28 → 3/31", () => {
+  it("매월 반복은 처음 시작일의 날짜를 기억하고, 그 날짜가 없는 달은 말일이다: 1/31 → 2/28 → 3/31", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "월말 정산", projectId: null, scheduled: "2027-01-31", time: null },
+        { type: "task.create", title: "월말 정산", projectId: null, ...day("2027-01-31"), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "monthly", interval: 1, until: null } },
       ],
       c,
     );
 
-    expect(scheduledInTurn(base, 2, c)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+    expect(startsInTurn(base, 2, c)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
   });
 
-  it("매년 반복은 처음 예정일의 월·일을 기억한다. 2/29에 시작하면 평년에는 2/28, 윤년에는 2/29다", () => {
+  it("매년 반복은 처음 시작일의 월·일을 기억한다. 2/29에 시작하면 평년에는 2/28, 윤년에는 2/29다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "도메인 갱신", projectId: null, scheduled: "2028-02-29", time: null },
+        { type: "task.create", title: "도메인 갱신", projectId: null, ...day("2028-02-29"), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "yearly", interval: 1, until: null } },
       ],
       c,
     );
 
-    expect(scheduledInTurn(base, 4, c)).toEqual(["2028-02-29", "2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]);
+    expect(startsInTurn(base, 4, c)).toEqual(["2028-02-29", "2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]);
   });
 
   it("간격을 정하면 n주마다 반복한다: 2주마다 월·수, 12/7 할 일을 12/9에 완료 → 12/21 → 12/23 → 1/4", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "격주 회의", projectId: null, scheduled: "2026-12-07", time: "14:00" },
+        { type: "task.create", title: "격주 회의", projectId: null, ...day("2026-12-07"), time: "14:00" },
         { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 2, weekdays: [3, 1], until: null } },
       ],
       c,
     );
 
-    expect(scheduledInTurn(base, 3, c)).toEqual(["2026-12-07", "2026-12-21", "2026-12-23", "2027-01-04"]);
+    expect(startsInTurn(base, 3, c)).toEqual(["2026-12-07", "2026-12-21", "2026-12-23", "2027-01-04"]);
   });
 
-  it("다음 예정일이 끝나는 날보다 늦으면 새 할 일을 만들지 않고 반복이 끝난다", () => {
+  it("다음 시작일이 끝나는 날보다 늦으면 새 할 일을 만들지 않고 반복이 끝난다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
         {
           type: "task.recur",
           id: "id1",
@@ -2495,14 +2490,14 @@ describe("반복 할 일", () => {
       c,
     );
 
-    expect(scheduledInTurn(base, 2, c)).toEqual(["2026-12-14", "2026-12-21", "없음"]);
+    expect(startsInTurn(base, 2, c)).toEqual(["2026-12-14", "2026-12-21", "없음"]);
   });
 
   it("완료한 반복 할 일의 체크를 풀면 반복 없는 보통 할 일이 되고, 이미 생긴 다음 할 일은 그대로 남는다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-07"), time: null },
         { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
         { type: "task.toggle", id: "id1" },
       ],
@@ -2514,12 +2509,12 @@ describe("반복 할 일", () => {
     expect(repeating(unchecked, inbox)).toEqual([["open", ["주간 보고 2026-12-07", "주간 보고 2026-12-14 반복"]]]);
   });
 
-  it("다음 예정일이 업무 마감보다 늦어도 할 일이 생기고 마감 뒤 경고가 붙는다", () => {
+  it("다음 시작일이 업무 마감보다 늦어도 할 일이 생기고 넘긴 날 수가 붙는다", () => {
     const c = ctx();
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-10" },
-        { type: "task.create", title: "진행 공유", projectId: "id1", scheduled: "2026-12-07", time: null },
+        { type: "task.create", title: "진행 공유", projectId: "id1", ...day("2026-12-07"), time: null },
         { type: "task.recur", id: "id2", recurrence: weeklyOnMonday },
       ],
       c,
@@ -2528,14 +2523,14 @@ describe("반복 할 일", () => {
     const done = apply(base, { type: "task.toggle", id: "id2" }, c);
 
     const open = scopeView(done, { kind: "project", projectId: "id1" }, TODAY, NO_HOLIDAYS).groups[0];
-    expect(open.rows).toMatchObject([{ title: "진행 공유", scheduled: "2026-12-14", afterDue: true }]);
+    expect(open.rows).toMatchObject([{ title: "진행 공유", ...day("2026-12-14"), outside: { after: 4 } }]);
   });
 
   it("완료 체크 하나(완료, 다음 할 일 만들기, 규칙 옮기기)는 실행 취소 한 단계다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-07"), time: null },
         { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
       ],
       c,
@@ -2554,7 +2549,7 @@ describe("반복 할 일", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "점검", projectId: null, scheduled: "2026-12-07", time: null },
+        { type: "task.create", title: "점검", projectId: null, ...day("2026-12-07"), time: null },
         { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
         { type: "task.toggle", id: "id1" },
       ],
@@ -2567,14 +2562,14 @@ describe("반복 할 일", () => {
       { type: "task.recur", id: openId, recurrence: { kind: "daily", interval: 3, until: null } },
       c,
     );
-    expect(scheduledInTurn(daily, 1, c)).toEqual(["2026-12-14", "2026-12-17"]);
+    expect(startsInTurn(daily, 1, c)).toEqual(["2026-12-14", "2026-12-17"]);
 
     const stopped = apply(base, { type: "task.recur", id: openId, recurrence: null }, c);
     expect(repeating(stopped, inbox)).toEqual([
       ["open", ["점검 2026-12-14"]],
       ["done", ["점검 2026-12-07"]],
     ]);
-    expect(scheduledInTurn(stopped, 1, c)).toEqual(["2026-12-14", "없음"]);
+    expect(startsInTurn(stopped, 1, c)).toEqual(["2026-12-14", "없음"]);
   });
 
   it("완료된 업무 안의 할 일에는 반복 규칙을 정할 수 없다(완료된 업무에는 할 일을 넣을 수 없다)", () => {
@@ -2582,7 +2577,7 @@ describe("반복 할 일", () => {
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "진행 공유", projectId: "id1", scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "진행 공유", projectId: "id1", ...day("2026-12-14"), time: null },
         { type: "project.complete", id: "id1" },
         { type: "task.toggle", id: "id2" },
       ],
@@ -2594,11 +2589,11 @@ describe("반복 할 일", () => {
     );
   });
 
-  it("같은 종류로 규칙을 고치면 기억한 날짜를 그대로 쓰고, 종류를 새로 고르면 지금 예정일의 날짜를 기억한다", () => {
+  it("같은 종류로 규칙을 고치면 기억한 날짜를 그대로 쓰고, 종류를 새로 고르면 지금 시작일의 날짜를 기억한다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "월말 정산", projectId: null, scheduled: "2027-01-31", time: null },
+        { type: "task.create", title: "월말 정산", projectId: null, ...day("2027-01-31"), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "monthly", interval: 1, until: null } },
         { type: "task.toggle", id: "id1" },
       ],
@@ -2609,14 +2604,14 @@ describe("반복 할 일", () => {
       apply(data, { type: "task.recur", id: openId, recurrence }, c);
 
     const everyTwo = recur(base, { kind: "monthly", interval: 2, until: null });
-    expect(scheduledInTurn(everyTwo, 2, c)).toEqual(["2027-02-28", "2027-04-30", "2027-06-30"]);
+    expect(startsInTurn(everyTwo, 2, c)).toEqual(["2027-02-28", "2027-04-30", "2027-06-30"]);
 
     const reset = recur(recur(base, { kind: "daily", interval: 1, until: null }), {
       kind: "monthly",
       interval: 1,
       until: null,
     });
-    expect(scheduledInTurn(reset, 2, c)).toEqual(["2027-02-28", "2027-03-28", "2027-04-28"]);
+    expect(startsInTurn(reset, 2, c)).toEqual(["2027-02-28", "2027-03-28", "2027-04-28"]);
   });
 
   it("업무를 완료하면 반복 할 일도 완료되고 다음 할 일은 생기지 않는다. 업무를 되돌려도 반복은 살아나지 않는다", () => {
@@ -2624,7 +2619,7 @@ describe("반복 할 일", () => {
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "진행 공유", projectId: "id1", scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "진행 공유", projectId: "id1", ...day("2026-12-14"), time: null },
         { type: "task.recur", id: "id2", recurrence: weeklyOnMonday },
       ],
       c,
@@ -2641,27 +2636,27 @@ describe("반복 할 일", () => {
     ]);
   });
 
-  it("매주에서 요일을 고르지 않으면 예정일의 요일에 반복한다", () => {
+  it("매주에서 요일을 고르지 않으면 시작일의 요일에 반복한다", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "수요 점검", projectId: null, scheduled: "2026-12-09", time: null },
+        { type: "task.create", title: "수요 점검", projectId: null, ...day("2026-12-09"), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 1, until: null } },
       ],
       c,
     );
 
-    expect(scheduledInTurn(base, 1, c)).toEqual(["2026-12-09", "2026-12-16"]);
+    expect(startsInTurn(base, 1, c)).toEqual(["2026-12-09", "2026-12-16"]);
   });
 
-  it("예정일 없는 할 일과 완료한 할 일에는 반복 규칙을 정할 수 없고, 반복 할 일의 예정일은 지울 수 없고 다른 날로 옮길 수만 있다", () => {
+  it("시작일 없는 할 일과 완료한 할 일에는 반복 규칙을 정할 수 없고, 반복 할 일의 시작일은 지울 수 없고 다른 날로 옮길 수만 있다", () => {
     const c = ctx();
     const data = run(
       [
-        { type: "task.create", title: "날짜 없는 일", projectId: null, scheduled: null, time: null },
-        { type: "task.create", title: "끝낸 일", projectId: null, scheduled: "2026-12-08", time: null },
+        { type: "task.create", title: "날짜 없는 일", projectId: null, ...day(null), time: null },
+        { type: "task.create", title: "끝낸 일", projectId: null, ...day("2026-12-08"), time: null },
         { type: "task.toggle", id: "id2" },
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
         { type: "task.recur", id: "id3", recurrence: weeklyOnMonday },
       ],
       c,
@@ -2674,14 +2669,14 @@ describe("반복 할 일", () => {
     expect(() => apply(data, { type: "task.recur", id: "id2", recurrence: daily }, c)).toThrow(
       new DomainError("task-completed"),
     );
-    expect(() => apply(data, { type: "task.update", id: "id3", patch: { scheduled: null } }, c)).toThrow(
+    expect(() => apply(data, { type: "task.update", id: "id3", patch: { ...day(null) } }, c)).toThrow(
       new DomainError("recurrence-needs-date"),
     );
     expect(() => apply(data, { type: "task.recur", id: "nope", recurrence: daily }, c)).toThrow(
       new DomainError("not-found"),
     );
     expect(
-      repeating(apply(data, { type: "task.update", id: "id3", patch: { scheduled: "2026-12-15" } }, c), inbox),
+      repeating(apply(data, { type: "task.update", id: "id3", patch: { ...day("2026-12-15") } }, c), inbox),
     ).toEqual([
       ["open", ["주간 보고 2026-12-15 반복", "날짜 없는 일 날짜 없음"]],
       ["done", ["끝낸 일 2026-12-08"]],
@@ -2690,7 +2685,7 @@ describe("반복 할 일", () => {
 
   it("간격은 1~999의 정수, 매주의 요일은 하나 이상(1=월 … 7=일), 끝나는 날은 달력에 있는 날짜여야 한다", () => {
     const c = ctx();
-    const data = run([{ type: "task.create", title: "점검", projectId: null, scheduled: "2026-12-09", time: null }], c);
+    const data = run([{ type: "task.create", title: "점검", projectId: null, ...day("2026-12-09"), time: null }], c);
     const codeOf = (recurrence: RecurrenceInput) =>
       errorCodeOf(() => apply(data, { type: "task.recur", id: "id1", recurrence }, c));
 
@@ -2712,24 +2707,24 @@ describe("반복 할 일", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+        { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
         {
           type: "task.recur",
           id: "id1",
           recurrence: { kind: "weekly", interval: 1, weekdays: [1], until: "2026-12-21" },
         },
-        { type: "task.create", title: "메일 답장", projectId: null, scheduled: "2026-12-09", time: null },
+        { type: "task.create", title: "메일 답장", projectId: null, ...day("2026-12-09"), time: null },
       ],
       c,
     );
 
-    it("반복 할 일을 체크하면 다음 예정일에 생긴 반복 할 일이다", () => {
+    it("반복 할 일을 체크하면 다음 시작일에 생긴 반복 할 일이다", () => {
       const checked = apply(base, { type: "task.toggle", id: "id1" }, c);
 
       const next = nextTaskOf(base, checked, "id1");
 
       const d = next === null ? null : detail(checked, { kind: "task", id: next }, TODAY, NO_HOLIDAYS);
-      expect(d?.kind === "task" && [d.task.title, d.task.scheduled, d.task.completedAt, d.recurBlockedBy]).toEqual([
+      expect(d?.kind === "task" && [d.task.title, d.task.start, d.task.completedAt, d.recurBlockedBy]).toEqual([
         "주간 보고",
         "2026-12-21",
         null,
@@ -2753,47 +2748,47 @@ describe("반복 할 일", () => {
   });
 });
 
-describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () => {
+describe("기간·시각·반복을 한 번에 정하기(task.schedule)", () => {
   const daily: RecurrenceInput = { kind: "daily", interval: 1, until: null };
   const taskOf = (data: Data, id = "id1") => {
-    const { scheduled, time, recurrence } = data.tasks.find((t) => t.id === id) ?? {};
-    return { scheduled, time, recurrence };
+    const { start, due, time, recurrence } = data.tasks.find((t) => t.id === id) ?? {};
+    return { start, due, time, recurrence };
   };
-  const create = (scheduled: string | null, time: string | null = null): Command => ({
+  const create = (date: string | null, time: string | null = null): Command => ({
     type: "task.create",
     title: "보고",
     projectId: null,
-    scheduled,
+    ...day(date),
     time,
   });
 
   it("셋을 함께 바꾸고 실행 취소 한 번에 모두 돌아온다", () => {
     const history = recorded([
       create(null),
-      { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-14", time: "09:30", recurrence: daily } },
+      { type: "task.schedule", id: "id1", plan: { ...day("2026-12-14"), time: "09:30", recurrence: daily } },
     ]);
 
-    expect(taskOf(history.data)).toEqual({ scheduled: "2026-12-14", time: "09:30", recurrence: daily });
-    expect(taskOf(undo(history).data)).toEqual({ scheduled: null, time: null, recurrence: null });
+    expect(taskOf(history.data)).toEqual({ ...day("2026-12-14"), time: "09:30", recurrence: daily });
+    expect(taskOf(undo(history).data)).toEqual({ ...day(null), time: null, recurrence: null });
   });
 
-  it("지우면 예정일·시각·반복이 모두 없어진다", () => {
+  it("지우면 기간·시각·반복이 모두 없어진다", () => {
     const data = run([
       create("2026-12-14", "09:30"),
       { type: "task.recur", id: "id1", recurrence: daily },
       { type: "task.schedule", id: "id1", plan: null },
     ]);
 
-    expect(taskOf(data)).toEqual({ scheduled: null, time: null, recurrence: null });
+    expect(taskOf(data)).toEqual({ ...day(null), time: null, recurrence: null });
   });
 
-  it("새 반복의 기준은 함께 고른 예정일이고, 있던 반복의 기준은 예정일을 옮겨도 그대로다", () => {
+  it("새 반복의 기준은 함께 고른 시작일이고, 있던 반복의 기준은 날짜를 옮겨도 그대로다", () => {
     const monthly: RecurrenceInput = { kind: "monthly", interval: 1, until: null };
     const c = ctx();
     const made = run(
       [
         create("2026-12-14"),
-        { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-31", time: null, recurrence: monthly } },
+        { type: "task.schedule", id: "id1", plan: { ...day("2026-12-31"), time: null, recurrence: monthly } },
       ],
       c,
     );
@@ -2802,19 +2797,19 @@ describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () 
     const { recurrence } = made.tasks[0];
     const moved = apply(
       made,
-      { type: "task.schedule", id: "id1", plan: { scheduled: "2026-12-20", time: null, recurrence } },
+      { type: "task.schedule", id: "id1", plan: { ...day("2026-12-20"), time: null, recurrence } },
       c,
     );
-    expect(taskOf(moved)).toEqual({ scheduled: "2026-12-20", time: null, recurrence: { ...monthly, monthDay: 31 } });
+    expect(taskOf(moved)).toEqual({ ...day("2026-12-20"), time: null, recurrence: { ...monthly, monthDay: 31 } });
   });
 
-  it("매월·매년을 다시 고르면 옛 기준 대신 함께 고른 예정일이 기준이 된다", () => {
+  it("매월·매년을 다시 고르면 옛 기준 대신 함께 고른 시작일이 기준이 된다", () => {
     const picked = (kind: "monthly" | "yearly") => {
       const recurrence: RecurrenceInput = { kind, interval: 1, until: null };
-      const plan = (scheduled: string): Command => ({
+      const plan = (date: string): Command => ({
         type: "task.schedule",
         id: "id1",
-        plan: { scheduled, time: null, recurrence },
+        plan: { ...day(date), time: null, recurrence },
       });
       return taskOf(run([create("2026-12-14"), plan("2026-12-31"), plan("2027-01-20")])).recurrence;
     };
@@ -2823,12 +2818,12 @@ describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () 
     expect(picked("yearly")).toEqual({ kind: "yearly", interval: 1, until: null, month: 1, monthDay: 20 });
   });
 
-  it("있던 매년 반복의 기준도 예정일을 옮겨도 그대로다", () => {
+  it("있던 매년 반복의 기준도 날짜를 옮겨도 그대로다", () => {
     const c = ctx();
     const yearly: RecurrenceInput = { kind: "yearly", interval: 1, until: null };
     const made = run([create("2026-12-25"), { type: "task.recur", id: "id1", recurrence: yearly }], c);
     const { recurrence } = made.tasks[0];
-    const plan = { scheduled: "2026-12-20", time: null, recurrence };
+    const plan = { ...day("2026-12-20"), time: null, recurrence };
 
     expect(taskOf(apply(made, { type: "task.schedule", id: "id1", plan }, c)).recurrence).toEqual(recurrence);
   });
@@ -2836,7 +2831,7 @@ describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () 
   it("고른 값이 그대로면 실행 취소 단계가 생기지 않는다", () => {
     const before = recorded([create("2026-12-14", "09:30"), { type: "task.recur", id: "id1", recurrence: daily }]);
     const { recurrence } = before.data.tasks[0];
-    const plan = { scheduled: "2026-12-14", time: "09:30", recurrence };
+    const plan = { ...day("2026-12-14"), time: "09:30", recurrence };
 
     expect(record(before, { type: "task.schedule", id: "id1", plan }, ctx())).toBe(before);
   });
@@ -2844,8 +2839,8 @@ describe("예정일·시각·반복을 한 번에 정하기(task.schedule)", () 
   it("없는 날짜, 잘못된 간격, 완료한 할 일의 반복은 거부하고 아무것도 바꾸지 않는다", () => {
     const c = ctx();
     const data = run([create("2026-12-14"), create("2026-12-14"), { type: "task.toggle", id: "id2" }], c);
-    const schedule = (id: string, scheduled: string, recurrence: RecurrenceInput | null) =>
-      errorCodeOf(() => apply(data, { type: "task.schedule", id, plan: { scheduled, time: null, recurrence } }, c));
+    const schedule = (id: string, date: string, recurrence: RecurrenceInput | null) =>
+      errorCodeOf(() => apply(data, { type: "task.schedule", id, plan: { ...day(date), time: null, recurrence } }, c));
 
     expect(schedule("id1", "2026-02-30", null)).toBe("invalid-date");
     expect(schedule("id1", "2026-12-15", { ...daily, interval: 0 })).toBe("invalid-recurrence");
@@ -2860,7 +2855,11 @@ describe("휴지통", () => {
   function trashed(data: Data) {
     return scopeView(data, trashScope, TODAY, NO_HOLIDAYS).groups.map((g) => [
       g.kind === "deletedOn" ? g.date : g.kind,
-      g.rows.map((r) => (r.kind === "project" ? `업무 ${r.title}` : r.deletedWithProject ? `└ ${r.title}` : r.title)),
+      g.rows.map((r) => {
+        if (r.kind === "area") return `리스트 ${r.title}`;
+        if (r.kind === "project") return `${r.deletedWithArea ? "└ " : ""}업무 ${r.title}`;
+        return r.deletedWithProject ? `└ ${r.title}` : r.title;
+      }),
     ]);
   }
 
@@ -2871,8 +2870,8 @@ describe("휴지통", () => {
     const c = ctx();
     const base = run(
       [
-        { type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: "2026-12-09", time: null },
-        { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "보고서 쓰기", projectId: null, ...day("2026-12-09"), time: null },
+        { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
       ],
       c,
     );
@@ -2889,11 +2888,11 @@ describe("휴지통", () => {
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "스키마 확인", projectId: "id1", scheduled: "2026-12-08", time: null },
-        { type: "task.create", title: "디자인 검토", projectId: "id1", scheduled: null, time: null },
+        { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "스키마 확인", projectId: "id1", ...day("2026-12-08"), time: null },
+        { type: "task.create", title: "디자인 검토", projectId: "id1", ...day(null), time: null },
         { type: "task.toggle", id: "id4" },
-        { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
       ],
       c,
     );
@@ -2920,14 +2919,16 @@ describe("휴지통", () => {
         { type: "area.create", name: "샵바이" },
         { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
         { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: null, time: null },
-        { type: "task.create", title: "쿠폰 검수", projectId: "id3", scheduled: null, time: null },
-        { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "PG 연동", projectId: "id2", ...day(null), time: null },
+        { type: "task.create", title: "쿠폰 검수", projectId: "id3", ...day(null), time: null },
+        { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
       ],
       c,
     );
     const restoreTo = (data: Data) =>
-      scopeView(data, trashScope, TODAY, NO_HOLIDAYS).groups.flatMap((g) => g.rows.map((r) => [r.title, r.restoreTo]));
+      scopeView(data, trashScope, TODAY, NO_HOLIDAYS).groups.flatMap((g) =>
+        g.rows.map((r) => [r.title, r.kind === "area" ? "원래 자리" : r.restoreTo]),
+      );
 
     const deleted = applyAt(base, c, [
       ["2026-12-09T09:00:00", { type: "task.delete", id: "id5" }],
@@ -2946,6 +2947,7 @@ describe("휴지통", () => {
       ["2026-12-09T12:00:00", { type: "area.delete", id: "id1" }],
     ]);
     expect(restoreTo(later)).toEqual([
+      ["샵바이", "원래 자리"],
       ["쿠폰 연동", { kind: "unclassified" }],
       ["결제 리뉴얼", { kind: "unclassified" }],
       ["PG 연동", { kind: "inbox" }],
@@ -2960,8 +2962,8 @@ describe("휴지통", () => {
       [
         { type: "area.create", name: "샵바이" },
         { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-        { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "스키마 확인", projectId: "id2", scheduled: "2026-12-08", time: null },
+        { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "스키마 확인", projectId: "id2", ...day("2026-12-08"), time: null },
       ],
       c,
     );
@@ -2983,8 +2985,8 @@ describe("휴지통", () => {
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
-        { type: "task.create", title: "스키마 확인", projectId: "id1", scheduled: "2026-12-08", time: null },
+        { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
+        { type: "task.create", title: "스키마 확인", projectId: "id1", ...day("2026-12-08"), time: null },
       ],
       c,
     );
@@ -3031,30 +3033,19 @@ describe("휴지통", () => {
     expect(sidebar(restored, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 리뉴얼"]);
   });
 
-  it("리스트를 지우면 v1처럼 업무는 미분류로 옮겨 가고, 리스트는 휴지통에 들어가지 않는다", () => {
-    const data = run([
-      { type: "area.create", name: "샵바이" },
-      { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-      { type: "area.delete", id: "id1" },
-    ]);
-
-    expect(trashed(data)).toEqual([]);
-    expect(sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 리뉴얼"]);
-  });
-
   it("휴지통에 있는 것은 다른 모든 범위, 사이드바 개수, 업무 줄의 진행률, 캘린더, 검색, 상세, 옮길 업무 목록에서 빠진다", () => {
     const c = ctx();
     const base = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-11" },
         { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-20" },
-        { type: "task.create", title: "결제 회의", projectId: "id1", scheduled: "2026-12-09", time: null },
-        { type: "task.create", title: "쿠폰 회의", projectId: "id2", scheduled: "2026-12-08", time: null },
-        { type: "task.create", title: "쿠폰 문서", projectId: "id2", scheduled: null, time: null },
+        { type: "task.create", title: "결제 회의", projectId: "id1", ...day("2026-12-09"), time: null },
+        { type: "task.create", title: "쿠폰 회의", projectId: "id2", ...day("2026-12-08"), time: null },
+        { type: "task.create", title: "쿠폰 문서", projectId: "id2", ...day(null), time: null },
         { type: "task.toggle", id: "id5" },
         { type: "task.tag", id: "id3", name: "회의" },
         { type: "task.tag", id: "id4", name: "회의" },
-        { type: "task.create", title: "기본함 일", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "기본함 일", projectId: null, ...day(null), time: null },
       ],
       c,
     );
@@ -3093,16 +3084,16 @@ describe("휴지통", () => {
   it("휴지통에 있는 업무에는 할 일을 넣을 수 없고, 휴지통에 있는 항목은 복원 말고는 바꿀 수 없다. 휴지통 범위에는 입력창이 없다", () => {
     const data = run([
       { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-      { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "잡일", projectId: null, scheduled: "2026-12-10", time: null },
-      { type: "task.create", title: "지운 일", projectId: null, scheduled: "2026-12-10", time: null },
+      { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "잡일", projectId: null, ...day("2026-12-10"), time: null },
+      { type: "task.create", title: "지운 일", projectId: null, ...day("2026-12-10"), time: null },
       { type: "project.create", name: "쿠폰 연동", areaId: null, start: null, due: "2026-12-20" },
       { type: "project.delete", id: "id1" },
       { type: "task.delete", id: "id4" },
     ]);
     const codeOf = (cmd: Command) => errorCodeOf(() => apply(data, cmd, ctx()));
 
-    expect(codeOf({ type: "task.create", title: "새 일", projectId: "id1", scheduled: null, time: null })).toBe(
+    expect(codeOf({ type: "task.create", title: "새 일", projectId: "id1", ...day(null), time: null })).toBe(
       "not-found",
     );
     expect(codeOf({ type: "task.update", id: "id3", patch: { projectId: "id1" } })).toBe("not-found");
@@ -3133,7 +3124,7 @@ describe("휴지통", () => {
       const c = ctx();
       const deleted = run(
         [
-          { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-14", time: null },
+          { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-14"), time: null },
           { type: "task.recur", id: "id1", recurrence: weeklyOnMonday },
           { type: "task.delete", id: "id1" },
         ],
@@ -3156,9 +3147,9 @@ describe("휴지통", () => {
       const base = run(
         [
           { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-          { type: "task.create", title: "진행 공유", projectId: "id1", scheduled: "2026-12-14", time: null },
+          { type: "task.create", title: "진행 공유", projectId: "id1", ...day("2026-12-14"), time: null },
           { type: "task.recur", id: "id2", recurrence: weeklyOnMonday },
-          { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
+          { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
           { type: "task.delete", id: "id2" },
           { type: "project.complete", id: "id1" },
         ],
@@ -3188,7 +3179,7 @@ describe("휴지통", () => {
     const loaded = run(
       [
         { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-        { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
+        { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
       ],
       c,
     );
@@ -3217,9 +3208,9 @@ describe("휴지통", () => {
       const data = applyAt(
         run(
           [
-            { type: "task.create", title: "보고서 쓰기", projectId: null, scheduled: null, time: null },
-            { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
-            { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+            { type: "task.create", title: "보고서 쓰기", projectId: null, ...day(null), time: null },
+            { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
+            { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
           ],
           c,
         ),
@@ -3245,8 +3236,8 @@ describe("휴지통", () => {
           [
             { type: "area.create", name: "샵바이" },
             { type: "project.create", name: "결제 리뉴얼", areaId: "id1", start: null, due: "2026-12-18" },
-            { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: null },
-            { type: "task.create", title: "스키마 확인", projectId: "id2", scheduled: "2026-12-08", time: null },
+            { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: null },
+            { type: "task.create", title: "스키마 확인", projectId: "id2", ...day("2026-12-08"), time: null },
             { type: "project.create", name: "쿠폰 연동", areaId: "id1", start: null, due: "2026-12-20" },
           ],
           c,
@@ -3276,10 +3267,10 @@ describe("휴지통", () => {
         run(
           [
             { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-            { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
-            { type: "task.create", title: "스키마 확인", projectId: "id1", scheduled: "2026-12-08", time: null },
-            { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
-            { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
+            { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
+            { type: "task.create", title: "스키마 확인", projectId: "id1", ...day("2026-12-08"), time: null },
+            { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
+            { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
           ],
           c,
         ),
@@ -3307,8 +3298,8 @@ describe("휴지통", () => {
       const loaded = run(
         [
           { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-          { type: "task.create", title: "PG 연동", projectId: "id1", scheduled: "2026-12-10", time: null },
-          { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+          { type: "task.create", title: "PG 연동", projectId: "id1", ...day("2026-12-10"), time: null },
+          { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
           { type: "project.delete", id: "id1" },
           { type: "task.delete", id: "id3" },
         ],
@@ -3334,11 +3325,11 @@ describe("휴지통", () => {
       return applyAt(
         run(
           [
-            { type: "task.create", title: "지난달 메모", projectId: null, scheduled: null, time: null },
+            { type: "task.create", title: "지난달 메모", projectId: null, ...day(null), time: null },
             { type: "project.create", name: "결제 리뉴얼", areaId: null, start: null, due: "2026-12-18" },
-            { type: "task.create", title: "PG 연동", projectId: "id2", scheduled: "2026-12-10", time: null },
-            { type: "task.create", title: "이번 달 메모", projectId: null, scheduled: null, time: null },
-            { type: "task.create", title: "잡일", projectId: null, scheduled: null, time: null },
+            { type: "task.create", title: "PG 연동", projectId: "id2", ...day("2026-12-10"), time: null },
+            { type: "task.create", title: "이번 달 메모", projectId: null, ...day(null), time: null },
+            { type: "task.create", title: "잡일", projectId: null, ...day(null), time: null },
           ],
           at(c, "2026-11-01T09:00:00"),
         ),
@@ -3402,7 +3393,7 @@ describe("휴지통", () => {
       );
       const changed = record(
         restored,
-        { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
         later("2026-12-09T09:10:00"),
       );
       const undoneOnce = undo(changed);
@@ -3425,7 +3416,7 @@ describe("휴지통", () => {
       const later = at(c, "2026-12-09T09:00:00");
       const changed = recorded(
         [
-          { type: "task.create", title: "메일 답장", projectId: null, scheduled: null, time: null },
+          { type: "task.create", title: "메일 답장", projectId: null, ...day(null), time: null },
           { type: "task.purge", id: "id1" },
         ],
         { ...later, newId: () => "new1" },
@@ -3466,7 +3457,7 @@ describe("쉬는 날을 뺀 남은 영업일", () => {
       { type: "project.create", name: "성탄절 뒤 마감", areaId: null, start: null, due: "2026-12-28" },
     ]);
   const businessDays = (data: Data, holidays: HolidayList) =>
-    sidebar(data, TODAY, holidays).unclassified.map((p) => [p.name, p.remaining.businessDays]);
+    sidebar(data, TODAY, holidays).unclassified.map((p) => [p.name, p.remaining?.businessDays]);
 
   it("평일에 걸린 공휴일은 빼고, 주말에 걸린 공휴일은 남은 영업일에 영향이 없다", () => {
     const data = christmas();
@@ -3486,7 +3477,7 @@ describe("쉬는 날을 뺀 남은 영업일", () => {
   it("남은 영업일을 보여 주는 모든 질의가 같은 쉬는 날을 뺀다", () => {
     const data = run([
       { type: "project.create", name: "성탄절 뒤 마감", areaId: null, start: null, due: "2026-12-28" },
-      { type: "task.create", title: "배포", projectId: "id1", scheduled: TODAY, time: null },
+      { type: "task.create", title: "배포", projectId: "id1", ...day(TODAY), time: null },
     ]);
     const expected = { days: 19, label: "D-19", businessDays: 12, state: "normal", noHolidayInfo: false };
 
@@ -3653,7 +3644,7 @@ describe("설정 화면의 쉬는 날", () => {
 
   it("직접 더하고 빼는 것은 실행 취소 한 단계다", () => {
     const start = run([{ type: "project.create", name: "연말 배포", areaId: null, start: null, due: "2026-12-31" }]);
-    const businessDays = (data: Data) => sidebar(data, TODAY, HOLIDAYS).unclassified[0].remaining.businessDays;
+    const businessDays = (data: Data) => sidebar(data, TODAY, HOLIDAYS).unclassified[0].remaining?.businessDays;
     const c = ctx();
 
     const added = record(startHistory(start), { type: "dayOff.add", date: "2026-12-24" }, c);
@@ -3695,7 +3686,7 @@ describe("빠른 추가 문장 해석", () => {
   const unread = (title: string) => ({
     creates: "task",
     title,
-    scheduled: null,
+    ...day(null),
     time: null,
     recurrence: null,
     matched: [],
@@ -3704,46 +3695,47 @@ describe("빠른 추가 문장 해석", () => {
   function task(text: string, today = FRI, scope: Scope = TODAY_SCOPE) {
     const parsed = parseQuickAdd(text, scope, today);
     if (parsed?.creates !== "task") throw new Error("할 일을 만드는 범위가 아니다");
-    const { title, scheduled, time, recurrence } = parsed;
-    return { title, scheduled, time, recurrence };
+    const { title, start, due, time, recurrence } = parsed;
+    return { title, start, due, time, recurrence };
   }
 
   it("날짜·시각·반복을 담은 흔한 문장 8개를 읽는다", () => {
     expect(task("내일 회의록 정리")).toEqual({
       title: "회의록 정리",
-      scheduled: "2026-12-12",
+      ...day("2026-12-12"),
       time: null,
       recurrence: null,
     });
     expect(task("모레 오후 3시 리뷰")).toEqual({
       title: "리뷰",
-      scheduled: "2026-12-13",
+      ...day("2026-12-13"),
       time: "15:00",
       recurrence: null,
     });
     expect(task("다음 주 월요일 배포")).toEqual({
       title: "배포",
-      scheduled: "2026-12-14",
+      ...day("2026-12-14"),
       time: null,
       recurrence: null,
     });
-    expect(task("12/24 송년회")).toEqual({ title: "송년회", scheduled: "2026-12-24", time: null, recurrence: null });
-    expect(task("3일 뒤 확인")).toEqual({ title: "확인", scheduled: "2026-12-14", time: null, recurrence: null });
+    expect(task("12/24 송년회")).toEqual({ title: "송년회", ...day("2026-12-24"), time: null, recurrence: null });
+    expect(task("3일 뒤 확인")).toEqual({ title: "확인", ...day("2026-12-14"), time: null, recurrence: null });
     expect(task("금요일까지 보고서")).toEqual({
       title: "보고서",
-      scheduled: "2026-12-11",
+      start: null,
+      due: "2026-12-11",
       time: null,
       recurrence: null,
     });
     expect(task("매주 월요일 주간 보고")).toEqual({
       title: "주간 보고",
-      scheduled: "2026-12-14",
+      ...day("2026-12-14"),
       time: null,
       recurrence: { kind: "weekly", interval: 1, until: null, weekdays: [1] },
     });
     expect(task("오후 2시 반 스탠드업")).toEqual({
       title: "스탠드업",
-      scheduled: "2026-12-11",
+      ...day("2026-12-11"),
       time: "14:30",
       recurrence: null,
     });
@@ -3758,33 +3750,33 @@ describe("빠른 추가 문장 해석", () => {
       title: "회의록 정리",
       matched: [{ start: 4, end: 8 }],
     });
-    expect(task("내일은 휴가 신청")).toMatchObject({ title: "휴가 신청", scheduled: "2026-12-12" });
-    expect(task("모레는 출장")).toMatchObject({ title: "출장", scheduled: "2026-12-13" });
-    expect(task("12/24부터 휴가")).toMatchObject({ title: "휴가", scheduled: "2026-12-24" });
-    expect(task("월요일엔 보고")).toMatchObject({ title: "보고", scheduled: "2026-12-14" });
-    expect(task("월요일에는 보고")).toMatchObject({ title: "보고", scheduled: "2026-12-14" });
-    expect(task("보고서 금요일까지는 제출")).toMatchObject({ title: "보고서 제출", scheduled: "2026-12-11" });
-    expect(task("리뷰 3시에 내일")).toMatchObject({ title: "리뷰", scheduled: "2026-12-12", time: "15:00" });
-    expect(task("배포 확인 내일!")).toMatchObject({ title: "배포 확인", scheduled: "2026-12-12" });
+    expect(task("내일은 휴가 신청")).toMatchObject({ title: "휴가 신청", ...day("2026-12-12") });
+    expect(task("모레는 출장")).toMatchObject({ title: "출장", ...day("2026-12-13") });
+    expect(task("12/24부터 휴가")).toMatchObject({ title: "휴가", start: "2026-12-24", due: null });
+    expect(task("월요일엔 보고")).toMatchObject({ title: "보고", ...day("2026-12-14") });
+    expect(task("월요일에는 보고")).toMatchObject({ title: "보고", ...day("2026-12-14") });
+    expect(task("보고서 금요일까지는 제출")).toMatchObject({ title: "보고서 제출", start: null, due: "2026-12-11" });
+    expect(task("리뷰 3시에 내일")).toMatchObject({ title: "리뷰", ...day("2026-12-12"), time: "15:00" });
+    expect(task("배포 확인 내일!")).toMatchObject({ title: "배포 확인", ...day("2026-12-12") });
   });
 
   it("알아들은 말 바로 뒤에 붙은 구두점은 말과 함께 제목에서 빠지고, 제목 가운데 문장부호는 그대로다", () => {
-    expect(task("회의 내일.")).toMatchObject({ title: "회의", scheduled: "2026-12-12" });
-    expect(task("회의 내일?!")).toMatchObject({ title: "회의", scheduled: "2026-12-12" });
-    expect(task("내일. 회의록 정리")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
-    expect(task("회의 내일, 정리")).toMatchObject({ title: "회의 정리", scheduled: "2026-12-12" });
+    expect(task("회의 내일.")).toMatchObject({ title: "회의", ...day("2026-12-12") });
+    expect(task("회의 내일?!")).toMatchObject({ title: "회의", ...day("2026-12-12") });
+    expect(task("내일. 회의록 정리")).toMatchObject({ title: "회의록 정리", ...day("2026-12-12") });
+    expect(task("회의 내일, 정리")).toMatchObject({ title: "회의 정리", ...day("2026-12-12") });
     expect(task("정말? 리뷰 오후 3시! 꼭.")).toMatchObject({ title: "정말? 리뷰 꼭.", time: "15:00" });
-    expect(task("v2.1 배포 내일")).toMatchObject({ title: "v2.1 배포", scheduled: "2026-12-12" });
+    expect(task("v2.1 배포 내일")).toMatchObject({ title: "v2.1 배포", ...day("2026-12-12") });
     expect(parseQuickAdd("회의 내일.", TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 3, end: 5 }]);
-    expect(parseQuickAdd("내일!", TODAY_SCOPE, FRI)).toMatchObject({ title: "내일!", scheduled: null, matched: [] });
+    expect(parseQuickAdd("내일!", TODAY_SCOPE, FRI)).toMatchObject({ title: "내일!", ...day(null), matched: [] });
   });
 
   it("말을 빼고 제목 앞뒤에 남은 쉼표는 지우고, 제목 가운데의 쉼표는 그대로 둔다", () => {
-    expect(task("내일, 회의록 정리")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
-    expect(task("회의록 정리, 내일")).toMatchObject({ title: "회의록 정리", scheduled: "2026-12-12" });
-    expect(task("내일 오후 3시, 리뷰,")).toMatchObject({ title: "리뷰", scheduled: "2026-12-12", time: "15:00" });
-    expect(task("회의록, 내일 정리")).toMatchObject({ title: "회의록, 정리", scheduled: "2026-12-12" });
-    expect(task("기획, 디자인 리뷰 금요일")).toMatchObject({ title: "기획, 디자인 리뷰", scheduled: "2026-12-11" });
+    expect(task("내일, 회의록 정리")).toMatchObject({ title: "회의록 정리", ...day("2026-12-12") });
+    expect(task("회의록 정리, 내일")).toMatchObject({ title: "회의록 정리", ...day("2026-12-12") });
+    expect(task("내일 오후 3시, 리뷰,")).toMatchObject({ title: "리뷰", ...day("2026-12-12"), time: "15:00" });
+    expect(task("회의록, 내일 정리")).toMatchObject({ title: "회의록, 정리", ...day("2026-12-12") });
+    expect(task("기획, 디자인 리뷰 금요일")).toMatchObject({ title: "기획, 디자인 리뷰", ...day("2026-12-11") });
     expect(parseQuickAdd("내일, 회의록 정리", TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 0, end: 2 }]);
   });
 
@@ -3802,7 +3794,7 @@ describe("빠른 추가 문장 해석", () => {
       "오후 13:00 정리",
       "오전 0:30 정리",
     ]) {
-      expect(task(title)).toEqual({ title, scheduled: null, time: null, recurrence: null });
+      expect(task(title)).toEqual({ title, ...day(null), time: null, recurrence: null });
     }
   });
 
@@ -3830,26 +3822,26 @@ describe("빠른 추가 문장 해석", () => {
   });
 
   it("숫자/숫자는 제목의 일부여도 날짜로 읽는다(가려낼 수 없는 오탐)", () => {
-    expect(task("2/3 진행 작업 마무리")).toMatchObject({ title: "진행 작업 마무리", scheduled: "2027-02-03" });
+    expect(task("2/3 진행 작업 마무리")).toMatchObject({ title: "진행 작업 마무리", ...day("2027-02-03") });
   });
 
   describe("애매한 말의 규칙", () => {
-    const scheduled = (text: string, today: string) => task(text, today).scheduled;
+    const dateOf = (text: string, today: string) => task(text, today).start;
 
     it("1. 요일만 쓰면 오늘을 포함해 처음 오는 그 요일이다", () => {
-      expect(scheduled("금요일 보고", FRI)).toBe("2026-12-11");
-      expect(scheduled("토요일 보고", FRI)).toBe("2026-12-12");
-      expect(scheduled("목요일 보고", FRI)).toBe("2026-12-17");
-      expect(scheduled("일요일 보고", SUN)).toBe("2026-12-13");
-      expect(scheduled("금요일 보고", SUN)).toBe("2026-12-18");
+      expect(dateOf("금요일 보고", FRI)).toBe("2026-12-11");
+      expect(dateOf("토요일 보고", FRI)).toBe("2026-12-12");
+      expect(dateOf("목요일 보고", FRI)).toBe("2026-12-17");
+      expect(dateOf("일요일 보고", SUN)).toBe("2026-12-13");
+      expect(dateOf("금요일 보고", SUN)).toBe("2026-12-18");
     });
 
     it("2. 이번 주·다음 주·다다음 주는 월요일에 시작하는 달력 주다", () => {
-      expect(scheduled("다음 주 월요일 배포", SUN)).toBe("2026-12-14");
-      expect(scheduled("이번 주 월요일 배포", SUN)).toBe("2026-12-07");
-      expect(scheduled("다다음 주 월요일 배포", SUN)).toBe("2026-12-21");
-      expect(scheduled("이번주 일요일 배포", FRI)).toBe("2026-12-13");
-      expect(scheduled("다음주 금요일 배포", FRI)).toBe("2026-12-18");
+      expect(dateOf("다음 주 월요일 배포", SUN)).toBe("2026-12-14");
+      expect(dateOf("이번 주 월요일 배포", SUN)).toBe("2026-12-07");
+      expect(dateOf("다다음 주 월요일 배포", SUN)).toBe("2026-12-21");
+      expect(dateOf("이번주 일요일 배포", FRI)).toBe("2026-12-13");
+      expect(dateOf("다음주 금요일 배포", FRI)).toBe("2026-12-18");
     });
 
     it("3. 오전·오후 없이 쓴 1~6시는 오후, 7~11시는 오전, 12시는 낮 12시다", () => {
@@ -3872,26 +3864,26 @@ describe("빠른 추가 문장 해석", () => {
     });
 
     it("HH:MM 앞에 오전·오후를 쓰면 H시처럼 1~12시만 받아 함께 읽는다", () => {
-      expect(task("오후 3:30 회의")).toEqual({ title: "회의", scheduled: FRI, time: "15:30", recurrence: null });
+      expect(task("오후 3:30 회의")).toEqual({ title: "회의", ...day(FRI), time: "15:30", recurrence: null });
       expect(task("오전 9:05 스탠드업").time).toBe("09:05");
       expect(task("오후 12:30 점심").time).toBe("12:30");
       expect(task("오전 12:10 배치").time).toBe("00:10");
-      expect(task("내일 오후3:30 리뷰")).toMatchObject({ title: "리뷰", scheduled: "2026-12-12", time: "15:30" });
+      expect(task("내일 오후3:30 리뷰")).toMatchObject({ title: "리뷰", ...day("2026-12-12"), time: "15:30" });
     });
 
     it("4. 연도 없이 쓴 날짜가 오늘보다 앞이면 내년이다", () => {
-      expect(scheduled("12/24 송년회", FRI)).toBe("2026-12-24");
-      expect(scheduled("12월 24일 송년회", FRI)).toBe("2026-12-24");
-      expect(scheduled("12/11 송년회", FRI)).toBe("2026-12-11");
-      expect(scheduled("12/10 송년회", FRI)).toBe("2027-12-10");
-      expect(scheduled("1월 5일 시무식", FRI)).toBe("2027-01-05");
-      expect(scheduled("3월1일 휴무 확인", FRI)).toBe("2027-03-01");
+      expect(dateOf("12/24 송년회", FRI)).toBe("2026-12-24");
+      expect(dateOf("12월 24일 송년회", FRI)).toBe("2026-12-24");
+      expect(dateOf("12/11 송년회", FRI)).toBe("2026-12-11");
+      expect(dateOf("12/10 송년회", FRI)).toBe("2027-12-10");
+      expect(dateOf("1월 5일 시무식", FRI)).toBe("2027-01-05");
+      expect(dateOf("3월1일 휴무 확인", FRI)).toBe("2027-03-01");
     });
 
     it("5. 문장 속 날짜가 범위의 기본 날짜보다 앞선다", () => {
-      expect(task("모레 리뷰", FRI, { kind: "today" }).scheduled).toBe("2026-12-13");
-      expect(task("모레 리뷰", FRI, { kind: "next7" }).scheduled).toBe("2026-12-13");
-      expect(task("리뷰", FRI, { kind: "today" }).scheduled).toBeNull();
+      expect(task("모레 리뷰", FRI, { kind: "today" }).start).toBe("2026-12-13");
+      expect(task("모레 리뷰", FRI, { kind: "next7" }).start).toBe("2026-12-13");
+      expect(task("리뷰", FRI, { kind: "today" }).start).toBeNull();
     });
 
     it("6. 시각만 있으면 범위의 기본 날짜이고, 기본 날짜가 없는 범위에서는 오늘이다. 지난 시각도 내일로 넘기지 않는다", () => {
@@ -3905,93 +3897,93 @@ describe("빠른 추가 문장 해석", () => {
       for (const scope of scopes) {
         expect(task("오후 2시 반 스탠드업", SUN, scope)).toEqual({
           title: "스탠드업",
-          scheduled: SUN,
+          ...day(SUN),
           time: "14:30",
           recurrence: null,
         });
-        expect(task("7:00 운동", SUN, scope)).toMatchObject({ scheduled: SUN, time: "07:00" });
+        expect(task("7:00 운동", SUN, scope)).toMatchObject({ ...day(SUN), time: "07:00" });
       }
     });
   });
 
-  describe("반복과 첫 예정일", () => {
+  describe("반복과 첫 시작일", () => {
     const first = (text: string, today = FRI) => {
-      const { scheduled, recurrence } = task(text, today);
-      return { scheduled, recurrence };
+      const { start, due, recurrence } = task(text, today);
+      return { start, due, recurrence };
     };
     const daily = { kind: "daily", interval: 1, until: null };
     const weekly = (...weekdays: number[]) => ({ kind: "weekly", interval: 1, until: null, weekdays });
     const monthly = (monthDay: number) => ({ kind: "monthly", interval: 1, until: null, monthDay });
 
     it("매일은 오늘부터다", () => {
-      expect(task("매일 운동")).toEqual({ title: "운동", scheduled: FRI, time: null, recurrence: daily });
+      expect(task("매일 운동")).toEqual({ title: "운동", ...day(FRI), time: null, recurrence: daily });
       expect(task("매일 오전 9시 스탠드업")).toEqual({
         title: "스탠드업",
-        scheduled: FRI,
+        ...day(FRI),
         time: "09:00",
         recurrence: daily,
       });
     });
 
     it("매주는 오늘을 포함해 처음 오는 그 요일부터다. 요일은 쉼표나 공백으로 여러 개 쓴다", () => {
-      expect(first("매주 금요일 회고")).toEqual({ scheduled: "2026-12-11", recurrence: weekly(5) });
-      expect(first("매주 금요일 회고", SUN)).toEqual({ scheduled: "2026-12-18", recurrence: weekly(5) });
-      expect(first("매주 화, 목 운동")).toEqual({ scheduled: "2026-12-15", recurrence: weekly(2, 4) });
-      expect(first("매주 금, 월 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 5) });
-      expect(first("매주 월요일, 수요일 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 3) });
-      expect(first("매주 월 수 금 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 3, 5) });
+      expect(first("매주 금요일 회고")).toEqual({ ...day("2026-12-11"), recurrence: weekly(5) });
+      expect(first("매주 금요일 회고", SUN)).toEqual({ ...day("2026-12-18"), recurrence: weekly(5) });
+      expect(first("매주 화, 목 운동")).toEqual({ ...day("2026-12-15"), recurrence: weekly(2, 4) });
+      expect(first("매주 금, 월 운동", SUN)).toEqual({ ...day("2026-12-14"), recurrence: weekly(1, 5) });
+      expect(first("매주 월요일, 수요일 운동", SUN)).toEqual({ ...day("2026-12-14"), recurrence: weekly(1, 3) });
+      expect(first("매주 월 수 금 운동", SUN)).toEqual({ ...day("2026-12-14"), recurrence: weekly(1, 3, 5) });
       expect(task("매주 월, 수 운동").title).toBe("운동");
-      expect(first("매주 월수금 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 3, 5) });
-      expect(first("매주 월요일 수요일 운동", SUN)).toEqual({ scheduled: "2026-12-14", recurrence: weekly(1, 3) });
+      expect(first("매주 월수금 운동", SUN)).toEqual({ ...day("2026-12-14"), recurrence: weekly(1, 3, 5) });
+      expect(first("매주 월요일 수요일 운동", SUN)).toEqual({ ...day("2026-12-14"), recurrence: weekly(1, 3) });
     });
 
     it('앞 요일에 "요일"이 붙었으면 공백만 띄운 다음 홑글자는 요일로 읽지 않고 제목에 남긴다', () => {
       expect(task("매주 월요일 일 정리")).toEqual({
         title: "일 정리",
-        scheduled: "2026-12-14",
+        ...day("2026-12-14"),
         time: null,
         recurrence: weekly(1),
       });
       expect(task("매주 월, 수요일 금 시세 확인", SUN)).toEqual({
         title: "금 시세 확인",
-        scheduled: "2026-12-14",
+        ...day("2026-12-14"),
         time: null,
         recurrence: weekly(1, 3),
       });
-      expect(first("매주 월요일, 일 운동", SUN)).toEqual({ scheduled: "2026-12-13", recurrence: weekly(1, 7) });
+      expect(first("매주 월요일, 일 운동", SUN)).toEqual({ ...day("2026-12-13"), recurrence: weekly(1, 7) });
     });
 
     it("매월·매달 D일은 오늘을 포함해 처음 오는 D일부터이고, 그 날짜가 없는 달은 말일이다", () => {
-      expect(first("매월 25일 정산")).toEqual({ scheduled: "2026-12-25", recurrence: monthly(25) });
-      expect(first("매월 11일 정산")).toEqual({ scheduled: "2026-12-11", recurrence: monthly(11) });
-      expect(first("매달 5일 정산")).toEqual({ scheduled: "2027-01-05", recurrence: monthly(5) });
-      expect(first("매월 31일 정산", "2026-11-10")).toEqual({ scheduled: "2026-11-30", recurrence: monthly(31) });
-      expect(first("매월 30일 정산", "2027-02-10")).toEqual({ scheduled: "2027-02-28", recurrence: monthly(30) });
+      expect(first("매월 25일 정산")).toEqual({ ...day("2026-12-25"), recurrence: monthly(25) });
+      expect(first("매월 11일 정산")).toEqual({ ...day("2026-12-11"), recurrence: monthly(11) });
+      expect(first("매달 5일 정산")).toEqual({ ...day("2027-01-05"), recurrence: monthly(5) });
+      expect(first("매월 31일 정산", "2026-11-10")).toEqual({ ...day("2026-11-30"), recurrence: monthly(31) });
+      expect(first("매월 30일 정산", "2027-02-10")).toEqual({ ...day("2027-02-28"), recurrence: monthly(30) });
     });
 
-    it("같은 문장에 날짜 말이 있으면 그 날이 첫 예정일이다", () => {
-      expect(first("내일부터 매일 운동")).toEqual({ scheduled: "2026-12-12", recurrence: daily });
-      expect(first("매주 금요일 회고 12/16부터")).toEqual({ scheduled: "2026-12-16", recurrence: weekly(5) });
-      expect(first("12/14 매월 25일 정산")).toEqual({ scheduled: "2026-12-14", recurrence: monthly(25) });
+    it("같은 문장에 날짜 말이 있으면 그 날이 첫 시작일이다", () => {
+      expect(first("내일부터 매일 운동")).toEqual({ ...day("2026-12-12"), recurrence: daily });
+      expect(first("매주 금요일 회고 12/16부터")).toEqual({ ...day("2026-12-16"), recurrence: weekly(5) });
+      expect(first("12/14 매월 25일 정산")).toEqual({ ...day("2026-12-14"), recurrence: monthly(25) });
     });
   });
 
   it("같은 종류의 말이 두 번 나오면 처음 것만 읽고 나머지는 제목에 남긴다", () => {
     expect(task("내일 회의 금요일 발표")).toEqual({
       title: "회의 금요일 발표",
-      scheduled: "2026-12-12",
+      ...day("2026-12-12"),
       time: null,
       recurrence: null,
     });
     expect(task("오후 3시 회의 5시 정리")).toEqual({
       title: "회의 5시 정리",
-      scheduled: FRI,
+      ...day(FRI),
       time: "15:00",
       recurrence: null,
     });
     expect(task("매일 매주 월요일 점검")).toEqual({
       title: "매주 월요일 점검",
-      scheduled: FRI,
+      ...day(FRI),
       time: null,
       recurrence: { kind: "daily", interval: 1, until: null },
     });
@@ -4011,6 +4003,7 @@ describe("빠른 추가 문장 해석", () => {
       expect(project("금요일까지 기획서")).toEqual({
         creates: "project",
         title: "기획서",
+        start: null,
         due: "2026-12-11",
         matched: [{ start: 0, end: 5 }],
       });
@@ -4028,25 +4021,28 @@ describe("빠른 추가 문장 해석", () => {
       expect(project("내일 오후 3시 리뷰")).toEqual({
         creates: "project",
         title: "오후 3시 리뷰",
+        start: null,
         due: "2026-12-10",
         matched: [{ start: 0, end: 2 }],
       });
       expect(project("매주 월요일 주간 보고")).toEqual({
         creates: "project",
         title: "매주 월요일 주간 보고",
+        start: null,
         due: null,
         matched: [],
       });
       expect(project("매일 14:30 점검")).toEqual({
         creates: "project",
         title: "매일 14:30 점검",
+        start: null,
         due: null,
         matched: [],
       });
     });
 
     it("말을 빼니 이름이 비면 마감으로 읽지 않는다", () => {
-      expect(project("금요일까지")).toEqual({ creates: "project", title: "금요일까지", due: null, matched: [] });
+      expect(project("금요일까지")).toEqual({ creates: "project", title: "금요일까지", ...day(null), matched: [] });
     });
   });
 
@@ -4093,11 +4089,11 @@ describe("날짜·시각 함수", () => {
     ).toEqual(["20261209-123456", "20270105-000000", "20261231-235959"]);
   });
 
-  it("요일 번호는 1=월 … 7=일이고, 요일을 고르지 않은 매주 반복은 예정일의 이 번호로 반복한다", () => {
+  it("요일 번호는 1=월 … 7=일이고, 요일을 고르지 않은 매주 반복은 시작일의 이 번호로 반복한다", () => {
     const dates = ["2026-12-14", "2026-12-16", "2026-12-20", "2027-01-01"];
-    const weeklyOn = (scheduled: string) => {
+    const weeklyOn = (date: string) => {
       const data = run([
-        { type: "task.create", title: "점검", projectId: null, scheduled, time: null },
+        { type: "task.create", title: "점검", projectId: null, ...day(date), time: null },
         { type: "task.recur", id: "id1", recurrence: { kind: "weekly", interval: 1, until: null } },
       ]);
       const result = detail(data, { kind: "task", id: "id1" }, TODAY, NO_HOLIDAYS);
@@ -4121,33 +4117,49 @@ describe("날짜·시각 함수", () => {
   });
 });
 
-describe("업무 기간(업무 명령과 타임라인 끌기 미리보기가 함께 쓰는 규칙)", () => {
-  it("통째로 옮기면 시작일을 마감과 같은 날수만큼 옮긴다. 시작일이 없으면 마감만 옮긴다", () => {
-    expect(shiftedPeriod({ start: "2026-12-21", due: "2026-12-31" }, "2027-01-03")).toEqual({
+describe("기간 규칙(리스트·업무·할 일의 명령과 타임라인 끌기 미리보기가 함께 쓴다)", () => {
+  it("통째로 옮기면 있는 날짜만 같은 날수만큼 옮긴다", () => {
+    expect(movedPeriod({ start: "2026-12-21", due: "2026-12-31" }, 3)).toEqual({
       start: "2026-12-24",
       due: "2027-01-03",
     });
-    expect(shiftedPeriod({ start: "2026-12-01", due: "2026-12-18" }, "2026-12-15")).toEqual({
-      start: "2026-11-28",
-      due: "2026-12-15",
-    });
-    expect(shiftedPeriod({ start: null, due: "2026-12-11" }, "2026-12-09")).toEqual({ start: null, due: "2026-12-09" });
+    expect(movedPeriod({ start: null, due: "2026-12-11" }, -2)).toEqual({ start: null, due: "2026-12-09" });
+    expect(movedPeriod({ start: "2026-12-11", due: null }, 1)).toEqual({ start: "2026-12-12", due: null });
+    expect(movedPeriod(day(null), 5)).toEqual(day(null));
   });
 
-  it("기간이 규칙에 맞지 않는 이유: 마감 없음, 달력에 없는 날짜, 시작일이 마감보다 늦음. 맞으면 null", () => {
-    expect(periodProblem("2026-12-14", "2026-12-16")).toBeNull();
-    expect(periodProblem("2026-12-16", "2026-12-16")).toBeNull();
-    expect(periodProblem(null, "2026-12-16")).toBeNull();
-    expect(periodProblem("2026-12-18", "2026-12-16")).toBe("start-after-due");
-    expect(periodProblem(null, null)).toBe("due-required");
-    expect(periodProblem("2026-02-30", "2026-03-01")).toBe("invalid-date");
+  it("규칙에 맞지 않는 이유는 달력에 없는 날짜와 시작일이 마감보다 늦은 것뿐이다. 날짜는 하나만 있어도, 없어도 된다", () => {
+    const problem = (start: string | null, due: string | null) => periodProblem({ start, due });
+    expect(problem("2026-12-14", "2026-12-16")).toBeNull();
+    expect(problem("2026-12-16", "2026-12-16")).toBeNull();
+    expect(problem(null, "2026-12-16")).toBeNull();
+    expect(problem("2026-12-16", null)).toBeNull();
+    expect(problem(null, null)).toBeNull();
+    expect(problem("2026-12-18", "2026-12-16")).toBe("start-after-due");
+    expect(problem("2026-02-30", "2026-03-01")).toBe("invalid-date");
+    expect(problem(null, "")).toBe("invalid-date");
+  });
+
+  it("위 단계를 벗어난 날 수는 앞과 뒤를 따로 세고, 위 단계에 없는 날짜 쪽은 벗어나지 않은 것이다", () => {
+    const parent = { start: "2026-12-10", due: "2026-12-18" };
+    expect(outsideOf({ start: "2026-12-08", due: "2026-12-22" }, parent)).toEqual({ before: 2, after: 4 });
+    expect(outsideOf({ start: "2026-12-10", due: "2026-12-18" }, parent)).toEqual({ before: 0, after: 0 });
+    expect(outsideOf({ start: null, due: "2026-12-20" }, parent)).toEqual({ before: 0, after: 2 });
+    expect(outsideOf({ start: "2026-12-20", due: null }, parent)).toEqual({ before: 0, after: 2 });
+    expect(outsideOf({ start: "2026-12-01", due: "2026-12-30" }, { start: null, due: "2026-12-18" })).toEqual({
+      before: 0,
+      after: 12,
+    });
+    expect(outsideOf(day("2026-12-30"), day(null))).toEqual({ before: 0, after: 0 });
+    expect(outsideOf(day(null), parent)).toEqual({ before: 0, after: 0 });
+    expect(outsideOf(day("2026-12-30"), undefined)).toEqual({ before: 0, after: 0 });
   });
 });
 
 describe("메뉴 막대 아이콘의 체크(task.toggle의 done)", () => {
   const COMMANDS: Command[] = [
-    { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
-    { type: "task.create", title: "주간 보고", projectId: null, scheduled: "2026-12-07", time: null },
+    { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
+    { type: "task.create", title: "주간 보고", projectId: null, ...day("2026-12-07"), time: null },
     { type: "task.recur", id: "id2", recurrence: weeklyOnMonday },
   ];
 
@@ -4177,7 +4189,7 @@ describe("메뉴 막대 아이콘의 체크(task.toggle의 done)", () => {
     expect(
       a.tasks
         .filter((t) => t.title === "주간 보고")
-        .map((t) => [t.scheduled, t.completedAt !== null, t.recurrence !== null]),
+        .map((t) => [t.start, t.completedAt !== null, t.recurrence !== null]),
     ).toEqual([
       ["2026-12-07", true, false],
       ["2026-12-14", false, true],
@@ -4206,7 +4218,7 @@ describe("데이터 확인(dataProblem, 가져오기)", () => {
           memo: "기획서 링크",
         },
         { type: "project.create", name: "지울 업무", areaId: null, start: null, due: "2026-12-31" },
-        { type: "task.create", title: "스탠드업", projectId: "id2", scheduled: "2026-12-09", time: "09:30" },
+        { type: "task.create", title: "스탠드업", projectId: "id2", ...day("2026-12-09"), time: "09:30" },
         { type: "task.recur", id: "id4", recurrence: { kind: "daily", interval: 1, until: "2027-03-31" } },
         { type: "task.tag", id: "id4", name: "회의" },
         { type: "task.toggle", id: "id4" },
@@ -4214,19 +4226,19 @@ describe("데이터 확인(dataProblem, 가져오기)", () => {
           type: "quickAdd",
           scope: { kind: "inbox" },
           title: "월세",
-          scheduled: "2026-12-25",
+          ...day("2026-12-25"),
           recurrence: { kind: "monthly", interval: 1, until: null, monthDay: 25 },
         },
         {
           type: "quickAdd",
           scope: { kind: "inbox" },
           title: "주간 보고",
-          scheduled: "2026-12-14",
+          ...day("2026-12-14"),
           recurrence: { kind: "weekly", interval: 2, until: null, weekdays: [1, 3] },
         },
-        { type: "task.create", title: "생일", projectId: null, scheduled: "2027-02-28", time: null },
-        { type: "task.create", title: "지울 업무의 할 일", projectId: "id3", scheduled: null, time: null },
-        { type: "task.create", title: "따로 지운 할 일", projectId: null, scheduled: null, time: null },
+        { type: "task.create", title: "생일", projectId: null, ...day("2027-02-28"), time: null },
+        { type: "task.create", title: "지울 업무의 할 일", projectId: "id3", ...day(null), time: null },
+        { type: "task.create", title: "따로 지운 할 일", projectId: null, ...day(null), time: null },
         { type: "dayOff.add", date: "2026-12-24" },
         { type: "dayOff.remove", date: "2026-12-25" },
       ],
@@ -4262,7 +4274,7 @@ describe("데이터 확인(dataProblem, 가져오기)", () => {
 
   it("칸의 타입이나 참조가 틀리면 무엇이 틀렸는지 알린다", () => {
     const data = run([
-      { type: "task.create", title: "스탠드업", projectId: null, scheduled: "2026-12-09", time: "09:30" },
+      { type: "task.create", title: "스탠드업", projectId: null, ...day("2026-12-09"), time: "09:30" },
     ]);
     const withTask = (patch: Partial<Task>): Data => ({ ...data, tasks: [{ ...data.tasks[0], ...patch }] });
     expect(dataProblem({ ...data, tasks: [{ ...data.tasks[0], title: 3 }] })).toBe("할 일의 제목 형식이 맞지 않습니다");
@@ -4274,7 +4286,7 @@ describe("데이터 확인(dataProblem, 가져오기)", () => {
       "할 일의 반복 규칙 형식이 맞지 않습니다",
     );
     expect(
-      dataProblem(withTask({ recurrence: { kind: "daily", interval: 1, until: null }, scheduled: null, time: null })),
-    ).toBe("반복 할 일에 예정일이 없습니다");
+      dataProblem(withTask({ recurrence: { kind: "daily", interval: 1, until: null }, ...day(null), time: null })),
+    ).toBe("반복 할 일에 시작일이 없습니다");
   });
 });

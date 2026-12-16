@@ -7,14 +7,14 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { ChevronDown, ChevronsUp, Equal, Flag, type LucideIcon, Repeat } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
-import type { Data, Priority, ProjectRow, Remaining } from "../../../shared/domain";
+import type { AreaRow, Command, Data, Priority, ProjectRow, Remaining } from "../../../shared/domain";
 import { NO_HOLIDAY_INFO_HINT, PRIORITY_LABEL, hueOf, remainingText } from "../app/format";
 import type { Dispatch, ShowRejection } from "../app/useTasker";
 
 type Tone = "error" | "warning" | "success";
 
-export const toneOf = (r: Remaining): Tone | null =>
-  r.state === "overdue" ? "error" : r.state === "soon" ? "warning" : null;
+export const toneOf = (r: Remaining | null): Tone | null =>
+  r?.state === "overdue" ? "error" : r?.state === "soon" ? "warning" : null;
 
 export function StatusText({ tone, children, size = "sm" }: { tone: Tone; children: string; size?: "base" | "sm" }) {
   return (
@@ -150,26 +150,53 @@ export function useConfirm(): { ask: AskConfirm; dialog: ReactNode } {
   return { ask: setOpts, dialog };
 }
 
-export function useProjectCompletion(dispatch: Dispatch): { toggle: (row: ProjectRow) => void; dialog: ReactNode } {
-  const [pending, setPending] = useState<{ id: string; openTasks: number } | null>(null);
+type Pending = { complete: Command; title: string; description: string };
+
+function askBeforeCompleting(row: ProjectRow | AreaRow): Pending | null {
+  const openTasks = row.progress.total - row.progress.done;
+  if (row.kind === "project")
+    return openTasks === 0
+      ? null
+      : {
+          complete: { type: "project.complete", id: row.id },
+          title: `남은 할 일 ${openTasks}개도 완료 처리할까요?`,
+          description: "업무와 남은 할 일을 함께 완료합니다.",
+        };
+  const left = [row.projects.open > 0 && `업무 ${row.projects.open}개`, openTasks > 0 && `할 일 ${openTasks}개`];
+  const inside = left.filter(Boolean).join("와 ");
+  return inside === ""
+    ? null
+    : {
+        complete: { type: "area.complete", id: row.id },
+        title: `남은 ${inside}도 완료 처리할까요?`,
+        description: "리스트 안에 남은 것을 함께 완료합니다.",
+      };
+}
+
+export function useCompletion(dispatch: Dispatch): {
+  toggle: (row: ProjectRow | AreaRow) => void;
+  dialog: ReactNode;
+} {
+  const [pending, setPending] = useState<Pending | null>(null);
   const showRejection = useRejectionToast();
-  const toggle = (row: ProjectRow) => {
-    const openTasks = row.progress.total - row.progress.done;
-    if (row.done) dispatch({ type: "project.reopen", id: row.id }, showRejection);
-    else if (openTasks > 0) setPending({ id: row.id, openTasks });
-    else dispatch({ type: "project.complete", id: row.id }, showRejection);
+  const toggle = (row: ProjectRow | AreaRow) => {
+    const { kind, id } = row;
+    if (row.done) return dispatch({ type: `${kind}.reopen`, id }, showRejection);
+    const ask = askBeforeCompleting(row);
+    if (ask) setPending(ask);
+    else dispatch({ type: `${kind}.complete`, id }, showRejection);
   };
   const dialog = (
     <AlertDialog
       isOpen={pending !== null}
       onOpenChange={(open) => !open && setPending(null)}
-      title={`남은 할 일 ${pending?.openTasks ?? 0}개도 완료 처리할까요?`}
-      description="업무와 남은 할 일을 함께 완료합니다."
+      title={pending?.title ?? ""}
+      description={pending?.description ?? ""}
       actionLabel="완료 처리"
       actionVariant="primary"
       cancelLabel="취소"
       onAction={() => {
-        if (pending) dispatch({ type: "project.complete", id: pending.id }, showRejection);
+        if (pending) dispatch(pending.complete, showRejection);
         setPending(null);
       }}
     />

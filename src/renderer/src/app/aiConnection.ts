@@ -36,7 +36,7 @@ const AI_PROBLEM_TEXT: Record<Exclude<AiProblem, DomainErrorCode>, string> = {
   "changed-since-read": "읽은 뒤 Tasker에서 바뀌었습니다. 다시 읽고 고치세요.",
   "given-twice": "한 번에 같은 항목을 두 번 고칠 수 없습니다. 하나로 합쳐 다시 보내세요.",
   "memo-partly-read": "메모의 앞부분만 읽었습니다. get_items로 전체를 읽은 뒤 바꾸거나 append로 덧붙이세요.",
-  "time-needs-date": "시각을 정하려면 예정일이 필요합니다.",
+  "time-needs-one-day": "시각은 하루짜리 할 일에만 있습니다. start와 due를 같은 날로 함께 보내세요.",
   "unknown-area": "가리킨 리스트를 찾을 수 없습니다. overview에서 리스트의 id를 다시 확인하세요.",
   "unknown-project":
     "가리킨 업무를 찾을 수 없습니다. 삭제됐거나 id가 틀렸습니다. overview나 find_items에서 업무의 id를 다시 확인하세요.",

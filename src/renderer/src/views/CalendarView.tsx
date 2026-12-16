@@ -43,11 +43,20 @@ import {
   TIME_SLOT_MINUTES,
   addISODays,
   calendar,
+  calendarAreas,
+  daysBetween,
   isWeekend,
   toISODate,
   toTime,
 } from "../../../shared/domain";
-import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, businessDaysText, remainingText } from "../app/format";
+import {
+  INBOX_LABEL,
+  NO_HOLIDAY_INFO_HINT,
+  UNCLASSIFIED_LABEL,
+  businessDaysText,
+  outsideText,
+  remainingText,
+} from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
 import { RecurringMark, hueVars, useRejectionToast } from "./common";
@@ -63,7 +72,7 @@ export function CalendarFilters({
   onHidden: (keys: CalendarFilterKey[]) => void;
 }) {
   const filters = [
-    ...data.areas.map((a) => ({ key: a.id, label: a.name })),
+    ...calendarAreas(data).map((a) => ({ key: a.id, label: a.name })),
     { key: FILTER_UNCLASSIFIED, label: UNCLASSIFIED_LABEL },
     { key: FILTER_INBOX, label: INBOX_LABEL },
   ];
@@ -103,9 +112,13 @@ const lastDayBefore = (exclusiveEnd: Date): ISODate => addISODays(toISODate(excl
 
 const lastDayOf = (event: EventApi): ISODate | null => (event.end ? lastDayBefore(event.end) : null);
 
-const startOf = ({ date, time }: { date: ISODate; time: string | null }) => ({
-  start: time ? `${date}T${time}` : date,
-  allDay: !time,
+type Placed = { first: ISODate; last: ISODate; time: string | null };
+const isSpan = ({ first, last }: Placed) => first !== last;
+
+const placeOf = (placed: Placed) => ({
+  start: placed.time ? `${placed.first}T${placed.time}` : placed.first,
+  allDay: !placed.time,
+  ...(isSpan(placed) && { end: exclusiveEndAfter(placed.last) }),
 });
 
 function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
@@ -114,14 +127,14 @@ function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
   if (!start) return null;
   switch (entry.kind) {
     case "project": {
-      const due = lastDayOf(event);
-      return due ? { type: "project.move", id: entry.item.id, due } : null;
+      const days = daysBetween(entry.item.start, toISODate(start));
+      return { type: "period.move", kind: "project", id: entry.item.id, days };
     }
     case "task":
       return {
         type: "task.move",
         id: entry.item.id,
-        scheduled: toISODate(start),
+        date: toISODate(start),
         // FullCalendar는 원래 시각에서 칸 길이만큼 옮긴다(09:15 → 09:45).
         ...(event.allDay ? { time: null } : { time: toTime(start), snapToSlotStart: isTimeGrid }),
       };
@@ -130,16 +143,22 @@ function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
   }
 }
 
-const projectsStayAllDay = (span: { allDay: boolean }, moving: EventApi | null) =>
-  !moving || entryOf(moving).kind !== "project" || span.allDay;
+function staysAllDay(event: EventApi): boolean {
+  const entry = entryOf(event);
+  return entry.kind === "project" || isSpan(entry.item);
+}
+const barsStayAllDay = (span: { allDay: boolean }, moving: EventApi | null) =>
+  !moving || span.allDay || !staysAllDay(moving);
 
 function resizeCommand(event: EventApi): Command | null {
   const entry = entryOf(event);
   const due = lastDayOf(event);
-  return entry.kind === "project" && due ? { type: "project.update", id: entry.item.id, patch: { due } } : null;
+  if (due === null || entry.kind === "upcoming") return null;
+  return { type: `${entry.kind}.update`, id: entry.item.id, patch: { due } };
 }
 
 function EventLine({
+  isBar = false,
   hue,
   lead,
   time,
@@ -147,6 +166,7 @@ function EventLine({
   isDone = false,
   children,
 }: {
+  isBar?: boolean;
   hue: CSSProperties;
   lead: ReactNode;
   time: string | null;
@@ -155,8 +175,14 @@ function EventLine({
   children?: ReactNode;
 }) {
   return (
-    <HStack gap={1} align="center" width="100%" style={{ minWidth: 0, overflow: "hidden" }}>
-      <span className="tk-dot" style={hue} />
+    <HStack
+      gap={1}
+      align="center"
+      width="100%"
+      className={isBar ? "tk-span" : undefined}
+      style={{ ...hue, minWidth: 0, overflow: "hidden" }}
+    >
+      <span className="tk-dot" />
       {lead}
       {time && (
         <Text size="sm" color="secondary" hasTabularNumbers>
@@ -292,9 +318,9 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
       ...cal.tasks.map((t, i) => ({
         id: t.id,
         title: t.title,
-        ...startOf(t),
+        ...placeOf(t),
         editable: t.movable,
-        durationEditable: false,
+        durationEditable: t.movable && isSpan(t),
         order: 1 + i,
         entry: { kind: "task", item: t } satisfies Item,
       })),
@@ -307,7 +333,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
         ? calendar(data, { hidden, range }, today, KOREAN_HOLIDAYS).upcoming.map((u, i) => ({
             id: u.id,
             title: u.title,
-            ...startOf(u),
+            ...placeOf(u),
             editable: false,
             className: "tk-upcoming",
             order: 1 + taskCount + i,
@@ -379,7 +405,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             eventOrderStrict
             eventSources={[dataEvents, upcoming]}
             editable
-            eventAllow={projectsStayAllDay}
+            eventAllow={barsStayAllDay}
             eventDrop={(info) => applyOrRevert(info, dropCommand(info.event, isTimeGrid))}
             eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
             dayCellTopContent={(arg) => {
@@ -418,26 +444,26 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
               if (entry.kind === "project") {
                 const p = entry.item;
                 const showDue = info.isEnd || period === "day";
-                const due = remainingText(p.remaining);
+                const due = p.remaining && remainingText(p.remaining);
                 const title = [
                   p.name,
                   showDue ? due : null,
-                  showDue && p.remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null,
+                  showDue && p.remaining?.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null,
                 ]
                   .filter(Boolean)
                   .join(" · ");
-                const businessDays = businessDaysText(p.remaining);
+                const businessDays = p.remaining && businessDaysText(p.remaining);
                 const more = showDue && businessDays ? `· ${businessDays}` : undefined;
                 return (
                   <Tooltip content={title}>
                     <span
                       className="tk-bar"
-                      data-tone={p.remaining.state}
+                      data-tone={p.remaining?.state}
                       data-more={more}
                       style={hueVars(data, p.filterKey)}
                     >
                       <span className="tk-bar__name">{p.name}</span>
-                      {showDue && <span className="tk-bar__due">{p.remaining.label}</span>}
+                      {showDue && p.remaining && <span className="tk-bar__due">{p.remaining.label}</span>}
                     </span>
                   </Tooltip>
                 );
@@ -446,6 +472,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                 const u = entry.item;
                 return (
                   <EventLine
+                    isBar={isSpan(u)}
                     hue={hueVars(data, u.filterKey)}
                     lead={<RecurringMark label="앞으로의 반복 일정" />}
                     time={u.time}
@@ -454,8 +481,10 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                 );
               }
               const t = entry.item;
+              const outside = !t.done && outsideText(t.outside);
               return (
                 <EventLine
+                  isBar={isSpan(t)}
                   hue={hueVars(data, t.filterKey)}
                   lead={
                     <span
@@ -483,9 +512,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                   isDone={t.done}
                 >
                   {t.slipped && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
-                  {t.afterDue && (
-                    <StatusDot variant="warning" label="업무 마감 뒤에 예정됨" tooltip="업무 마감 뒤에 예정됨" />
-                  )}
+                  {outside && <StatusDot variant="warning" label={`업무 ${outside}`} tooltip={`업무 ${outside}`} />}
                 </EventLine>
               );
             }}

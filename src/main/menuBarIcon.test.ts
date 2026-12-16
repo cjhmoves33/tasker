@@ -13,7 +13,7 @@ const noActions = { check: () => {}, open: () => {}, show: () => {} };
 
 function checkItemLabels(...tasks: MenuBarTask[]) {
   const icon = createMenuBarIcon(noActions, { hasIcon: false });
-  icon.update({ groups: [{ kind: "scheduled", tasks }], more: 0, total: tasks.length });
+  icon.update({ groups: [{ kind: "ongoing", tasks }], more: 0, total: tasks.length });
   return icon
     .menu()
     .items.filter((item) => item.type === "checkbox")
@@ -25,7 +25,7 @@ const task = (title: string, time: string | null = null): MenuBarTask => ({ id: 
 describe("메뉴 막대 아이콘", () => {
   it("아이콘 옆 글자는 오늘 남은 할 일 수다. 0이면 숫자 없이 비운다", () => {
     const icon = createMenuBarIcon(noActions, { hasIcon: false });
-    icon.update({ groups: [{ kind: "scheduled", tasks: [task("스탠드업")] }], more: 0, total: 1 });
+    icon.update({ groups: [{ kind: "ongoing", tasks: [task("스탠드업")] }], more: 0, total: 1 });
     expect(icon.title()).toBe("1");
 
     icon.update({ groups: [], more: 0, total: 0 });
@@ -35,7 +35,7 @@ describe("메뉴 막대 아이콘", () => {
   it("할 일 항목을 누르면 화면에 그 id를 알리고, Electron이 누르기 전에 켠 체크 표시는 끈다", () => {
     const checked: string[] = [];
     const icon = createMenuBarIcon({ ...noActions, check: (id) => checked.push(id) }, { hasIcon: false });
-    icon.update({ groups: [{ kind: "scheduled", tasks: [task("스탠드업")] }], more: 0, total: 1 });
+    icon.update({ groups: [{ kind: "ongoing", tasks: [task("스탠드업")] }], more: 0, total: 1 });
     const item = icon.menu().items.find((i) => i.type === "checkbox");
     const toggledByElectron = { checked: true };
 

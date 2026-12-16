@@ -4,12 +4,23 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
-import { CornerDownRight, Folder, ListTodo } from "lucide-react";
-import type { ISODate, ProjectRow, RestorePlace, Row, TaskRow } from "../../../shared/domain";
+import { CornerDownRight, Folder, Layers, ListTodo } from "lucide-react";
+import {
+  type AreaRow,
+  type ISODate,
+  type Outside,
+  type ProjectRow,
+  type RestorePlace,
+  type Row,
+  type TaskRow,
+  isOneDay,
+} from "../../../shared/domain";
 import {
   INBOX_LABEL,
   UNCLASSIFIED_LABEL,
   areaName,
+  hasDate,
+  outsideText,
   periodText,
   progressText,
   relativeDay,
@@ -35,12 +46,9 @@ function taskMeta(
   today: ISODate,
   { showDate, place }: { showDate: boolean; place: string | null | undefined },
 ) {
-  const meta = [
-    showDate && row.scheduled ? relativeDay(row.scheduled, today) : null,
-    row.time,
-    place,
-    tagsText(row.tags),
-  ].filter(Boolean);
+  const oneDay = isOneDay(row) ? row.start : null;
+  const when = oneDay !== null ? showDate && relativeDay(oneDay, today) : hasDate(row) && periodText(row);
+  const meta = [when, row.time, place, tagsText(row.tags)].filter(Boolean);
   return meta.length ? meta.join(" · ") : undefined;
 }
 
@@ -73,21 +81,66 @@ export function TaskRowItem({
         <HStack gap={3} align="center">
           {row.recurring && <RecurringMark />}
           {!row.done && <PriorityLabel priority={row.priority} isIconOnly={isCompact} />}
-          {showSlipped && row.slipped && row.scheduled && (
-            <StatusText tone="error">{isCompact ? "밀림" : `밀림 · ${shortDate(row.scheduled)}`}</StatusText>
+          {showSlipped && row.slipped && row.due && (
+            <StatusText tone="error">{isCompact ? "밀림" : `밀림 · ${shortDate(row.due)}`}</StatusText>
           )}
-          {row.afterDue && <StatusText tone="warning">마감 뒤</StatusText>}
-          {showProject && row.project && !row.done && (
-            <RemainingLabel remaining={row.project.remaining} size="base" isShort={isCompact} />
-          )}
+          {!row.done && <OutsideLabel outside={row.outside} parent="업무" isCompact={isCompact} />}
+          {row.remaining && <RemainingLabel remaining={row.remaining} size="base" isShort={isCompact} />}
         </HStack>
       }
     />
   );
 }
 
-type ProjectRowProps = {
-  row: ProjectRow;
+function OutsideLabel({
+  outside,
+  parent,
+  isCompact,
+}: {
+  outside: Outside;
+  parent: "업무" | "리스트";
+  isCompact: boolean;
+}) {
+  const text = outsideText(outside);
+  if (text === null) return null;
+  return <StatusText tone="warning">{isCompact ? "기간 밖" : `${parent} ${text}`}</StatusText>;
+}
+
+export function AreaRowItem({ row, isCompact, isSelected, onSelect, onToggle }: ProjectRowProps<AreaRow>) {
+  return (
+    <ListItem
+      itemKey={row.id}
+      isSelected={isSelected}
+      onClick={onSelect}
+      startContent={
+        <CheckboxInput
+          size="sm"
+          isLabelHidden
+          label={`${row.title} 리스트 완료`}
+          value={row.done}
+          onChange={onToggle}
+        />
+      }
+      label={
+        <Text weight="semibold" hasStrikethrough={row.done} color={row.done ? "secondary" : "primary"} maxLines={1}>
+          {row.title}
+        </Text>
+      }
+      description={`리스트 · ${periodText(row)}`}
+      endContent={
+        <HStack gap={3} align="center">
+          {!row.done && row.remaining && <RemainingLabel remaining={row.remaining} size="base" isShort={isCompact} />}
+          <Text size="sm" color="secondary" hasTabularNumbers>
+            {progressText(row.progress)}
+          </Text>
+        </HStack>
+      }
+    />
+  );
+}
+
+type ProjectRowProps<R = ProjectRow> = {
+  row: R;
   isCompact: boolean;
   isSelected: boolean;
   onSelect: () => void;
@@ -112,7 +165,8 @@ export function ProjectRowItem({ row, isCompact, isSelected, onSelect, onToggle 
       description={`${areaName(row.area)} · ${period}`}
       endContent={
         <HStack gap={3} align="center">
-          {!row.done && <RemainingLabel remaining={row.remaining} size="base" isShort={isCompact} />}
+          {!row.done && <OutsideLabel outside={row.outside} parent="리스트" isCompact={isCompact} />}
+          {!row.done && row.remaining && <RemainingLabel remaining={row.remaining} size="base" isShort={isCompact} />}
           <Text size="sm" color="secondary" hasTabularNumbers>
             {progressText(row.progress)}
           </Text>
@@ -125,6 +179,17 @@ export function ProjectRowItem({ row, isCompact, isSelected, onSelect, onToggle 
 const placeName = (place: RestorePlace) =>
   place.kind === "inbox" ? INBOX_LABEL : place.kind === "unclassified" ? UNCLASSIFIED_LABEL : place.name;
 
+export const TRASHED_TOGETHER: Record<Row["kind"], string | undefined> = {
+  area: "업무와 할 일",
+  project: "할 일",
+  task: undefined,
+};
+
+function trashMeta(row: Row, today: ISODate, place: string | null): string | undefined {
+  if (row.kind === "task") return taskMeta(row, today, { showDate: true, place });
+  return [row.kind === "area" ? "리스트" : "업무", place, periodText(row)].filter(Boolean).join(" · ");
+}
+
 export function TrashRowItem({
   row,
   today,
@@ -136,20 +201,16 @@ export function TrashRowItem({
   onRestore: () => void;
   onPurge: () => void;
 }) {
-  const bundled = row.kind === "task" && row.deletedWithProject;
-  const place = row.restoreTo ? placeName(row.restoreTo) : null;
-  const description =
-    row.kind === "project"
-      ? `업무 · ${place} · ${periodText(row)}`
-      : taskMeta(row, today, { showDate: true, place: bundled ? null : place });
-  const icon = row.kind === "project" ? Folder : bundled ? CornerDownRight : ListTodo;
+  const bundled = (row.kind === "task" && row.deletedWithProject) || (row.kind === "project" && row.deletedWithArea);
+  const place = row.kind !== "area" && row.restoreTo ? placeName(row.restoreTo) : null;
+  const icon = bundled ? CornerDownRight : { area: Layers, project: Folder, task: ListTodo }[row.kind];
   return (
     <ListItem
       itemKey={row.id}
       startContent={<Icon icon={icon} size="sm" color="tertiary" />}
       label={
         <Text
-          weight={row.kind === "project" ? "medium" : undefined}
+          weight={{ area: "semibold" as const, project: "medium" as const, task: undefined }[row.kind]}
           hasStrikethrough={row.done}
           color={row.done ? "secondary" : "primary"}
           maxLines={1}
@@ -157,7 +218,7 @@ export function TrashRowItem({
           {row.title}
         </Text>
       }
-      description={description}
+      description={trashMeta(row, today, bundled ? null : place)}
       endContent={
         <HStack gap={3} align="center">
           {row.kind === "task" && row.recurring && <RecurringMark />}
@@ -166,11 +227,9 @@ export function TrashRowItem({
             variant="secondary"
             size="sm"
             tooltip={
-              row.kind === "project"
-                ? "함께 지운 할 일도 복원합니다"
-                : bundled
-                  ? `이 할 일만 ${place}으로 복원합니다`
-                  : undefined
+              bundled
+                ? `${row.kind === "project" ? "이 업무와 할 일만" : "이 할 일만"} ${place}에 복원합니다`
+                : TRASHED_TOGETHER[row.kind] && `함께 지운 ${TRASHED_TOGETHER[row.kind]}도 복원합니다`
             }
             onClick={onRestore}
           />
@@ -178,7 +237,7 @@ export function TrashRowItem({
             label="영구 삭제"
             variant="destructive"
             size="sm"
-            tooltip={row.kind === "project" ? "함께 지운 할 일도 영구 삭제합니다" : undefined}
+            tooltip={TRASHED_TOGETHER[row.kind] && `함께 지운 ${TRASHED_TOGETHER[row.kind]}도 영구 삭제합니다`}
             onClick={onPurge}
           />
         </HStack>

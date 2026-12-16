@@ -2,13 +2,10 @@ export * from "./types";
 export {
   apply,
   DomainError,
-  periodProblem,
-  shiftedPeriod,
   TIME_SLOT_MINUTES,
   TRASH_KEEP_DAYS,
   type Command,
   type DomainErrorCode,
-  type Period,
   type SchedulePlan,
 } from "./apply";
 export {
@@ -27,6 +24,7 @@ export {
   type AiChanged,
   type AiMarks,
   type AiProblem,
+  type AiRef,
   type AiSearch,
 } from "./ai";
 export { dataProblem } from "./dataCheck";
@@ -46,12 +44,14 @@ export {
 } from "./dates";
 export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from "./daysOff";
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from "./history";
+export { firstDay, isOneDay, lastDay, movedPeriod, outsideOf, periodProblem, type Outside } from "./period";
 export { MAX_INTERVAL, makeRecurrence } from "./recurrence";
 export { SOON_DAYS } from "./remaining";
 export {
   homeScopeOf,
   resolveScope,
   scopeView,
+  type AreaRow,
   type DetailRef,
   type Group,
   type ProjectRow,
@@ -63,6 +63,7 @@ export {
 } from "./scopes";
 export {
   calendar,
+  calendarAreas,
   dataCounts,
   detail,
   menuBar,
@@ -83,8 +84,11 @@ export {
   type MenuBarGroup,
   type MenuBarTask,
   type MenuBarView,
+  type PlanArea,
+  type PlanGroup,
+  type PlanProject,
+  type PlanTask,
   type ProjectNav,
   type Sidebar,
-  type TimelineRow,
 } from "./queries";
 export { parseQuickAdd, quickAddCommand, type ParsedQuickAdd, type QuickAddRecurrence } from "./quickAddSentence";

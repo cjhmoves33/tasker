@@ -32,6 +32,8 @@ function ctx(now = `${TODAY}T10:00:00`): Ctx {
   return { today: now.slice(0, 10), now, newId: () => crypto.randomUUID() };
 }
 
+const on = (date: string) => ({ start: date, due: date });
+
 const run = (commands: Command[], start: Data = emptyData()): Data =>
   commands.reduce((data, command) => apply(data, command, ctx()), start);
 
@@ -71,7 +73,8 @@ const newTask = (title: string, more: Partial<Extract<Command, { type: "task.cre
   type: "task.create",
   title,
   projectId: null,
-  scheduled: null,
+  start: null,
+  due: null,
   time: null,
   ...more,
 });
@@ -79,20 +82,20 @@ const newTask = (title: string, more: Partial<Extract<Command, { type: "task.cre
 const work = run([
   { type: "area.create", name: "쇼핑몰" },
   { type: "project.create", name: "디자인 개편", areaId: null, start: null, due: "2026-12-20" },
-  newTask("시안 만들기", { scheduled: TODAY, memo: "배너 먼저" }),
-  { type: "task.create", title: "태그 붙은 일", projectId: null, scheduled: null, time: null },
+  newTask("시안 만들기", { ...on(TODAY), memo: "배너 먼저" }),
+  newTask("태그 붙은 일"),
 ]);
 const tagged = run([{ type: "task.tag", id: task(work, "태그 붙은 일").id, name: "급함" }], work);
 
 describe("AI가 추가하기", () => {
-  it("할 일의 예정일·시각·업무·우선순위·태그·반복·메모를 모두 넣는다", () => {
+  it("할 일의 기간·시각·업무·우선순위·태그·반복·메모를 모두 넣는다", () => {
     const after = change(tagged, {
       kind: "add",
       tasks: [
         {
           title: "디자인 회의",
           projectId: project(tagged, "디자인 개편").id,
-          scheduled: "2026-12-14",
+          ...on("2026-12-14"),
           time: "15:00",
           priority: "high",
           tagIds: [tagged.tags[0].id],
@@ -103,7 +106,7 @@ describe("AI가 추가하기", () => {
     });
     expect(task(after, "디자인 회의")).toMatchObject({
       projectId: project(tagged, "디자인 개편").id,
-      scheduled: "2026-12-14",
+      ...on("2026-12-14"),
       time: "15:00",
       priority: "high",
       tagIds: [tagged.tags[0].id],
@@ -122,7 +125,7 @@ describe("AI가 추가하기", () => {
           name: "가을 기획전",
           due: "2026-12-30",
           areaId: work.areas[0].id,
-          tasks: [{ title: "상품 고르기" }, { title: "배너 문구", scheduled: "2026-12-15" }],
+          tasks: [{ title: "상품 고르기" }, { title: "배너 문구", ...on("2026-12-15") }],
         },
       ],
       tasks: [{ title: "따로 놓는 일" }],
@@ -168,11 +171,38 @@ describe("AI가 추가하기", () => {
     ).toEqual({ problem: "unknown-area", what: "디자인 개편" });
   });
 
-  it("예정일 없이 시각만 주면 시각을 버리지 않고 거절한다", () => {
-    expect(rejectionOf(work, { kind: "add", tasks: [{ title: "회의", time: "15:00" }] })).toEqual({
-      problem: "time-needs-date",
+  it.each([
+    ["날짜가 없는", {}],
+    ["시작일만 있는", { start: TODAY }],
+    ["마감만 있는", { due: TODAY }],
+    ["여러 날에 걸친", { start: TODAY, due: "2026-12-11" }],
+  ])("%s 할 일에 시각을 주면 시각을 버리지 않고 거절한다", (_, period) => {
+    expect(rejectionOf(work, { kind: "add", tasks: [{ title: "회의", time: "15:00", ...period }] })).toEqual({
+      problem: "time-needs-one-day",
       what: "회의",
     });
+  });
+
+  it("할 일과 업무에 시작일만, 마감만, 둘 다 넣거나 둘 다 비울 수 있다", () => {
+    const after = change(work, {
+      kind: "add",
+      projects: [{ name: "마감 없는 업무", start: TODAY }, { name: "날짜 없는 업무" }],
+      tasks: [
+        { title: "금요일까지", due: "2026-12-11" },
+        { title: "사흘짜리", start: TODAY, due: "2026-12-11" },
+      ],
+    });
+    expect(project(after, "마감 없는 업무")).toMatchObject({ start: TODAY, due: null });
+    expect(project(after, "날짜 없는 업무")).toMatchObject({ start: null, due: null });
+    expect(task(after, "금요일까지")).toMatchObject({ start: null, due: "2026-12-11" });
+    expect(task(after, "사흘짜리")).toMatchObject({ start: TODAY, due: "2026-12-11" });
+  });
+
+  it("휴지통에 있는 리스트는 없는 것으로, 완료한 리스트는 완료됐다고 거절한다", () => {
+    const [{ id: areaId }] = work.areas;
+    const asked: AiChange = { kind: "add", projects: [{ name: "새 업무", areaId }] };
+    expect(rejectionOf(run([{ type: "area.delete", id: areaId }], work), asked)?.problem).toBe("unknown-area");
+    expect(rejectionOf(run([{ type: "area.complete", id: areaId }], work), asked)?.problem).toBe("area-completed");
   });
 
   it("이름이 #으로 시작하거나 대소문자만 다른 태그도 고른 그 태그를 붙이고 새로 만들지 않는다", () => {
@@ -216,7 +246,7 @@ describe("AI가 고치기", () => {
         {
           id: task(tagged, "시안 만들기").id,
           version: versionOf(tagged, "시안 만들기"),
-          scheduled: "2026-12-10",
+          ...on("2026-12-10"),
           time: "09:30",
           addTagIds: [tagged.tags[0].id],
         },
@@ -224,7 +254,7 @@ describe("AI가 고치기", () => {
     });
     expect(task(after, "시안 만들기")).toEqual({
       ...task(tagged, "시안 만들기"),
-      scheduled: "2026-12-10",
+      ...on("2026-12-10"),
       time: "09:30",
       tagIds: [tagged.tags[0].id],
     });
@@ -254,27 +284,37 @@ describe("AI가 고치기", () => {
     });
   });
 
-  it("반복과 예정일을 함께 지울 수 있다", () => {
-    const repeating = run([newTask("주간 보고", { scheduled: TODAY })]);
+  it("반복과 날짜를 함께 지울 수 있다", () => {
+    const repeating = run([newTask("주간 보고", { ...on(TODAY) })]);
     const { id } = task(repeating, "주간 보고");
     const start = run([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }], repeating);
     const after = change(start, {
       kind: "update",
-      tasks: [{ id, version: versionOf(start, "주간 보고"), scheduled: null, recurrence: null }],
+      tasks: [{ id, version: versionOf(start, "주간 보고"), start: null, due: null, recurrence: null }],
     });
-    expect(task(after, "주간 보고")).toMatchObject({ scheduled: null, time: null, recurrence: null });
+    expect(task(after, "주간 보고")).toMatchObject({ start: null, due: null, time: null, recurrence: null });
   });
 
-  it("예정일과 매월 반복을 함께 바꾸면 옛 날짜가 아니라 새 예정일의 날짜로 반복한다", () => {
-    const made = run([newTask("월세", { scheduled: "2026-12-15" })]);
+  it("날짜와 매월 반복을 함께 바꾸면 옛 날짜가 아니라 새 시작일의 날짜로 반복한다", () => {
+    const made = run([newTask("월세", { ...on("2026-12-15") })]);
     const { id } = task(made, "월세");
     const monthly = { kind: "monthly", interval: 1, until: null } as const;
     const start = run([{ type: "task.recur", id, recurrence: monthly }], made);
     const after = change(start, {
       kind: "update",
-      tasks: [{ id, version: versionOf(start, "월세"), scheduled: "2026-12-20", recurrence: monthly }],
+      tasks: [{ id, version: versionOf(start, "월세"), ...on("2026-12-20"), recurrence: monthly }],
     });
-    expect(task(after, "월세")).toMatchObject({ scheduled: "2026-12-20", recurrence: { monthDay: 20 } });
+    expect(task(after, "월세")).toMatchObject({ ...on("2026-12-20"), recurrence: { monthDay: 20 } });
+  });
+
+  it("하루짜리를 여러 날로 늘이면 시각이 지워지고, 늘이면서 시각을 함께 주면 거절한다", () => {
+    const start = run([newTask("회의", { ...on(TODAY), time: "15:00" })]);
+    const edit = { id: task(start, "회의").id, version: versionOf(start, "회의"), due: "2026-12-11" };
+    const after = change(start, { kind: "update", tasks: [edit] });
+    expect(task(after, "회의")).toMatchObject({ start: TODAY, due: "2026-12-11", time: null });
+    expect(rejectionOf(start, { kind: "update", tasks: [{ ...edit, time: "16:00" }] })?.problem).toBe(
+      "time-needs-one-day",
+    );
   });
 
   it("메모 덧붙이기는 있던 메모를 남기고 새 문단으로 붙인다", () => {
@@ -361,7 +401,7 @@ describe("AI가 완료하기", () => {
   it.each(["할 일 먼저", "업무 먼저"])(
     "업무와 그 안의 반복 할 일을 함께 완료해도(%s) 다음 할 일이 생기지 않는다",
     (order) => {
-      const made = run([newTask("주간 보고", { scheduled: TODAY, projectId: project(work, "디자인 개편").id })], work);
+      const made = run([newTask("주간 보고", { ...on(TODAY), projectId: project(work, "디자인 개편").id })], work);
       const { id } = task(made, "주간 보고");
       const start = run([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }], made);
       const items = [taskRef(start, "주간 보고"), projectRef(start, "디자인 개편")];
@@ -417,13 +457,40 @@ describe("AI가 조회하기", () => {
     const view = aiOverview(data, TODAY, NO_HOLIDAYS);
     expect(view.today).toBe(TODAY);
     expect(view.weekday).toBe("수");
-    expect(view.areas).toEqual([{ id: data.areas[0].id, name: "쇼핑몰" }]);
+    expect(view.areas).toEqual([{ id: data.areas[0].id, name: "쇼핑몰", start: null, due: null }]);
     expect(view.tags).toEqual([{ id: data.tags[0].id, name: "급함" }]);
     expect(view.projects.map((p) => p.name)).toEqual(["디자인 개편"]);
   });
 
+  it("한눈에 보기의 리스트에는 기간이 있고, 완료하거나 삭제한 리스트는 빠진다", () => {
+    const made = run(["개편", "끝난 리스트", "지운 리스트"].map((name) => ({ type: "area.create", name }) as const));
+    const [open, done, trashed] = made.areas.map((a) => a.id);
+    const data = run(
+      [
+        { type: "area.update", id: open, patch: { due: "2026-12-30" } },
+        { type: "area.complete", id: done },
+        { type: "area.delete", id: trashed },
+      ],
+      made,
+    );
+    expect(aiOverview(data, TODAY, NO_HOLIDAYS).areas).toEqual([
+      { id: open, name: "개편", start: null, due: "2026-12-30" },
+    ]);
+  });
+
+  it("이름이 맞거나 완료한 리스트가 있어도 할 일과 업무만 찾는다", () => {
+    const data = run([{ type: "area.complete", id: work.areas[0].id }], work);
+    expect(aiFind(data, { text: "쇼핑몰" }, TODAY, NO_HOLIDAYS)).toEqual({ items: [], more: 0 });
+    expect(aiFind(data, { scope: { kind: "completed" } }, TODAY, NO_HOLIDAYS)).toEqual({ items: [], more: 0 });
+  });
+
+  it("마감이 없는 업무는 남은 기간을 비운다", () => {
+    const data = run([{ type: "project.create", name: "언젠가", areaId: null, start: null, due: null }]);
+    expect(itemIn(data, projectRef(data, "언젠가"))).toMatchObject({ due: null, remaining: null });
+  });
+
   it("할 일에는 메모와 소속, 밀렸는지가 있고 짧은 메모는 전체를 준다", () => {
-    const data = run([newTask("어제 일", { scheduled: "2026-12-08", memo: "서버 주소 확인" })], work);
+    const data = run([newTask("어제 일", { ...on("2026-12-08"), memo: "서버 주소 확인" })], work);
     const [item] = aiFind(data, { scope: { kind: "today" } }, TODAY, NO_HOLIDAYS).items;
     expect(item).toMatchObject({
       kind: "task",
@@ -560,7 +627,7 @@ describe("AI가 바꾼 것 요약과 되돌리기", () => {
   });
 
   it("반복 할 일을 완료해 생긴 다음 할 일은 세지 않지만 함께 되돌린다", () => {
-    start([newTask("주간 보고", { scheduled: TODAY })]);
+    start([newTask("주간 보고", { ...on(TODAY) })]);
     const { id } = task(data, "주간 보고");
     user([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }]);
     const before = data;
@@ -646,6 +713,48 @@ describe("AI가 바꾼 것 요약과 되돌리기", () => {
     expect(project(data, "다른 업무").areaId).toBeNull();
   });
 
+  describe("완료한 리스트에 든 업무", () => {
+    const areaOf = () => data.areas[0];
+    const inArea = () => {
+      const projectId = project(work, "디자인 개편").id;
+      start([{ type: "project.update", id: projectId, patch: { areaId: work.areas[0].id } }]);
+      return projectId;
+    };
+    const reopenedByAi = () => {
+      const projectId = inArea();
+      user([{ type: "area.complete", id: areaOf().id }]);
+      const before = data;
+      ai({ kind: "complete", items: [{ kind: "project", id: projectId }], done: false });
+      expect(areaOf().completedAt).toBeNull();
+      return before;
+    };
+
+    it("AI가 되돌리면 리스트도 되돌아가지만 업무만 세고, 실행 취소하면 리스트도 다시 완료된다", () => {
+      const before = reopenedByAi();
+      expect(did()).toEqual([["edited", "디자인 개편"]]);
+      expect(revert()).toEqual([]);
+      expect(data).toEqual(before);
+    });
+
+    it("그 사이 사용자가 리스트에 새 업무를 넣었으면, 실행 취소해도 리스트는 진행 중으로 남아 새 업무가 숨지 않는다", () => {
+      reopenedByAi();
+      user([{ type: "project.create", name: "내 업무", areaId: areaOf().id, start: null, due: null }]);
+      revert();
+      expect(project(data, "디자인 개편").completedAt).not.toBeNull();
+      expect(project(data, "내 업무").completedAt).toBeNull();
+      expect(areaOf().completedAt).toBeNull();
+    });
+
+    it("AI가 완료한 업무의 리스트를 사용자가 완료했어도, 실행 취소하면 리스트도 진행 중이 되어 업무가 숨지 않는다", () => {
+      const projectId = inArea();
+      ai({ kind: "complete", items: [{ kind: "project", id: projectId }], done: true });
+      user([{ type: "area.complete", id: areaOf().id }]);
+      expect(revert()).toEqual([]);
+      expect(project(data, "디자인 개편").completedAt).toBeNull();
+      expect(areaOf().completedAt).toBeNull();
+    });
+  });
+
   it("AI가 이어서 바꾼 것을 사용자가 ⌘Z로 일부만 되돌렸어도 나머지를 되돌린다", () => {
     const before = start([]);
     ai({ kind: "add", tasks: [{ title: "AI가 넣은 일" }] });
@@ -685,7 +794,7 @@ describe("AI가 바꾼 것 요약과 되돌리기", () => {
 
   describe("AI가 반복 할 일을 완료한 뒤", () => {
     const finish = () => {
-      start([newTask("주간 보고", { scheduled: TODAY })]);
+      start([newTask("주간 보고", { ...on(TODAY) })]);
       const { id } = task(data, "주간 보고");
       user([{ type: "task.recur", id, recurrence: { kind: "daily", interval: 1, until: null } }]);
       const before = data;

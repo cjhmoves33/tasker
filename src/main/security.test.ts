@@ -60,7 +60,7 @@ describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
   const view = {
     groups: [
       { kind: "slipped", tasks: [{ id: "t1", title: "스키마 확인", time: null }] },
-      { kind: "scheduled", tasks: [{ id: "t2", title: "스탠드업", time: "09:30" }] },
+      { kind: "ongoing", tasks: [{ id: "t2", title: "스탠드업", time: "09:30" }] },
     ],
     more: 0,
     total: 2,
@@ -86,7 +86,7 @@ describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
   });
 
   const task = (patch: object) => ({
-    groups: [{ kind: "scheduled", tasks: [{ id: "t2", title: "스탠드업", time: "09:30", ...patch }] }],
+    groups: [{ kind: "ongoing", tasks: [{ id: "t2", title: "스탠드업", time: "09:30", ...patch }] }],
     more: 0,
     total: 1,
   });

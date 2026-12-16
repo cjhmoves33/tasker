@@ -1,4 +1,4 @@
-import type { AiChange, AiSearch, Data, DetailRef, MenuBarView } from "./domain";
+import type { AiChange, AiRef, AiSearch, Data, MenuBarView } from "./domain";
 import { isRecord } from "./isRecord";
 
 /** IPC 결과. 실패는 예외 대신 이유를 담아 돌려준다(Electron이 예외 문구에 붙이는 접두어 없이). */
@@ -21,7 +21,7 @@ export type ExportOutcome = "saved" | "canceled";
 export type AiRequest =
   | { kind: "overview" }
   | { kind: "find"; search: AiSearch }
-  | { kind: "get"; items: DetailRef[] }
+  | { kind: "get"; items: AiRef[] }
   | { kind: "change"; change: AiChange };
 
 export type AiQuestion = { id: number; request: AiRequest };

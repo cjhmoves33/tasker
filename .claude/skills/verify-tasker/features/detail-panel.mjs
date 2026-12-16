@@ -2,17 +2,17 @@
 const CLICK_EMPTY_SPOT = "click-at:700,760";
 const titleField = (label) =>
   `[...document.querySelectorAll("textarea")].find((t) => t.labels?.[0]?.innerText === "${label}")`;
-const SCHEDULE = `document.querySelector('button[aria-label^="예정일"]')`;
+const SCHEDULE = `document.querySelector('button[aria-label^="기간"]')`;
 // 창이 커지는 동안 누르면 단추가 있던 자리를 누른다
 const WINDOW_GROWN = "wait:600";
-const OPEN_SCHEDULE = ['click:button[aria-label^="예정일"]', WINDOW_GROWN];
-const PERIOD = `document.querySelector('button[aria-label^="업무 기간"]')`;
-const OPEN_PERIOD = ['click:button[aria-label^="업무 기간"]', WINDOW_GROWN];
+const OPEN_SCHEDULE = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
+const PERIOD = `document.querySelector('button[aria-label^="기간"]')`;
+const OPEN_PERIOD = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
 const PICK_HIGH = ["click-label:우선순위 없음", WINDOW_GROWN, "shot:우선순위", "click:[role=menuitemradio]"];
 const WINDOW = `[...document.querySelectorAll('[role="dialog"]')].find((w) => w.checkVisibility())`;
 const dayButton = (date) => `:popover-open button[data-date="${date}"]`;
 const scheduleOf = (title) =>
-  `((t) => [t.scheduled, t.time, t.recurrence?.kind ?? "none"].map(String).join(" "))(d.tasks.find((t) => t.title === "${title}"))`;
+  `((t) => [t.start === t.due ? t.start : t.start + "~" + t.due, t.time, t.recurrence?.kind ?? "none"].map(String).join(" "))(d.tasks.find((t) => t.title === "${title}"))`;
 const periodOf = (name) =>
   `((p) => [p.start, p.due].map(String).join(" "))(d.projects.find((p) => p.name === "${name}"))`;
 
@@ -72,7 +72,7 @@ export default {
       fixes: ["40c3ced"],
       steps: [
         "click-text:스탠드업",
-        `check:${SCHEDULE}.ariaLabel === "예정일, 12월 9일 (수), 09:30, 밀린 할 일"`,
+        `check:${SCHEDULE}.ariaLabel === "기간, 12월 9일 (수), 09:30, 밀린 할 일"`,
         ...OPEN_SCHEDULE,
         "wait:600",
         "shot:날짜창",
@@ -161,6 +161,48 @@ export default {
       ],
     },
     {
+      name: "schedule-period",
+      title: "날짜 창에서 여러 날로 늘이면 시각이 지워지고, 마감만 지울 수 있다. 한 번 고르면 하루짜리로 옮긴다",
+      steps: [
+        "click-text:스탠드업",
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-14")}`,
+        `wait-for:${WINDOW}.innerText.includes("시작일 12/14") && ${WINDOW}.innerText.includes("마감 12/14")`,
+        `click:${dayButton("2026-12-16")}`,
+        `wait-for:${WINDOW}.innerText.includes("마감 12/16")`,
+        `check:document.querySelector(':popover-open input').ariaDisabled === "true"`,
+        "shot:여러날",
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-14~2026-12-16 null none"`,
+        `wait-for:${SCHEDULE}.innerText.trim() === "12월 14일 ~ 12월 16일"`,
+        "key:Meta+KeyZ",
+        `data:${scheduleOf("스탠드업")} === "2026-12-09 09:30 none"`,
+        ...OPEN_SCHEDULE,
+        "click-text:마감 12/9",
+        "click-text:마감만 지우기",
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-09~null null none"`,
+        `wait-for:${SCHEDULE}.innerText.trim() === "12월 9일부터"`,
+      ],
+    },
+    {
+      name: "schedule-keeps-time",
+      title: "날짜 창에서 잘못 늘였다가 하루짜리로 되돌리면 시각이 그대로 있다",
+      fixes: ["#66"],
+      steps: [
+        "click-text:스탠드업",
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-15")}`,
+        `click:${dayButton("2026-12-16")}`,
+        `wait-for:document.querySelector(':popover-open input').ariaDisabled === "true"`,
+        "click-text:시작일 12/15",
+        `click:${dayButton("2026-12-16")}`,
+        `wait-for:document.querySelector(':popover-open input').value.includes("09:30")`,
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-16 09:30 none"`,
+      ],
+    },
+    {
       name: "schedule-clear",
       title: "[지우기]는 날짜·시각·반복을 모두 지우고, 날짜가 없으면 시각과 반복을 고를 수 없다",
       steps: [
@@ -168,9 +210,9 @@ export default {
         ...OPEN_SCHEDULE,
         "click-text:지우기",
         `data:${scheduleOf("주간 보고 작성")} === "null null none"`,
-        `wait-for:${SCHEDULE}.innerText.trim() === "날짜"`,
+        `wait-for:${SCHEDULE}.innerText.trim() === "기간"`,
         ...OPEN_SCHEDULE,
-        "see:날짜를 고르면 반복할 수 있습니다.",
+        "see:시작일을 고르면 반복할 수 있습니다.",
         `check:document.querySelector('[role="dialog"] input').ariaDisabled === "true"`,
         "wait:600",
         "shot:날짜없음",
@@ -371,7 +413,7 @@ export default {
     },
     {
       name: "close-button",
-      title: "메모를 치다가 닫기 버튼을 눌러도 친 글이 저장되고, 업무 상세 패널도 닫힌다",
+      title: "메모를 치다가 닫기 버튼을 눌러도 친 글이 저장되고, 업무와 리스트의 상세 패널도 닫힌다",
       steps: [
         "click-text:스탠드업",
         "click-label:메모",
@@ -389,6 +431,12 @@ export default {
         `wait-for:!${titleField("업무 이름")}`,
         'check:[...document.querySelectorAll("h3")].some((h) => h.textContent === "결제 페이지 리뉴얼")',
         "shot:업무닫은뒤",
+        "click-text:샵바이",
+        `wait-for:!!${titleField("리스트 이름")}`,
+        CLOSE_IS_CLEAR,
+        "shot:리스트패널",
+        "click-label:상세 패널 닫기 (Esc)",
+        `wait-for:!${titleField("리스트 이름")}`,
       ],
     },
     {
@@ -425,7 +473,7 @@ export default {
         "click-label:타임라인",
         "click-text:접근성 점검",
         "click-label:상세 패널 닫기 (Esc)",
-        `wait-for:document.activeElement.matches(".tk-tl-name") && document.activeElement.innerText.includes("접근성 점검")`,
+        `wait-for:document.activeElement.matches(".tk-tl-open") && document.activeElement.innerText.includes("접근성 점검")`,
         "click-label:캘린더",
         "see:2026년 12월",
         "click-text:주간 보고 작성",
@@ -764,7 +812,7 @@ export default {
         CLICK_EMPTY_SPOT,
         'data:d.tasks.find((t) => t.title === "주간 보고 작성").memo === "- [x] 초안 보내기"',
         "click-label:주간 보고 작성 완료",
-        'data:(ts => ts.length === 2 && ts.some((t) => t.completedAt && t.memo === "- [x] 초안 보내기") && ts.some((t) => !t.completedAt && t.scheduled === "2026-12-17" && t.memo === "- [ ] 초안 보내기"))(d.tasks.filter((t) => t.title === "주간 보고 작성"))',
+        'data:(ts => ts.length === 2 && ts.some((t) => t.completedAt && t.memo === "- [x] 초안 보내기") && ts.some((t) => !t.completedAt && t.start === "2026-12-17" && t.memo === "- [ ] 초안 보내기"))(d.tasks.filter((t) => t.title === "주간 보고 작성"))',
         "shot:완료뒤",
       ],
     },

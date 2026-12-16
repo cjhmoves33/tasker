@@ -13,6 +13,8 @@ import {
   type Data,
   type ISODate,
   type LocalDateTime,
+  type Period,
+  type Task,
   dataProblem,
   emptyData,
   toCompactLocalDateTime,
@@ -31,12 +33,12 @@ type Persistence = {
 
 const KEEP_BACKUPS = 7;
 const BACKUP_NAME = /^data-\d{4}-\d{2}-\d{2}\.json$/;
-const V1_COPY = "data.v1.json";
+const copyNameOf = (version: OldData["version"]) => `data.v${version}.json`;
 
-function isData(value: unknown): value is Data {
+function hasDataShape(value: unknown, version: number): value is Record<string, unknown> {
   return (
     isRecord(value) &&
-    value.version === 2 &&
+    value.version === version &&
     Array.isArray(value.areas) &&
     Array.isArray(value.projects) &&
     Array.isArray(value.tasks) &&
@@ -46,6 +48,8 @@ function isData(value: unknown): value is Data {
     Array.isArray(value.daysOff.removed)
   );
 }
+
+const isData = (value: unknown): value is Data => hasDataShape(value, 3);
 
 type V1Data = {
   version: 1;
@@ -82,7 +86,35 @@ function isV1Data(value: unknown): value is V1Data {
   );
 }
 
-function fromV1(v1: V1Data): Data {
+type V2Data = {
+  version: 2;
+  areas: V1Data["areas"];
+  projects: (V1Data["projects"][number] & { deletedAt: LocalDateTime | null })[];
+  tasks: (Omit<Task, keyof Period> & { scheduled: ISODate | null })[];
+  tags: Data["tags"];
+  daysOff: Data["daysOff"];
+};
+const isV2Data = (value: unknown): value is V2Data => hasDataShape(value, 2);
+
+type OldData = V1Data | V2Data;
+const isOldData = (value: unknown): value is OldData => isV1Data(value) || isV2Data(value);
+
+const fromOld = (old: OldData): Data => fromV2(old.version === 1 ? fromV1(old) : old);
+
+function fromV2(v2: V2Data): Data {
+  return {
+    ...v2,
+    version: 3,
+    areas: v2.areas.map((a) => ({ ...a, start: null, due: null, memo: "", completedAt: null, deletedAt: null })),
+    projects: v2.projects.map((p) => ({ ...p, deletedWithArea: false })),
+    tasks: v2.tasks.map((task) => {
+      const { scheduled, ...rest } = { ...task };
+      return { ...rest, start: scheduled, due: scheduled };
+    }),
+  };
+}
+
+function fromV1(v1: V1Data): V2Data {
   return {
     version: 2,
     areas: v1.areas,
@@ -132,7 +164,7 @@ function fileFailure(e: unknown, failed: string, denied: FileFix): Error {
 
 function dataFrom(value: unknown): Data | null {
   if (isData(value)) return value;
-  return isV1Data(value) ? fromV1(value) : null;
+  return isOldData(value) ? fromOld(value) : null;
 }
 
 function requireImportable(data: Data): void {
@@ -155,8 +187,8 @@ export function createPersistence({ dir, now }: { dir: string; now: () => Date }
 
   function readAndMigrate(path: string): Data | null {
     const value = parseJSON(readFileSync(path, "utf8"));
-    if (isV1Data(value)) {
-      const copy = join(dir, V1_COPY);
+    if (isOldData(value)) {
+      const copy = join(dir, copyNameOf(value.version));
       if (!existsSync(copy)) copyFileSync(path, copy);
     }
     return dataFrom(value);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barCells, cells, daysMoved, draggedPeriod, timelineScale } from "./timelineScale";
+import { OPEN_SPAN, barOf, cells, daysMoved, draggedPeriod, offscreenSide, timelineScale } from "./timelineScale";
 
 const scale = timelineScale({ first: "2026-12-01", last: "2026-12-31" });
 
@@ -18,17 +18,32 @@ describe("시간축의 칸 (timelineScale)", () => {
   });
 });
 
-describe("업무 막대가 차지하는 칸 (barCells)", () => {
-  it("시작 칸부터 마감 칸까지다", () => {
-    expect(barCells(scale, "2026-12-03", "2026-12-05")).toEqual({ index: 2, span: 3 });
+describe("막대의 모양과 차지하는 칸 (barOf)", () => {
+  const barAt = (start: string | null, due: string | null) => barOf(scale, { start, due });
+
+  it("두 날짜가 있으면 시작 칸부터 마감 칸까지다", () => {
+    expect(barAt("2026-12-03", "2026-12-05")).toEqual({ shape: "bar", index: 2, span: 3 });
   });
 
-  it("시작일이 없으면 마감 칸 하나다", () => {
-    expect(barCells(scale, null, "2026-12-05")).toEqual({ index: 4, span: 1 });
+  it("마감만 있으면 마감 칸 하나의 마름모, 시작일만 있으면 시작 칸부터 흐려지는 막대다", () => {
+    expect(barAt(null, "2026-12-05")).toEqual({ shape: "mark", index: 4, span: 1 });
+    expect(barAt("2026-12-05", null)).toEqual({ shape: "open", index: 4, span: OPEN_SPAN });
+  });
+
+  it("날짜가 없으면 막대도 없다", () => {
+    expect(barAt(null, null)).toBeNull();
   });
 
   it("끄는 동안 시작일이 마감보다 늦어지면 마감 칸부터 시작일 칸까지다", () => {
-    expect(barCells(scale, "2026-12-08", "2026-12-05")).toEqual({ index: 4, span: 4 });
+    expect(barAt("2026-12-08", "2026-12-05")).toEqual({ shape: "bar", index: 4, span: 4 });
+  });
+});
+
+describe("막대가 화면 밖에 있는 쪽 (offscreenSide)", () => {
+  const side = (index: number, span: number) => offscreenSide({ shape: "bar", index, span }, { first: 10, last: 20 });
+
+  it("한 칸이라도 보이면 밖이 아니다", () => {
+    expect([side(5, 5), side(5, 6), side(20, 3), side(21, 3)]).toEqual(["before", null, null, "after"]);
   });
 });
 
@@ -74,5 +89,19 @@ describe("끌어서 바꾼 기간 (draggedPeriod)", () => {
   it("시작일을 마감 뒤로, 마감을 시작일 앞으로 넘겨도 자르지 않는다(놓으면 도메인이 start-after-due로 거부한다)", () => {
     expect(draggedPeriod(scale, period, "start", 4)).toEqual({ start: "2026-12-07", due: "2026-12-05" });
     expect(draggedPeriod(scale, period, "end", -3)).toEqual({ start: "2026-12-03", due: "2026-12-02" });
+  });
+
+  it("시작일만 있는 막대의 끝을 끌면 보이는 끝 칸을 기준으로 마감이 생긴다", () => {
+    expect(draggedPeriod(scale, { start: "2026-12-03", due: null }, "end", 1)).toEqual({
+      start: "2026-12-03",
+      due: "2026-12-08",
+    });
+  });
+
+  it("빈 줄을 끌면(create) 누른 칸과 놓은 칸이 기간이 된다. 왼쪽으로 끌어도 된다", () => {
+    const empty = { start: null, due: null };
+    expect(draggedPeriod(scale, empty, "create", 2, 4)).toEqual({ start: "2026-12-05", due: "2026-12-07" });
+    expect(draggedPeriod(scale, empty, "create", -2, 4)).toEqual({ start: "2026-12-03", due: "2026-12-05" });
+    expect(draggedPeriod(scale, empty, "create", -9, 4)).toEqual({ start: "2026-12-01", due: "2026-12-05" });
   });
 });

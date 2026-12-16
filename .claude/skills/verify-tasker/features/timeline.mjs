@@ -8,11 +8,15 @@ const OPEN_SCROLLED = [
 ];
 const BAR = 'button.tk-tl-bar[aria-label^="접근성 점검"]';
 const BAR_JS = `document.querySelector('${BAR}')`;
+const laneOf = (name) =>
+  `([...document.querySelectorAll(".tk-tl-row")].find((r) => r.querySelector(".tk-tl-open")?.textContent === "${name}") ?? null)`;
+const taskDates = (title) => `d.tasks.find((t) => t.title === "${title}").start`;
 const period = (start, due) =>
   `data:(p => p.start === "${start}" && p.due === "${due}")(d.projects.find((p) => p.name === "접근성 점검"))`;
 
 export default {
-  title: "타임라인(끌어서 옮기기·끝 늘이기·거부·⌘Z, 끌기 문턱, 툴팁, 스크롤해도 남는 이름 칸)",
+  title:
+    "타임라인(리스트·업무·할 일 펼치기, 끌어서 옮기기·끝 늘이기·거부·⌘Z, 안에 든 것과 함께 옮기기, 빈 줄에 기간 넣기, 화면 밖의 기간, 끌기 문턱, 툴팁, 스크롤해도 남는 이름 칸)",
   code: [
     "src/renderer/src/views/TimelineView.tsx",
     "src/renderer/src/views/timelineScale.ts",
@@ -68,13 +72,96 @@ export default {
       look: "빨간미리보기.png: 막대가 오류 색이다",
     },
     {
+      name: "move-together",
+      title:
+        "업무를 옮기면 안의 할 일이 함께 움직이고(끄는 동안에도 보인다), ⌘Z 한 번에 모두 돌아온다. 끝을 끌면 업무만 바뀐다",
+      steps: [
+        ...OPEN_SCROLLED,
+        `hover:${BAR}`,
+        "mouse-down",
+        `move-by:${2 * DAY_PX},0`,
+        `wait-for:document.querySelector('button.tk-tl-bar[aria-label^="키보드 이동 점검 · 12/18"]') !== null`,
+        "shot:끄는중",
+        "mouse-up",
+        period("2026-12-16", "2026-12-18"),
+        `data:${taskDates("스크린리더 테스트")} === "2026-12-17" && ${taskDates("키보드 이동 점검")} === "2026-12-18"`,
+        "key:Meta+KeyZ",
+        period("2026-12-14", "2026-12-16"),
+        `data:${taskDates("스크린리더 테스트")} === "2026-12-15" && ${taskDates("키보드 이동 점검")} === "2026-12-16"`,
+        `hover:${BAR} .tk-tl-handle[data-edge="end"]`,
+        `drag:${-1 * DAY_PX},0`,
+        period("2026-12-14", "2026-12-15"),
+        `data:${taskDates("키보드 이동 점검")} === "2026-12-16"`,
+        "see:마감 1일 넘김",
+        "shot:벗어남",
+      ],
+      look: "벗어남.png: '키보드 이동 점검' 줄에 업무의 마감 자리 세로선과 '마감 1일 넘김'이 보인다",
+    },
+    {
+      name: "empty-row",
+      title: "기간이 없는 할 일의 빈 줄을 끌면 기간이 들어가고, 날짜가 없는 리스트에는 안의 것들이 걸친 점선이 보인다",
+      steps: [
+        ...OPEN_SCROLLED,
+        `hover-js:${laneOf("간편결제 버튼 배치")}.querySelector(".tk-tl-empty")`,
+        "wait:200",
+        "shot:안내",
+        "mouse-down",
+        `move-by:${2 * DAY_PX},0`,
+        "mouse-up",
+        `data:((t) => t.start !== null && (new Date(t.due) - new Date(t.start)) / 86400000 === 2)(d.tasks.find((t) => t.title === "간편결제 버튼 배치"))`,
+        `check:!!${laneOf("샵바이")}.querySelector(".tk-tl-covered")`,
+        "shot:넣은뒤",
+      ],
+    },
+    {
+      name: "fold-check",
+      title: "접은 상태는 뷰를 바꿔도 남고, 할 일을 이름 옆에서 완료하면 숨겨졌다가 [완료한 할 일 보기]로 다시 보인다",
+      steps: [
+        ...OPEN_SCROLLED,
+        "click-label:고도몰 접기",
+        `wait-for:!${laneOf("접근성 점검")}`,
+        "click-label:캘린더",
+        "wait:300",
+        "click-label:타임라인",
+        "see:정기결제 해지 흐름",
+        `check:!${laneOf("접근성 점검")}`,
+        "click-label:고도몰 펼치기",
+        `wait-for:!!${laneOf("접근성 점검")}`,
+        "click-label:해지 사유 화면 완료",
+        'data:d.tasks.find((t) => t.title === "해지 사유 화면").completedAt !== null',
+        `wait-for:!${laneOf("해지 사유 화면")}`,
+        "click-text:완료한 할 일 보기",
+        `wait-for:!!${laneOf("해지 사유 화면")}`,
+        "shot:완료보기",
+        "click-label:모두 접기",
+        `wait-for:!${laneOf("결제 페이지 리뉴얼")}`,
+        "shot:모두접음",
+        "click-label:모두 펼치기",
+        `wait-for:!!${laneOf("결제 페이지 리뉴얼")}`,
+      ],
+    },
+    {
+      name: "away",
+      title: "화면 밖의 막대는 줄 끝의 날짜를 눌러 찾아간다",
+      steps: [
+        ...OPEN_SCROLLED,
+        "click-label:2027 상반기 계획의 기간으로 스크롤",
+        `wait-for:${laneOf("2027 상반기 계획")}.querySelector(".tk-tl-away") === null`,
+        "shot:찾아간뒤",
+        "click-text:오늘",
+        `wait-for:${laneOf("2027 상반기 계획")}.querySelector(".tk-tl-away").textContent === "1/15 ▸"`,
+      ],
+    },
+    {
       name: "scroll-place",
       title: "처음 열면 오늘 근처, 앞쪽 기간이 늘어도 보던 자리(keepPlace)",
       steps: [
         ...OPEN,
         `wait-for:(() => { const t = document.querySelector(".tk-tl-date[data-today]")?.getBoundingClientRect().x; const n = document.querySelector(".tk-tl-name")?.getBoundingClientRect().right; return t - n >= 0 && t - n <= ${6 * DAY_PX} })()`,
         "shot:처음",
-        'hover:button.tk-tl-bar[aria-label^="관리자 주문 목록 개선"]',
+        // 막대의 가운데는 이름 칸 밑에 있어 보이는 끝에서 잡는다
+        'hover:button.tk-tl-bar[aria-label^="관리자 주문 목록 개선"] .tk-tl-handle[data-edge="end"]',
+        "move-by:-16,0",
         'eval:window.todayX = Math.round(document.querySelector(".tk-tl-date[data-today]").getBoundingClientRect().x)',
         `drag:${-7 * DAY_PX},0`,
         'data:(p => p.start === "2026-11-17" && p.due === "2026-12-01")(d.projects.find((p) => p.name === "관리자 주문 목록 개선"))',
@@ -91,7 +178,7 @@ export default {
         'check:getComputedStyle(document.querySelector(".tk-tl-today").parentElement).zIndex === "auto"',
         'check:getComputedStyle(document.querySelector(".tk-tl-today")).backgroundColor === "rgb(27, 27, 27)"',
         'check:getComputedStyle(document.querySelector(".tk-tl-date[data-today] .tk-tl-date__num")).backgroundColor === "rgb(27, 27, 27)"',
-        'check:(n => n("결제 페이지 리뉴얼").endsWith("D-5") && n("쿠폰 API 연동").endsWith("D+2") && n("접근성 점검").endsWith("D-3"))((name) => [...document.querySelectorAll("button.tk-tl-name")].find((b) => b.textContent.startsWith(name)).textContent)',
+        'check:(n => n("결제 페이지 리뉴얼").endsWith("D-5") && n("쿠폰 API 연동").endsWith("D+2") && n("접근성 점검").endsWith("D-3"))((name) => [...document.querySelectorAll(".tk-tl-name")].find((b) => b.textContent.startsWith(name)).textContent)',
         String.raw`check:[...document.querySelectorAll("button.tk-tl-bar .tk-tl-label")].every((l) => /^\d+\/\d+$/.test(l.textContent))`,
         "shot:오늘선과D-n",
       ],
@@ -117,7 +204,7 @@ export default {
       steps: [
         ...OPEN_SCROLLED,
         `hover:${BAR}`,
-        'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText.startsWith("접근성 점검 · 12/14 ~ 12/16 마감") && t.innerText.includes("진행률 0/2") && t.innerText.includes("D-3 · 영업일 3"))',
+        'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.innerText.startsWith("접근성 점검 · 12/14 ~ 12/16 · ") && t.innerText.includes("진행률 0/2") && t.innerText.includes("D-3 · 영업일 3"))',
         "wait:300",
         "shot:막대툴팁",
         'hover:.tk-tl-date[aria-label$="기독탄신일"]',
@@ -160,7 +247,7 @@ export default {
         "mouse-down",
         "move-by:6,0",
         `check:${BAR_JS}.dataset.drag === "end"`,
-        `check:document.querySelector('${BAR} .tk-tl-label').textContent === "12/14 ~ 12/16"`,
+        `check:${laneOf("접근성 점검")}.querySelector(".tk-tl-aside").textContent === "12/14 ~ 12/16"`,
         "shot:끝손잡이",
         "mouse-up",
       ],
