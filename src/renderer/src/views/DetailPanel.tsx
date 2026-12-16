@@ -1,4 +1,5 @@
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { useHotkeys } from "@astryxdesign/core/hooks";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -11,6 +12,7 @@ import { Folder, ListTodo, Trash2 } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import type { Command, Data, Detail, DetailRef, ISODate } from "../../../shared/domain";
 import { INBOX_LABEL, UNCLASSIFIED_LABEL, monthDayText, progressText, shortDate } from "../app/format";
+import { isTextField } from "../app/textField";
 import type { Dispatch, ShowRejection } from "../app/useTasker";
 import { MemoEditor, type MemoHandle } from "./MemoEditor";
 import { PeriodButton } from "./PeriodButton";
@@ -28,23 +30,38 @@ const NO_AREA = "__none";
 
 type OnDelete = (ref: DetailRef, showRejection: ShowRejection) => void;
 
+const isMouseHeld = () => document.querySelector(":active") !== null;
+
 export function DetailPanel({
   d,
   data,
   today,
   dispatch,
   onDelete,
+  onClose,
 }: {
   d: Detail;
   data: Data;
   today: ISODate;
   dispatch: Dispatch;
   onDelete: OnDelete;
+  onClose: () => void;
 }) {
+  useHotkeys([
+    {
+      keys: "escape",
+      allowInInputs: true,
+      onPress: ({ target, repeat }) => {
+        if (repeat || isMouseHeld()) return;
+        if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) target.blur();
+        else onClose();
+      },
+    },
+  ]);
   return d.kind === "project" ? (
-    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onDelete={onDelete} />
+    <ProjectDetail key={d.project.id} d={d} data={data} dispatch={dispatch} onDelete={onDelete} onClose={onClose} />
   ) : (
-    <TaskDetail key={d.task.id} d={d} today={today} dispatch={dispatch} onDelete={onDelete} />
+    <TaskDetail key={d.task.id} d={d} today={today} dispatch={dispatch} onDelete={onDelete} onClose={onClose} />
   );
 }
 
@@ -57,6 +74,7 @@ function DetailFrame({
   memo,
   place,
   onDelete,
+  onClose,
 }: {
   check: ReactNode;
   when: ReactNode;
@@ -66,18 +84,31 @@ function DetailFrame({
   memo: ReactNode;
   place: ReactNode;
   onDelete: () => void;
+  onClose: () => void;
 }) {
   return (
     <Layout
       header={
         <LayoutHeader hasDivider padding={4}>
           <VStack gap={2}>
-            <HStack gap={1} align="center" justify="between" wrap="wrap">
-              <HStack gap={1} align="center">
-                {check}
-                {when}
-              </HStack>
-              {status}
+            <HStack gap={1} align="start">
+              <StackItem size="fill">
+                <HStack gap={1} align="center" justify="between" wrap="wrap">
+                  <HStack gap={1} align="center">
+                    {check}
+                    {when}
+                  </HStack>
+                  {status}
+                </HStack>
+              </StackItem>
+              <IconButton
+                label="상세 패널 닫기 (Esc)"
+                tooltip="상세 패널 닫기 (Esc)"
+                icon={<Icon icon="close" size="sm" color="secondary" />}
+                size="sm"
+                variant="ghost"
+                onClick={onClose}
+              />
             </HStack>
             {tags}
           </VStack>
@@ -119,11 +150,13 @@ function ProjectDetail({
   data,
   dispatch,
   onDelete,
+  onClose,
 }: {
   d: Extract<Detail, { kind: "project" }>;
   data: Data;
   dispatch: Dispatch;
   onDelete: OnDelete;
+  onClose: () => void;
 }) {
   const { project, row } = d;
   const memo = useRef<MemoHandle>(null);
@@ -176,6 +209,7 @@ function ProjectDetail({
           />
         }
         onDelete={() => onDelete({ kind: "project", id: project.id }, rejectionToast)}
+        onClose={onClose}
       >
         <TitleField
           label="업무 이름"
@@ -206,11 +240,13 @@ function TaskDetail({
   today,
   dispatch,
   onDelete,
+  onClose,
 }: {
   d: Extract<Detail, { kind: "task" }>;
   today: ISODate;
   dispatch: Dispatch;
   onDelete: OnDelete;
+  onClose: () => void;
 }) {
   const { task, row, projectOptions, tagOptions } = d;
   const memo = useRef<MemoHandle>(null);
@@ -261,6 +297,7 @@ function TaskDetail({
         </>
       }
       onDelete={() => onDelete({ kind: "task", id: task.id }, rejectionToast)}
+      onClose={onClose}
     >
       <TitleField
         label="할 일 제목"

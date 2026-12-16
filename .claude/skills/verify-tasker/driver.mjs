@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
@@ -209,6 +210,32 @@ const STEPS = {
     does: '메뉴 막대 아이콘의 메뉴에서 이름이 같거나 " <이름>"으로 끝나는 항목("09:30 스탠드업")을 누른다',
     run: (label) => clickMenuBar(label),
   },
+  ai: {
+    example: 'ai:add_items { tasks: [{ title: "회의", projectId: d.projects[0].id }] }',
+    does: "설정 화면이 보이는 명령으로 연결 프로그램을 띄워 도구를 부른다. 입력은 JS 식이고 저장된 data.json은 d, 바로 앞 답은 last다. 거절되면 실패한다",
+    run: async (call) => {
+      const { isError, text } = await callAi(call);
+      if (isError) throw new Error(`AI 요청이 거절됨: ${text}`);
+      return text.slice(0, 300);
+    },
+  },
+  "ai-refused": {
+    example: 'ai-refused:delete_items { items: [{ kind: "task", id: "없는 것" }] }',
+    does: "ai:와 같지만 거절돼야 한다",
+    run: async (call) => {
+      const { isError, text } = await callAi(call);
+      if (!isError) throw new Error(`AI 요청이 거절되지 않음: ${text.slice(0, 300)}`);
+      return text;
+    },
+  },
+  "ai-said": {
+    example: "ai-said:last.items.length === 1",
+    does: "AI가 받은 바로 앞 답(last, 거절이면 이유 글자)에서 참이어야 한다",
+    run: (expr) => {
+      if (!runInNewContext(`(${expr})`, { last: lastAiAnswer }))
+        throw new Error(`AI가 받은 답에서 참이 아님: ${expr} (${JSON.stringify(lastAiAnswer).slice(0, 500)})`);
+    },
+  },
   "wait-exit": {
     example: "wait-exit",
     does: "앱이 스스로 종료 코드 0으로 끝나기를 기다린다. 그 뒤에는 data:만 쓴다",
@@ -294,7 +321,7 @@ for (const [name, envName] of Object.entries(APP_ENV_OPTIONS)) {
 delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
-const needsMain = steps.some((step) => ["menu", "menu-bar", "main"].includes(step.name));
+const needsMain = steps.some((step) => ["menu", "menu-bar", "main", "ai", "ai-refused"].includes(step.name));
 const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
@@ -304,6 +331,8 @@ const pageErrors = [];
 let devtoolsPort = null;
 let mainInspectorUrl = null;
 let mainSession = null;
+let aiSession = null;
+let lastAiAnswer = null;
 for (const stream of [app.stdout, app.stderr]) {
   stream.setEncoding("utf8");
   stream.on("data", (chunk) => {
@@ -536,6 +565,53 @@ async function clickMenuBar(label) {
   if (!clicked) throw new Error(`메뉴 막대 아이콘의 메뉴에 누를 수 있는 "${label}" 항목이 없음`);
 }
 
+async function openAiSession() {
+  const launch = await mainEvaluate("taskerDev.aiConnection.read().launch");
+  const connector = spawn(launch.command, launch.args, {
+    env: { ...process.env, ...launch.env },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  connector.stderr.setEncoding("utf8").on("data", (chunk) => appendFileSync(LOG, chunk.replace(/^/gm, "[ai] ")));
+  const pending = new Map();
+  let nextId = 1;
+  createInterface({ input: connector.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    pending.get(message.id)?.(message);
+    pending.delete(message.id);
+  });
+  const write = (message) => connector.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  const request = async (method, params) => {
+    const id = nextId++;
+    const answered = new Promise((resolve) => pending.set(id, resolve));
+    write({ id, method, params });
+    const { result, error } = await answered;
+    if (error) throw new Error(`연결 프로그램 오류: ${error.message}`);
+    return result;
+  };
+  await request("initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "verify-tasker", version: "1" },
+  });
+  write({ method: "notifications/initialized" });
+  return { request, close: () => connector.stdin.end() };
+}
+
+async function callAi(call) {
+  const [, name, input] = /^(\w+)\s*(.*)$/s.exec(call) ?? [];
+  if (!name) throw new Error(`ai:<도구> <입력>으로 씁니다: ${call}`);
+  aiSession ??= await openAiSession();
+  const d = JSON.parse(readFileSync(join(OUT, "data/data.json"), "utf8"));
+  const toolInput = runInNewContext(`JSON.stringify(${input || "{}"})`, { d, last: lastAiAnswer });
+  const { content, isError = false } = await aiSession.request("tools/call", {
+    name,
+    arguments: JSON.parse(toolInput),
+  });
+  const { text } = content[0];
+  lastAiAnswer = isError ? text : JSON.parse(text);
+  return { isError, text };
+}
+
 function hasExited() {
   return app.exitCode !== null || app.signalCode !== null;
 }
@@ -599,7 +675,7 @@ async function brightShare() {
 
 function shownTexts() {
   return evaluate(`[...document.querySelectorAll("body *")].flatMap((el) => {
-    const isField = el.matches("input, textarea")
+    const isField = el.matches("input:not([type=checkbox], [type=radio]), textarea")
     const hasOwnText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim())
     const { width, height } = el.getBoundingClientRect()
     if ((!isField && !hasOwnText) || width <= 1 || height <= 1) return []
@@ -751,6 +827,7 @@ function sendKey(type, { code, key, windowsVirtualKeyCode, text }, modifiers, co
 async function quit() {
   page?.close();
   mainSession?.close();
+  aiSession?.close();
   if (app.exitCode === null && app.signalCode === null) {
     const exited = once(app, "exit");
     const force = setTimeout(() => app.kill("SIGKILL"), 5000);

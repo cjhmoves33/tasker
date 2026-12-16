@@ -265,7 +265,7 @@ type Props = {
   hidden: CalendarFilterKey[];
   period: CalendarPeriod;
   onPeriodChange: (period: CalendarPeriod) => void;
-  onSelect: (ref: DetailRef) => void;
+  onSelect: (ref: DetailRef, openedFrom: Element) => void;
   dispatch: Dispatch;
 };
 
@@ -410,6 +410,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                 entry.kind === "upcoming"
                   ? { kind: "task", id: entry.item.taskId }
                   : { kind: entry.kind, id: entry.item.id },
+                info.el,
               );
             }}
             eventContent={(info) => {

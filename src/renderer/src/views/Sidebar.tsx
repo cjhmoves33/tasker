@@ -20,7 +20,7 @@ import {
 import { scopeTitle } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
-import { RemainingLabel, errorStatus, useConfirm } from "./common";
+import { type AskConfirm, RemainingLabel, errorStatus } from "./common";
 
 type Props = {
   data: Data;
@@ -28,6 +28,7 @@ type Props = {
   scope: Scope;
   onScope: (scope: Scope) => void;
   dispatch: Dispatch;
+  askConfirm: AskConfirm;
 };
 
 const same = (a: Scope, b: Scope) => JSON.stringify(a) === JSON.stringify(b);
@@ -40,7 +41,7 @@ function Count({ n }: { n: number }) {
   ) : null;
 }
 
-export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
+export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm }: Props) {
   const nav = useMemo(() => sidebar(data, today, KOREAN_HOLIDAYS), [data, today]);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -136,7 +137,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch }: Props) {
         </List>
       </VStack>
 
-      <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} />
+      <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} askConfirm={askConfirm} />
 
       <List density="compact">
         {item({ kind: "completed" }, CheckCircle2)}
@@ -153,16 +154,17 @@ function TagSection({
   scope,
   onScope,
   dispatch,
+  askConfirm,
 }: {
   tags: TagNav[];
   scope: Scope;
   onScope: (scope: Scope) => void;
   dispatch: Dispatch;
+  askConfirm: AskConfirm;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const confirm = useConfirm();
   const showToast = useToast();
   const ignoresBlurAfterClose = useRef(false);
   if (tags.length === 0) return null;
@@ -225,7 +227,7 @@ function TagSection({
               onSelect={() => onScope({ kind: "tag", tagId: tag.id })}
               onRename={() => startRename(tag)}
               onDelete={() =>
-                confirm.ask({
+                askConfirm({
                   title: `'${tag.name}' 태그를 삭제할까요?`,
                   description:
                     "태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.",
@@ -236,7 +238,6 @@ function TagSection({
           ),
         )}
       </List>
-      {confirm.dialog}
     </VStack>
   );
 }

@@ -62,12 +62,12 @@ describe("좁은 창의 틀 (fitPanels)", () => {
     ).toBe(false);
   });
 
-  it("상세 패널은 최소 폭(300) 아래로 줄이지 않는다: 960px 창의 캘린더는 가운데 칸 604", () => {
+  it("상세 패널은 최소 폭(332) 아래로 줄이지 않는다: 960px 창의 캘린더는 가운데 칸 572", () => {
     expect(fitPanels({ ...base, view: "calendar", available: IN_NARROWEST_WINDOW })).toEqual({
       isTooNarrowForSidebar: true,
       isSidebarHidden: true,
-      detailWidth: 300,
-      center: 604,
+      detailWidth: 332,
+      center: 572,
     });
   });
 
@@ -75,8 +75,8 @@ describe("좁은 창의 틀 (fitPanels)", () => {
     expect(fitPanels({ ...base, available: IN_NARROWEST_WINDOW, isSidebarReopenedWhileNarrow: true })).toEqual({
       isTooNarrowForSidebar: true,
       isSidebarHidden: false,
-      detailWidth: 300,
-      center: 332,
+      detailWidth: 332,
+      center: 300,
     });
   });
 
@@ -96,8 +96,8 @@ describe("좁은 창의 틀 (fitPanels)", () => {
       expect(fitPanels({ ...timeline, available: IN_NARROWEST_WINDOW })).toEqual({
         isTooNarrowForSidebar: false,
         isSidebarHidden: false,
-        detailWidth: 300,
-        center: 604,
+        detailWidth: 332,
+        center: 572,
       });
     });
 

@@ -128,7 +128,9 @@ type ConfirmOptions = {
   onConfirm: (showRejection: ShowRejection) => void;
 };
 
-export function useConfirm(): { ask: (opts: ConfirmOptions) => void; dialog: ReactNode } {
+export type AskConfirm = (opts: ConfirmOptions) => void;
+
+export function useConfirm(): { ask: AskConfirm; dialog: ReactNode } {
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);
   const showRejection = useRejectionToast();
   const dialog = (

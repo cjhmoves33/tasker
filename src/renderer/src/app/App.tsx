@@ -12,6 +12,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   type CalendarFilterKey,
   type DetailRef,
@@ -28,8 +29,10 @@ import { SearchPalette } from "../views/SearchPalette";
 import { SettingsDialog } from "../views/SettingsDialog";
 import { Sidebar } from "../views/Sidebar";
 import { TimelineView } from "../views/TimelineView";
+import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
+import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
 import { type Dispatch, useTasker } from "./useTasker";
@@ -74,22 +77,35 @@ function CauseText({ message }: { message: string }) {
 }
 
 export function App() {
-  const { data, today, dispatch, undo, redo, readLatestData, importData, problem, retrySave } = useTasker();
+  const { data, today, dispatch, undo, redo, readLatestData, importData, problem, saveNow } = useTasker();
   const [ui, setUi] = useState<UiState>(initialUi);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const quickAddRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const detailOpenedFrom = useRef<Element | null>(null);
+  const confirm = useConfirm();
 
   const setView = (view: CenterView) => setUi((u) => ({ ...u, view }));
-  const setScope = (scope: Scope) =>
+  const setScope = (scope: Scope) => {
+    detailOpenedFrom.current = document.activeElement;
     setUi((u) => ({
       ...u,
       view: "checklist",
       scope,
       selected: scope.kind === "project" ? { kind: "project", id: scope.projectId } : null,
     }));
-  const select = useCallback((selected: DetailRef | null) => setUi((u) => ({ ...u, selected })), []);
+  };
+  const select = useCallback((selected: DetailRef, openedFrom = document.activeElement) => {
+    detailOpenedFrom.current = openedFrom;
+    setUi((u) => ({ ...u, selected }));
+  }, []);
+  const closeDetail = () => {
+    flushSync(() => setUi((u) => ({ ...u, selected: null })));
+    const hasLostFocus = () => document.activeElement === document.body;
+    if (hasLostFocus() && detailOpenedFrom.current instanceof HTMLElement) detailOpenedFrom.current.focus();
+    if (hasLostFocus()) focusFirstRow(listRef.current);
+  };
   const setCalendarPeriod = (calendarPeriod: CalendarPeriod) => {
     saveCalendarPeriod(calendarPeriod);
     setUi((u) => ({ ...u, calendarPeriod }));
@@ -157,6 +173,7 @@ export function App() {
 
   useUndoRedo(undo, redo);
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
+  useAiConnection({ data, dispatch, readLatestData, saveNow });
 
   const dispatchAndFollow: Dispatch = useCallback(
     (command, showRejection) => {
@@ -221,8 +238,10 @@ export function App() {
     );
   }
 
-  const pick = (ref: DetailRef) =>
+  const pick = (ref: DetailRef) => {
+    detailOpenedFrom.current = null;
     setUi((u) => ({ ...u, view: "checklist", scope: homeScopeOf(data, ref), selected: ref }));
+  };
 
   const isSidebarView = hasSidebar(ui.view);
   const isDetailShrunk = panels.fit.detailWidth < panels.detail.size;
@@ -246,7 +265,7 @@ export function App() {
           title="저장하지 못했습니다"
           description="디스크 공간과 폴더 권한을 확인한 뒤, 앱을 닫기 전에 [다시 저장]을 누르세요."
           collapsible={{ defaultIsOpen: false }}
-          endContent={<Button label="다시 저장" size="sm" onClick={retrySave} />}
+          endContent={<Button label="다시 저장" size="sm" onClick={() => void saveNow()} />}
         >
           <CauseText message={problem.message} />
         </Banner>
@@ -298,7 +317,14 @@ export function App() {
                     label={ui.view === "checklist" ? "범위" : "걸러 보기"}
                   >
                     {ui.view === "checklist" ? (
-                      <Sidebar data={data} today={today} scope={scope} onScope={setScope} dispatch={dispatch} />
+                      <Sidebar
+                        data={data}
+                        today={today}
+                        scope={scope}
+                        onScope={setScope}
+                        dispatch={dispatch}
+                        askConfirm={confirm.ask}
+                      />
                     ) : (
                       <CalendarFilters
                         data={data}
@@ -363,6 +389,7 @@ export function App() {
                       today={today}
                       dispatch={dispatchAndFollow}
                       onDelete={moveToTrash}
+                      onClose={closeDetail}
                     />
                   </LayoutPanel>
                 </>
@@ -379,6 +406,7 @@ export function App() {
         onOpenChange={setSettingsOpen}
         dispatch={dispatch}
       />
+      {confirm.dialog}
       {importDialog}
     </VStack>
   );

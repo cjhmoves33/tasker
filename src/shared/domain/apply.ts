@@ -55,6 +55,7 @@ export type Command =
   | { type: "area.create"; name: string }
   | {
       type: "project.create";
+      id?: string;
       name: string;
       areaId: string | null;
       start: ISODate | null;
@@ -63,6 +64,7 @@ export type Command =
     }
   | {
       type: "task.create";
+      id?: string;
       title: string;
       projectId: string | null;
       scheduled: ISODate | null;
@@ -81,7 +83,7 @@ export type Command =
   | {
       type: "task.update";
       id: string;
-      patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority">>;
+      patch: Partial<Pick<Task, "title" | "projectId" | "scheduled" | "time" | "memo" | "priority" | "tagIds">>;
     }
   | { type: "task.move"; id: string; scheduled: ISODate; time: string | null; snapToSlotStart?: boolean }
   | { type: "task.delete"; id: string }
@@ -106,7 +108,11 @@ export type Command =
     }
   | { type: "dayOff.add"; date: ISODate }
   | { type: "dayOff.remove"; date: ISODate }
-  | { type: "dayOff.cancel"; date: ISODate };
+  | { type: "dayOff.cancel"; date: ISODate }
+  | { type: "batch"; commands: Command[] }
+  | { type: "putBack"; projects: PlaceBack<Project>[]; tasks: PlaceBack<Task>[] };
+
+type PlaceBack<T> = { id: string; to: T | null };
 
 type TaskCreate = Extract<Command, { type: "task.create" }>;
 
@@ -163,7 +169,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         projects: [
           ...data.projects,
           {
-            id: ctx.newId(),
+            id: command.id ?? ctx.newId(),
             name,
             areaId: command.areaId,
             start: command.start,
@@ -245,6 +251,7 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       if (next.scheduled === null) next.time = null;
       if (next.scheduled === null && next.recurrence !== null) throw new DomainError("recurrence-needs-date");
       requirePriority(next.priority);
+      command.patch.tagIds?.forEach((tagId) => find(data.tags, tagId));
       return replaceTask(data, next);
     }
     case "task.move": {
@@ -350,7 +357,31 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const { recurrence, scheduled } = task;
       return recurrence && scheduled !== null ? repeatNext(checked, task, recurrence, scheduled, ctx) : checked;
     }
+    case "batch":
+      return command.commands.reduce((d, c) => apply(d, c, ctx), data);
+    case "putBack": {
+      const projects = placedBack(data.projects, command.projects, (p) => ({
+        ...p,
+        areaId: areaOf(data, p)?.id ?? null,
+      }));
+      const withProjects = { ...data, projects };
+      const tasks = placedBack(data.tasks, command.tasks, (t) => ({
+        ...t,
+        projectId: restoredProjectOf(withProjects, t)?.id ?? null,
+        tagIds: t.tagIds.filter((tagId) => data.tags.some((tag) => tag.id === tagId)),
+      }));
+      return { ...withProjects, tasks };
+    }
   }
+}
+
+function placedBack<T extends { id: string }>(items: T[], places: PlaceBack<T>[], fit: (item: T) => T): T[] {
+  const back = new Map(places.map(({ id, to }) => [id, to]));
+  return items.flatMap((item) => {
+    const to = back.get(item.id);
+    if (to === undefined) return [item];
+    return to === null ? [] : [fit(to)];
+  });
 }
 
 function find<T extends { id: string }>(items: T[], id: string): T {
@@ -421,8 +452,9 @@ const tagNamed = (data: Data, name: string, exceptId?: string): Tag | undefined 
 const withoutTag = (task: Task, tagId: string): Task => ({ ...task, tagIds: task.tagIds.filter((id) => id !== tagId) });
 
 function newTask(ctx: Ctx, fields: Pick<Task, "title" | "projectId" | "scheduled"> & Partial<Task>): Task {
+  const { id = ctx.newId(), ...rest } = fields;
   return {
-    id: ctx.newId(),
+    id,
     time: null,
     memo: "",
     completedAt: null,
@@ -432,7 +464,7 @@ function newTask(ctx: Ctx, fields: Pick<Task, "title" | "projectId" | "scheduled
     recurrence: null,
     deletedAt: null,
     deletedWithProject: false,
-    ...fields,
+    ...rest,
   };
 }
 
@@ -446,6 +478,7 @@ function createTask(
   requireOpenProject(data, fields.projectId);
   if (fields.scheduled !== null) requireDate(fields.scheduled);
   const task = newTask(ctx, {
+    id: fields.id,
     title,
     projectId: fields.projectId,
     scheduled: fields.scheduled,
