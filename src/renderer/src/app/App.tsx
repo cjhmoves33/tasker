@@ -10,8 +10,8 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { CalendarDays, ChartNoAxesGantt, ListChecks, Settings } from "lucide-react";
+import { Activity, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   type CalendarFilterKey,
   type DetailRef,
@@ -273,15 +273,6 @@ export function App() {
                 variant="ghost"
                 onClick={openSettings}
               />
-              {isSidebarView && (
-                <IconButton
-                  label={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-                  tooltip={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-                  icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
-                  variant="ghost"
-                  onClick={panels.toggleSidebar}
-                />
-              )}
             </VStack>
           </LayoutPanel>
         }
@@ -291,7 +282,7 @@ export function App() {
             height="fill"
             start={
               isSidebarView ? (
-                <>
+                <Activity mode={panels.fit.isSidebarShown ? "visible" : "hidden"}>
                   <LayoutPanel
                     resizable={panels.sidebar}
                     padding={3}
@@ -308,7 +299,7 @@ export function App() {
                     )}
                   </LayoutPanel>
                   <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
-                </>
+                </Activity>
               ) : undefined
             }
             content={
@@ -363,6 +354,7 @@ export function App() {
                       today={today}
                       dispatch={dispatchAndFollow}
                       onDelete={moveToTrash}
+                      onClose={() => select(null)}
                     />
                   </LayoutPanel>
                 </>
