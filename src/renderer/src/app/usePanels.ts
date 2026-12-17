@@ -1,4 +1,4 @@
-import { type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
+import { type ResizableProps, type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import {
   COMPACT_ROWS_BELOW,
@@ -14,7 +14,7 @@ import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCol
 type Panels = {
   layoutRef: (el: HTMLDivElement | null) => void;
   sidebar: ResizableRegion;
-  detail: ResizableRegion;
+  detailHandle: { resizable: ResizableProps; isDisabled: boolean };
   fit: PanelFit;
   isSidebarShown: boolean;
   sidebarWidth: number;
@@ -52,6 +52,31 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     openDetailWidth: isDetailOpen ? detail.size : null,
   };
   const fit = fitPanels(input);
+  const isDetailShrunk = isDetailOpen && fit.detailWidth < detail.size;
+  const isDetailStuckAtMin = isDetailShrunk && fit.detailWidth === DETAIL_SIZE.min;
+  const [hiddenDetailWidthAtPress, setHiddenDetailWidthAtPress] = useState<number | null>(null);
+  const isResizingDetail = hiddenDetailWidthAtPress !== null;
+  const detailHandleProps: ResizableProps = {
+    ...detail.props,
+    _size: fit.detailWidth,
+    _onResizeStart: () => {
+      setHiddenDetailWidthAtPress(detail.size - fit.detailWidth);
+      detail.props._onResizeStart();
+    },
+    _onResizeMove: (delta) => {
+      const hiddenWidth = hiddenDetailWidthAtPress ?? detail.size - fit.detailWidth;
+      const isWideningShrunk = hiddenWidth > 0 && delta >= 0;
+      detail.props._onResizeMove(isWideningShrunk ? 0 : delta - hiddenWidth);
+    },
+    _onResizeEnd: () => {
+      setHiddenDetailWidthAtPress(null);
+      detail.props._onResizeEnd();
+    },
+    _onResizeCancel: () => {
+      setHiddenDetailWidthAtPress(null);
+      detail.props._onResizeCancel?.();
+    },
+  };
 
   const setCollapsed = (value: boolean) => {
     setSidebarCollapsed(value);
@@ -82,14 +107,16 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   });
   if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
 
-  if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow) setSidebarReopenedWhileNarrow(false);
+  if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow && !isResizingDetail) {
+    setSidebarReopenedWhileNarrow(false);
+  }
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
   const sidebarRef = useRef<HTMLDivElement>(null);
   return {
     layoutRef,
     sidebar,
-    detail,
+    detailHandle: { resizable: detailHandleProps, isDisabled: isDetailStuckAtMin },
     fit,
     isSidebarShown,
     sidebarWidth: lastExpandedSidebarWidth,

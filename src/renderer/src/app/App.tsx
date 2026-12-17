@@ -250,7 +250,6 @@ export function App() {
   };
 
   const isSidebarView = hasSidebar(ui.view);
-  const isDetailShrunk = panels.fit.detailWidth < panels.detail.size;
 
   const railButton = (view: CenterView, label: string, icon: React.ComponentType) => (
     <IconButton
@@ -391,13 +390,7 @@ export function App() {
             end={
               selected ? (
                 <>
-                  <ResizeHandle
-                    isReversed
-                    hasDivider
-                    resizable={panels.detail.props}
-                    label="상세 패널 폭 조절"
-                    isDisabled={isDetailShrunk}
-                  />
+                  <ResizeHandle isReversed hasDivider label="상세 패널 폭 조절" {...panels.detailHandle} />
                   <LayoutPanel width={panels.fit.detailWidth} padding={0} isScrollable={false} label="상세">
                     <DetailPanel
                       d={selected}
