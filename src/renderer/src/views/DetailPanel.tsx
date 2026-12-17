@@ -145,7 +145,7 @@ function DetailFrame({
   );
 }
 
-function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
+function AreaDetail({ d, dispatch, onDelete, onClose }: Props<"area">) {
   const { area, row } = d;
   const memo = useRef<MemoHandle>(null);
   const updateCommand = (patch: AreaPatch): Command => ({ type: "area.update", id: area.id, patch });
@@ -172,7 +172,7 @@ function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
             onChange={() => completion.toggle(row)}
           />
         }
-        when={<PeriodButton period={area} today={today} toCommand={updateCommand} dispatch={dispatch} />}
+        when={<PeriodButton period={area} toCommand={updateCommand} dispatch={dispatch} />}
         status={<ContainerStatus completedOn={d.completedOn} row={row} />}
         memo={
           <MemoEditor ref={memo} memo={area.memo} toCommand={(memo) => updateCommand({ memo })} dispatch={dispatch} />
@@ -228,7 +228,7 @@ function ContainerProgress({ row }: { row: AreaRow | ProjectRow }) {
   );
 }
 
-function ProjectDetail({ d, today, dispatch, onDelete, onClose }: Props<"project">) {
+function ProjectDetail({ d, dispatch, onDelete, onClose }: Props<"project">) {
   const { project, row, areaOptions } = d;
   const memo = useRef<MemoHandle>(null);
   const updateCommand = (patch: ProjectPatch): Command => ({ type: "project.update", id: project.id, patch });
@@ -247,7 +247,7 @@ function ProjectDetail({ d, today, dispatch, onDelete, onClose }: Props<"project
             onChange={() => completion.toggle(row)}
           />
         }
-        when={<PeriodButton period={project} today={today} toCommand={updateCommand} dispatch={dispatch} />}
+        when={<PeriodButton period={project} toCommand={updateCommand} dispatch={dispatch} />}
         status={<ContainerStatus completedOn={d.completedOn} row={row} />}
         memo={
           <MemoEditor
