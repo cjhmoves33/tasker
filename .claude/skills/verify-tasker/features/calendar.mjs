@@ -7,10 +7,12 @@ const NEXT_DAY_REST = "move-by:84,0";
 const heading = (text) => `document.querySelector("h3").textContent === "${text}"`;
 const barStartsOn = (name, date) =>
   `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
+const LINE = `[...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("스크린리더 테스트"))`;
+const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
 
 export default {
   title:
-    '캘린더(끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
+    '캘린더(월 뷰의 색 막대와 체크박스, 창 높이에 맞춘 주, 끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
   code: [
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
@@ -80,7 +82,7 @@ export default {
         "click-text:확인",
         'data:(t => t.start === "2026-12-15" && t.due === "2026-12-17")(d.tasks.find((t) => t.title === "스크린리더 테스트"))',
         "wait:600",
-        'wait-for:document.querySelector(".tk-span")?.getBoundingClientRect().width > 250',
+        'wait-for:document.querySelector(".tk-line[data-span]")?.getBoundingClientRect().width > 250',
         "shot:막대",
         "hover-text:스크린리더 테스트",
         "mouse-down",
@@ -90,7 +92,63 @@ export default {
         'data:(t => t.start === "2026-12-16" && t.due === "2026-12-18" && t.time === null)(d.tasks.find((t) => t.title === "스크린리더 테스트"))',
         "shot:옮긴뒤",
       ],
-      look: "막대.png: 업무 막대는 색이 차 있고, 할 일 막대는 테두리만 있고 체크박스가 있다",
+      look: "막대.png: 업무 막대는 색이 차 있고, 할 일 막대는 테두리만 있고 앞에 색 막대가 있다",
+    },
+    {
+      name: "month-check",
+      title: "월 뷰의 할 일은 색 막대로 보이다가 마우스를 올리면 제목이 밀리지 않고 그 자리에 체크박스가 나온다",
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:${LINE}.querySelector(".tk-check") && getComputedStyle(${LINE}.querySelector(".tk-check")).opacity === "0"`,
+        `eval:(window.tkTitleLeft = ${LINE}.querySelector(".tk-line__title").getBoundingClientRect().left)`,
+        "hover-text:스크린리더 테스트",
+        `wait-for:getComputedStyle(${LINE}.querySelector(".tk-check")).opacity === "1"`,
+        `check:getComputedStyle(${LINE}.querySelector(".tk-stripe")).visibility === "hidden"`,
+        `check:${LINE}.querySelector(".tk-line__title").getBoundingClientRect().left === window.tkTitleLeft`,
+        "shot:올린뒤",
+        "click-label:스크린리더 테스트 완료",
+        'data:d.tasks.find((t) => t.title === "스크린리더 테스트").completedAt !== null',
+        "not-see:메모를 쓰거나",
+      ],
+      look: "올린뒤.png: 스크린리더 테스트만 체크박스이고 나머지 할 일은 리스트 색 막대다",
+    },
+    {
+      name: "month-due",
+      title: "업무 막대에는 남은 기간을 쓰지 않고(막대 끝이 마감이다) 툴팁에만 두며, 마감 초과는 빨간 점으로 남긴다",
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        'check:[...document.querySelectorAll(".tk-bar *")].filter((e) => e.children.length === 0 && /D[-+]/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1)',
+        'check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "관리자 주문 목록 개선,쿠폰 API 연동"',
+        'hover-js:[...document.querySelectorAll(".tk-bar")].find((b) => b.textContent.includes("결제 페이지 리뉴얼"))',
+        'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.textContent.includes("결제 페이지 리뉴얼 · D-5 · 영업일 5"))',
+        "shot:툴팁",
+      ],
+    },
+    {
+      name: "month-height",
+      title: "월 뷰는 창 높이에 맞추고, 가장 작은 창에서는 주 높이를 지킨 채 이번 주부터 보이게 스크롤한다",
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:Math.abs(${LAST_WEEK_BOTTOM} - innerHeight) <= 2`,
+        "click-label:이전 월",
+        "click-label:이전 월",
+        "click-label:이전 월",
+        "click-label:이전 월",
+        `wait-for:${heading("2026년 8월")}`,
+        'check:document.querySelectorAll(".tk-week").length === 6',
+        `check:Math.abs(${LAST_WEEK_BOTTOM} - innerHeight) <= 2`,
+        "click-label:체크리스트",
+        "viewport:960,600",
+        "click-label:캘린더",
+        `wait-for:${heading("2026년 12월")}`,
+        "wait:500",
+        'check:[...document.querySelectorAll(".tk-week")].every((w) => w.getBoundingClientRect().height >= 120)',
+        `check:((r) => r.top >= 60 && r.bottom <= innerHeight)(document.querySelector('[data-date="2026-12-13"]').getBoundingClientRect())`,
+        "shot:작은창",
+      ],
     },
     {
       name: "drag-esc",
@@ -185,7 +243,7 @@ export default {
         "check:[1, 2, 3, 4, 5, 6, 7].every((n) => document.body.innerText.includes(`할 일 ${n}`))",
         "shot:주뷰",
       ],
-      look: '월뷰.png: "+2개 더보기"가 강조 색 글자다. 일뷰.png·주뷰.png: 할 일 1에 완료 줄이 그어져 있다',
+      look: '월뷰.png: "+2개 더보기"가 보조 색 글자다. 일뷰.png·주뷰.png: 할 일 1에 완료 줄이 그어져 있다',
     },
     {
       name: "upcoming",
@@ -197,7 +255,7 @@ export default {
         'data:d.tasks.some((t) => t.title === "회고 준비" && t.start === "2026-12-24" && t.due === "2026-12-24" && t.time === "11:00")',
         "click-label:캘린더",
         "see:2026년 12월",
-        String.raw`check:[...document.querySelectorAll(".tk-upcoming")].map((e) => e.closest("[data-date]").dataset.date + " " + e.innerText.replace(/\s+/g, " ").trim()).join() === "2026-12-17 10:00 주간 보고 작성,2026-12-24 10:00 주간 보고 작성,2026-12-31 10:00 주간 보고 작성"`,
+        String.raw`check:[...document.querySelectorAll(".tk-upcoming")].map((e) => e.closest("[data-date]").dataset.date + " " + e.innerText.replace(/\s+/g, " ").trim()).join() === "2026-12-17 주간 보고 작성 10:00,2026-12-24 주간 보고 작성 10:00,2026-12-31 주간 보고 작성 10:00"`,
         'check:[...document.querySelectorAll(".tk-upcoming")].every((e) => !e.querySelector("input") && Number(getComputedStyle(e).opacity) < 1)',
         `check:(t => t.includes("회고 준비") && t.indexOf("회고 준비") < t.indexOf("주간 보고 작성"))(document.querySelector('[data-date="2026-12-24"]').innerText)`,
         "shot:월뷰",
