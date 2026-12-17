@@ -57,8 +57,8 @@ export function PriorityLabel({ priority, isIconOnly }: { priority: Priority; is
   );
 }
 
-export function RecurringMark({ label = "반복 할 일" }: { label?: string }) {
-  return <Icon icon={Repeat} size="xsm" color="secondary" label={label} />;
+export function RecurringMark({ label = "반복 할 일", color = "secondary" }: { label?: string; color?: IconColor }) {
+  return <Icon icon={Repeat} size="xsm" color={color} label={label} />;
 }
 
 export function RemainingText({

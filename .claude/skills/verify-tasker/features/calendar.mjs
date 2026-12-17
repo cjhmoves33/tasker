@@ -8,6 +8,11 @@ const heading = (text) => `document.querySelector("h3").textContent === "${text}
 const barStartsOn = (name, date) =>
   `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
 const LINE = `[...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("스크린리더 테스트"))`;
+const dateText = (date) => `document.querySelector('[data-date="${date}"] .tk-date').textContent`;
+const LIST_COLOR = (name) =>
+  `getComputedStyle([...document.querySelectorAll("[aria-label='걸러 보기'] .tk-hue-check")].find((c) => c.textContent.includes("${name}")).querySelector(".astryx-checkbox-indicator")).backgroundColor`;
+const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((b) => [...b.querySelectorAll("*")]).filter((e) => e.children.length === 0 && /D[-+]|영업일/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1))([...document.querySelectorAll(".tk-bar")])`;
+const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "관리자 주문 목록 개선,쿠폰 API 연동"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
 
 export default {
@@ -114,22 +119,98 @@ export default {
       look: "올린뒤.png: 스크린리더 테스트만 체크박스이고 나머지 할 일은 리스트 색 막대다",
     },
     {
+      name: "month-title",
+      title: "월 뷰에서 잘린 할 일 제목에 마우스를 올리면 전체 제목이 툴팁으로 나온다",
+      steps: [
+        OPEN,
+        "click-text:스크린리더 테스트",
+        "see:메모를 쓰거나",
+        "wait:500",
+        "hover-text:쿠폰 응답 스키마 확인",
+        'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.matches(":popover-open") && t.textContent === "쿠폰 응답 스키마 확인")',
+        "shot:툴팁",
+      ],
+    },
+    {
+      name: "month-check-keys",
+      title: "월 뷰의 할 일에서 Tab으로 체크박스에 닿으면 색 막대 자리에 보이고 Space로 완료한다",
+      steps: [
+        OPEN,
+        "click-text:스크린리더 테스트",
+        "see:메모를 쓰거나",
+        "key:Escape",
+        "not-see:메모를 쓰거나",
+        "hover-text:2026년 12월",
+        `wait-for:getComputedStyle(${LINE}.querySelector(".tk-check")).opacity === "0"`,
+        "key:Tab",
+        `wait-for:${LINE}.contains(document.activeElement) && getComputedStyle(${LINE}.querySelector(".tk-check")).opacity === "1"`,
+        "shot:포커스",
+        "key:Space",
+        'data:d.tasks.find((t) => t.title === "스크린리더 테스트").completedAt !== null',
+      ],
+      look: "포커스.png: 스크린리더 테스트의 체크박스에 포커스 테두리가 네 면 모두 보인다",
+    },
+    {
+      name: "month-dates",
+      title: "월 뷰의 날짜는 1일에만 달을 붙이고 오늘에 동그라미를 치며, 긴 공휴일 이름은 줄인다",
+      steps: [
+        "--today=2026-12-01T10:00",
+        OPEN,
+        "see:2026년 12월",
+        `check:${dateText("2026-12-01")} === "12월 1일" && ${dateText("2026-12-02")} === "2일" && ${dateText("2027-01-01")} === "1월 1일"`,
+        'check:[...document.querySelectorAll(".tk-date__today")].map((e) => e.closest("[data-date]").dataset.date + " " + e.textContent).join() === "2026-12-01 1"',
+        `check:document.querySelector('[data-date="2026-12-25"]').innerText.includes("기독탄신일")`,
+        "shot:오늘이1일",
+        ...Array(7).fill("click-label:이전 월"),
+        `wait-for:${heading("2026년 5월")}`,
+        `check:((cell) => [...cell.querySelectorAll(".tk-day-top *")].every((e) => e.getBoundingClientRect().left >= cell.getBoundingClientRect().left))(document.querySelector('[data-date="2026-05-25"]'))`,
+        "shot:긴공휴일",
+      ],
+      look: "오늘이1일.png: 12월 1일의 1에 동그라미가 있다. 긴공휴일.png: 5월 25일의 공휴일 이름이 말줄임으로 끝난다",
+    },
+    {
+      name: "list-colors",
+      title: "사이드바의 체크박스, 할 일의 색 막대, 앞으로의 반복 일정이 같은 리스트 색을 쓴다",
+      steps: [
+        "click-text:결제 페이지 리뉴얼",
+        "click-label:상세 패널 닫기 (Esc)",
+        "click-label:할 일 추가",
+        "type:12월 22일 매일 로그 점검",
+        "key:Enter",
+        'data:d.tasks.find((t) => t.title === "로그 점검").projectId === d.projects.find((p) => p.name === "결제 페이지 리뉴얼").id',
+        "click-label:캘린더",
+        "see:2026년 12월",
+        `check:new Set([${LIST_COLOR("샵바이")}, ${LIST_COLOR("고도몰")}, ${LIST_COLOR("리퀴드 스킨")}]).size === 3`,
+        `check:((line) => getComputedStyle(line.querySelector(".tk-stripe")).backgroundColor === ${LIST_COLOR("샵바이")})([...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("주문 목록 필터 QA")))`,
+        `check:((lines) => lines.length > 0 && lines.every((l) => getComputedStyle(l.querySelector("svg")).color === ${LIST_COLOR("샵바이")}))([...document.querySelectorAll(".tk-upcoming .tk-line")].filter((l) => l.textContent.includes("로그 점검")))`,
+        "shot:색",
+      ],
+    },
+    {
       name: "month-due",
       title: "업무 막대에는 남은 기간을 쓰지 않고(막대 끝이 마감이다) 툴팁에만 두며, 마감 초과는 빨간 점으로 남긴다",
       steps: [
         OPEN,
         "see:2026년 12월",
-        'check:[...document.querySelectorAll(".tk-bar *")].filter((e) => e.children.length === 0 && /D[-+]/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1)',
-        'check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "관리자 주문 목록 개선,쿠폰 API 연동"',
+        NO_REMAINING_ON_BARS,
+        LATE_BARS,
         'hover-js:[...document.querySelectorAll(".tk-bar")].find((b) => b.textContent.includes("결제 페이지 리뉴얼"))',
         'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.textContent.includes("결제 페이지 리뉴얼 · D-5 · 영업일 5"))',
         "shot:툴팁",
+        "click-label:주",
+        "see:7일 (월)",
+        NO_REMAINING_ON_BARS,
+        LATE_BARS,
+        "shot:주뷰",
       ],
+      look: "툴팁.png·주뷰.png: 마감 초과인 두 업무의 막대 끝에 있는 점이 빨갛다",
     },
     {
       name: "month-height",
-      title: "월 뷰는 창 높이에 맞추고, 가장 작은 창에서는 주 높이를 지킨 채 이번 주부터 보이게 스크롤한다",
+      title: "월 뷰는 창 높이에 맞추고, 가장 작은 창에서는 주 높이를 지킨 채 이번 주가 보이게 스크롤해 연다",
       steps: [
+        // 스크롤하지 않으면 마지막 주가 창 밖이다
+        "--today=2026-12-30T10:00",
         OPEN,
         "see:2026년 12월",
         `check:Math.abs(${LAST_WEEK_BOTTOM} - innerHeight) <= 2`,
@@ -146,7 +227,7 @@ export default {
         `wait-for:${heading("2026년 12월")}`,
         "wait:500",
         'check:[...document.querySelectorAll(".tk-week")].every((w) => w.getBoundingClientRect().height >= 120)',
-        `check:((r) => r.top >= 60 && r.bottom <= innerHeight)(document.querySelector('[data-date="2026-12-13"]').getBoundingClientRect())`,
+        `check:document.querySelector('[data-date="2026-12-30"]').getBoundingClientRect().bottom <= innerHeight + 1`,
         "shot:작은창",
       ],
     },

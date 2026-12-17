@@ -200,8 +200,8 @@ function WithHoliday({ text, holiday }: { text: string; holiday: string }) {
 
 function MonthDate({ date, isToday, holiday }: { date: Date; isToday: boolean; holiday: string | null | undefined }) {
   const day = date.getDate();
-  const text = day === 1 ? `${date.getMonth() + 1}월 1일` : `${day}일`;
-  const isNamedAfterDate = holiday === text;
+  const month = day === 1 ? `${date.getMonth() + 1}월 ` : "";
+  const isNamedAfterDate = holiday === `${month}${day}일`;
   return (
     <HStack gap={1} align="center" style={{ minWidth: 0 }}>
       {holiday && !isNamedAfterDate && (
@@ -210,13 +210,8 @@ function MonthDate({ date, isToday, holiday }: { date: Date; isToday: boolean; h
         </Text>
       )}
       <span className="tk-date">
-        {isToday ? (
-          <>
-            <span className="tk-date__today">{day}</span>일
-          </>
-        ) : (
-          text
-        )}
+        {month}
+        {isToday ? <span className="tk-date__today">{day}</span> : day}일
       </span>
     </HStack>
   );
@@ -267,11 +262,14 @@ function MonthLine({
       data-span={isSpan(placed) || undefined}
       data-start={segment.isStart || undefined}
       data-end={segment.isEnd || undefined}
-      data-done={isDone || undefined}
       style={hue}
     >
       <span className="tk-line__lead">{lead}</span>
-      <span className="tk-line__title">{title}</span>
+      <span className="tk-line__title">
+        <Text size="sm" maxLines={1} hasStrikethrough={isDone} color={isDone ? "secondary" : "primary"}>
+          {title}
+        </Text>
+      </span>
       {children}
       {placed.time && (
         <span className="tk-line__time" data-slipped={isSlipped || undefined}>
@@ -545,11 +543,23 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                 return <ProjectBar project={entry.item} segment={info} isMonth={!isTimeGrid} hue={hue} />;
               if (entry.kind === "upcoming") {
                 const u = entry.item;
-                const mark = <RecurringMark label="앞으로의 반복 일정" />;
+                const label = "앞으로의 반복 일정";
                 return isTimeGrid ? (
-                  <EventLine isBar={isSpan(u)} hue={hue} lead={mark} time={u.time} title={u.title} />
+                  <EventLine
+                    isBar={isSpan(u)}
+                    hue={hue}
+                    lead={<RecurringMark label={label} />}
+                    time={u.time}
+                    title={u.title}
+                  />
                 ) : (
-                  <MonthLine placed={u} segment={info} hue={hue} lead={mark} title={u.title} />
+                  <MonthLine
+                    placed={u}
+                    segment={info}
+                    hue={hue}
+                    lead={<RecurringMark label={label} color="inherit" />}
+                    title={u.title}
+                  />
                 );
               }
               const t = entry.item;
