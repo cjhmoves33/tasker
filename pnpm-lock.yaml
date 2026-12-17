@@ -185,6 +185,19 @@ importers:
 
   .:
     dependencies:
+      '@modelcontextprotocol/server':
+        specifier: ^2.5.0
+        version: 2.5.0
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@astryxdesign/cli':
+        specifier: 0.7.23
+        version: 0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@7.2.0)
       '@astryxdesign/core':
         specifier: 0.7.23
         version: 0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -236,37 +249,9 @@ importers:
       '@lexical/utils':
         specifier: ^0.52.0
         version: 0.52.0(typescript@7.0.2)
-      '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
       '@stylexjs/stylex':
         specifier: ^0.19.2
         version: 0.19.2
-      date-fns:
-        specifier: ^4.4.0
-        version: 4.4.0
-      lexical:
-        specifier: ^0.52.0
-        version: 0.52.0(typescript@7.0.2)
-      lucide-react:
-        specifier: ^1.89.0
-        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
-      temporal-polyfill:
-        specifier: ^1.0.9
-        version: 1.0.9
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@astryxdesign/cli':
-        specifier: 0.7.23
-        version: 0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@7.2.0)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -291,6 +276,12 @@ importers:
       knip:
         specifier: ^6.55.0
         version: 6.55.0
+      lexical:
+        specifier: ^0.52.0
+        version: 0.52.0(typescript@7.0.2)
+      lucide-react:
+        specifier: ^1.89.0
+        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
       oxlint:
         specifier: ^1.97.0
         version: 1.97.0(oxlint-tsgolint@7.0.2009)
@@ -300,6 +291,15 @@ importers:
       prettier:
         specifier: 3.10.2
         version: 3.10.2
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      temporal-polyfill:
+        specifier: ^1.0.9
+        version: 1.0.9
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

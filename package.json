@@ -23,26 +23,10 @@
     "check": "node scripts/verify-gate.mjs check-hooks && pnpm check:terms && pnpm check:text && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
     "proto": "node scripts/proto.mjs",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
-    "dist": "electron-vite build && electron-builder --mac --dir"
+    "dist": "electron-vite build && electron-builder --mac --dir && node scripts/check-app-contents.mjs"
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.23",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.6.2",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
-    "knip": "^6.55.0",
-    "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
-    "prettier": "3.10.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
     "@astryxdesign/core": "0.7.23",
     "@astryxdesign/richtext": "0.7.23",
     "@astryxdesign/theme-neutral": "0.7.23",
@@ -60,14 +44,30 @@
     "@lexical/selection": "^0.52.0",
     "@lexical/table": "^0.52.0",
     "@lexical/utils": "^0.52.0",
-    "@modelcontextprotocol/server": "^2.5.0",
     "@stylexjs/stylex": "^0.19.2",
-    "date-fns": "^4.4.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "knip": "^6.55.0",
     "lexical": "^0.52.0",
     "lucide-react": "^1.89.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "temporal-polyfill": "^1.0.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "date-fns": "^4.4.0",
     "zod": "^4.6.7"
   },
   "productName": "Tasker",
@@ -78,7 +78,9 @@
       "output": "release"
     },
     "files": [
-      "out/**",
+      "out/main/**",
+      "out/preload/**",
+      "out/renderer/**",
       "resources/**",
       "package.json"
     ],
