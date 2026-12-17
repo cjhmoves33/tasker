@@ -2,6 +2,7 @@
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
 // 인자 없이 실행하면 설정과 단계를 보인다(USAGE).
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
+import ELECTRON from "electron";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -21,7 +22,6 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
 const APP_START_TIMEOUT_MS = 15_000;
 const POLL_MS = 100;
@@ -322,6 +322,7 @@ delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
 const needsMain = steps.some((step) => ["menu", "menu-bar", "main", "ai", "ai-refused"].includes(step.name));
+// .bin/electron으로 켜면 멈춘 앱을 강제로 끌 때 중간 실행기만 꺼지고 앱이 남는다
 const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
@@ -407,9 +408,12 @@ async function poll(attempt, onTimeout, limitMs = STEP_TIMEOUT_MS) {
 function pageSocketUrl() {
   return poll(
     async () => {
-      if (app.exitCode !== null) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
+      if (hasExited()) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
       if (!devtoolsPort) return null;
-      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`)
+      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`, {
+        // 멈춘 앱은 답하지 않는다. 끝없이 기다리면 APP_START_TIMEOUT_MS가 듣지 않는다
+        signal: AbortSignal.timeout(1000),
+      })
         .then((r) => r.json())
         .catch(() => []);
       return targets.find(

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// 사용: pnpm verify [기능 | 기능/시나리오 ...] | pnpm verify --list   (빌드는 pnpm verify가 먼저 한다)
+// 사용: pnpm verify [--jobs=동시 개수] [기능 | 기능/시나리오 ...] | pnpm verify --list   (빌드는 pnpm verify가 먼저 한다)
 // 시나리오는 features/<기능>.mjs에 있다. 기능을 고르지 않고 전체가 통과하면 그 앱 코드를 통과 표시로 남기고, pre-push 훅이 이것과 견준다.
-import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startPassMark } from "../../../scripts/verify-gate.mjs";
@@ -13,43 +14,146 @@ const FEATURES = join(HERE, "features");
 const DRIVER = join(HERE, "driver.mjs");
 const SCENARIO_FIELDS = new Set(["name", "title", "steps", "look", "fixes"]);
 
+// 코어 수만큼 다 돌려도 거의 빨라지지 않는다(8코어에서 6개 88초, 8개 85초). 둘은 쓰는 사람의 다른 일에 남긴다
+const DEFAULT_JOBS = Math.max(1, availableParallelism() - 2);
+// 이보다 많이 실패하면 컴퓨터가 바쁜 탓이 아니라 앱이 망가진 것이니 다시 돌리지 않는다
+const MAX_RETRIES = 10;
+
 const features = await loadFeatures();
 const args = process.argv.slice(2);
 if (args.includes("--list")) {
   printList();
   process.exit(0);
 }
+const jobs = jobsFrom(args);
+const names = args.filter((arg) => !arg.startsWith("--"));
 const chosen =
-  args.length > 0 ? args.map(choose) : features.map((feature) => ({ feature, scenarios: feature.scenarios }));
-const passMark = args.length === 0 ? startPassMarkOrNull() : null;
+  names.length > 0 ? names.map(choose) : features.map((feature) => ({ feature, scenarios: feature.scenarios }));
+const passMark = names.length === 0 ? startPassMarkOrNull() : null;
+
+const running = new Set();
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, stopAll);
 
 const started = Date.now();
-let passed = 0;
-let failed = 0;
-for (const { feature, scenarios } of chosen) {
-  console.log(`\n${feature.name}`);
-  for (const scenario of scenarios) {
-    const evidence = `out/verify/${feature.name}/${scenario.name}`;
-    const run = spawnSync(process.execPath, [DRIVER, evidence, ...scenario.steps], { cwd: ROOT, encoding: "utf8" });
-    if (run.status === 0) {
-      passed++;
-      console.log(`  통과  ${scenario.name}`);
-      if (scenario.look) console.log(`        볼 것: ${scenario.look}`);
-      continue;
-    }
-    failed++;
-    const output = `${run.stdout}${run.stderr}`;
-    console.log(`  실패  ${scenario.name}: ${/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1)}`);
+const runs = runsOf(chosen);
+const printDone = featurePrinter(runs);
+await Promise.all(Array.from({ length: jobs }, attemptWaiting));
+
+const failedOnce = runs.filter((run) => run.state === "failed");
+const wereAlone = jobs === 1 || runs.length === 1;
+if (failedOnce.length > 0 && !wereAlone && failedOnce.length <= MAX_RETRIES) {
+  console.log("\n실패한 것을 하나씩 다시 돌린다");
+  for (const run of failedOnce) {
+    run.firstReason = run.reason;
+    keepFirstEvidence(run);
+    await attempt(run);
+    printRun(run, `${run.feature.name}/`);
   }
 }
 
 const seconds = Math.round((Date.now() - started) / 1000);
-console.log(`\n${passed}개 통과, ${failed}개 실패 (${seconds}초). 증거: out/verify/<기능>/<시나리오>/`);
+const passed = runs.filter((run) => run.state === "passed");
+const failed = runs.length - passed.length;
+console.log(
+  `\n${passed.length}개 통과, ${failed}개 실패 (${seconds}초, ${jobs}개씩). 증거: out/verify/<기능>/<시나리오>/`,
+);
+const passedOnRetry = passed.filter((run) => run.firstReason !== undefined);
+if (passedOnRetry.length > 0) {
+  console.log(`그중 ${passedOnRetry.length}개는 다시 돌려 통과했다. PR 설명에 이름과 처음 실패한 이유를 적는다.`);
+  for (const run of passedOnRetry)
+    console.log(`  ${run.feature.name}/${run.scenario.name}: ${run.firstReason} (처음 증거: ${firstEvidenceOf(run)}/)`);
+}
 if (failed > 0) {
   console.log("실패한 시나리오는 증거 폴더의 실패.png와 run.log를 본다.");
   process.exit(1);
 }
-if (passMark) console.log(passMark.finish({ scenarios: passed, seconds }));
+if (passMark) console.log(passMark.finish({ scenarios: passed.length, seconds }));
+
+function jobsFrom(args) {
+  const options = args.filter((arg) => arg.startsWith("--"));
+  const unknown = options.filter((option) => !/^--jobs=[1-9]\d*$/.test(option));
+  if (unknown.length > 0) {
+    console.error(`모르는 설정: ${unknown.join(", ")}. 쓸 수 있는 것은 --jobs=<동시 개수>와 --list다.`);
+    process.exit(2);
+  }
+  return Number(options.at(-1)?.split("=")[1] ?? DEFAULT_JOBS);
+}
+
+/** 같은 시나리오를 두 번 고르면 한 번만 돈다. 증거 폴더가 하나라 동시에 돌면 서로 지운다 */
+function runsOf(chosen) {
+  const byEvidence = new Map();
+  for (const { feature, scenarios } of chosen)
+    for (const scenario of scenarios) {
+      const evidence = `out/verify/${feature.name}/${scenario.name}`;
+      byEvidence.set(evidence, { feature, scenario, evidence, state: "waiting" });
+    }
+  return [...byEvidence.values()];
+}
+
+async function attemptWaiting() {
+  const next = () => runs.find((run) => run.state === "waiting");
+  for (let run = next(); run; run = next()) {
+    await attempt(run);
+    printDone();
+  }
+}
+
+async function attempt(run) {
+  run.state = "running";
+  // 앱까지 한 무리로 묶어, 중간에 멈추면 앱이 남아 다음 실행을 느리게 하지 않게 한다
+  const driver = spawn(process.execPath, [DRIVER, run.evidence, ...run.scenario.steps], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  running.add(driver);
+  let output = "";
+  for (const stream of [driver.stdout, driver.stderr])
+    stream.setEncoding("utf8").on("data", (text) => (output += text));
+  const code = await new Promise((done) => driver.once("close", done));
+  running.delete(driver);
+  run.state = code === 0 ? "passed" : "failed";
+  run.reason = code === 0 ? null : (/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1));
+}
+
+function stopAll() {
+  for (const driver of running) {
+    try {
+      process.kill(-driver.pid, "SIGKILL");
+    } catch {
+      // 그 사이 끝났다
+    }
+  }
+  process.exit(130);
+}
+
+function firstEvidenceOf(run) {
+  return `${run.evidence}.first`;
+}
+
+function keepFirstEvidence(run) {
+  if (!existsSync(join(ROOT, run.evidence))) return;
+  rmSync(join(ROOT, firstEvidenceOf(run)), { recursive: true, force: true });
+  renameSync(join(ROOT, run.evidence), join(ROOT, firstEvidenceOf(run)));
+}
+
+/** 기능 하나의 시나리오가 모두 끝나면 고른 차례대로 한꺼번에 찍는다 */
+function featurePrinter(runs) {
+  const waiting = [...Map.groupBy(runs, (run) => run.feature)];
+  return () => {
+    while (waiting[0]?.[1].every((run) => run.state === "passed" || run.state === "failed")) {
+      const [feature, done] = waiting.shift();
+      console.log(`\n${feature.name}`);
+      for (const run of done) printRun(run);
+    }
+  };
+}
+
+function printRun({ state, scenario, reason }, prefix = "") {
+  if (state === "failed") return console.log(`  실패  ${prefix}${scenario.name}: ${reason}`);
+  console.log(`  통과  ${prefix}${scenario.name}`);
+  if (scenario.look) console.log(`        볼 것: ${scenario.look}`);
+}
 
 async function loadFeatures() {
   const loaded = [];
