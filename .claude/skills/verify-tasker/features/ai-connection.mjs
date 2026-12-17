@@ -288,7 +288,7 @@ export default {
       ],
     },
     {
-      name: "blocked-navigation",
+      name: "leave-blocked",
       title: "앱 밖으로 나가는 이동이 막힌 뒤에도 AI가 닿는다",
       fixes: ["8f087be"],
       steps: [
