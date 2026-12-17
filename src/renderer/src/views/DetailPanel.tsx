@@ -49,8 +49,10 @@ export function DetailPanel({ d, today, dispatch, onDelete, onClose }: Props<Det
       allowInInputs: true,
       onPress: ({ target, repeat }) => {
         if (repeat || isMouseHeld()) return;
-        if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) target.blur();
-        else onClose();
+        if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) {
+          target.blur();
+          getSelection()?.removeAllRanges();
+        } else onClose();
       },
     },
   ]);
