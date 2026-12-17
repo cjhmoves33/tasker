@@ -2,6 +2,9 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 숨�
 const SIDEBAR_HIDDEN = `!!document.querySelector('[aria-label="사이드바 보이기"]')`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
+const DETAIL_HANDLE = '[aria-label="상세 패널 폭 조절"]';
+const detailWidth = (px) =>
+  `wait-for:Math.round(document.querySelector('[aria-label="상세"]')?.getBoundingClientRect().width) === ${px}`;
 // 단추로 접고 펴는 사이드바는 225ms 동안 움직인다
 const SIDEBAR_SETTLED = "wait:300";
 const TOGGLE_SIDEBAR = `document.querySelector('[aria-label="사이드바 숨기기"], [aria-label="사이드바 보이기"]').click()`;
@@ -89,6 +92,103 @@ export default {
         `check:${SIDEBAR_SHOWN}`,
         `check:${DETAIL_OPEN}`,
         "shot:다시연뒤",
+      ],
+    },
+    {
+      name: "narrow-detail-resize",
+      title: "가장 넓힌 상세 패널이 좁은 창에서 줄어들어도 보이는 폭에서부터 끌거나 방향키로 좁힐 수 있다",
+      fixes: ["02c9845"],
+      steps: [
+        "click-text:스탠드업",
+        detailWidth(360),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:-300,0",
+        detailWidth(560),
+        "viewport:960,600",
+        detailWidth(464),
+        "shot:좁힌창",
+        `eval:document.querySelector('${DETAIL_HANDLE}').focus()`,
+        "key:ArrowRight",
+        detailWidth(454),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:60,0",
+        detailWidth(394),
+        "shot:끌어좁힌뒤",
+        "viewport:1320,828",
+        detailWidth(394),
+      ],
+    },
+    {
+      name: "narrow-detail-overdrag",
+      title: "좁은 창에서 상세 패널을 한도 너머로 끌어 넓혀도 다시 끌어 좁힐 수 있다",
+      fixes: ["02c9845"],
+      steps: [
+        "viewport:960,600",
+        "click-text:스탠드업",
+        detailWidth(360),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:-300,0",
+        detailWidth(464),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:60,0",
+        detailWidth(404),
+      ],
+    },
+    {
+      name: "narrow-detail-restores",
+      title:
+        "좁은 창에서 줄어든 상세 패널은 더 좁히지 않으면(누르기만 하거나 넓히려 해도) 창을 넓힐 때 고른 폭으로 돌아온다",
+      steps: [
+        "click-text:스탠드업",
+        detailWidth(360),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:-140,0",
+        detailWidth(500),
+        ...[
+          [],
+          [`hover:${DETAIL_HANDLE}`, "mouse-down", "mouse-up"],
+          [`hover:${DETAIL_HANDLE}`, "drag:-50,0"],
+          [`hover:${DETAIL_HANDLE}`, "mouse-down", "move-by:60,0", "move-by:-90,0", "mouse-up"],
+          [`eval:document.querySelector('${DETAIL_HANDLE}').focus()`, "key:ArrowLeft"],
+        ].flatMap((input) => [
+          "viewport:960,600",
+          detailWidth(464),
+          ...input,
+          detailWidth(464),
+          "viewport:1320,828",
+          detailWidth(500),
+        ]),
+      ],
+    },
+    {
+      name: "narrow-detail-keeps-sidebar",
+      title: "좁을 때 다시 연 사이드바는 상세 패널 손잡이를 누르거나 끌어도 그대로 있다",
+      fixes: ["02c9845"],
+      steps: [
+        "click-text:스탠드업",
+        detailWidth(360),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:-300,0",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        "click-label:사이드바 보이기",
+        SIDEBAR_SETTLED,
+        detailWidth(552),
+        ...[
+          ["mouse-down", "mouse-up"],
+          ["drag:-50,0"],
+          ["mouse-down", "move-by:60,0", "move-by:-90,0", "mouse-up"],
+        ].flatMap((input) => [
+          `hover:${DETAIL_HANDLE}`,
+          ...input,
+          "wait:200",
+          `check:${SIDEBAR_SHOWN}`,
+          detailWidth(552),
+        ]),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:60,0",
+        detailWidth(492),
+        `check:${SIDEBAR_SHOWN}`,
+        "shot:좁힌뒤",
       ],
     },
     {
