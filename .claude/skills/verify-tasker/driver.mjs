@@ -371,6 +371,8 @@ try {
   await quit();
   process.exit(1);
 }
+// 크롬 임시 파일은 시나리오마다 약 7.6MB씩 쌓여 통과하면 지운다. 실패하면 원인을 찾게 남긴다
+rmSync(join(OUT, "data/chromium"), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 function say(line) {
   console.log(line);
