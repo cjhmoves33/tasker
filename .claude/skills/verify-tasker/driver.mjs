@@ -364,6 +364,7 @@ try {
   if (pageErrors.length > 0) throw new Error(`화면 오류 ${pageErrors.length}개:\n${pageErrors.join("\n")}`);
   say(`통과. 증거: ${OUT}`);
   await quit();
+  rmSync(join(OUT, "data/chromium"), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 } catch (error) {
   say(`실패: ${error instanceof Error ? error.message : String(error)}`);
   // 끝났거나 끝나는 중인 앱은 찍기에 답하지 않을 수 있다. 끝났으면 찍지 않고, 길어도 3초만 기다린다

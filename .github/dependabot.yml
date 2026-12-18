@@ -23,18 +23,17 @@ updates:
     # 마이너·패치는 묶어서 받는다. 메이저와 Electron은 하나씩 따로 PR이 된다
     groups:
       # Astryx 패키지는 모두 같은 버전으로 올린 뒤 astryx upgrade를 돌려야 한다. 그래서 의존성 종류와 상관없이 메이저까지 한 묶음으로 받는다(dependabot-pr 스킬)
-      # 문서는 처음 맞는 묶음에 들어간다고 하지만 #43·#44·#52에서 아래 두 묶음으로 나뉘어, 그쪽에서도 뺀다
+      # 문서는 처음 맞는 묶음에 들어간다고 하지만 #43·#44·#52에서 의존성 종류로 나눈 묶음으로 갈라져, development에서도 뺀다
       astryx:
         patterns: ["@astryxdesign/*", "lexical", "@lexical/*"]
-      # 앱에 들어가는 라이브러리
+      # 메인 프로세스가 실행 중에 부르는 라이브러리
       production:
         dependency-type: "production"
-        exclude-patterns: ["@astryxdesign/*", "lexical", "@lexical/*"]
         update-types: ["minor", "patch"]
-      # 빌드·검사 도구
+      # 화면용 라이브러리(빌드할 때 out/renderer에 합쳐진다)와 빌드·검사 도구
       development:
         dependency-type: "development"
-        exclude-patterns: ["electron", "@astryxdesign/*"]
+        exclude-patterns: ["electron", "@astryxdesign/*", "lexical", "@lexical/*"]
         update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions" # .github/workflows
