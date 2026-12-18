@@ -349,7 +349,7 @@ export function App() {
                     </LayoutPanel>
                   </HStack>
                   <ResizeHandle
-                    hasDivider
+                    hasDivider={panels.hasSidebarDivider}
                     isAlwaysVisible={panels.isSidebarShown || ui.view !== "calendar"}
                     resizable={panels.sidebar.props}
                     label="사이드바 폭 조절"
