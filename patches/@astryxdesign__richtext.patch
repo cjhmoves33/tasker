@@ -1,0 +1,26 @@
+diff --git a/dist/internal/TaskCheckboxPlugin.js b/dist/internal/TaskCheckboxPlugin.js
+index 62b865163e6685e5cf887a497628d0713f54b42e..e8dbe306a45b853ef4224d0994e1e630922c70a1 100644
+--- a/dist/internal/TaskCheckboxPlugin.js
++++ b/dist/internal/TaskCheckboxPlugin.js
+@@ -24,6 +24,7 @@
+  */
+ import * as stylex from '@stylexjs/stylex';
+ import { useEffect, useId, useState } from 'react';
++import { flushSync } from 'react-dom';
+ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+ import { $isListItemNode, $isListNode } from '@lexical/list';
+ import { $getNodeByKey, $getRoot } from 'lexical';
+@@ -143,7 +144,12 @@ export function TaskCheckboxPlugin({
+         frame = requestAnimationFrame(measure);
+       }
+     };
+-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
++    // Tasker #98: 크기가 바뀌면 글은 이번 프레임에 다시 줄바꿈되니, 체크 상자도 그리기 전에 옮긴다(다음 프레임이면 떨린다)
++    const measureBeforePaint = () => {
++      cancelAnimationFrame(frame);
++      flushSync(measure);
++    };
++    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureBeforePaint);
+     const unregisterRoot = editor.registerRootListener(root => {
+       observer?.disconnect();
+       if (root != null) {
