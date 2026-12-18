@@ -14,6 +14,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -314,7 +315,13 @@ copyFileSync(given.seed ? resolve(given.seed) : join(ROOT, "scripts/capture/seed
 const LOG = join(OUT, "run.log");
 writeFileSync(LOG, "");
 
-const appEnv = { ...process.env, TASKER_HIDDEN: "1", TASKER_DATA_DIR: join(OUT, "data") };
+// AI 연결의 소켓은 경로가 103바이트를 넘으면 열리지 않는다. 폴더와 시나리오 이름이 길어도 열리게 앱에는 짧은 링크를 준다
+const SHORT_OUT = join(ROOT, `out/v${process.pid}`);
+rmSync(SHORT_OUT, { force: true });
+symlinkSync(OUT, SHORT_OUT);
+process.on("exit", () => rmSync(SHORT_OUT, { force: true }));
+
+const appEnv = { ...process.env, TASKER_HIDDEN: "1", TASKER_DATA_DIR: join(SHORT_OUT, "data") };
 for (const [name, envName] of Object.entries(APP_ENV_OPTIONS)) {
   if (given[name] !== undefined) appEnv[envName] = given[name];
 }

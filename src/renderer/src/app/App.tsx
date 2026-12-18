@@ -250,6 +250,7 @@ export function App() {
   };
 
   const isSidebarView = hasSidebar(ui.view);
+  const isMonthGrid = ui.view === "calendar" && ui.calendarPeriod === "month";
 
   const railButton = (view: CenterView, label: string, icon: React.ComponentType) => (
     <IconButton
@@ -348,7 +349,12 @@ export function App() {
                       </LayoutPanel>
                     </LayoutPanel>
                   </HStack>
-                  <ResizeHandle hasDivider resizable={panels.sidebar.props} label="사이드바 폭 조절" />
+                  <ResizeHandle
+                    hasDivider
+                    isAlwaysVisible={panels.isSidebarShown || !isMonthGrid}
+                    resizable={panels.sidebar.props}
+                    label="사이드바 폭 조절"
+                  />
                 </>
               ) : undefined
             }

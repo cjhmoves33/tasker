@@ -53,45 +53,12 @@
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
-  container-type: inline-size;
 }
 .tk-bar__name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.tk-bar__due,
-.tk-bar[data-more]::after {
-  font-variant-numeric: tabular-nums;
-  color: var(--tk-hue-text);
-}
-.tk-bar__due {
-  flex: none;
-  margin-inline-start: auto;
-}
-.tk-bar[data-more]::after {
-  content: attr(data-more);
-  flex: 0 1000 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@container (width < 9rem) {
-  .tk-bar[data-more]::after {
-    display: none;
-  }
-}
-/* 경고·오류 글자 토큰은 라이트 막대 위에서 3.53~4.59:1이라 막대와 같은 계열의 진한 글자 토큰을 쓴다 */
-.tk-bar[data-tone="soon"] .tk-bar__due,
-.tk-bar[data-tone="soon"]::after {
-  color: var(--color-text-yellow);
-  font-weight: var(--font-weight-semibold);
-}
-.tk-bar[data-tone="overdue"] .tk-bar__due,
-.tk-bar[data-tone="overdue"]::after {
-  color: var(--color-text-red);
-  font-weight: var(--font-weight-bold);
 }
 
 /* 여러 날짜리 할 일은 채운 업무 막대와 달리 테두리만 그린다 */
@@ -117,4 +84,149 @@
 
 .tk-upcoming {
   opacity: var(--tk-upcoming-opacity);
+}
+
+.tk-hue-check > *,
+.tk-line .tk-check > * {
+  --color-border-control: var(--tk-hue-mark);
+  --color-accent: var(--tk-hue-mark);
+}
+
+.tk-week {
+  min-height: calc(5 * var(--spacing-6));
+}
+.tk-month .tk-weekend {
+  background: color-mix(in srgb, var(--color-overlay-hover) 60%, transparent);
+  color: var(--color-text-secondary);
+}
+.tk-month .tk-today {
+  box-shadow: none;
+}
+.tk-month .tk-day-off {
+  color: var(--color-text-error);
+}
+.tk-weekday {
+  border-inline: 0;
+}
+.tk-weekday--off {
+  color: var(--color-text-secondary);
+}
+.tk-day-top {
+  min-width: 0;
+  margin-block: var(--spacing-0-5);
+}
+.tk-date {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-0-5);
+  height: var(--spacing-5);
+  white-space: nowrap;
+}
+.tk-date__today {
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--spacing-5) + var(--spacing-0-5));
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tk-event {
+  border-block-width: 0;
+  margin-block-end: var(--spacing-0-5);
+}
+.tk-event-inner {
+  padding-block: 0;
+}
+.tk-bar[data-month],
+.tk-line {
+  height: calc(var(--spacing-4) + var(--spacing-0-5));
+  border-radius: 0;
+}
+:is(.tk-bar[data-month], .tk-line)[data-start] {
+  border-start-start-radius: var(--radius-inner);
+  border-end-start-radius: var(--radius-inner);
+}
+:is(.tk-bar[data-month], .tk-line)[data-end] {
+  border-start-end-radius: var(--radius-inner);
+  border-end-end-radius: var(--radius-inner);
+}
+.tk-bar[data-month] {
+  --tk-stripeless-bg: light-dark(var(--tk-hue-bg), color-mix(in oklab, var(--tk-hue-bg) 86%, var(--tk-hue-edge)));
+  box-shadow: none;
+  background: var(--tk-stripeless-bg);
+}
+
+.tk-line {
+  --tk-lead-start: 0rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-inline: calc(var(--tk-lead-start) + var(--spacing-3) + var(--spacing-0-5)) var(--spacing-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.tk-line[data-span] {
+  --tk-lead-start: var(--spacing-0-5);
+  border: 0 solid var(--tk-hue-edge);
+  border-block-width: var(--border-width);
+}
+.tk-line[data-span][data-start] {
+  border-inline-start-width: var(--border-width);
+}
+.tk-line[data-span][data-end] {
+  border-inline-end-width: var(--border-width);
+}
+.tk-line__lead {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--tk-lead-start);
+  width: var(--spacing-3);
+  display: grid;
+  place-items: center;
+  color: var(--tk-hue-mark);
+}
+.tk-line__lead > * {
+  grid-area: 1 / 1;
+}
+.tk-stripe {
+  width: var(--spacing-1);
+  height: var(--spacing-3);
+  border-radius: var(--radius-full);
+  background: var(--tk-hue-mark);
+}
+.tk-line .tk-check {
+  --focus-outline-offset: 0rem;
+  opacity: 0;
+}
+.tk-line .astryx-checkbox-indicator {
+  width: var(--spacing-3);
+  height: var(--spacing-3);
+  border-radius: var(--spacing-1);
+}
+.tk-line:is(:hover, :focus-within) .tk-check {
+  opacity: 1;
+}
+.tk-line:is(:hover, :focus-within) .tk-stripe {
+  visibility: hidden;
+}
+.tk-line__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tk-line__time {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.tk-line__time[data-slipped] {
+  color: var(--color-text-error);
 }

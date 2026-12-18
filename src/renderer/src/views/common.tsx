@@ -57,8 +57,8 @@ export function PriorityLabel({ priority, isIconOnly }: { priority: Priority; is
   );
 }
 
-export function RecurringMark({ label = "반복 할 일" }: { label?: string }) {
-  return <Icon icon={Repeat} size="xsm" color="secondary" label={label} />;
+export function RecurringMark({ label = "반복 할 일", color = "secondary" }: { label?: string; color?: IconColor }) {
+  return <Icon icon={Repeat} size="xsm" color={color} label={label} />;
 }
 
 export function RemainingText({
@@ -103,11 +103,14 @@ export function RemainingLabel({
 
 export function hueVars(data: Data, areaId: string | null): CSSProperties {
   const hue = hueOf(data, areaId);
+  // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 왼쪽 띠가 사라진다.
+  const edge = hue === "gray" ? "var(--color-border-control)" : `var(--color-border-${hue})`;
+  const vividAt3To1 = `color-mix(in oklab, var(--color-icon-${hue}), ${edge})`;
   return {
     "--tk-hue-bg": `var(--color-background-${hue})`,
-    // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 왼쪽 띠가 사라진다.
-    "--tk-hue-edge": hue === "gray" ? "var(--color-border-control)" : `var(--color-border-${hue})`,
+    "--tk-hue-edge": edge,
     "--tk-hue-dot": `var(--color-icon-${hue})`,
+    "--tk-hue-mark": vividAt3To1,
     "--tk-hue-text": `var(--color-text-${hue})`,
   };
 }

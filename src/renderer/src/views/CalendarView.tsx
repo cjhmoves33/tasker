@@ -10,6 +10,7 @@ import { Heading, Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import FullCalendar, {
   type CalendarController,
   type EventApi,
@@ -44,19 +45,13 @@ import {
   addISODays,
   calendar,
   calendarAreas,
+  dateParts,
   daysBetween,
   isWeekend,
   toISODate,
   toTime,
 } from "../../../shared/domain";
-import {
-  INBOX_LABEL,
-  NO_HOLIDAY_INFO_HINT,
-  UNCLASSIFIED_LABEL,
-  businessDaysText,
-  outsideText,
-  remainingText,
-} from "../app/format";
+import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, outsideText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
 import { RecurringMark, hueVars, useRejectionToast } from "./common";
@@ -84,13 +79,9 @@ export function CalendarFilters({
         보이는 리스트
       </Text>
       {filters.map((f) => (
-        <CheckboxInput
-          key={f.key}
-          size="sm"
-          label={f.label}
-          value={!hidden.includes(f.key)}
-          onChange={() => toggle(f.key)}
-        />
+        <span key={f.key} className="tk-hue-check" style={hueVars(data, f.key)}>
+          <CheckboxInput size="sm" label={f.label} value={!hidden.includes(f.key)} onChange={() => toggle(f.key)} />
+        </span>
       ))}
     </VStack>
   );
@@ -197,28 +188,136 @@ function EventLine({
   );
 }
 
-function WithHoliday({
-  text,
-  holiday,
-  namePlacement,
-  justify,
-}: {
-  text: string;
-  holiday: string;
-  namePlacement: "before" | "after";
-  justify: "end" | "center";
-}) {
-  const name = (
-    <Text size="sm" color="inherit" maxLines={1}>
-      {holiday}
-    </Text>
-  );
+function WithHoliday({ text, holiday }: { text: string; holiday: string }) {
   return (
-    <HStack gap={1} align="center" justify={justify} style={{ minWidth: 0 }}>
-      {namePlacement === "before" && name}
+    <HStack gap={1} align="center" justify="center" style={{ minWidth: 0 }}>
       <Text color="inherit">{text}</Text>
-      {namePlacement === "after" && name}
+      <Text size="sm" color="inherit" maxLines={1}>
+        {holiday}
+      </Text>
     </HStack>
+  );
+}
+
+function MonthDate({
+  date,
+  isToday,
+  holiday,
+}: {
+  date: ISODate;
+  isToday: boolean;
+  holiday: string | null | undefined;
+}) {
+  const { month, day } = dateParts(date);
+  const monthText = day === 1 ? `${month}월 ` : "";
+  const isNamedAfterDate = holiday === `${monthText}${day}일`;
+  return (
+    <HStack gap={1} align="center" style={{ minWidth: 0 }}>
+      {holiday && !isNamedAfterDate && (
+        <Text size="sm" color="inherit" maxLines={1}>
+          {holiday}
+        </Text>
+      )}
+      <span className="tk-date">
+        {monthText}
+        {isToday ? <span className="tk-date__today">{day}</span> : day}일
+      </span>
+    </HStack>
+  );
+}
+
+function TaskCheck({ task, onToggle }: { task: CalendarTask; onToggle: () => void }) {
+  return (
+    <span
+      className="tk-check"
+      // FullCalendar는 일정 요소의 네이티브 mousedown으로 끌기를 시작한다. 체크박스를 누른 채 끌어도 옮겨지지 않게 여기서 멈춘다.
+      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다
+      onMouseDownCapture={(e) => e.stopPropagation()}
+      // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다. 그래서 체크박스의 이 두 키는
+      // 거기까지 올려 보내지 않는다. 다른 키(⌘Z·⌘K 등 window의 단축키)는 그대로 올려 보낸다
+      onKeyDown={(e) => {
+        if (e.key === " " || e.key === "Enter") e.stopPropagation();
+      }}
+    >
+      <CheckboxInput size="sm" isLabelHidden label={`${task.title} 완료`} value={task.done} onChange={onToggle} />
+    </span>
+  );
+}
+
+type Segment = { isStart: boolean; isEnd: boolean };
+
+function MonthLine({
+  placed,
+  segment,
+  hue,
+  lead,
+  title,
+  isDone = false,
+  isSlipped = false,
+  children,
+}: {
+  placed: Placed;
+  segment: Segment;
+  hue: CSSProperties;
+  lead: ReactNode;
+  title: string;
+  isDone?: boolean;
+  isSlipped?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <span
+      className="tk-line"
+      data-span={isSpan(placed) || undefined}
+      data-start={segment.isStart || undefined}
+      data-end={segment.isEnd || undefined}
+      style={hue}
+    >
+      <span className="tk-line__lead">{lead}</span>
+      <span className="tk-line__title">
+        <Text size="sm" maxLines={1} hasStrikethrough={isDone} color={isDone ? "secondary" : "primary"}>
+          {title}
+        </Text>
+      </span>
+      {children}
+      {placed.time && (
+        <span className="tk-line__time" data-slipped={isSlipped || undefined}>
+          {placed.time}
+          {isSlipped && <VisuallyHidden>밀린 할 일</VisuallyHidden>}
+        </span>
+      )}
+      {isSlipped && !placed.time && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
+    </span>
+  );
+}
+
+function ProjectBar({
+  project: p,
+  segment,
+  isMonth,
+  hue,
+}: {
+  project: CalendarProject;
+  segment: Segment;
+  isMonth: boolean;
+  hue: CSSProperties;
+}) {
+  const due = p.remaining && remainingText(p.remaining);
+  const hint = [p.name, due, p.remaining?.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null].filter(Boolean).join(" · ");
+  return (
+    <Tooltip content={hint}>
+      <span
+        className="tk-bar"
+        data-month={isMonth || undefined}
+        data-start={segment.isStart || undefined}
+        data-end={segment.isEnd || undefined}
+        style={hue}
+      >
+        <span className="tk-bar__name">{p.name}</span>
+        {due && <VisuallyHidden>{due}</VisuallyHidden>}
+        {segment.isEnd && p.remaining?.state === "overdue" && <StatusDot variant="error" label="마감 초과" />}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -360,7 +459,11 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
       height="fill"
       header={<CalendarHeader controller={controller} period={period} />}
       content={
-        <LayoutContent padding={4} className="tk-calendar" isScrollable={!isTimeGrid}>
+        <LayoutContent
+          padding={isTimeGrid ? 4 : 0}
+          className={isTimeGrid ? "tk-calendar" : "tk-calendar tk-month"}
+          isScrollable={false}
+        >
           <FullCalendar
             controller={controller}
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, classicThemePlugin]}
@@ -376,8 +479,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             firstDay={1}
             fixedWeekCount={false}
             headerToolbar={false}
-            // 주·일 뷰는 높이를 정해야 시간 칸이 스크롤되고 scrollTime이 듣는다.
-            height={isTimeGrid ? "100%" : "auto"}
+            height="100%"
             datesSet={(info) => {
               const first = toISODate(info.start);
               const last = lastDayBefore(info.end);
@@ -390,12 +492,22 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             scrollTime="08:00:00"
             slotDuration={TIME_SLOT}
             defaultTimedEventDuration={TIME_SLOT}
-            views={{ [FC_VIEW.month]: { dayMaxEvents: 5 } }}
+            views={{
+              [FC_VIEW.month]: {
+                dayMaxEvents: true,
+                borderless: true,
+                dayHeaderAlign: "end",
+                eventClass: "tk-event",
+                eventInnerClass: "tk-event-inner",
+                dayCellTopInnerClass: "tk-day-top",
+                dayRowClass: "tk-week",
+              },
+            }}
             moreLinkClick={FC_VIEW.day}
             moreLinkClass="tk-more"
             // 감싼 요소가 FullCalendar의 단추(role=button)라 안에는 글자만 둔다.
             moreLinkContent={(arg) => (
-              <Text size="sm" color="accent" weight="medium">
+              <Text size="sm" color="secondary" weight="medium">
                 {arg.text}
               </Text>
             )}
@@ -409,26 +521,20 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             eventDrop={(info) => applyOrRevert(info, dropCommand(info.event, isTimeGrid))}
             eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
             dayCellTopContent={(arg) => {
-              const number = arg.dayNumberText.replace(/일$/, "");
-              const holiday = days.get(toISODate(arg.date))?.holiday;
-              return holiday ? (
-                <WithHoliday text={number} holiday={holiday} namePlacement="before" justify="end" />
-              ) : (
-                number
-              );
+              const date = toISODate(arg.date);
+              return <MonthDate date={date} isToday={arg.isToday} holiday={days.get(date)?.holiday} />;
             }}
             dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? "tk-day-off" : "")}
             dayCellClass={dayClass}
             dayLaneClass={dayClass}
             dayHeaderContent={(arg) => {
               const holiday = datedHeaderDay(arg)?.holiday;
-              return holiday ? (
-                <WithHoliday text={arg.text} holiday={holiday} namePlacement="after" justify="center" />
-              ) : (
-                arg.text
-              );
+              return holiday ? <WithHoliday text={arg.text} holiday={holiday} /> : arg.text;
             }}
-            dayHeaderClass={(arg) => (datedHeaderDay(arg)?.dayOff ? "tk-day-off" : "")}
+            dayHeaderClass={(arg) => {
+              if (isTimeGrid) return datedHeaderDay(arg)?.dayOff ? "tk-day-off" : "";
+              return isWeekend(toISODate(arg.date)) ? "tk-weekday tk-weekday--off" : "tk-weekday";
+            }}
             eventClick={(info) => {
               if (info.jsEvent.target instanceof Element && info.jsEvent.target.closest(".tk-check")) return;
               const entry = entryOf(info.event);
@@ -441,79 +547,60 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             }}
             eventContent={(info) => {
               const entry = entryOf(info.event);
-              if (entry.kind === "project") {
-                const p = entry.item;
-                const showDue = info.isEnd || period === "day";
-                const due = p.remaining && remainingText(p.remaining);
-                const title = [
-                  p.name,
-                  showDue ? due : null,
-                  showDue && p.remaining?.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                const businessDays = p.remaining && businessDaysText(p.remaining);
-                const more = showDue && businessDays ? `· ${businessDays}` : undefined;
-                return (
-                  <Tooltip content={title}>
-                    <span
-                      className="tk-bar"
-                      data-tone={p.remaining?.state}
-                      data-more={more}
-                      style={hueVars(data, p.filterKey)}
-                    >
-                      <span className="tk-bar__name">{p.name}</span>
-                      {showDue && p.remaining && <span className="tk-bar__due">{p.remaining.label}</span>}
-                    </span>
-                  </Tooltip>
-                );
-              }
+              const hue = hueVars(data, entry.item.filterKey);
+              if (entry.kind === "project")
+                return <ProjectBar project={entry.item} segment={info} isMonth={!isTimeGrid} hue={hue} />;
               if (entry.kind === "upcoming") {
                 const u = entry.item;
-                return (
+                const label = "앞으로의 반복 일정";
+                return isTimeGrid ? (
                   <EventLine
                     isBar={isSpan(u)}
-                    hue={hueVars(data, u.filterKey)}
-                    lead={<RecurringMark label="앞으로의 반복 일정" />}
+                    hue={hue}
+                    lead={<RecurringMark label={label} />}
                     time={u.time}
+                    title={u.title}
+                  />
+                ) : (
+                  <MonthLine
+                    placed={u}
+                    segment={info}
+                    hue={hue}
+                    lead={<RecurringMark label={label} color="inherit" />}
                     title={u.title}
                   />
                 );
               }
               const t = entry.item;
               const outside = !t.done && outsideText(t.outside);
-              return (
-                <EventLine
-                  isBar={isSpan(t)}
-                  hue={hueVars(data, t.filterKey)}
+              const outsideMark = outside && (
+                <StatusDot variant="warning" label={`업무 ${outside}`} tooltip={`업무 ${outside}`} />
+              );
+              const check = (
+                <TaskCheck task={t} onToggle={() => dispatch({ type: "task.toggle", id: t.id }, rejectionToast)} />
+              );
+              return isTimeGrid ? (
+                <EventLine isBar={isSpan(t)} hue={hue} lead={check} time={t.time} title={t.title} isDone={t.done}>
+                  {t.slipped && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
+                  {outsideMark}
+                </EventLine>
+              ) : (
+                <MonthLine
+                  placed={t}
+                  segment={info}
+                  hue={hue}
                   lead={
-                    <span
-                      className="tk-check"
-                      // FullCalendar는 일정 요소의 네이티브 mousedown으로 끌기를 시작한다. 체크박스를 누른 채 끌어도 옮겨지지 않게 여기서 멈춘다.
-                      // React 처리기 중 그보다 먼저 도는 것은 캡처 단계뿐이다
-                      onMouseDownCapture={(e) => e.stopPropagation()}
-                      // FullCalendar의 일정 요소는 Enter·Space를 eventClick으로 바꾸고 기본 동작을 막는다. 그래서 체크박스의 이 두 키는
-                      // 거기까지 올려 보내지 않는다. 다른 키(⌘Z·⌘K 등 window의 단축키)는 그대로 올려 보낸다
-                      onKeyDown={(e) => {
-                        if (e.key === " " || e.key === "Enter") e.stopPropagation();
-                      }}
-                    >
-                      <CheckboxInput
-                        size="sm"
-                        isLabelHidden
-                        label={`${t.title} 완료`}
-                        value={t.done}
-                        onChange={() => dispatch({ type: "task.toggle", id: t.id }, rejectionToast)}
-                      />
-                    </span>
+                    <>
+                      <span className="tk-stripe" />
+                      {check}
+                    </>
                   }
-                  time={t.time}
                   title={t.title}
                   isDone={t.done}
+                  isSlipped={t.slipped}
                 >
-                  {t.slipped && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
-                  {outside && <StatusDot variant="warning" label={`업무 ${outside}`} tooltip={`업무 ${outside}`} />}
-                </EventLine>
+                  {outsideMark}
+                </MonthLine>
               );
             }}
           />
