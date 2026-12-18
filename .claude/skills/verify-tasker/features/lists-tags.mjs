@@ -10,6 +10,7 @@ export default {
     "src/renderer/src/views/ChecklistView.tsx",
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/PeriodButton.tsx",
+    "src/renderer/src/views/PeriodPicker.tsx",
     "src/shared/domain/apply.ts",
   ],
   scenarios: [

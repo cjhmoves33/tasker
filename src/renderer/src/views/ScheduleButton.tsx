@@ -1,5 +1,4 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Calendar } from "@astryxdesign/core/Calendar";
 import { Divider } from "@astryxdesign/core/Divider";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -18,12 +17,13 @@ import {
   type SchedulePlan,
   addISODays,
   addISOMonths,
+  firstDay,
   isOneDay,
   makeRecurrence,
+  oneDay,
 } from "../../../shared/domain";
 import {
   NO_PERIOD_LABEL,
-  asDate,
   asTime,
   errorMessage,
   hasDate,
@@ -32,7 +32,7 @@ import {
   taskPeriodText,
 } from "../app/format";
 import type { Dispatch } from "../app/useTasker";
-import { PERIOD_END_LABEL, type PeriodEnd, PeriodEndPicker } from "./PeriodButton";
+import { PeriodPicker, freshPicking } from "./PeriodPicker";
 import { PickerButton } from "./PickerButton";
 import { RecurrenceFields } from "./RecurrenceFields";
 import { RecurringMark, StatusText } from "./common";
@@ -99,8 +99,7 @@ function ScheduleWindow({
   const { task, recurBlockedBy } = d;
   const [page, setPage] = useState<"date" | "recurrence">("date");
   const [edits, setEdits] = useState<Partial<SchedulePlan>>({});
-  const [picking, setPicking] = useState<PeriodEnd>("start");
-  const [shownMonth, setShownMonth] = useState(task.start ?? task.due ?? today);
+  const [picking, setPicking] = useState(() => freshPicking(firstDay(task) ?? today));
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(edits);
   const hasUnreadableTime = useRef(false);
@@ -119,20 +118,6 @@ function ScheduleWindow({
     if (!isOneDay(withEdits(latest.current))) hasUnreadableTime.current = false;
     setEdits(latest.current);
     setError(null);
-  };
-  const pickOneDay = (date: ISODate) => {
-    change({ start: date, due: date });
-    setShownMonth(date);
-  };
-  const pickDate = (date: ISODate) => {
-    const planned = withEdits(latest.current);
-    const { start, due } = planned;
-    if (picking === "start") {
-      const movesWhole = isOneDay(planned) || !hasDate(planned) || (due !== null && due < date);
-      change(movesWhole ? { start: date, due: date } : { start: date });
-      setPicking("due");
-    } else change(start !== null && start > date ? { start: date, due: date } : { due: date });
-    setShownMonth(date);
   };
   const schedule = (plan: SchedulePlan | null) =>
     dispatch({ type: "task.schedule", id: task.id, plan }, (message) => (message ? setError(message) : onClose()));
@@ -159,23 +144,19 @@ function ScheduleWindow({
         <>
           <HStack gap={1} justify="between">
             {quickDates(today).map(({ label, date }) => (
-              <Button key={label} label={label} size="sm" variant="secondary" onClick={() => pickOneDay(date)} />
+              <Button
+                key={label}
+                label={label}
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setPicking(freshPicking(date));
+                  change(oneDay(date));
+                }}
+              />
             ))}
           </HStack>
-          <PeriodEndPicker period={draft} picking={picking} onPick={setPicking} />
-          <Calendar
-            value={asDate(draft[picking]) ?? null}
-            onChange={pickDate}
-            focusDate={asDate(shownMonth)}
-            onFocusDateChange={setShownMonth}
-          />
-          <Button
-            label={`${PERIOD_END_LABEL[picking]}만 지우기`}
-            size="sm"
-            variant="ghost"
-            isDisabled={draft[picking] === null}
-            onClick={() => change({ [picking]: null })}
-          />
+          <PeriodPicker period={draft} picking={picking} onPicking={setPicking} onChange={change} />
           <Divider />
           <TimeInput
             key={hasTime ? "one-day" : "no-time"}

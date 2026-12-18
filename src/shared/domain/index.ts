@@ -44,7 +44,7 @@ export {
 } from "./dates";
 export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from "./daysOff";
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from "./history";
-export { firstDay, isOneDay, lastDay, movedPeriod, outsideOf, periodProblem, type Outside } from "./period";
+export { firstDay, isOneDay, lastDay, movedPeriod, oneDay, outsideOf, periodProblem, type Outside } from "./period";
 export { MAX_INTERVAL, makeRecurrence } from "./recurrence";
 export { SOON_DAYS } from "./remaining";
 export {

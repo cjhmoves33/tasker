@@ -11,6 +11,8 @@ const OPEN_PERIOD = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
 const PICK_HIGH = ["click-label:우선순위 없음", WINDOW_GROWN, "shot:우선순위", "click:[role=menuitemradio]"];
 const WINDOW = `[...document.querySelectorAll('[role="dialog"]')].find((w) => w.checkVisibility())`;
 const dayButton = (date) => `:popover-open button[data-date="${date}"]`;
+const SHOWN_MONTH = `document.querySelector(":popover-open [role=grid]").ariaLabel`;
+const PICKED_DAYS = `[...document.querySelectorAll(":popover-open [aria-selected=true] button")].map((b) => b.dataset.date).join()`;
 const scheduleOf = (title) =>
   `((t) => [t.start === t.due ? t.start : t.start + "~" + t.due, t.time, t.recurrence?.kind ?? "none"].map(String).join(" "))(d.tasks.find((t) => t.title === "${title}"))`;
 const periodOf = (name) =>
@@ -53,6 +55,7 @@ export default {
     "src/renderer/src/views/ScheduleButton.tsx",
     "src/renderer/src/views/RecurrenceFields.tsx",
     "src/renderer/src/views/PeriodButton.tsx",
+    "src/renderer/src/views/PeriodPicker.tsx",
     "src/renderer/src/views/PriorityButton.tsx",
     "src/renderer/src/views/TagLine.tsx",
     "src/renderer/src/views/TitleField.tsx",
@@ -116,6 +119,10 @@ export default {
         `click:${dayButton("2026-12-25")}`,
         CLICK_EMPTY_SPOT,
         `wait-for:!${WINDOW}`,
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-25")}`,
+        "key:Escape",
+        `wait-for:!${WINDOW}`,
         `check:${SCHEDULE}.innerText.trim() === "12월 9일 (수), 09:30"`,
         `data:${scheduleOf("스탠드업")} === "2026-12-09 09:30 none"`,
       ],
@@ -164,14 +171,15 @@ export default {
     },
     {
       name: "schedule-period",
-      title: "날짜 창에서 여러 날로 늘이면 시각이 지워지고, 마감만 지울 수 있다. 한 번 고르면 하루짜리로 옮긴다",
+      title:
+        "날짜 창의 달력에서 하나를 누르면 하루짜리, 하나를 더 누르면 기간이 되고 시각이 지워진다. 마감만 지울 수 있다",
       steps: [
         "click-text:스탠드업",
         ...OPEN_SCHEDULE,
         `click:${dayButton("2026-12-14")}`,
-        `wait-for:${WINDOW}.innerText.includes("시작일 12/14") && ${WINDOW}.innerText.includes("마감 12/14")`,
+        `wait-for:/^12월 14일$/m.test(${WINDOW}.innerText)`,
         `click:${dayButton("2026-12-16")}`,
-        `wait-for:${WINDOW}.innerText.includes("마감 12/16")`,
+        `wait-for:${WINDOW}.innerText.includes("12월 14일 ~ 12월 16일")`,
         `check:document.querySelector(':popover-open input').ariaDisabled === "true"`,
         "shot:여러날",
         "click-text:확인",
@@ -180,8 +188,7 @@ export default {
         "key:Meta+KeyZ",
         `data:${scheduleOf("스탠드업")} === "2026-12-09 09:30 none"`,
         ...OPEN_SCHEDULE,
-        "click-text:마감 12/9",
-        "click-text:마감만 지우기",
+        "click-text:마감 지우기",
         "click-text:확인",
         `data:${scheduleOf("스탠드업")} === "2026-12-09~null null none"`,
         `wait-for:${SCHEDULE}.innerText.trim() === "12월 9일부터"`,
@@ -197,11 +204,44 @@ export default {
         `click:${dayButton("2026-12-15")}`,
         `click:${dayButton("2026-12-16")}`,
         `wait-for:document.querySelector(':popover-open input').ariaDisabled === "true"`,
-        "click-text:시작일 12/15",
         `click:${dayButton("2026-12-16")}`,
         `wait-for:document.querySelector(':popover-open input').value.includes("09:30")`,
         "click-text:확인",
         `data:${scheduleOf("스탠드업")} === "2026-12-16 09:30 none"`,
+      ],
+    },
+    {
+      name: "schedule-quick-restart",
+      title:
+        "날짜 하나를 누르고 다른 달로 넘긴 뒤 [내일]을 누르면, 누른 날이 내일과 같아도 내일만 남은 달로 돌아오고 그다음에 누른 날짜는 새로 고른 하루짜리다",
+      steps: [
+        "click-text:스탠드업",
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-14")}`,
+        "click-label:다음 달",
+        "click-label:다음 달",
+        "click-text:내일",
+        `wait-for:${SHOWN_MONTH} === "2026년 12월" && ${PICKED_DAYS} === "2026-12-14"`,
+        "shot:내일",
+        `click:${dayButton("2026-12-24")}`,
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-24 09:30 none"`,
+      ],
+    },
+    {
+      name: "schedule-recurrence-return",
+      title: "날짜 하나를 누르고 반복 화면에 다녀와도 누른 날과 보던 달이 남아, 그다음에 누른 날까지 기간이 된다",
+      steps: [
+        "click-text:스탠드업",
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-14")}`,
+        "click-label:다음 달",
+        "click-label:반복",
+        "click-label:날짜로 돌아가기",
+        `wait-for:${SHOWN_MONTH} === "2027년 1월"`,
+        `click:${dayButton("2027-01-05")}`,
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-14~2027-01-05 null none"`,
       ],
     },
     {
@@ -330,18 +370,25 @@ export default {
     },
     {
       name: "project-period",
-      title: "업무 기간 창에서 시작일과 마감을 차례로 고르고, ⌘Z 한 번에 돌아온다",
+      title:
+        "업무 기간 창의 달력에서 하나만 누르고 확인하면 하루짜리, 둘을 누르면 기간이 되고 ⌘Z 한 번에 돌아온다. 하나만 지울 수도 있다",
       steps: [
         "click-text:결제 페이지 리뉴얼",
         `check:${PERIOD}.innerText.trim() === "12월 1일 ~ 12월 18일"`,
         ...OPEN_PERIOD,
         "wait:600",
+        `check:document.querySelectorAll(":popover-open [aria-selected=true]").length === 18`,
         "shot:기간창",
         `click:${dayButton("2026-12-21")}`,
+        "shot:하나누름",
         "click-text:확인",
-        "see:시작일이 마감보다 늦을 수 없습니다.",
-        "shot:거부",
+        `data:${periodOf("결제 페이지 리뉴얼")} === "2026-12-21 2026-12-21"`,
+        `wait-for:${PERIOD}.innerText.trim() === "12월 21일"`,
+        "key:Meta+KeyZ",
+        `data:${periodOf("결제 페이지 리뉴얼")} === "2026-12-01 2026-12-18"`,
+        ...OPEN_PERIOD,
         `click:${dayButton("2026-12-24")}`,
+        `click:${dayButton("2026-12-21")}`,
         "click-text:확인",
         `data:${periodOf("결제 페이지 리뉴얼")} === "2026-12-21 2026-12-24"`,
         `wait-for:${PERIOD}.innerText.trim() === "12월 21일 ~ 12월 24일"`,
@@ -352,6 +399,22 @@ export default {
         "click-text:확인",
         `data:${periodOf("결제 페이지 리뉴얼")} === "null 2026-12-18"`,
         `wait-for:${PERIOD}.innerText.trim() === "12월 18일 마감"`,
+      ],
+      look: "기간창.png: 1일부터 18일까지 이어진 막대이고 양 끝만 진한 동그라미다. 하나누름.png: 21일에만 동그라미가 있고 막대가 없다",
+    },
+    {
+      name: "period-clear-month",
+      title: "기간 창에서 남은 날짜를 지워도 보던 달에 그대로 있어, 그 달의 날을 바로 고른다",
+      steps: [
+        "click-text:2028 연간 계획",
+        ...OPEN_PERIOD,
+        `wait-for:${SHOWN_MONTH} === "2028년 1월"`,
+        "click-text:마감 지우기",
+        "wait:300",
+        `check:${SHOWN_MONTH} === "2028년 1월"`,
+        `click:${dayButton("2028-01-20")}`,
+        "click-text:확인",
+        `data:${periodOf("2028 연간 계획")} === "2028-01-20 2028-01-20"`,
       ],
     },
     {
