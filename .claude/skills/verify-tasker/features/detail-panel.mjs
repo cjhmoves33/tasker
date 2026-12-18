@@ -34,6 +34,30 @@ const paste = (text) =>
 const memoOf = (title) => `d.tasks.find((t) => t.title === "${title}").memo`;
 const editMenu = (action) =>
   `main:(require("electron").BrowserWindow.getAllWindows()[0].webContents.send("tasker:edit", "${action}"), true)`;
+// 메모의 체크 상자는 글 위에 따로 얹혀 있어 그 줄(aria-owns로 이어진 li)과 따로 움직일 수 있다. 프레임마다 그리기 직전에
+// 둘의 위쪽 끝을 견준다. 그리기 직전은 프레임마다 크기를 바꾸는 점 하나의 ResizeObserver로 잡는다(레이아웃 뒤, 그리기 전에 불린다)
+const WATCH_MEMO_CHECKBOXES = `eval:(() => {
+  const seen = { frames: 0, apart: 0, rowMoves: 0 };
+  let lastTops = "";
+  const measure = () => {
+    const rows = [...document.querySelectorAll("[aria-owns]")];
+    const pairs = [...document.querySelectorAll("[data-richtext-task-checkbox]")].map((box) => [box, rows.find((row) => row.getAttribute("aria-owns") === box.id)]);
+    const tops = pairs.map(([, row]) => row.getBoundingClientRect().top + parseFloat(getComputedStyle(row).paddingTop));
+    seen.frames++;
+    if (pairs.some(([box], i) => Math.abs(box.getBoundingClientRect().top - tops[i]) > 1)) seen.apart++;
+    if (lastTops && tops.join() !== lastTops) seen.rowMoves++;
+    lastTops = tops.join();
+  };
+  const dot = document.body.appendChild(document.createElement("div"));
+  dot.style.cssText = "position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none";
+  new ResizeObserver(measure).observe(dot);
+  const tick = () => {
+    dot.style.width = dot.style.width === "1px" ? "2px" : "1px";
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  window.memoCheckboxes = seen;
+})()`;
 
 // 업무만 휴지통에 있고 그 할 일은 밖에 있는 백업. 가져오기 검사는 할 일이 가리키는 업무가 있는지만 보므로 받아들이고,
 // 그 업무의 할 일("스탠드업")을 고치면 task.update가 not-found로 거부한다
@@ -48,7 +72,7 @@ const IMPORT_TRASHED_PROJECT = [
 
 export default {
   title:
-    "상세 패널(날짜 창과 기간 창, 이름·제목·우선순위·태그, 치는 대로 서식이 보이는 메모와 한글 조합, 반복 할 일의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위, 닫기 버튼과 Esc)",
+    "상세 패널(날짜 창과 기간 창, 이름·제목·우선순위·태그, 치는 대로 서식이 보이는 메모와 한글 조합, 반복 할 일의 메모 체크 상자, 폭을 끄는 동안의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위, 닫기 버튼과 Esc)",
   code: [
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/PickerButton.tsx",
@@ -882,6 +906,31 @@ export default {
         `wait-for:document.querySelector("[data-richtext-task-checkbox] input").checked`,
         CLICK_EMPTY_SPOT,
         `data:${memoOf("스탠드업")} === "- [x] 자료"`,
+      ],
+    },
+    {
+      name: "memo-checkbox-while-resizing",
+      title: "상세 패널 폭을 끄는 동안 메모의 체크 상자가 프레임마다 제 줄에 붙어 있다",
+      fixes: ["#98"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        paste(
+          "폭이 바뀌면 줄 수가 달라질 만큼 긴 문단이다. 이 글이 다시 줄바꿈될 때마다 아래 체크 상자들도 같은 프레임에 함께 움직여야 한다.\n\n- [ ] 폭이 바뀌면 이 항목도 줄 수가 달라질 만큼 길게 쓴 첫째 체크 항목\n- [ ] 둘\n- [x] 셋",
+        ),
+        `wait-for:document.querySelectorAll("[data-richtext-task-checkbox]").length === 3`,
+        WATCH_MEMO_CHECKBOXES,
+        'hover:[aria-label="상세 패널 폭 조절"]',
+        "mouse-down",
+        "move-by:-80,0",
+        "move-by:-80,0",
+        "move-by:-80,0",
+        "move-by:80,0",
+        "move-by:80,0",
+        "move-by:80,0",
+        "mouse-up",
+        "eval:JSON.stringify(window.memoCheckboxes)",
+        "check:window.memoCheckboxes.rowMoves > 0 && window.memoCheckboxes.apart === 0",
       ],
     },
     {
