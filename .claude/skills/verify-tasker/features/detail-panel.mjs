@@ -349,10 +349,11 @@ export default {
     },
     {
       name: "priority-tag",
-      title: "날짜·우선순위·태그는 제목 위에 모여 있고, 우선순위 버튼에서 고르고, + 태그로 붙이고 ✕로 뗀다",
+      title:
+        "태그는 하단 바의 업무 위 줄에 두어 업무와 함께 '어디에 묶였나'를 보이고, 우선순위 버튼에서 고르고, + 태그로 붙이고 ✕로 뗀다",
       steps: [
         "click-text:스탠드업",
-        `check:((date, tag, title) => date.bottom <= tag.top && tag.bottom <= title.top)(${SCHEDULE}.getBoundingClientRect(), document.querySelector('button[aria-label="태그 추가"]').getBoundingClientRect(), ${titleField("할 일 제목")}.getBoundingClientRect())`,
+        `check:((tag, place) => !!tag.closest(".astryx-layout-footer") && tag.getBoundingClientRect().bottom <= place.getBoundingClientRect().top)(document.querySelector('button[aria-label="태그 추가"]'), document.querySelector('[aria-label=상세] button[aria-label="삭제"]'))`,
         ...PICK_HIGH,
         'data:d.tasks.find((t) => t.title === "스탠드업").priority === "high"',
         `wait-for:!!document.querySelector('button[aria-label="우선순위 높음"]')`,
