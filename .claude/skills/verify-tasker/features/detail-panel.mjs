@@ -11,6 +11,8 @@ const OPEN_PERIOD = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
 const PICK_HIGH = ["click-label:우선순위 없음", WINDOW_GROWN, "shot:우선순위", "click:[role=menuitemradio]"];
 const WINDOW = `[...document.querySelectorAll('[role="dialog"]')].find((w) => w.checkVisibility())`;
 const dayButton = (date) => `:popover-open button[data-date="${date}"]`;
+const SHOWN_MONTH = `document.querySelector(":popover-open [role=grid]").ariaLabel`;
+const PICKED_DAYS = `[...document.querySelectorAll(":popover-open [aria-selected=true] button")].map((b) => b.dataset.date).join()`;
 const scheduleOf = (title) =>
   `((t) => [t.start === t.due ? t.start : t.start + "~" + t.due, t.time, t.recurrence?.kind ?? "none"].map(String).join(" "))(d.tasks.find((t) => t.title === "${title}"))`;
 const periodOf = (name) =>
@@ -208,17 +210,36 @@ export default {
     },
     {
       name: "schedule-quick-restart",
-      title: "날짜 하나를 누른 뒤 [내일]을 누르면 내일만 남고, 그다음에 누른 날짜는 새로 고른 하루짜리다",
+      title:
+        "날짜 하나를 누르고 다른 달로 넘긴 뒤 [내일]을 누르면, 누른 날이 내일과 같아도 내일만 남은 달로 돌아오고 그다음에 누른 날짜는 새로 고른 하루짜리다",
       steps: [
         "click-text:스탠드업",
         ...OPEN_SCHEDULE,
-        `click:${dayButton("2026-12-22")}`,
+        `click:${dayButton("2026-12-14")}`,
+        "click-label:다음 달",
+        "click-label:다음 달",
         "click-text:내일",
-        `wait-for:[...document.querySelectorAll(":popover-open [aria-selected=true] button")].map((b) => b.dataset.date).join() === "2026-12-14"`,
+        `wait-for:${SHOWN_MONTH} === "2026년 12월" && ${PICKED_DAYS} === "2026-12-14"`,
         "shot:내일",
         `click:${dayButton("2026-12-24")}`,
         "click-text:확인",
         `data:${scheduleOf("스탠드업")} === "2026-12-24 09:30 none"`,
+      ],
+    },
+    {
+      name: "schedule-recurrence-return",
+      title: "날짜 하나를 누르고 반복 화면에 다녀와도 누른 날과 보던 달이 남아, 그다음에 누른 날까지 기간이 된다",
+      steps: [
+        "click-text:스탠드업",
+        ...OPEN_SCHEDULE,
+        `click:${dayButton("2026-12-14")}`,
+        "click-label:다음 달",
+        "click-label:반복",
+        "click-label:날짜로 돌아가기",
+        `wait-for:${SHOWN_MONTH} === "2027년 1월"`,
+        `click:${dayButton("2027-01-05")}`,
+        "click-text:확인",
+        `data:${scheduleOf("스탠드업")} === "2026-12-14~2027-01-05 null none"`,
       ],
     },
     {
@@ -378,6 +399,21 @@ export default {
         `wait-for:${PERIOD}.innerText.trim() === "12월 18일 마감"`,
       ],
       look: "기간창.png: 1일부터 18일까지 이어진 막대이고 양 끝만 진한 동그라미다. 하나누름.png: 21일에만 동그라미가 있고 막대가 없다",
+    },
+    {
+      name: "period-clear-month",
+      title: "기간 창에서 남은 날짜를 지워도 보던 달에 그대로 있어, 그 달의 날을 바로 고른다",
+      steps: [
+        "click-text:2028 연간 계획",
+        ...OPEN_PERIOD,
+        `wait-for:${SHOWN_MONTH} === "2028년 1월"`,
+        "click-text:마감 지우기",
+        "wait:300",
+        `check:${SHOWN_MONTH} === "2028년 1월"`,
+        `click:${dayButton("2028-01-20")}`,
+        "click-text:확인",
+        `data:${periodOf("2028 연간 계획")} === "2028-01-20 2028-01-20"`,
+      ],
     },
     {
       name: "narrow-header",

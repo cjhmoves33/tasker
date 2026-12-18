@@ -267,6 +267,27 @@ export default {
       ],
     },
     {
+      name: "calendar-stays",
+      title: "기간 창에서 다른 달의 날짜에 포커스를 둔 사이 AI가 기간을 바꿔도, 보던 달과 포커스가 그대로다",
+      steps: [
+        ...turnOnAndClose,
+        "click-text:결제 페이지 리뉴얼",
+        'click:button[aria-label^="기간"]',
+        "wait:600",
+        "click-label:다음 달",
+        "click-label:다음 달",
+        "key:Tab",
+        "key:ArrowRight",
+        'check:document.activeElement.dataset.date === "2027-02-02"',
+        `ai:get_items { items: [{ kind: "project", id: ${project("결제 페이지 리뉴얼")}.id }] }`,
+        'ai:update_items { projects: [{ id: last.items[0].id, version: last.items[0].version, due: "2026-12-30" }] }',
+        'wait-for:document.querySelector(":popover-open").innerText.startsWith("12월 1일 ~ 12월 30일")',
+        'check:document.querySelector(":popover-open [role=grid]").ariaLabel === "2027년 2월"',
+        "key:ArrowRight",
+        'check:document.activeElement.dataset.date === "2027-02-03"',
+      ],
+    },
+    {
       name: "edit-delete",
       title: "고치고 삭제한 것이 화면에 바로 보이고, 하나라도 안 되면 아무것도 바뀌지 않는다",
       steps: [

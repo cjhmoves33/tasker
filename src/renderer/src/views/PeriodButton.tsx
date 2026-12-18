@@ -4,16 +4,16 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarRange } from "lucide-react";
 import { useState } from "react";
-import type { Command, Period } from "../../../shared/domain";
+import { type Command, type ISODate, type Period, firstDay } from "../../../shared/domain";
 import { NO_PERIOD_LABEL, hasDate, periodLabel } from "../app/format";
 import type { Dispatch } from "../app/useTasker";
-import { PeriodPicker } from "./PeriodPicker";
+import { PeriodPicker, freshPicking } from "./PeriodPicker";
 import { PickerButton } from "./PickerButton";
 import { StatusText } from "./common";
 
-type Props = { period: Period; toCommand: (edits: Partial<Period>) => Command; dispatch: Dispatch };
+type Props = { period: Period; today: ISODate; toCommand: (edits: Partial<Period>) => Command; dispatch: Dispatch };
 
-export function PeriodButton({ period, toCommand, dispatch }: Props) {
+export function PeriodButton({ period, today, toCommand, dispatch }: Props) {
   const text = hasDate(period) ? periodLabel(period) : null;
   return (
     <PickerButton
@@ -31,19 +31,23 @@ export function PeriodButton({ period, toCommand, dispatch }: Props) {
         </Button>
       }
     >
-      {(close) => <PeriodWindow saved={period} toCommand={toCommand} dispatch={dispatch} onClose={close} />}
+      {(close) => (
+        <PeriodWindow saved={period} today={today} toCommand={toCommand} dispatch={dispatch} onClose={close} />
+      )}
     </PickerButton>
   );
 }
 
 function PeriodWindow({
   saved,
+  today,
   toCommand,
   dispatch,
   onClose,
 }: Omit<Props, "period"> & { saved: Period; onClose: () => void }) {
   const [edits, setEdits] = useState<Partial<Period>>({});
   const period: Period = { start: saved.start, due: saved.due, ...edits };
+  const [picking, setPicking] = useState(() => freshPicking(firstDay(saved) ?? today));
   const [error, setError] = useState<string | null>(null);
   const confirm = () => dispatch(toCommand(edits), (message) => (message ? setError(message) : onClose()));
 
@@ -51,11 +55,12 @@ function PeriodWindow({
     <VStack gap={3} width="18rem">
       <PeriodPicker
         period={period}
+        picking={picking}
+        onPicking={setPicking}
         onChange={(patch) => {
           setEdits({ ...edits, ...patch });
           setError(null);
         }}
-        onEscape={onClose}
       />
       {error && <StatusText tone="error">{error}</StatusText>}
       <Button label="확인" variant="primary" width="100%" onClick={confirm} />

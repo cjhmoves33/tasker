@@ -2,13 +2,16 @@ import { Button } from "@astryxdesign/core/Button";
 import { Calendar } from "@astryxdesign/core/Calendar";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
-import { type KeyboardEvent, type MouseEvent, useState } from "react";
-import { type ISODate, type Period, firstDay, lastDay } from "../../../shared/domain";
+import type { MouseEvent } from "react";
+import { type ISODate, type Period, firstDay, lastDay, oneDay } from "../../../shared/domain";
 import { asDate, periodLabel } from "../app/format";
 
-const ENDS = [
-  { end: "start", label: "시작일 지우기" },
-  { end: "due", label: "마감 지우기" },
+type Picking = { firstClick: ISODate | null; month: ISODate };
+export const freshPicking = (month: ISODate): Picking => ({ firstClick: null, month });
+
+const CLEAR_BUTTONS = [
+  { field: "start", label: "시작일 지우기" },
+  { field: "due", label: "마감 지우기" },
 ] as const;
 
 function rangeOf(period: Period) {
@@ -22,29 +25,26 @@ function dayAt(target: EventTarget): ISODate | null {
   return target.closest('button[data-date]:not([aria-disabled="true"])')?.getAttribute("data-date") ?? null;
 }
 
-type Props = { period: Period; onChange: (edits: Partial<Period>) => void; onEscape: () => void };
+type Props = {
+  period: Period;
+  picking: Picking;
+  onPicking: (picking: Picking) => void;
+  onChange: (edits: Partial<Period>) => void;
+};
 
-export function PeriodPicker({ period, onChange, onEscape }: Props) {
-  const [picked, setPicked] = useState(period);
-  const [timesCalendarForgot, setTimesCalendarForgot] = useState(0);
-  const isChangedOutsideCalendar = picked.start !== period.start || picked.due !== period.due;
-  if (isChangedOutsideCalendar) {
-    setPicked(period);
-    setTimesCalendarForgot(timesCalendarForgot + 1);
-  }
-  const pick = (next: Period) => {
-    setPicked(next);
-    onChange(next);
-  };
-  const pickOneDayUntilSecondClick = ({ target }: MouseEvent) => {
-    const date = dayAt(target);
-    if (date) pick({ start: date, due: date });
-  };
-  const escapeBeforeCalendarKeepsIt = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
+export function PeriodPicker({ period, picking, onPicking, onChange }: Props) {
+  const { firstClick, month } = picking;
+  const pickDayBeforeCalendarRemembersIt = (e: MouseEvent) => {
+    const date = dayAt(e.target);
+    if (date === null) return;
     e.stopPropagation();
-    onEscape();
+    if (firstClick === null) {
+      onPicking({ firstClick: date, month });
+      onChange(oneDay(date));
+      return;
+    }
+    onPicking(freshPicking(month));
+    onChange(firstClick < date ? { start: firstClick, due: date } : { start: date, due: firstClick });
   };
   return (
     <>
@@ -52,23 +52,25 @@ export function PeriodPicker({ period, onChange, onEscape }: Props) {
         {periodLabel(period)}
       </Text>
       <Calendar
-        key={timesCalendarForgot}
         mode="range"
         value={rangeOf(period)}
-        onClickCapture={pickOneDayUntilSecondClick}
-        onChange={({ start, end }) => pick({ start, due: end })}
-        onKeyDownCapture={escapeBeforeCalendarKeepsIt}
+        focusDate={asDate(month)}
+        onFocusDateChange={(shown) => onPicking({ firstClick, month: shown })}
+        onClickCapture={pickDayBeforeCalendarRemembersIt}
       />
       <HStack gap={2}>
-        {ENDS.map(({ end, label }) => (
+        {CLEAR_BUTTONS.map(({ field, label }) => (
           <Button
-            key={end}
+            key={field}
             label={label}
             size="sm"
             variant="ghost"
             width="100%"
-            isDisabled={period[end] === null}
-            onClick={() => onChange({ [end]: null })}
+            isDisabled={period[field] === null}
+            onClick={() => {
+              onPicking(freshPicking(month));
+              onChange({ [field]: null });
+            }}
           />
         ))}
       </HStack>

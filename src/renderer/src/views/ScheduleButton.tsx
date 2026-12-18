@@ -17,8 +17,10 @@ import {
   type SchedulePlan,
   addISODays,
   addISOMonths,
+  firstDay,
   isOneDay,
   makeRecurrence,
+  oneDay,
 } from "../../../shared/domain";
 import {
   NO_PERIOD_LABEL,
@@ -30,7 +32,7 @@ import {
   taskPeriodText,
 } from "../app/format";
 import type { Dispatch } from "../app/useTasker";
-import { PeriodPicker } from "./PeriodPicker";
+import { PeriodPicker, freshPicking } from "./PeriodPicker";
 import { PickerButton } from "./PickerButton";
 import { RecurrenceFields } from "./RecurrenceFields";
 import { RecurringMark, StatusText } from "./common";
@@ -97,6 +99,7 @@ function ScheduleWindow({
   const { task, recurBlockedBy } = d;
   const [page, setPage] = useState<"date" | "recurrence">("date");
   const [edits, setEdits] = useState<Partial<SchedulePlan>>({});
+  const [picking, setPicking] = useState(() => freshPicking(firstDay(task) ?? today));
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(edits);
   const hasUnreadableTime = useRef(false);
@@ -146,11 +149,14 @@ function ScheduleWindow({
                 label={label}
                 size="sm"
                 variant="secondary"
-                onClick={() => change({ start: date, due: date })}
+                onClick={() => {
+                  setPicking(freshPicking(date));
+                  change(oneDay(date));
+                }}
               />
             ))}
           </HStack>
-          <PeriodPicker period={draft} onChange={change} onEscape={onClose} />
+          <PeriodPicker period={draft} picking={picking} onPicking={setPicking} onChange={change} />
           <Divider />
           <TimeInput
             key={hasTime ? "one-day" : "no-time"}
