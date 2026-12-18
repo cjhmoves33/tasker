@@ -20,6 +20,8 @@ const CLOSE_IS_CLEAR = `check:((close, b) => b.right >= close.closest("[aria-lab
 // 드라이버의 key:는 누르고 있는 키(repeat)를 보내지 못한다
 const pressEscape = (repeat) =>
   `eval:document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, repeat: ${repeat}, bubbles: true, cancelable: true }))`;
+// 사람이 누른 Esc는 클릭 처리가 끝난 뒤, 브라우저가 커서 변경을 알리기 전에 올 수 있다. 그 순간을 매번 만든다
+const ESCAPE_RIGHT_AFTER_NEXT_CLICK = `eval:document.addEventListener("click", () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true })), { once: true })`;
 const typed = (text) => [...text].map((letter) => `type:${letter}`);
 const MEMO = `document.querySelector('[aria-label="메모"]')`;
 const emptyHeadingText = (tag) =>
@@ -454,6 +456,38 @@ export default {
         `check:!!${titleField("할 일 제목")} && document.activeElement !== ${MEMO}`,
         pressEscape(false),
         `wait-for:!${titleField("할 일 제목")}`,
+      ],
+    },
+    {
+      name: "close-esc-after-click",
+      title:
+        "메모를 누르자마자 누른 Esc도 메모에서 나오고, 늦게 온 커서 변경이 메모로 포커스를 되가져가지 않아 다음 Esc가 상세 패널을 닫는다",
+      fixes: ["#78"],
+      steps: [
+        "click-text:스탠드업",
+        `wait-for:!!${titleField("할 일 제목")}`,
+        ESCAPE_RIGHT_AFTER_NEXT_CLICK,
+        "click-label:메모",
+        "wait:300",
+        `check:document.activeElement !== ${MEMO}`,
+        "key:Escape",
+        `wait-for:!${titleField("할 일 제목")}`,
+      ],
+    },
+    {
+      name: "esc-keeps-caret",
+      title: "Esc로 메모에서 나왔다가 Shift+Tab으로 돌아오면 나온 자리에 이어 쓴다",
+      steps: [
+        "click-text:결제 페이지 리뉴얼",
+        "click-label:메모",
+        "wait:300",
+        "type:끝",
+        "key:Escape",
+        "wait:300",
+        "key:Shift+Tab",
+        "type:다라",
+        "key:Escape",
+        'data:d.projects.find((p) => p.name === "결제 페이지 리뉴얼").memo.includes("끝다라")',
       ],
     },
     {
