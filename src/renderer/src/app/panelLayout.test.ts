@@ -41,7 +41,7 @@ describe("좁은 창의 틀 (fitPanels)", () => {
     });
   });
 
-  it("캘린더는 상세 패널을 열면 하루 칸 100px(가운데 칸 732)을 지키려고 사이드바를 숨긴다", () => {
+  it("캘린더는 상세 패널을 열면 월 뷰의 하루 칸 100px(가운데 칸 700)을 지키려고 사이드바를 숨긴다", () => {
     expect(fitPanels({ ...base, view: "calendar", available: IN_DEFAULT_WINDOW })).toEqual({
       isTooNarrowForSidebar: true,
       isSidebarHidden: true,
@@ -54,6 +54,12 @@ describe("좁은 창의 틀 (fitPanels)", () => {
       detailWidth: 360,
       center: 740,
     });
+  });
+
+  it("캘린더 격자에는 바깥 여백이 없어, 가운데 칸이 월 뷰의 하루 칸 7개(700)만 되면 사이드바를 둔다", () => {
+    const sidebarAndDetail = base.sidebar + base.openDetailWidth;
+    expect(fitPanels({ ...base, view: "calendar", available: sidebarAndDetail + 700 }).isSidebarHidden).toBe(false);
+    expect(fitPanels({ ...base, view: "calendar", available: sidebarAndDetail + 699 }).isSidebarHidden).toBe(true);
   });
 
   it("캘린더도 상세 패널이 닫혀 있고 넉넉하면 사이드바를 둔다", () => {
