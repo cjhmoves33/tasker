@@ -350,7 +350,7 @@ export function App() {
                     </LayoutPanel>
                   </HStack>
                   <ResizeHandle
-                    hasDivider
+                    hasDivider={panels.isSidebarShown}
                     isAlwaysVisible={panels.isSidebarShown || !isMonthGrid}
                     resizable={panels.sidebar.props}
                     label="사이드바 폭 조절"

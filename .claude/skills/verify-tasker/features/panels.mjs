@@ -2,6 +2,8 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 숨�
 const SIDEBAR_HIDDEN = `!!document.querySelector('[aria-label="사이드바 보이기"]')`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
+const RAIL_LINE = `getComputedStyle(document.querySelector('[aria-label="뷰 전환"]')).borderRightWidth === "1px"`;
+const HANDLE_LINE = `((h) => h.getBoundingClientRect().width > 0 && getComputedStyle(h).backgroundColor !== "rgba(0, 0, 0, 0)")(document.querySelector('[aria-label="사이드바 폭 조절"]'))`;
 const DETAIL_HANDLE = '[aria-label="상세 패널 폭 조절"]';
 const detailWidth = (px) =>
   `wait-for:Math.round(document.querySelector('[aria-label="상세"]')?.getBoundingClientRect().width) === ${px}`;
@@ -48,6 +50,26 @@ export default {
         `check:${SIDEBAR_SHOWN}`,
         "shot:편뒤",
       ],
+    },
+    {
+      name: "one-line-when-hidden",
+      title: "사이드바를 접으면 아이콘바와 중앙 뷰 사이에 선이 하나만 남고, 펴면 사이드바 오른쪽 선이 돌아온다",
+      steps: [
+        `check:${RAIL_LINE} && ${HANDLE_LINE}`,
+        "click-label:사이드바 숨기기",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        SIDEBAR_SETTLED,
+        `check:${RAIL_LINE} && !(${HANDLE_LINE})`,
+        'hover:[aria-label="사이드바 폭 조절"]',
+        "wait:300",
+        `check:!(${HANDLE_LINE})`,
+        "shot:접은뒤",
+        "click-label:사이드바 보이기",
+        `wait-for:${SIDEBAR_SHOWN}`,
+        SIDEBAR_SETTLED,
+        `check:${RAIL_LINE} && ${HANDLE_LINE}`,
+      ],
+      look: "접은뒤.png: 아이콘바 오른쪽 선이 다른 구분선과 같은 굵기다",
     },
     {
       name: "slide-reduced-motion",
