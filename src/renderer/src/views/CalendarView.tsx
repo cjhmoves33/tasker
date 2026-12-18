@@ -42,6 +42,7 @@ import {
   FILTER_UNCLASSIFIED,
   type ISODate,
   TIME_SLOT_MINUTES,
+  WEEKDAY_NAMES,
   addISODays,
   calendar,
   calendarAreas,
@@ -50,6 +51,7 @@ import {
   isWeekend,
   toISODate,
   toTime,
+  weekdayOf,
 } from "../../../shared/domain";
 import { INBOX_LABEL, NO_HOLIDAY_INFO_HINT, UNCLASSIFIED_LABEL, outsideText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
@@ -87,8 +89,7 @@ export function CalendarFilters({
   );
 }
 
-const dayClass = (arg: { date: Date; isToday: boolean }) =>
-  [isWeekend(toISODate(arg.date)) ? "tk-weekend" : "", arg.isToday ? "tk-today" : ""].filter(Boolean).join(" ");
+const dayClass = (arg: { date: Date }) => (isWeekend(toISODate(arg.date)) ? "tk-weekend" : "");
 
 type Item =
   | { kind: "project"; item: CalendarProject }
@@ -148,80 +149,39 @@ function resizeCommand(event: EventApi): Command | null {
   return { type: `${entry.kind}.update`, id: entry.item.id, patch: { due } };
 }
 
-function EventLine({
-  isBar = false,
-  hue,
-  lead,
-  time,
-  title,
-  isDone = false,
-  children,
-}: {
-  isBar?: boolean;
-  hue: CSSProperties;
-  lead: ReactNode;
-  time: string | null;
-  title: string;
-  isDone?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <HStack
-      gap={1}
-      align="center"
-      width="100%"
-      className={isBar ? "tk-span" : undefined}
-      style={{ ...hue, minWidth: 0, overflow: "hidden" }}
-    >
-      <span className="tk-dot" />
-      {lead}
-      {time && (
-        <Text size="sm" color="secondary" hasTabularNumbers>
-          {time}
-        </Text>
-      )}
-      <Text size="sm" maxLines={1} hasStrikethrough={isDone} color={isDone ? "secondary" : "primary"}>
-        {title}
-      </Text>
-      {children}
-    </HStack>
-  );
-}
+const WEEKDAY_TEXT = {
+  short: (name: string) => ` (${name})`,
+  long: (name: string) => ` ${name}요일`,
+};
 
-function WithHoliday({ text, holiday }: { text: string; holiday: string }) {
-  return (
-    <HStack gap={1} align="center" justify="center" style={{ minWidth: 0 }}>
-      <Text color="inherit">{text}</Text>
-      <Text size="sm" color="inherit" maxLines={1}>
-        {holiday}
-      </Text>
-    </HStack>
-  );
-}
-
-function MonthDate({
+function DateLabel({
   date,
   isToday,
   holiday,
+  weekday,
 }: {
   date: ISODate;
   isToday: boolean;
   holiday: string | null | undefined;
+  weekday?: keyof typeof WEEKDAY_TEXT;
 }) {
   const { month, day } = dateParts(date);
   const monthText = day === 1 ? `${month}월 ` : "";
   const isNamedAfterDate = holiday === `${monthText}${day}일`;
+  const holidayText = holiday && !isNamedAfterDate && (
+    <Text size="sm" color="inherit" maxLines={1}>
+      {holiday}
+    </Text>
+  );
   return (
-    <HStack gap={1} align="center" style={{ minWidth: 0 }}>
-      {holiday && !isNamedAfterDate && (
-        <Text size="sm" color="inherit" maxLines={1}>
-          {holiday}
-        </Text>
-      )}
+    <HStack gap={1} align="center" justify={weekday ? "center" : undefined} style={{ minWidth: 0 }}>
+      {!weekday && holidayText}
       <span className="tk-date">
         {monthText}
         {isToday ? <span className="tk-date__today">{day}</span> : day}일
+        {weekday && WEEKDAY_TEXT[weekday](WEEKDAY_NAMES[weekdayOf(date) - 1])}
       </span>
+      {weekday && holidayText}
     </HStack>
   );
 }
@@ -246,7 +206,7 @@ function TaskCheck({ task, onToggle }: { task: CalendarTask; onToggle: () => voi
 
 type Segment = { isStart: boolean; isEnd: boolean };
 
-function MonthLine({
+function EventLine({
   placed,
   segment,
   hue,
@@ -291,24 +251,13 @@ function MonthLine({
   );
 }
 
-function ProjectBar({
-  project: p,
-  segment,
-  isMonth,
-  hue,
-}: {
-  project: CalendarProject;
-  segment: Segment;
-  isMonth: boolean;
-  hue: CSSProperties;
-}) {
+function ProjectBar({ project: p, segment, hue }: { project: CalendarProject; segment: Segment; hue: CSSProperties }) {
   const due = p.remaining && remainingText(p.remaining);
   const hint = [p.name, due, p.remaining?.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null].filter(Boolean).join(" · ");
   return (
     <Tooltip content={hint}>
       <span
         className="tk-bar"
-        data-month={isMonth || undefined}
         data-start={segment.isStart || undefined}
         data-end={segment.isEnd || undefined}
         style={hue}
@@ -459,11 +408,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
       height="fill"
       header={<CalendarHeader controller={controller} period={period} />}
       content={
-        <LayoutContent
-          padding={isTimeGrid ? 4 : 0}
-          className={isTimeGrid ? "tk-calendar" : "tk-calendar tk-month"}
-          isScrollable={false}
-        >
+        <LayoutContent padding={0} className={isTimeGrid ? "tk-calendar" : "tk-calendar tk-month"} isScrollable={false}>
           <FullCalendar
             controller={controller}
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, classicThemePlugin]}
@@ -492,13 +437,14 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             scrollTime="08:00:00"
             slotDuration={TIME_SLOT}
             defaultTimedEventDuration={TIME_SLOT}
+            slotEventOverlap={false}
+            borderless
+            eventClass="tk-event"
+            eventInnerClass="tk-event-inner"
             views={{
               [FC_VIEW.month]: {
                 dayMaxEvents: true,
-                borderless: true,
                 dayHeaderAlign: "end",
-                eventClass: "tk-event",
-                eventInnerClass: "tk-event-inner",
                 dayCellTopInnerClass: "tk-day-top",
                 dayRowClass: "tk-week",
               },
@@ -522,14 +468,22 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
             dayCellTopContent={(arg) => {
               const date = toISODate(arg.date);
-              return <MonthDate date={date} isToday={arg.isToday} holiday={days.get(date)?.holiday} />;
+              return <DateLabel date={date} isToday={arg.isToday} holiday={days.get(date)?.holiday} />;
             }}
             dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? "tk-day-off" : "")}
             dayCellClass={dayClass}
             dayLaneClass={dayClass}
             dayHeaderContent={(arg) => {
-              const holiday = datedHeaderDay(arg)?.holiday;
-              return holiday ? <WithHoliday text={arg.text} holiday={holiday} /> : arg.text;
+              if (!isTimeGrid) return arg.text;
+              const date = toISODate(arg.date);
+              return (
+                <DateLabel
+                  date={date}
+                  isToday={arg.isToday}
+                  holiday={days.get(date)?.holiday}
+                  weekday={period === "day" ? "long" : "short"}
+                />
+              );
             }}
             dayHeaderClass={(arg) => {
               if (isTimeGrid) return datedHeaderDay(arg)?.dayOff ? "tk-day-off" : "";
@@ -548,25 +502,15 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             eventContent={(info) => {
               const entry = entryOf(info.event);
               const hue = hueVars(data, entry.item.filterKey);
-              if (entry.kind === "project")
-                return <ProjectBar project={entry.item} segment={info} isMonth={!isTimeGrid} hue={hue} />;
+              if (entry.kind === "project") return <ProjectBar project={entry.item} segment={info} hue={hue} />;
               if (entry.kind === "upcoming") {
                 const u = entry.item;
-                const label = "앞으로의 반복 일정";
-                return isTimeGrid ? (
+                return (
                   <EventLine
-                    isBar={isSpan(u)}
-                    hue={hue}
-                    lead={<RecurringMark label={label} />}
-                    time={u.time}
-                    title={u.title}
-                  />
-                ) : (
-                  <MonthLine
                     placed={u}
                     segment={info}
                     hue={hue}
-                    lead={<RecurringMark label={label} color="inherit" />}
+                    lead={<RecurringMark label="앞으로의 반복 일정" color="inherit" />}
                     title={u.title}
                   />
                 );
@@ -579,13 +523,8 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
               const check = (
                 <TaskCheck task={t} onToggle={() => dispatch({ type: "task.toggle", id: t.id }, rejectionToast)} />
               );
-              return isTimeGrid ? (
-                <EventLine isBar={isSpan(t)} hue={hue} lead={check} time={t.time} title={t.title} isDone={t.done}>
-                  {t.slipped && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
-                  {outsideMark}
-                </EventLine>
-              ) : (
-                <MonthLine
+              return (
+                <EventLine
                   placed={t}
                   segment={info}
                   hue={hue}
@@ -600,7 +539,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
                   isSlipped={t.slipped}
                 >
                   {outsideMark}
-                </MonthLine>
+                </EventLine>
               );
             }}
           />
