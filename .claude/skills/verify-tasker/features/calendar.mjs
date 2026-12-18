@@ -4,6 +4,9 @@ const OPEN = '--state={"view":"calendar"}';
 // FullCalendar는 누른 뒤 조금 움직여야 끌기로 본다. 1320px 창의 월 뷰에서 하루 칸은 약 104px이다
 const START_DRAG = ["mouse-down", "move-by:20,0"];
 const NEXT_DAY_REST = "move-by:84,0";
+const WEEK_NEXT_DAY_REST = "move-by:112,0";
+// 손잡이가 흐려지는 동안 투명도가 보기와 상관없이 0을 지나므로, wait-for 대신 다 흐려진 뒤에 본다
+const AFTER_HANDLE_FADE = "wait:600";
 const heading = (text) => `document.querySelector("h3").textContent === "${text}"`;
 const barStartsOn = (name, date) =>
   `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
@@ -19,15 +22,13 @@ const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((
 const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "관리자 주문 목록 개선,쿠폰 API 연동"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
 const TODAY_IN_LAST_WEEK = "--today=2026-12-30T10:00";
-// 줄 왼쪽 끝에서 잰 색 막대·체크박스·제목의 자리, 오른쪽 끝에서 잰 시각의 자리, 줄 높이
 const LINE_SHAPE = (title) =>
-  `((l) => { const L = l.getBoundingClientRect(); const r = (s) => l.querySelector(s).getBoundingClientRect(); return [r(".tk-stripe").left - L.left, r(".tk-check").left - L.left, r(".tk-line__title").left - L.left, L.right - r(".tk-line__time").right, L.height].map(Math.round).join(); })(${lineOf(title)})`;
+  `((l) => { const L = l.getBoundingClientRect(); const r = (s) => l.querySelector(s).getBoundingClientRect(); return JSON.stringify({ stripeFromLeft: Math.round(r(".tk-stripe").left - L.left), checkFromLeft: Math.round(r(".tk-check").left - L.left), titleFromLeft: Math.round(r(".tk-line__title").left - L.left), timeFromRight: Math.round(L.right - r(".tk-line__time").right), height: Math.round(L.height) }); })(${lineOf(title)})`;
 const HEADER_DATES = `[...document.querySelectorAll(".tk-date")].map((e) => e.textContent).join()`;
 // 머리글 칸에는 화면 읽기 프로그램용 날짜("2027년 1월 1일")가 따로 있어, 보이는 부분(aria-hidden)만 읽는다
 const headerText = (date) =>
   `[...document.querySelectorAll(".tk-date")].find((e) => e.closest("[data-date]").dataset.date === "${date}").closest("[aria-hidden]").innerText`;
 const barOf = (name) => `[...document.querySelectorAll(".tk-bar")].find((b) => b.textContent.includes("${name}"))`;
-// 다음 주로 이어지는 막대는 양 끝이 평평하고, 왼쪽 띠(box-shadow)가 없다
 const FLAT_STRIPELESS_BAR = `check:((s) => s.boxShadow === "none" && s.borderStartStartRadius === "0px" && s.borderStartEndRadius === "0px")(getComputedStyle(${barOf("결제 페이지 리뉴얼")}))`;
 const SAME_TIME = /디자인 리뷰|배포 점검|고객 통화/;
 const GRID_FILLS = `check:((c) => { const r = c.getBoundingClientRect(); const f = c.firstElementChild.getBoundingClientRect(); return r.right === innerWidth && f.left === r.left && f.right === r.right && f.top === r.top && f.bottom === r.bottom; })(document.querySelector(".tk-calendar"))`;
@@ -257,12 +258,11 @@ export default {
         "shot:올린뒤",
         "click-label:주",
         "see:7일 (월)",
-        // 마우스가 떠나 손잡이가 흐려지는 중에는 보기와 상관없이 0을 지나므로, 보기가 바뀐 뒤 멈춘 값을 본다
-        "wait:600",
+        AFTER_HANDLE_FADE,
         `check:${SIDEBAR_HANDLE_OPACITY} === "0"`,
         "click-label:일",
         `wait-for:${heading("2026년 12월 13일")}`,
-        "wait:600",
+        AFTER_HANDLE_FADE,
         `check:${SIDEBAR_HANDLE_OPACITY} === "0"`,
         "click-label:체크리스트",
         `wait-for:${SIDEBAR_HANDLE_OPACITY} === "1"`,
@@ -348,14 +348,12 @@ export default {
         "see:7일 (월)",
         "hover-text:쿠폰 응답 스키마 확인",
         ...START_DRAG,
-        // 1320px 창에서 사이드바를 둔 주 뷰의 하루 칸은 약 132px이다
-        "move-by:112,0",
+        WEEK_NEXT_DAY_REST,
         "mouse-up",
         'data:d.tasks.find((t) => t.title === "쿠폰 응답 스키마 확인").start === "2026-12-09"',
         "hover-text:PG 연동 테스트",
         "mouse-down",
         "move-by:0,20",
-        // 칸 줄 가운데는 목요일(12월 10일)이다
         `hover-js:[...document.querySelectorAll('[data-time="16:00:00"]')].at(-1)`,
         "shot:끄는중",
         "mouse-up",
@@ -431,24 +429,22 @@ export default {
         "see:14일 (월)",
         `wait-for:[...document.querySelectorAll(".tk-line")].filter((l) => ${SAME_TIME}.test(l.textContent)).length === 3`,
         `check:((rs) => rs.every((r, i) => i === 0 || r.left >= rs[i - 1].right - 1))([...document.querySelectorAll(".tk-line")].filter((l) => ${SAME_TIME}.test(l.textContent)).map((l) => l.getBoundingClientRect()).sort((a, b) => a.left - b.left))`,
-        `check:[...document.querySelectorAll(".tk-line")].filter((l) => ${SAME_TIME}.test(l.textContent)).every((l) => ((L, title, time) => title.width >= 12 &&(time.width <= 1 || time.right <= L.right) && l.textContent.includes("14:00"))(l.getBoundingClientRect(), l.querySelector(".tk-line__title").getBoundingClientRect(), l.querySelector(".tk-line__time").getBoundingClientRect()))`,
+        `check:[...document.querySelectorAll(".tk-line")].filter((l) => ${SAME_TIME}.test(l.textContent)).every((l) => ((L, title, time) => title.width >= 12 && (time.width <= 1 || time.right <= L.right) && l.textContent.includes("14:00"))(l.getBoundingClientRect(), l.querySelector(".tk-line__title").getBoundingClientRect(), l.querySelector(".tk-line__time").getBoundingClientRect()))`,
         "hover-text:2026년 12월",
         "shot:나란히",
-        // 하나만 있는 줄은 넓어서 시각이 보인다
         `check:${lineOf("주간 보고 작성")}.querySelector(".tk-line__time").getBoundingClientRect().width > 1`,
       ],
       look: "나란히.png: 12월 16일 14시에 할 일 셋이 나란히 있고, 제목 첫 글자와 말줄임표가 보이며 서로 포개지지 않는다",
     },
     {
       name: "week-bars",
-      title: "주·일 뷰의 업무 막대도 월 뷰처럼 왼쪽 띠가 없고, 다음 주로 이어지는 끝은 평평하다",
+      title: "주·일 뷰의 업무 막대도 월 뷰처럼 왼쪽 띠가 없고, 다음 주로 이어지는 끝은 평평하며 끝나는 날은 둥글다",
       steps: [
         OPEN,
         "click-label:주",
         "see:7일 (월)",
         `wait-for:!!${barOf("결제 페이지 리뉴얼")}`,
         FLAT_STRIPELESS_BAR,
-        // 12월 8일에 끝나는 업무는 끝이 둥글다
         `check:getComputedStyle(${barOf("관리자 주문 목록 개선")}).borderStartEndRadius !== "0px"`,
         "shot:주뷰",
         "click-label:일",
@@ -480,16 +476,14 @@ export default {
     {
       name: "week-dates",
       title:
-        "주·일 뷰의 머리글은 월 뷰처럼 1일에만 달을 붙이고 오늘 날짜에 동그라미를 치며(일 뷰는 요일을 다 쓴다), 격자는 여백 없이 창을 채운다",
+        "주·일 뷰의 머리글은 월 뷰처럼 1일에만 달을 붙이고 오늘은 날짜에 동그라미만 치며(세로줄에 테두리 없음, 일 뷰는 요일을 다 쓴다), 격자는 여백 없이 창을 채운다",
       steps: [
         TODAY_IN_LAST_WEEK,
         OPEN,
         "click-label:주",
         `wait-for:${HEADER_DATES} === "28일 (월),29일 (화),30일 (수),31일 (목),1월 1일 (금),2일 (토),3일 (일)"`,
         'check:[...document.querySelectorAll(".tk-date__today")].map((e) => e.closest("[data-date]").dataset.date + " " + e.textContent).join() === "2026-12-30 30"',
-        // 신정은 공휴일 이름도 "1월 1일"이라 한 번만 쓴다
         `check:${headerText("2027-01-01")} === "1월 1일 (금)"`,
-        // 오늘은 동그라미로만 표시하고 그 세로줄에 회색 테두리를 두르지 않는다
         `check:[...document.querySelectorAll('[data-date="2026-12-30"]')].every((e) => getComputedStyle(e).boxShadow === "none")`,
         GRID_FILLS,
         "shot:주뷰",

@@ -141,7 +141,6 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
   white-space: nowrap;
-  /* 칸이 좁아도 시각이 옆 일정으로 넘지 않게 자르되, 체크박스의 포커스 테두리는 남긴다 */
   overflow: clip;
   overflow-clip-margin: var(--focus-outline-width);
   container-type: inline-size;
