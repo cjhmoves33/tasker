@@ -6,6 +6,7 @@ export default {
   title: "목록의 줄 모양(둥근 강조와 간격, 밀린 할 일의 날짜, 사이드바의 남은 기간), 이어지는 머리글 선",
   code: [
     "src/renderer/src/views/ChecklistView.tsx",
+    "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/rows.tsx",
     "src/renderer/src/views/Sidebar.tsx",
     "src/renderer/src/views/timeline.css",
@@ -56,8 +57,13 @@ export default {
     },
     {
       name: "header-line",
-      title: "업무 상세 패널의 머리글이 한 줄이면 캘린더와 타임라인의 머리글 선과 이어진다",
+      title:
+        "할 일과 업무 상세 패널의 머리글은 한 줄이라 뷰의 머리글 선과 이어진다(할 일의 태그는 머리글을 두 줄로 만들어 하단 바로 옮겼다)",
       steps: [
+        "click-text:PG 연동 테스트",
+        "wait:500",
+        HEADER_LINES_MEET,
+        "shot:할일",
         "click-text:관리자 주문 목록 개선",
         "click-label:타임라인",
         "wait:500",

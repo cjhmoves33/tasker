@@ -90,28 +90,25 @@ function DetailFrame({
     <Layout
       header={
         <LayoutHeader hasDivider padding={4}>
-          <VStack gap={2}>
-            <HStack gap={1} align="start">
-              <StackItem size="fill">
-                <HStack gap={1} align="center" justify="between" wrap="wrap">
-                  <HStack gap={1} align="center">
-                    {check}
-                    {when}
-                  </HStack>
-                  {status}
+          <HStack gap={1} align="start">
+            <StackItem size="fill">
+              <HStack gap={1} align="center" justify="between" wrap="wrap">
+                <HStack gap={1} align="center">
+                  {check}
+                  {when}
                 </HStack>
-              </StackItem>
-              <IconButton
-                label="상세 패널 닫기 (Esc)"
-                tooltip="상세 패널 닫기 (Esc)"
-                icon={<Icon icon="close" size="sm" color="secondary" />}
-                size="sm"
-                variant="ghost"
-                onClick={onClose}
-              />
-            </HStack>
-            {tags}
-          </VStack>
+                {status}
+              </HStack>
+            </StackItem>
+            <IconButton
+              label="상세 패널 닫기 (Esc)"
+              tooltip="상세 패널 닫기 (Esc)"
+              icon={<Icon icon="close" size="sm" color="secondary" />}
+              size="sm"
+              variant="ghost"
+              onClick={onClose}
+            />
+          </HStack>
         </LayoutHeader>
       }
       content={
@@ -126,19 +123,22 @@ function DetailFrame({
       }
       footer={
         <LayoutFooter hasDivider padding={2}>
-          <HStack gap={2} align="center" justify="between">
-            <HStack gap={2} align="center">
-              {place}
+          <VStack gap={1}>
+            {tags && <VStack paddingInline={2}>{tags}</VStack>}
+            <HStack gap={2} align="center" justify="between">
+              <HStack gap={2} align="center">
+                {place}
+              </HStack>
+              <IconButton
+                label="삭제"
+                tooltip="삭제"
+                icon={<Icon icon={Trash2} size="sm" color="secondary" />}
+                size="sm"
+                variant="ghost"
+                onClick={onDelete}
+              />
             </HStack>
-            <IconButton
-              label="삭제"
-              tooltip="삭제"
-              icon={<Icon icon={Trash2} size="sm" color="secondary" />}
-              size="sm"
-              variant="ghost"
-              onClick={onDelete}
-            />
-          </HStack>
+          </VStack>
         </LayoutFooter>
       }
     />
