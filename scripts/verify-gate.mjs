@@ -101,31 +101,49 @@ export function commitFingerprint(commit, root = ROOT) {
 
 /**
  * 시나리오 전체를 돌기 전에 부른다. 돌기 전 앱 코드를 재 두고, finish가 다시 재어 그대로일 때만 통과 표시를 남긴다.
- * 표시에는 PR 설명에 적을 통과 수와 걸린 시간도 담는다.
+ * 표시에는 PR 설명에 적을 통과 수와 걸린 시간, 다시 돌려 통과한 시나리오도 담는다.
  */
 export function startPassMark(root = ROOT) {
   const before = workingTreeFingerprint(root);
   return {
-    /** @param {{ scenarios: number, seconds: number }} result @returns {string} 남겼는지 알리는 문장 */
-    finish({ scenarios, seconds }) {
+    /**
+     * @param {{ scenarios: number, seconds: number, retried?: string[] }} result retried: 다시 돌려 통과한 <기능>/<시나리오>
+     * @returns {string} 남겼는지 알리는 문장
+     */
+    finish({ scenarios, seconds, retried = [] }) {
       if (workingTreeFingerprint(root) !== before) {
         return "시나리오를 도는 동안 앱 코드가 바뀌어 통과 표시를 남기지 않았다. 다시 돌려야 한다.";
       }
       const file = markFile(root);
       mkdirSync(dirname(file), { recursive: true });
-      const mark = { fingerprint: before, scenarios, seconds, at: new Date().toISOString() };
+      const mark = { fingerprint: before, scenarios, seconds, retried, at: new Date().toISOString() };
       writeFileSync(file, `${JSON.stringify(mark, null, 2)}\n`);
-      return `통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있고, PR 설명에 ${scenarios}개 통과(${seconds}초)를 적는다.`;
+      return `통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있고, PR 설명에 ${scenarios}개 통과(${seconds}초)를 적는다.${retriedNotice(retried)}`;
     },
   };
 }
 
-function passedFingerprint(root) {
+/** 다시 돌려 통과한 시나리오는 가끔만 나는 결함일 수 있다. push는 막지 않고 원인을 가리게 알린다 */
+function retriedNotice(retried) {
+  if (retried.length === 0) return "";
+  return `\n다시 돌려 통과한 ${retried.length}개(${retried.join(", ")})는 가끔만 나는 결함일 수 있다. 처음 증거(<시나리오>.first/)로 원인을 가려 PR 설명에 적는다.`;
+}
+
+function readMark(root) {
   try {
-    return JSON.parse(readFileSync(markFile(root), "utf8")).fingerprint ?? null;
+    return JSON.parse(readFileSync(markFile(root), "utf8"));
   } catch {
     return null;
   }
+}
+
+function passedFingerprint(root) {
+  return readMark(root)?.fingerprint ?? null;
+}
+
+/** 통과 표시에 남은, 다시 돌려 통과한 시나리오. push할 때 알린다 */
+export function retriedInMark(root = ROOT) {
+  return readMark(root)?.retried ?? [];
 }
 
 /** main과 갈라진 자리. 원격의 main이 없으면 로컬 main, 그것도 없으면 빈 트리(모든 파일이 바뀐 것으로 본다) */
@@ -160,7 +178,11 @@ export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) 
 
 function prePush(remote) {
   const blocked = prePushProblems(readFileSync(0, "utf8"), { remote });
-  if (blocked.length === 0) return 0;
+  if (blocked.length === 0) {
+    const notice = retriedNotice(retriedInMark());
+    if (notice) process.stderr.write(`${notice.trim()}\n`);
+    return 0;
+  }
   for (const { ref, problem, files } of blocked) {
     const shown = files.slice(0, 10).map((file) => `  ${file}`);
     if (files.length > 10) shown.push(`  …외 ${files.length - 10}개`);

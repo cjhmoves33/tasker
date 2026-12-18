@@ -9,6 +9,7 @@ import {
   fingerprint,
   prePushProblems,
   pushProblem,
+  retriedInMark,
   startPassMark,
   workingTreeFingerprint,
 } from "./verify-gate.mjs";
@@ -225,6 +226,18 @@ describe("실제 git 저장소에서", () => {
   it("원격 브랜치를 지우는 push는 보지 않는다", () => {
     const { root } = repo();
     expect(prePushProblems(`(delete) ${"0".repeat(40)} refs/heads/old ${"1".repeat(40)}\n`, { root })).toEqual([]);
+  });
+
+  it("다시 돌려 통과한 시나리오는 push를 막지 않되 통과 표시에 남아 원인을 가리라고 알린다", () => {
+    const { root, write, commit, pushLine } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    const sha = commit("앱");
+    const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, retried: ["기능/시나리오"] });
+    expect(message).toMatch(/다시 돌려 통과한 1개\(기능\/시나리오\)는 가끔만 나는 결함일 수 있다/);
+    expect(retriedInMark(root)).toEqual(["기능/시나리오"]);
+    expect(prePushProblems(pushLine(sha), { root })).toEqual([]);
+    expect(startPassMark(root).finish({ scenarios: 2, seconds: 1 })).not.toMatch(/다시 돌려/);
+    expect(retriedInMark(root)).toEqual([]);
   });
 
   it("시나리오를 도는 동안 앱 코드가 바뀌면 통과 표시를 남기지 않는다", () => {

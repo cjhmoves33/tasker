@@ -41,7 +41,11 @@ await Promise.all(Array.from({ length: jobs }, attemptWaiting));
 
 const failedOnce = runs.filter((run) => run.state === "failed");
 const wereAlone = jobs === 1 || runs.length === 1;
-if (failedOnce.length > 0 && !wereAlone && failedOnce.length <= MAX_RETRIES) {
+if (failedOnce.length > MAX_RETRIES)
+  console.log(
+    `\n${failedOnce.length}개가 실패해 다시 돌리지 않는다(${MAX_RETRIES}개보다 많으면 앱이 망가진 것으로 본다)`,
+  );
+else if (failedOnce.length > 0 && !wereAlone) {
   console.log("\n실패한 것을 하나씩 다시 돌린다");
   for (const run of failedOnce) {
     run.firstReason = run.reason;
@@ -59,15 +63,24 @@ console.log(
 );
 const passedOnRetry = passed.filter((run) => run.firstReason !== undefined);
 if (passedOnRetry.length > 0) {
-  console.log(`그중 ${passedOnRetry.length}개는 다시 돌려 통과했다. PR 설명에 이름과 처음 실패한 이유를 적는다.`);
-  for (const run of passedOnRetry)
-    console.log(`  ${run.feature.name}/${run.scenario.name}: ${run.firstReason} (처음 증거: ${firstEvidenceOf(run)}/)`);
+  console.log(`그중 ${passedOnRetry.length}개는 다시 돌려 통과했다.`);
+  for (const run of passedOnRetry) {
+    const evidence = existsSync(join(ROOT, firstEvidenceOf(run)))
+      ? `처음 증거: ${firstEvidenceOf(run)}/`
+      : "처음 증거 없음";
+    console.log(`  ${run.feature.name}/${run.scenario.name}: ${run.firstReason} (${evidence})`);
+  }
 }
 if (failed > 0) {
   console.log("실패한 시나리오는 증거 폴더의 실패.png와 run.log를 본다.");
   process.exit(1);
 }
-if (passMark) console.log(passMark.finish({ scenarios: passed.length, seconds }));
+const retried = passedOnRetry.map((run) => `${run.feature.name}/${run.scenario.name}`);
+if (passMark) console.log(passMark.finish({ scenarios: passed.length, seconds, retried }));
+else if (retried.length > 0)
+  console.log(
+    "가끔만 나는 결함일 수 있으니 처음 증거로 원인을 가린다. 전체를 돌렸다면 PR 설명에 이름과 이유를 적는다.",
+  );
 
 function jobsFrom(args) {
   const options = args.filter((arg) => arg.startsWith("--"));
@@ -100,7 +113,9 @@ async function attemptWaiting() {
 
 async function attempt(run) {
   run.state = "running";
-  // 앱까지 한 무리로 묶어, 중간에 멈추면 앱이 남아 다음 실행을 느리게 하지 않게 한다
+  // 드라이버는 빌드를 확인한 뒤에야 증거 폴더를 비운다. 그 전에 실패하면 지난 실행의 증거가 이번 것처럼 남는다
+  rmSync(join(ROOT, run.evidence), { recursive: true, force: true });
+  // 앱까지 한 무리로 묶어, 중간에 멈추거나 드라이버가 죽어도 무리째 끈다
   const driver = spawn(process.execPath, [DRIVER, run.evidence, ...run.scenario.steps], {
     cwd: ROOT,
     detached: true,
@@ -112,18 +127,27 @@ async function attempt(run) {
     stream.setEncoding("utf8").on("data", (text) => (output += text));
   const code = await new Promise((done) => driver.once("close", done));
   running.delete(driver);
+  stopGroup(driver);
   run.state = code === 0 ? "passed" : "failed";
-  run.reason = code === 0 ? null : (/실패: (.*)/.exec(output)?.[1] ?? output.trim().split("\n").at(-1));
+  run.reason = code === 0 ? null : failureReason(output);
+}
+
+function failureReason(output) {
+  return (
+    /실패: (.*)/.exec(output)?.[1] ?? /^\w*Error: .*$/m.exec(output)?.[0] ?? output.trim().split("\n").at(-1) ?? ""
+  );
+}
+
+function stopGroup(driver) {
+  try {
+    process.kill(-driver.pid, "SIGKILL");
+  } catch {
+    // 무리가 이미 모두 끝났다
+  }
 }
 
 function stopAll() {
-  for (const driver of running) {
-    try {
-      process.kill(-driver.pid, "SIGKILL");
-    } catch {
-      // 그 사이 끝났다
-    }
-  }
+  for (const driver of running) stopGroup(driver);
   process.exit(130);
 }
 
@@ -132,9 +156,8 @@ function firstEvidenceOf(run) {
 }
 
 function keepFirstEvidence(run) {
-  if (!existsSync(join(ROOT, run.evidence))) return;
   rmSync(join(ROOT, firstEvidenceOf(run)), { recursive: true, force: true });
-  renameSync(join(ROOT, run.evidence), join(ROOT, firstEvidenceOf(run)));
+  if (existsSync(join(ROOT, run.evidence))) renameSync(join(ROOT, run.evidence), join(ROOT, firstEvidenceOf(run)));
 }
 
 /** 기능 하나의 시나리오가 모두 끝나면 고른 차례대로 한꺼번에 찍는다 */
