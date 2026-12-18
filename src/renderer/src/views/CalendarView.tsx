@@ -45,6 +45,7 @@ import {
   addISODays,
   calendar,
   calendarAreas,
+  dateParts,
   daysBetween,
   isWeekend,
   toISODate,
@@ -198,10 +199,18 @@ function WithHoliday({ text, holiday }: { text: string; holiday: string }) {
   );
 }
 
-function MonthDate({ date, isToday, holiday }: { date: Date; isToday: boolean; holiday: string | null | undefined }) {
-  const day = date.getDate();
-  const month = day === 1 ? `${date.getMonth() + 1}월 ` : "";
-  const isNamedAfterDate = holiday === `${month}${day}일`;
+function MonthDate({
+  date,
+  isToday,
+  holiday,
+}: {
+  date: ISODate;
+  isToday: boolean;
+  holiday: string | null | undefined;
+}) {
+  const { month, day } = dateParts(date);
+  const monthText = day === 1 ? `${month}월 ` : "";
+  const isNamedAfterDate = holiday === `${monthText}${day}일`;
   return (
     <HStack gap={1} align="center" style={{ minWidth: 0 }}>
       {holiday && !isNamedAfterDate && (
@@ -210,7 +219,7 @@ function MonthDate({ date, isToday, holiday }: { date: Date; isToday: boolean; h
         </Text>
       )}
       <span className="tk-date">
-        {month}
+        {monthText}
         {isToday ? <span className="tk-date__today">{day}</span> : day}일
       </span>
     </HStack>
@@ -470,7 +479,6 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             firstDay={1}
             fixedWeekCount={false}
             headerToolbar={false}
-            // 주·일 뷰는 높이를 정해야 시간 칸이 스크롤되고 scrollTime이 듣는다.
             height="100%"
             datesSet={(info) => {
               const first = toISODate(info.start);
@@ -512,9 +520,10 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             eventAllow={barsStayAllDay}
             eventDrop={(info) => applyOrRevert(info, dropCommand(info.event, isTimeGrid))}
             eventResize={(info) => applyOrRevert(info, resizeCommand(info.event))}
-            dayCellTopContent={(arg) => (
-              <MonthDate date={arg.date} isToday={arg.isToday} holiday={days.get(toISODate(arg.date))?.holiday} />
-            )}
+            dayCellTopContent={(arg) => {
+              const date = toISODate(arg.date);
+              return <MonthDate date={date} isToday={arg.isToday} holiday={days.get(date)?.holiday} />;
+            }}
             dayCellTopClass={(arg) => (days.get(toISODate(arg.date))?.dayOff ? "tk-day-off" : "")}
             dayCellClass={dayClass}
             dayLaneClass={dayClass}
