@@ -26,10 +26,10 @@
     "dist": "electron-vite build && electron-builder --mac --dir && node scripts/check-app-contents.mjs"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.23",
-    "@astryxdesign/core": "0.7.23",
-    "@astryxdesign/richtext": "0.7.23",
-    "@astryxdesign/theme-neutral": "0.7.23",
+    "@astryxdesign/cli": "0.7.25",
+    "@astryxdesign/core": "0.7.25",
+    "@astryxdesign/richtext": "0.7.25",
+    "@astryxdesign/theme-neutral": "0.7.25",
     "@fullcalendar/react": "^7.1.5",
     "@hyunbinseo/holidays-kr": "5.2027.2",
     "@lexical/code": "^0.52.0",
