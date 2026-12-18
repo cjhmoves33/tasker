@@ -5,14 +5,13 @@ export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
 
 const MONTH_DAY_CELL_MIN = 100;
-const CALENDAR_SIDE_PADDING = 16;
 const TIMELINE_NAME_COLUMN = 320;
 const TIMELINE_DAY_CELL = 32;
 const TIMELINE_MIN_DAYS = 14;
 
 const CENTER_MIN: Record<CenterView, number> = {
   checklist: 440,
-  calendar: 7 * MONTH_DAY_CELL_MIN + 2 * CALENDAR_SIDE_PADDING,
+  calendar: 7 * MONTH_DAY_CELL_MIN,
   timeline: TIMELINE_NAME_COLUMN + TIMELINE_MIN_DAYS * TIMELINE_DAY_CELL,
 };
 

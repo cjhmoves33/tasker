@@ -3,7 +3,7 @@
   --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--color-text-primary);
   --fc-classic-highlight: var(--color-overlay-hover); /* --color-tint-hover는 불투명이라 쓰지 않는다 */
-  /* 오늘 칸을 칠하면 다크 모드에서 그 위 보조 글자가 4.5:1 아래로 떨어져 .tk-today 테두리로만 표시한다 */
+  /* 오늘 칸을 칠하면 다크 모드에서 그 위 보조 글자가 4.5:1 아래로 떨어져 날짜의 동그라미로만 표시한다 */
   --fc-classic-today: transparent;
   --fc-classic-now: var(--color-accent);
   --fc-classic-background: var(--color-background-surface);
@@ -15,16 +15,12 @@
   --fc-classic-muted-foreground: var(--color-text-secondary);
   --fc-classic-border: var(--color-border);
   --fc-classic-strong-border: var(--color-border-emphasized);
-  /* 테두리 두께와 흐림 정도는 대응 토큰이 없다 */
-  --tk-today-line: 2px;
+  /* 흐림 정도는 대응 토큰이 없다 */
   --tk-upcoming-opacity: 0.55;
 }
 
 .tk-weekend {
   background: var(--color-overlay-hover);
-}
-.tk-today {
-  box-shadow: inset 0 0 0 var(--tk-today-line) var(--color-border-control);
 }
 .tk-more:hover {
   text-decoration: underline;
@@ -35,21 +31,17 @@
 }
 
 .tk-bar {
-  /* 왼쪽 띠 두께는 대응 토큰이 없다. 끄는 동안 FullCalendar가 막대를 복제해 body에 붙여 .tk-calendar의 변수가 닿지 않으므로 막대에 둔다 */
-  --tk-hue-stripe: 3px;
   display: flex;
   align-items: center;
   gap: var(--spacing-1);
   width: 100%; /* 빼면 여러 날에 걸친 막대가 칸을 다 채우지 못한다 */
   box-sizing: border-box;
-  height: var(--spacing-5);
   padding: 0 var(--spacing-1-5);
-  border-radius: var(--radius-inner);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
-  background: var(--tk-hue-bg);
-  box-shadow: inset var(--tk-hue-stripe) 0 0 var(--tk-hue-edge);
+  --tk-stripeless-bg: light-dark(var(--tk-hue-bg), color-mix(in oklab, var(--tk-hue-bg) 86%, var(--tk-hue-edge)));
+  background: var(--tk-stripeless-bg);
   overflow: hidden;
   white-space: nowrap;
   cursor: pointer;
@@ -61,22 +53,6 @@
   text-overflow: ellipsis;
 }
 
-/* 여러 날짜리 할 일은 채운 업무 막대와 달리 테두리만 그린다 */
-.tk-span {
-  box-sizing: border-box;
-  height: var(--spacing-5);
-  padding-inline: var(--spacing-1);
-  border-radius: var(--radius-inner);
-  box-shadow: inset 0 0 0 var(--border-width) var(--tk-hue-edge);
-}
-
-.tk-dot {
-  flex: none;
-  width: var(--spacing-1-5);
-  height: var(--spacing-1-5);
-  border-radius: var(--radius-full);
-  background: var(--tk-hue-dot);
-}
 .tk-check {
   flex: none;
   display: inline-flex;
@@ -98,9 +74,6 @@
 .tk-month .tk-weekend {
   background: color-mix(in srgb, var(--color-overlay-hover) 60%, transparent);
   color: var(--color-text-secondary);
-}
-.tk-month .tk-today {
-  box-shadow: none;
 }
 .tk-month .tk-day-off {
   color: var(--color-text-error);
@@ -141,23 +114,18 @@
 .tk-event-inner {
   padding-block: 0;
 }
-.tk-bar[data-month],
+.tk-bar,
 .tk-line {
   height: calc(var(--spacing-4) + var(--spacing-0-5));
   border-radius: 0;
 }
-:is(.tk-bar[data-month], .tk-line)[data-start] {
+:is(.tk-bar, .tk-line)[data-start] {
   border-start-start-radius: var(--radius-inner);
   border-end-start-radius: var(--radius-inner);
 }
-:is(.tk-bar[data-month], .tk-line)[data-end] {
+:is(.tk-bar, .tk-line)[data-end] {
   border-start-end-radius: var(--radius-inner);
   border-end-end-radius: var(--radius-inner);
-}
-.tk-bar[data-month] {
-  --tk-stripeless-bg: light-dark(var(--tk-hue-bg), color-mix(in oklab, var(--tk-hue-bg) 86%, var(--tk-hue-edge)));
-  box-shadow: none;
-  background: var(--tk-stripeless-bg);
 }
 
 .tk-line {
@@ -173,6 +141,18 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
   white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: var(--focus-outline-width);
+  container-type: inline-size;
+}
+@container (width < 6rem) {
+  .tk-calendar:not(.tk-month) .tk-line__time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .tk-line[data-span] {
   --tk-lead-start: var(--spacing-0-5);
