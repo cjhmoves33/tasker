@@ -7,7 +7,11 @@ const NEXT_DAY_REST = "move-by:84,0";
 const heading = (text) => `document.querySelector("h3").textContent === "${text}"`;
 const barStartsOn = (name, date) =>
   `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
-const LINE = `[...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("스크린리더 테스트"))`;
+const lineOf = (title) => `[...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("${title}"))`;
+const LINE = lineOf("스크린리더 테스트");
+const tokenColor = (token) =>
+  `((probe) => { probe.style.color = "var(${token})"; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; })(document.createElement("span"))`;
+const SIDEBAR_HANDLE_OPACITY = `getComputedStyle(document.querySelector('[aria-label="사이드바 폭 조절"] .astryx-resize-handle-pill')).opacity`;
 const dateText = (date) => `document.querySelector('[data-date="${date}"] .tk-date').textContent`;
 const LIST_COLOR = (name) =>
   `getComputedStyle([...document.querySelectorAll("[aria-label='걸러 보기'] .tk-hue-check")].find((c) => c.textContent.includes("${name}")).querySelector(".astryx-checkbox-indicator")).backgroundColor`;
@@ -18,10 +22,12 @@ const TODAY_IN_LAST_WEEK = "--today=2026-12-30T10:00";
 
 export default {
   title:
-    '캘린더(월 뷰의 색 막대와 체크박스, 창 높이에 맞춘 주, 끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
+    '캘린더(월 뷰의 색 막대와 체크박스, 창 높이에 맞춘 주, 밀린 할 일, 접은 사이드바의 폭 조절 손잡이, 끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
   code: [
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
+    "src/renderer/src/views/common.tsx",
+    "src/renderer/src/app/App.tsx",
     "src/renderer/src/app/uiPrefs.ts",
     "src/shared/domain/apply.ts",
     "src/shared/domain/queries.ts",
@@ -189,7 +195,8 @@ export default {
     },
     {
       name: "month-due",
-      title: "업무 막대에는 남은 기간을 쓰지 않고(막대 끝이 마감이다) 툴팁에만 두며, 마감 초과는 빨간 점으로 남긴다",
+      title:
+        "업무 막대에는 월·주·일 뷰 모두 남은 기간을 쓰지 않고(막대 끝이 마감이다) 툴팁에만 두며, 마감 초과는 빨간 점으로 남긴다",
       steps: [
         OPEN,
         "see:2026년 12월",
@@ -203,8 +210,42 @@ export default {
         NO_REMAINING_ON_BARS,
         LATE_BARS,
         "shot:주뷰",
+        "click-label:일",
+        `wait-for:${heading("2026년 12월 13일")}`,
+        NO_REMAINING_ON_BARS,
+        "shot:일뷰",
       ],
       look: "툴팁.png·주뷰.png: 마감 초과인 두 업무의 막대 끝에 있는 점이 빨갛다",
+    },
+    {
+      name: "month-slipped",
+      title: "월 뷰의 밀린 할 일은 시각을 빨갛게 쓰고, 시각이 없으면 줄 끝에 빨간 점을 둔다",
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:getComputedStyle(${lineOf("PG 연동 테스트")}.querySelector(".tk-line__time")).color === ${tokenColor("--color-text-error")}`,
+        `check:((line) => !line.querySelector(".tk-line__time") && !!line.querySelector('[role="img"][aria-label="밀린 할 일"]'))(${lineOf("쿠폰 응답 스키마 확인")})`,
+        `check:((times) => times.length > 0 && times.every((t) => getComputedStyle(t).color !== ${tokenColor("--color-text-error")}))([...document.querySelectorAll(".tk-upcoming .tk-line__time")])`,
+        "shot:밀린",
+      ],
+      look: "밀린.png: PG 연동 테스트의 14:00이 빨갛고, 쿠폰 응답 스키마 확인의 끝에 빨간 점이 있다",
+    },
+    {
+      name: "month-handle",
+      title: "사이드바를 접으면 폭 조절 손잡이는 막대 글자를 덮지 않게 월 뷰에서만 숨고, 마우스를 올리면 나온다",
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:${SIDEBAR_HANDLE_OPACITY} === "1"`,
+        "click-label:사이드바 숨기기",
+        `wait-for:${SIDEBAR_HANDLE_OPACITY} === "0"`,
+        'hover:[aria-label="사이드바 폭 조절"]',
+        `wait-for:${SIDEBAR_HANDLE_OPACITY} === "1"`,
+        "shot:올린뒤",
+        "click-label:주",
+        "see:7일 (월)",
+        `wait-for:${SIDEBAR_HANDLE_OPACITY} === "1"`,
+      ],
     },
     {
       name: "month-height",
