@@ -317,7 +317,7 @@ writeFileSync(LOG, "");
 
 // AI 연결의 소켓은 경로가 103바이트를 넘으면 열리지 않는다. 폴더와 시나리오 이름이 길어도 열리게 앱에는 짧은 링크를 준다
 const SHORT_OUT = join(ROOT, `out/v${process.pid}`);
-rmSync(SHORT_OUT, { force: true }); // 중간에 멈춘 실행이 남긴 링크와 프로세스 번호가 겹칠 수 있다
+rmSync(SHORT_OUT, { force: true });
 symlinkSync(OUT, SHORT_OUT);
 process.on("exit", () => rmSync(SHORT_OUT, { force: true }));
 

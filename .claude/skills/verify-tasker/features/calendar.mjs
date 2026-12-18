@@ -14,6 +14,7 @@ const LIST_COLOR = (name) =>
 const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((b) => [...b.querySelectorAll("*")]).filter((e) => e.children.length === 0 && /D[-+]|영업일/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1))([...document.querySelectorAll(".tk-bar")])`;
 const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "관리자 주문 목록 개선,쿠폰 API 연동"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
+const TODAY_IN_LAST_WEEK = "--today=2026-12-30T10:00";
 
 export default {
   title:
@@ -209,8 +210,7 @@ export default {
       name: "month-height",
       title: "월 뷰는 창 높이에 맞추고, 가장 작은 창에서는 주 높이를 지킨 채 이번 주가 보이게 스크롤해 연다",
       steps: [
-        // 스크롤하지 않으면 마지막 주가 창 밖이다
-        "--today=2026-12-30T10:00",
+        TODAY_IN_LAST_WEEK,
         OPEN,
         "see:2026년 12월",
         `check:Math.abs(${LAST_WEEK_BOTTOM} - innerHeight) <= 2`,

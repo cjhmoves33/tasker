@@ -92,9 +92,8 @@
   --color-accent: var(--tk-hue-mark);
 }
 
-/* 월 뷰는 맥 캘린더처럼 여백 없는 격자에 낮은 줄을 쌓는다 */
 .tk-week {
-  min-height: calc(5 * var(--spacing-6)); /* 작은 창에서 할 일이 모두 "더보기"로 숨지 않게 지킨다 */
+  min-height: calc(5 * var(--spacing-6));
 }
 .tk-month .tk-weekend {
   background: color-mix(in srgb, var(--color-overlay-hover) 60%, transparent);
@@ -156,9 +155,9 @@
   border-end-end-radius: var(--radius-inner);
 }
 .tk-bar[data-month] {
+  --tk-stripeless-bg: light-dark(var(--tk-hue-bg), color-mix(in oklab, var(--tk-hue-bg) 86%, var(--tk-hue-edge)));
   box-shadow: none;
-  /* 회색 바탕 토큰은 다크 모드에서 칸 바탕과 거의 같아 왼쪽 띠 없이는 막대가 보이지 않는다 */
-  background: light-dark(var(--tk-hue-bg), color-mix(in oklab, var(--tk-hue-bg) 86%, var(--tk-hue-edge)));
+  background: var(--tk-stripeless-bg);
 }
 
 .tk-line {
