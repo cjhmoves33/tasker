@@ -25,6 +25,7 @@ const APP_PATHS = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
+  "patches/",
   "electron.vite.config.ts",
   "tsconfig.json",
   ".claude/skills/verify-tasker/driver.mjs",

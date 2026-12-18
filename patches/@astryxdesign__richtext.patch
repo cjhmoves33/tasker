@@ -1,0 +1,26 @@
+diff --git a/dist/internal/TaskCheckboxPlugin.js b/dist/internal/TaskCheckboxPlugin.js
+index 62b865163e6685e5cf887a497628d0713f54b42e..3d83fdd09434a42229eeb28ddfcfd036f50a787a 100644
+--- a/dist/internal/TaskCheckboxPlugin.js
++++ b/dist/internal/TaskCheckboxPlugin.js
+@@ -24,6 +24,7 @@
+  */
+ import * as stylex from '@stylexjs/stylex';
+ import { useEffect, useId, useState } from 'react';
++import { flushSync } from 'react-dom';
+ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+ import { $isListItemNode, $isListNode } from '@lexical/list';
+ import { $getNodeByKey, $getRoot } from 'lexical';
+@@ -143,7 +144,12 @@ export function TaskCheckboxPlugin({
+         frame = requestAnimationFrame(measure);
+       }
+     };
+-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
++    // Tasker #98: 다음 프레임에 재거나 React가 나중에 그리면 체크 상자가 다시 줄바꿈된 글보다 늦게 옮겨진다: https://github.com/cjhmoves33/tasker/issues/98#issuecomment-7839308089
++    const measureBeforePaint = () => {
++      cancelAnimationFrame(frame);
++      flushSync(measure);
++    };
++    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureBeforePaint);
+     const unregisterRoot = editor.registerRootListener(root => {
+       observer?.disconnect();
+       if (root != null) {

@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@astryxdesign/richtext': b5172f17e8f854730035d51f689d10670145973fa154ebff9acefa8a0853d87f
+
 importers:
 
   .:
@@ -203,7 +206,7 @@ importers:
         version: 0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/richtext':
         specifier: 0.7.23
-        version: 0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.7.23(patch_hash=b5172f17e8f854730035d51f689d10670145973fa154ebff9acefa8a0853d87f)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-neutral':
         specifier: 0.7.23
         version: 0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
@@ -3476,7 +3479,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@astryxdesign/richtext@0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/richtext@0.7.23(patch_hash=b5172f17e8f854730035d51f689d10670145973fa154ebff9acefa8a0853d87f)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@astryxdesign/core': 0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@stylexjs/stylex': 0.19.2
