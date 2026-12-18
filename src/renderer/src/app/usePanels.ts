@@ -17,6 +17,7 @@ type Panels = {
   detailHandle: { resizable: ResizableProps; isDisabled: boolean };
   fit: PanelFit;
   isSidebarShown: boolean;
+  hasSidebarDivider: boolean;
   sidebarWidth: number;
   sidebarRef: RefObject<HTMLDivElement | null>;
   toggleSidebar: () => void;
@@ -113,15 +114,21 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
   const sidebarRef = useRef<HTMLDivElement>(null);
+  const [sidebarSlide, setSidebarSlide] = useState<Animation | null>(null);
   return {
     layoutRef,
     sidebar,
     detailHandle: { resizable: detailHandleProps, isDisabled: isDetailStuckAtMin },
     fit,
     isSidebarShown,
+    hasSidebarDivider: isSidebarShown || sidebarSlide !== null,
     sidebarWidth: lastExpandedSidebarWidth,
     sidebarRef,
-    toggleSidebar: () => slideWidth(sidebarRef.current, isSidebarShown ? collapse : open),
+    toggleSidebar: () => {
+      const slide = slideWidth(sidebarRef.current, isSidebarShown ? collapse : open);
+      setSidebarSlide(slide);
+      if (slide) slide.onfinish = slide.oncancel = () => setSidebarSlide((now) => (now === slide ? null : now));
+    },
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }

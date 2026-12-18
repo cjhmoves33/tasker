@@ -2,8 +2,21 @@ const SIDEBAR_SHOWN = `!!document.querySelector('[aria-label="사이드바 숨�
 const SIDEBAR_HIDDEN = `!!document.querySelector('[aria-label="사이드바 보이기"]')`;
 const DETAIL_OPEN = '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목")';
 const SIDEBAR_WIDTH = `document.querySelector('[aria-label="사이드바 폭 조절"]')?.getAttribute("aria-valuenow")`;
-const RAIL_LINE = `getComputedStyle(document.querySelector('[aria-label="뷰 전환"]')).borderRightWidth === "1px"`;
-const HANDLE_LINE = `((h) => h.getBoundingClientRect().width > 0 && getComputedStyle(h).backgroundColor !== "rgba(0, 0, 0, 0)")(document.querySelector('[aria-label="사이드바 폭 조절"]'))`;
+const RAIL = '[aria-label="뷰 전환"]';
+const RAIL_LINE = `getComputedStyle(document.querySelector('${RAIL}')).borderRightWidth === "1px"`;
+const SIDEBAR_HANDLE = '[aria-label="사이드바 폭 조절"]';
+const SIDEBAR_HANDLE_LINE = `((h) => h.getBoundingClientRect().width > 0 && getComputedStyle(h).backgroundColor !== "rgba(0, 0, 0, 0)")(document.querySelector('${SIDEBAR_HANDLE}'))`;
+// 프레임마다 손잡이 자리와 선을 잰다. 아이콘바 선에서 떨어져 움직이는 동안은 선이 있고, 다 접힌 뒤에는 없어야 한다
+const lineFollowsClosing = (startClosing) =>
+  `check:(async () => {
+    const frames = [];
+    const railEnd = document.querySelector('${RAIL}').getBoundingClientRect().right;
+    const measure = () => frames.push({ left: document.querySelector('${SIDEBAR_HANDLE}').getBoundingClientRect().left, line: ${SIDEBAR_HANDLE_LINE} });
+    ${startClosing};
+    for (const start = performance.now(); performance.now() - start < 400; ) await new Promise((r) => requestAnimationFrame(() => r(measure())));
+    const sliding = frames.filter((f) => f.left > railEnd + 4);
+    return sliding.length > 3 && sliding.every((f) => f.line) && !frames.at(-1).line;
+  })()`;
 const DETAIL_HANDLE = '[aria-label="상세 패널 폭 조절"]';
 const detailWidth = (px) =>
   `wait-for:Math.round(document.querySelector('[aria-label="상세"]')?.getBoundingClientRect().width) === ${px}`;
@@ -53,23 +66,36 @@ export default {
     },
     {
       name: "one-line-when-hidden",
-      title: "사이드바를 접으면 아이콘바와 중앙 뷰 사이에 선이 하나만 남고, 펴면 사이드바 오른쪽 선이 돌아온다",
+      title:
+        "사이드바를 접으면 아이콘바와 중앙 뷰 사이에 선이 하나만 남고, 접힌 손잡이를 끌어 다시 열면 사이드바 오른쪽 선이 돌아온다",
+      fixes: ["950808c"],
       steps: [
-        `check:${RAIL_LINE} && ${HANDLE_LINE}`,
+        `check:${RAIL_LINE} && ${SIDEBAR_HANDLE_LINE}`,
         "click-label:사이드바 숨기기",
         `wait-for:${SIDEBAR_HIDDEN}`,
         SIDEBAR_SETTLED,
-        `check:${RAIL_LINE} && !(${HANDLE_LINE})`,
-        'hover:[aria-label="사이드바 폭 조절"]',
-        "wait:300",
-        `check:!(${HANDLE_LINE})`,
+        `check:${RAIL_LINE} && !(${SIDEBAR_HANDLE_LINE})`,
         "shot:접은뒤",
-        "click-label:사이드바 보이기",
+        `hover:${SIDEBAR_HANDLE}`,
+        "drag:272,0",
         `wait-for:${SIDEBAR_SHOWN}`,
         SIDEBAR_SETTLED,
-        `check:${RAIL_LINE} && ${HANDLE_LINE}`,
+        `check:${RAIL_LINE} && ${SIDEBAR_HANDLE_LINE}`,
       ],
       look: "접은뒤.png: 아이콘바 오른쪽 선이 다른 구분선과 같은 굵기다",
+    },
+    {
+      name: "line-follows-closing",
+      title: "단추로 접는 동안 사이드바 오른쪽 선이 끝을 따라가다 다 접힌 뒤에 사라지고, 펴다가 곧바로 접어도 그렇다",
+      fixes: ["#95"],
+      steps: [
+        lineFollowsClosing(`document.querySelector('[aria-label="사이드바 숨기기"]').click()`),
+        `check:${SIDEBAR_HIDDEN}`,
+        lineFollowsClosing(
+          `document.querySelector('[aria-label="사이드바 보이기"]').click(); await new Promise((r) => setTimeout(r, 80)); document.querySelector('[aria-label="사이드바 숨기기"]').click()`,
+        ),
+        `check:${SIDEBAR_HIDDEN}`,
+      ],
     },
     {
       name: "slide-reduced-motion",
