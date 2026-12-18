@@ -34,8 +34,7 @@ const paste = (text) =>
 const memoOf = (title) => `d.tasks.find((t) => t.title === "${title}").memo`;
 const editMenu = (action) =>
   `main:(require("electron").BrowserWindow.getAllWindows()[0].webContents.send("tasker:edit", "${action}"), true)`;
-// 메모의 체크 상자는 글 위에 따로 얹혀 있어 그 줄(aria-owns로 이어진 li)과 따로 움직일 수 있다. 프레임마다 그리기 직전에 둘의
-// 위쪽 끝을 견준다. 그리기 직전은 프레임마다 새로 만든 ResizeObserver의 첫 알림으로 잡는다(레이아웃 뒤, 먼저 만든 것들 다음에 불린다)
+// 새로 만든 ResizeObserver는 그 프레임의 레이아웃 뒤·그리기 전에, richtext가 먼저 만든 것 다음으로 첫 알림을 보낸다
 const WATCH_MEMO_CHECKBOX_FRAMES = `eval:(() => {
   const frames = { seen: 0, apart: 0, rowsMoved: 0 };
   let lastTops = "";

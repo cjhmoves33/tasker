@@ -10,5 +10,5 @@ allowBuilds:
   # 패키지에 미리 빌드된 fsevents.node가 들어 있어 다시 빌드할 필요가 없다.
   fsevents: false
 patchedDependencies:
-  # #98: 메모의 체크 상자가 폭이 바뀐 프레임에 제 줄로 옮겨지게 한다.
+  # #98
   "@astryxdesign/richtext": patches/@astryxdesign__richtext.patch
