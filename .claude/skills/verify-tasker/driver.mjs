@@ -2,6 +2,7 @@
 // 빌드한 앱(out/)을 화면에 띄우지 않고(TASKER_HIDDEN=1) 켜서, Chrome DevTools Protocol로 실제 키보드·마우스 입력을 보내고 증거를 남긴다.
 // 인자 없이 실행하면 설정과 단계를 보인다(USAGE).
 // 데이터는 증거 폴더 안 data/에 표본을 복사해 쓴다. 실제 데이터 폴더(~/Library/Application Support/Tasker)는 건드리지 않는다.
+import ELECTRON from "electron";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -21,7 +22,6 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const ELECTRON = join(ROOT, "node_modules/.bin/electron");
 const STEP_TIMEOUT_MS = 10_000;
 const APP_START_TIMEOUT_MS = 15_000;
 const POLL_MS = 100;
@@ -322,6 +322,7 @@ delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
 const needsMain = steps.some((step) => ["menu", "menu-bar", "main", "ai", "ai-refused"].includes(step.name));
+// .bin/electron으로 켜면 멈춘 앱을 강제로 끌 때 중간 실행기만 꺼지고 앱이 남는다
 const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
   cwd: ROOT,
   env: appEnv,
@@ -346,16 +347,7 @@ let page;
 let mouse = { x: 660, y: 430 };
 let buttons = 0;
 try {
-  page = await connect(await pageSocketUrl());
-  await page.send("Runtime.enable");
-  await page.send("Page.enable");
-  // 숨긴 창은 포커스를 받지 못한다. 포커스가 있는 창처럼 보이게 해 :focus-visible, focus 이벤트가 실제처럼 돈다
-  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await startClockAtToday();
-  await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0');
-  say(
-    `준비됨: ${await evaluate("`${innerWidth}x${innerHeight}, 화면의 지금 ${new Date().toLocaleString('sv')}`")}, 데이터 ${join(OUT, "data")}`,
-  );
+  await withTimeout(openPage(), "앱 화면 준비", APP_START_TIMEOUT_MS + STEP_TIMEOUT_MS);
   for (const [i, step] of steps.entries()) {
     const result = await withTimeout(STEPS[step.name].run(step.arg), step.text);
     say(`${String(i + 1).padStart(2)}. ok   ${step.text}${result ? `  → ${result}` : ""}`);
@@ -371,6 +363,19 @@ try {
   if (page && !hasExited()) await Promise.race([shoot("실패").catch(() => {}), wait(3000)]);
   await quit();
   process.exit(1);
+}
+
+async function openPage() {
+  page = await connect(await pageSocketUrl());
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
+  // 숨긴 창은 포커스를 받지 못한다. 포커스가 있는 창처럼 보이게 해 :focus-visible, focus 이벤트가 실제처럼 돈다
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await startClockAtToday();
+  await waitUntil('document.readyState === "complete" && document.body.innerText.trim().length > 0');
+  say(
+    `준비됨: ${await evaluate("`${innerWidth}x${innerHeight}, 화면의 지금 ${new Date().toLocaleString('sv')}`")}, 데이터 ${join(OUT, "data")}`,
+  );
 }
 
 function say(line) {
@@ -408,9 +413,12 @@ async function poll(attempt, onTimeout, limitMs = STEP_TIMEOUT_MS) {
 function pageSocketUrl() {
   return poll(
     async () => {
-      if (app.exitCode !== null) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
+      if (hasExited()) throw new Error("앱이 DevTools를 열기 전에 끝났습니다(run.log의 [app] 줄 확인)");
       if (!devtoolsPort) return null;
-      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`)
+      const targets = await fetch(`http://127.0.0.1:${devtoolsPort}/json/list`, {
+        // 멈춘 앱은 답하지 않는다. 끝없이 기다리면 APP_START_TIMEOUT_MS가 듣지 않는다
+        signal: AbortSignal.timeout(1000),
+      })
         .then((r) => r.json())
         .catch(() => []);
       return targets.find(
@@ -575,13 +583,23 @@ async function openAiSession() {
   connector.stderr.setEncoding("utf8").on("data", (chunk) => appendFileSync(LOG, chunk.replace(/^/gm, "[ai] ")));
   const pending = new Map();
   let nextId = 1;
+  let brokenLine = null;
   createInterface({ input: connector.stdout }).on("line", (line) => {
-    const message = JSON.parse(line);
+    let message;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      brokenLine ??= `stdout에 JSON이 아닌 줄을 찍었다(AI 프로그램이 읽지 못한다): ${line.slice(0, 200)}`;
+      for (const answer of pending.values()) answer({ error: { message: brokenLine } });
+      pending.clear();
+      return;
+    }
     pending.get(message.id)?.(message);
     pending.delete(message.id);
   });
   const write = (message) => connector.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
   const request = async (method, params) => {
+    if (brokenLine) throw new Error(`연결 프로그램 오류: ${brokenLine}`);
     const id = nextId++;
     const answered = new Promise((resolve) => pending.set(id, resolve));
     write({ id, method, params });
@@ -636,13 +654,10 @@ async function waitUntil(expression) {
   );
 }
 
-function withTimeout(promise, label) {
+function withTimeout(promise, label, limitMs = STEP_TIMEOUT_MS * 2) {
   let timer;
   const limit = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${label}: ${(STEP_TIMEOUT_MS * 2) / 1000}초 안에 끝나지 않음`)),
-      STEP_TIMEOUT_MS * 2,
-    );
+    timer = setTimeout(() => reject(new Error(`${label}: ${limitMs / 1000}초 안에 끝나지 않음`)), limitMs);
   });
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }

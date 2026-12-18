@@ -10,6 +10,7 @@ import {
   $isRangeSelection,
   $isRootNode,
   $isTextNode,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
   HISTORIC_TAG,
@@ -22,6 +23,8 @@ import {
   OUTDENT_CONTENT_COMMAND,
   PASTE_COMMAND,
   PASTE_TAG,
+  SELECTION_CHANGE_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
   type TextNode,
   UNDO_COMMAND,
   type UpdateListenerPayload,
@@ -148,11 +151,28 @@ function registerMarkdownPaste(editor: LexicalEditor) {
 
 const useEffectBeforeEditorPlugins = useLayoutEffect;
 
+function registerLateSelectionStaysOutside(editor: LexicalEditor) {
+  return editor.registerCommand(
+    SELECTION_CHANGE_COMMAND,
+    () => {
+      if (!editor.getRootElement()?.contains(document.activeElement)) $addUpdateTag(SKIP_DOM_SELECTION_TAG);
+      return false;
+    },
+    COMMAND_PRIORITY_CRITICAL,
+  );
+}
+
 export function MemoTyping() {
   const [editor] = useLexicalComposerContext();
   useEffectBeforeEditorPlugins(() => registerOwnShortcuts(editor), [editor]);
   useEffect(
-    () => mergeRegister(registerTabInLists(editor), registerBackspaceRevert(editor), registerMarkdownPaste(editor)),
+    () =>
+      mergeRegister(
+        registerTabInLists(editor),
+        registerBackspaceRevert(editor),
+        registerMarkdownPaste(editor),
+        registerLateSelectionStaysOutside(editor),
+      ),
     [editor],
   );
   return null;
