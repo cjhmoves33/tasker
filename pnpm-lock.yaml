@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@astryxdesign/richtext': 0d687ba2b3579b0400f42bec3cd8896ed28f98e0481b3cd7573528845784f462
+  '@astryxdesign/richtext': b5f52146cecfb3a697c3b6f9cdf67bdc6d0af00fb6ac7a531852429dea93b3e1
 
 importers:
 
@@ -206,7 +206,7 @@ importers:
         version: 0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/richtext':
         specifier: 0.7.23
-        version: 0.7.23(patch_hash=0d687ba2b3579b0400f42bec3cd8896ed28f98e0481b3cd7573528845784f462)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.7.23(patch_hash=b5f52146cecfb3a697c3b6f9cdf67bdc6d0af00fb6ac7a531852429dea93b3e1)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-neutral':
         specifier: 0.7.23
         version: 0.7.23(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
@@ -3479,7 +3479,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@astryxdesign/richtext@0.7.23(patch_hash=0d687ba2b3579b0400f42bec3cd8896ed28f98e0481b3cd7573528845784f462)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/richtext@0.7.23(patch_hash=b5f52146cecfb3a697c3b6f9cdf67bdc6d0af00fb6ac7a531852429dea93b3e1)(@astryxdesign/core@0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@lexical/code@0.52.0(typescript@7.0.2))(@lexical/extension@0.52.0(typescript@7.0.2))(@lexical/headless@0.52.0(typescript@7.0.2))(@lexical/html@0.52.0(typescript@7.0.2))(@lexical/link@0.52.0(typescript@7.0.2))(@lexical/list@0.52.0(typescript@7.0.2))(@lexical/markdown@0.52.0(typescript@7.0.2))(@lexical/react@0.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(yjs@13.6.33))(@lexical/rich-text@0.52.0(typescript@7.0.2))(@lexical/selection@0.52.0(typescript@7.0.2))(@lexical/table@0.52.0(typescript@7.0.2))(@lexical/utils@0.52.0(typescript@7.0.2))(@stylexjs/stylex@0.19.2)(lexical@0.52.0(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@astryxdesign/core': 0.7.23(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@stylexjs/stylex': 0.19.2
