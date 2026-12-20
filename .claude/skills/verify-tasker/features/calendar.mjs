@@ -14,6 +14,11 @@ const lineOf = (title) => `[...document.querySelectorAll(".tk-line")].find((l) =
 const LINE = lineOf("스크린리더 테스트");
 const tokenColor = (token) =>
   `((probe) => { probe.style.color = "var(${token})"; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; })(document.createElement("span"))`;
+// FullCalendar는 자리를 재려고 숨긴 "더보기"를 하나 더 둔다
+const MORE = `[...document.querySelectorAll(".tk-more:not([aria-hidden])")]`;
+const TIMES = `[...document.querySelectorAll(".tk-line__time")]`;
+const SLIPPED_TIMES = `[...document.querySelectorAll(".tk-line__time[data-slipped]")]`;
+const SLIPPED_DOT_WIDTH = `(t) => t.closest(".tk-line").querySelector('[role="img"][aria-label="밀린 할 일"]')?.getBoundingClientRect().width`;
 const SIDEBAR_HANDLE_OPACITY = `getComputedStyle(document.querySelector('[aria-label="사이드바 폭 조절"] .astryx-resize-handle-pill')).opacity`;
 const dateText = (date) => `document.querySelector('[data-date="${date}"] .tk-date').textContent`;
 const LIST_COLOR = (name) =>
@@ -546,6 +551,29 @@ export default {
         "shot:주뷰",
       ],
       look: '월뷰.png: "+2개 더보기"가 보조 색 글자다. 일뷰.png·주뷰.png: 할 일 1에 완료 줄이 그어져 있다',
+    },
+    {
+      name: "month-narrow-cells",
+      title:
+        '창을 좁혀 월 뷰의 칸이 좁아지면 "+n개 더보기"를 "+n"으로 줄이고(올리면 보이는 말은 그대로), 더 좁아지면 시각 대신 제목을 보인다. 밀린 할 일은 빨간 시각 대신 빨간 점을 둔다',
+      fixes: ["#103"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:캘린더",
+        `wait-for:${MORE}.length > 0 && ${MORE}.every((m) => /^\\+\\d+개 더보기$/.test(m.innerText.trim()))`,
+        `check:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width > 20)`,
+        `check:${SLIPPED_TIMES}.length > 0 && ${SLIPPED_TIMES}.every((t) => !(${SLIPPED_DOT_WIDTH})(t))`,
+        "viewport:1240,828",
+        `wait-for:${MORE}.length > 0 && ${MORE}.every((m) => /^\\+\\d+$/.test(m.innerText.trim()) && /^일정 \\d+개 더 보기$/.test(m.title))`,
+        `check:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width > 20)`,
+        "shot:조금좁은칸",
+        "viewport:960,828",
+        `wait-for:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width <= 1)`,
+        `check:${TIMES}.every((t) => t.closest(".tk-line").querySelector(".tk-line__title").getBoundingClientRect().width > 14)`,
+        `check:${SLIPPED_TIMES}.length > 0 && ${SLIPPED_TIMES}.every((t) => (${SLIPPED_DOT_WIDTH})(t) > 0)`,
+        "shot:좁은칸",
+      ],
+      look: "좁은칸.png: 더보기와 할 일 제목이 칸을 넘치지 않고 제목 첫 글자가 보인다. 10일의 밀린 할 일 끝에 빨간 점이 있다",
     },
     {
       name: "upcoming",

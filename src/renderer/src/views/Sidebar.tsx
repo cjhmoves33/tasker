@@ -22,6 +22,8 @@ import { KOREAN_HOLIDAYS } from "../app/holidays";
 import type { Dispatch } from "../app/useTasker";
 import { type AskConfirm, RemainingLabel, errorStatus } from "./common";
 
+export type NewListDraft = { isOpen: boolean; name: string };
+
 type Props = {
   data: Data;
   today: ISODate;
@@ -29,6 +31,8 @@ type Props = {
   onScope: (scope: Scope) => void;
   dispatch: Dispatch;
   askConfirm: AskConfirm;
+  newList: NewListDraft;
+  onNewList: (draft: NewListDraft) => void;
 };
 
 const same = (a: Scope, b: Scope) => JSON.stringify(a) === JSON.stringify(b);
@@ -41,10 +45,9 @@ function Count({ n }: { n: number }) {
   ) : null;
 }
 
-export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm }: Props) {
+export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, newList, onNewList }: Props) {
   const nav = useMemo(() => sidebar(data, today, KOREAN_HOLIDAYS), [data, today]);
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
+  const [isJustOpened, setJustOpened] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const item = (target: Scope, icon: React.ComponentType, count?: number) => (
@@ -71,11 +74,10 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm }: P
     ));
 
   const submitArea = () =>
-    dispatch({ type: "area.create", name }, (message) => {
+    dispatch({ type: "area.create", name: newList.name }, (message) => {
       if (message) return setError(message);
-      setName("");
       setError(null);
-      setAdding(false);
+      onNewList({ isOpen: false, name: "" });
     });
 
   return (
@@ -97,21 +99,24 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm }: P
             icon={<Icon icon={Plus} size="sm" />}
             variant="ghost"
             size="sm"
-            onClick={() => setAdding(!adding)}
+            onClick={() => {
+              setJustOpened(true);
+              onNewList({ ...newList, isOpen: !newList.isOpen });
+            }}
           />
         </HStack>
-        {adding && (
+        {newList.isOpen && (
           <VStack gap={1} paddingInline={2}>
             <TextInput
               label="새 리스트 이름"
               isLabelHidden
               size="sm"
               placeholder="새 리스트 이름 (예: 샵바이)"
-              value={name}
-              onChange={setName}
+              value={newList.name}
+              onChange={(name) => onNewList({ ...newList, name })}
               onEnter={submitArea}
               status={errorStatus(error)}
-              hasAutoFocus
+              hasAutoFocus={isJustOpened}
             />
           </VStack>
         )}

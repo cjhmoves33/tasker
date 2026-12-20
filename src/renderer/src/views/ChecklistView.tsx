@@ -6,10 +6,12 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Link } from "@astryxdesign/core/Link";
 import { List } from "@astryxdesign/core/List";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
 import { type RefObject, useMemo, useState } from "react";
 import {
@@ -88,6 +90,7 @@ export function ChecklistView({
             scope={scope}
             dispatch={dispatch}
             isEmpty={view.groups.length === 0}
+            onOpen={onSelect}
           />
         </LayoutHeader>
       }
@@ -242,9 +245,10 @@ type ScopeHeaderProps = {
   scope: Scope;
   dispatch: Dispatch;
   isEmpty: boolean;
+  onOpen: (ref: DetailRef) => void;
 };
 
-function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps) {
+function ScopeHeader({ data, today, scope, dispatch, isEmpty, onOpen }: ScopeHeaderProps) {
   const confirm = useConfirm();
   const title = scopeTitle(scope, data);
 
@@ -282,7 +286,13 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty }: ScopeHeaderProps
     const { row } = d;
     return (
       <VStack gap={1}>
-        <Heading level={3}>{title}</Heading>
+        <Tooltip content={row.kind === "project" ? "업무 상세 패널 열기" : "리스트 상세 패널 열기"}>
+          <Heading level={3}>
+            <Link type="inherit" color="inherit" weight="semibold" onClick={() => onOpen(homeRefOf(scope))}>
+              {title}
+            </Link>
+          </Heading>
+        </Tooltip>
         <Text size="sm" color="secondary">
           {[
             row.kind === "project" ? areaName(row.area) : "리스트",
@@ -356,7 +366,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   return (
     <VStack gap={1}>
-      <HStack gap={2} align="start">
+      <HStack gap={2} align="start" wrap="wrap">
         <StackItem size="fill">
           <TextInput
             ref={inputRef}
@@ -387,10 +397,12 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             status={errorStatus(error)}
           />
         </StackItem>
-        {spec.creates === "project" && (
-          <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
-        )}
-        <Button label="추가" variant="secondary" onClick={() => submit(title)} />
+        <HStack gap={2} align="start">
+          {spec.creates === "project" && (
+            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
+          )}
+          <Button label="추가" variant="secondary" onClick={() => submit(title)} />
+        </HStack>
       </HStack>
       {(preview || keepsPreviewLine) && (
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">

@@ -489,6 +489,24 @@ export const taskerTheme = {
         "overflowWrap": "break-word"
       }
     },
+    "layout-content": {
+      "base": {
+        ":is([data-under-detail])": {
+          "isolation": "isolate"
+        }
+      }
+    },
+    "layout-panel": {
+      "base": {
+        ":is([data-overlaps])": {
+          "position": "relative",
+          "transition": "box-shadow var(--duration-medium-min) var(--ease-move)"
+        },
+        ":is([data-overlaps=\"true\"])": {
+          "boxShadow": "var(--shadow-high)"
+        }
+      }
+    },
     "dialog": {
       "base": {
         "wordBreak": "keep-all",

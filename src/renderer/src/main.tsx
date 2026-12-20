@@ -4,11 +4,11 @@ import "@astryxdesign/richtext/richtext.css";
 
 import { InternationalizationProvider } from "@astryxdesign/core/i18n";
 import { Theme } from "@astryxdesign/core/theme";
-import { ToastViewport } from "@astryxdesign/core/Toast";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { defaultThemeSlug, themes } from "../../astryx-themes";
 import { App } from "./app/App";
+import { ToastArea } from "./app/ToastArea";
 import { ASTRYX_LOCALE, ASTRYX_MESSAGES, ASTRYX_OVERRIDES } from "./app/astryxText";
 
 const root = document.getElementById("root");
@@ -18,9 +18,9 @@ createRoot(root).render(
   <StrictMode>
     <InternationalizationProvider locale={ASTRYX_LOCALE} messages={ASTRYX_MESSAGES} overrides={ASTRYX_OVERRIDES}>
       <Theme theme={themes[defaultThemeSlug]} mode="system">
-        <ToastViewport position="bottomEnd" maxVisible={1}>
+        <ToastArea>
           <App />
-        </ToastViewport>
+        </ToastArea>
       </Theme>
     </InternationalizationProvider>
   </StrictMode>,

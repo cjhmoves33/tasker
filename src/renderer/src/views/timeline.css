@@ -1,6 +1,5 @@
 .tk-timeline {
   --tk-tl-day: var(--spacing-8);
-  --tk-tl-name: calc(var(--spacing-8) * 10); /* panelLayout.ts의 TIMELINE_NAME_COLUMN과 같다 */
   --tk-tl-sticky-bg: Canvas;
   --tk-tl-line: var(--border-width) solid var(--color-border);
   --tk-hue-stripe: 3px; /* 왼쪽 띠 두께는 대응 토큰이 없다 */

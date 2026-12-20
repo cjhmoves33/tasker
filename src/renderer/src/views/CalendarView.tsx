@@ -246,6 +246,11 @@ function EventLine({
           {isSlipped && <VisuallyHidden>밀린 할 일</VisuallyHidden>}
         </span>
       )}
+      {isSlipped && placed.time && (
+        <span className="tk-line__dot-for-time" aria-hidden>
+          <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />
+        </span>
+      )}
       {isSlipped && !placed.time && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
     </span>
   );
@@ -454,7 +459,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             // 감싼 요소가 FullCalendar의 단추(role=button)라 안에는 글자만 둔다.
             moreLinkContent={(arg) => (
               <Text size="sm" color="secondary" weight="medium">
-                {arg.text}
+                {arg.isNarrow ? arg.numericText : arg.text}
               </Text>
             )}
             eventDisplay="block"
