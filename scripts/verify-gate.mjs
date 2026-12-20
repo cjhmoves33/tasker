@@ -53,7 +53,7 @@ const matchers = APP_PATHS.map((entry) => {
 });
 
 /** @param {string} file 저장소 루트에서 센 경로 */
-const isAppFile = (file) => matchers.some((matches) => matches(file));
+export const isAppFile = (file) => matchers.some((matches) => matches(file));
 
 /**
  * 바꾼 파일 가운데 앱 코드가 있는가. 있으면 시나리오 전체와 리뷰가 필요하다.
@@ -77,13 +77,15 @@ export function fingerprint(files) {
 
 /**
  * push 하나를 막을 이유. 막지 않으면 null.
- * @param {{ changed: string[], pushedPrint: string, passedPrint: string | null }} push
+ * @param {{ changed: string[], pushedPrint: string, passedPrint: string | null, isReviewed?: boolean }} push
  *   changed: main과 견줘 바뀐 파일, pushedPrint: push하는 커밋의 앱 코드 지문, passedPrint: 통과 표시의 지문(없으면 null)
+ *   isReviewed: 통과 표시에 리뷰가 들어 있는가
  */
-export function pushProblem({ changed, pushedPrint, passedPrint }) {
+export function pushProblem({ changed, pushedPrint, passedPrint, isReviewed = true }) {
   if (!appChanged(changed)) return null;
   if (passedPrint === null) return "앱 코드를 바꿨는데 시나리오 전체와 리뷰의 통과 표시가 없다";
   if (pushedPrint !== passedPrint) return "앱 코드가 시나리오 전체와 리뷰를 마지막으로 통과한 때와 다르다";
+  if (!isReviewed) return "통과 표시에 리뷰가 없다";
   return null;
 }
 
@@ -115,6 +117,7 @@ export function commitFingerprint(commit, root = ROOT) {
 export function startPassMark(root = ROOT) {
   const before = workingTreeFingerprint(root);
   return {
+    fingerprint: before,
     /**
      * @param {{ scenarios: number, seconds: number, retried?: string[], review?: object | null }} result
      *   retried: 다시 돌려 통과한 <기능>/<시나리오>, review: 리뷰 기록. main과 견줘 바뀐 앱 코드가 없어 리뷰하지 않았으면 null
@@ -174,31 +177,46 @@ export function baseOf(commit, remote, root) {
  * @returns {{ ref: string, problem: string, files: string[] }[]} 막을 ref들. 비면 push한다
  */
 export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) {
-  const passedPrint = passedFingerprint(root);
+  const mark = readMark(root);
+  const passedPrint = mark?.fingerprint ?? null;
+  const isReviewed = Boolean(mark?.review);
   const blocked = [];
   for (const line of split(input)) {
     const [ref, commit] = line.split(" ");
     if (/^0+$/.test(commit)) continue; // 원격 브랜치를 지우는 push
     // 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다(앱 코드 밖으로 옮긴 것도 앱을 바꾼 것이다)
-    const changed = split(git(root, ["diff", "--name-only", "--no-renames", baseOf(commit, remote, root), commit]));
-    const problem = pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint });
+    const changed = changedPaths(root, baseOf(commit, remote, root), commit);
+    const problem = pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint, isReviewed });
     if (problem) blocked.push({ ref, problem, files: changed.filter(isAppFile) });
   }
   return blocked;
 }
 
-/** 작업 트리가 main과 견줘 바꾼 앱 코드 가운데 통과 표시가 없는 것. 지금 코드로 통과했으면 빈다 */
+// -z가 없으면 git이 한글 경로를 따옴표와 숫자로 바꿔 앱 코드로 알아보지 못한다
+const changedPaths = (root, ...range) =>
+  split(git(root, ["diff", "--name-only", "-z", "--no-renames", ...range]), "\0");
+
+/** 지금 코드로 통과했으면 비고, 아니면 main과 견줘 바뀐 앱 코드 전부 */
 export function unverifiedAppFiles(root = ROOT) {
-  const tracked = split(git(root, ["diff", "--name-only", "--no-renames", baseOf("HEAD", "origin", root)]));
-  const untracked = split(git(root, ["ls-files", "--others", "--exclude-standard"]));
+  const tracked = changedPaths(root, baseOf("HEAD", "origin", root));
+  const untracked = split(git(root, ["ls-files", "-z", "--others", "--exclude-standard"]), "\0");
   const changed = [...tracked, ...untracked].filter(isAppFile);
   return changed.length === 0 || workingTreeFingerprint(root) === passedFingerprint(root) ? [] : changed;
 }
 
+/** 앱 코드를 바꾼 push인가. 아니면 통과 표시가 다른 일의 것일 수 있어 그 결과를 알리지 않는다 */
+export function pushesAppCode(input, { remote = "origin", root = ROOT } = {}) {
+  return split(input)
+    .map((line) => line.split(" ")[1])
+    .filter((commit) => !/^0+$/.test(commit))
+    .some((commit) => appChanged(changedPaths(root, baseOf(commit, remote, root), commit)));
+}
+
 function prePush(remote) {
-  const blocked = prePushProblems(readFileSync(0, "utf8"), { remote });
+  const input = readFileSync(0, "utf8");
+  const blocked = prePushProblems(input, { remote });
   if (blocked.length === 0) {
-    const notice = pushNotice();
+    const notice = pushesAppCode(input, { remote }) ? pushNotice() : "";
     if (notice) process.stderr.write(`${notice}\n`);
     return 0;
   }

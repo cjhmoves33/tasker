@@ -7,7 +7,7 @@ import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { beforeScenarios, runReview } from "../../../scripts/review/review.mjs";
+import { beforeScenarios, reviewThenMark } from "../../../scripts/review/review.mjs";
 import { startPassMark } from "../../../scripts/verify-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -44,7 +44,7 @@ if (passMark) {
   }
   if (before.scenarios !== null) {
     console.log("이 코드는 시나리오 전체를 이미 통과했다. 리뷰부터 이어 간다.");
-    await reviewThenMark(before.scenarios);
+    await reviewAndReport(before.scenarios);
     process.exit();
   }
 }
@@ -91,7 +91,7 @@ if (failed > 0) {
   process.exit(1);
 }
 const retried = passedOnRetry.map((run) => `${run.feature.name}/${run.scenario.name}`);
-if (passMark) await reviewThenMark({ scenarios: passed.length, seconds, retried });
+if (passMark) await reviewAndReport({ scenarios: passed.length, seconds, retried });
 else if (retried.length > 0)
   console.log(
     "가끔만 나는 결함일 수 있으니 처음 증거로 원인을 가린다. 전체를 돌렸다면 PR 설명에 이름과 이유를 적는다.",
@@ -264,10 +264,9 @@ function printList() {
   );
 }
 
-/** 리뷰의 지적이 모두 처리됐을 때만 통과 표시를 남긴다 */
-async function reviewThenMark(scenarios) {
-  const result = await runReview({ root: ROOT, scenarios });
-  console.log(`\n${result.passed ? passMark.finish({ ...scenarios, review: result.review }) : result.message}`);
+async function reviewAndReport(scenarios) {
+  const result = await reviewThenMark(passMark, { root: ROOT, scenarios });
+  console.log(`\n${result.message}`);
   if (!result.passed) process.exitCode = 1;
 }
 

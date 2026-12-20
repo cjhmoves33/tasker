@@ -14,7 +14,15 @@
       "Bash(pnpm proto)",
       "Bash(pnpm proto start *)"
     ],
-    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)", "Bash(pnpm proto done *)", "Bash(pnpm review resume)"],
+    "ask": [
+      "Bash(gh pr merge)",
+      "Bash(gh pr merge *)",
+      "Bash(pnpm proto done *)",
+      "Bash(pnpm review resume)",
+      "Bash(pnpm review resume *)",
+      "Bash(pnpm run review resume *)",
+      "Bash(node scripts/review/cli.mjs resume *)"
+    ],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
   "sandbox": {

@@ -1,23 +1,36 @@
 import { z } from "zod";
+import { EXCEPTION_LIST, TEST_FILE } from "./changedChecks.mjs";
 import { EFFORT } from "./claude.mjs";
-import { hunksOf, readAt } from "./materials.mjs";
+import { hunksOf, pathsOf, readAt } from "./materials.mjs";
 import { choicePrompt, KINDS } from "./prompts.mjs";
-import { bareText, childrenOf, parse } from "./syntax.mjs";
-import { TEST_FILE } from "./changedChecks.mjs";
+import { bareLines, childrenOf, parse, without } from "./syntax.mjs";
 
-const CODE_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?)$/;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*(?:\s|\/|$))/;
+const SLASH_COMMENT_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?)$/;
+const HASH_COMMENT_FILE = /\.(?:ya?ml|sh)$|^\.githooks\//;
+const SLASH_COMMENT = /^\{?\/\*|^\/\/|^\*(?:\s|\/|$)/;
+const HASH_COMMENT = /^#(?!!)/;
 const SUPPRESSION = /(?:oxlint|eslint)-disable|@(?:ts-(?:ignore|expect-error|nocheck)|public)\b|prettier-ignore/;
 const OUTSIDE_INPUT = /^src\/(?:main|preload)\/|^src\/shared\/ipc\.ts$/;
 const DEPENDENCY_FILES = /^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|patches\/.+)$/;
-const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "pnpm"];
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "pnpm",
+  "packageManager",
+];
+const WORKFLOW = /^\.github\/workflows\//;
 const SAVED_FORMAT = /^src\/main\/persistence\//;
-
-const pathsOf = (files) => files.flatMap(({ path, oldPath }) => [path, oldPath]);
 
 function changesDependencies(root, from, to, files) {
   if (pathsOf(files).some((path) => DEPENDENCY_FILES.test(path))) return true;
+  const usesChanged = files
+    .filter(({ path }) => WORKFLOW.test(path))
+    .flatMap((file) => hunksOf(root, from, to, file).flatMap(({ added }) => added))
+    .some((line) => /\buses:/.test(line));
+  if (usesChanged) return true;
   if (!files.some(({ path }) => path === "package.json")) return false;
   const fieldsAt = (tree) => {
     const manifest = JSON.parse(readAt(root, tree, "package.json") ?? "{}");
@@ -33,13 +46,47 @@ function functionBodies(node) {
   return childrenOf(node).flatMap(functionBodies);
 }
 
-/** 내보낸 것마다 쓰는 쪽이 보는 부분. 함수의 몸통은 빠진다 */
+function namesUsedIn(node) {
+  const body = FUNCTIONS.has(node.type) ? node.body : undefined;
+  const inside = childrenOf(node)
+    .filter((child) => child !== body)
+    .flatMap(namesUsedIn);
+  return node.type === "Identifier" ? [node.name, ...inside] : inside;
+}
+
+function declaredNames(node) {
+  if (node.type === "VariableDeclaration") return node.declarations.map(({ id }) => id.name).filter(Boolean);
+  return node.id?.name ? [node.id.name] : [];
+}
+
+/**
+ * 내보낸 것마다의 겉모습. 그것이 쓰는, 내보내지 않은 선언까지 따라간다.
+ * 함수의 몸통은 뺀다. 몸통만 바뀐 것은 기본 리뷰가 보고, 넣으면 거의 모든 변경이 여기 걸린다.
+ */
 function exportsOf(path, text) {
   const source = parse(path, text);
   if (source === null) return null;
-  return source.program.body
+  const { body } = source.program;
+  const declared = new Map(
+    body.flatMap((node) => declaredNames(node.declaration ?? node).map((name) => [name, node.declaration ?? node])),
+  );
+  const outline = (node, seen = new Set()) => {
+    const used = namesUsedIn(node).filter((name) => declared.has(name) && declared.get(name) !== node);
+    const lines = bareLines(source, node, functionBodies(node));
+    for (const name of new Set(used)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      lines.push(...outline(declared.get(name), seen));
+    }
+    return lines;
+  };
+  return body
     .filter((node) => node.type.startsWith("Export"))
-    .map((node) => bareText(source, node, functionBodies(node)));
+    .flatMap((node) => {
+      if (!node.specifiers?.length) return [outline(node).join("\n")];
+      const from = node.source?.raw ?? "";
+      return node.specifiers.map((specifier) => [...outline(specifier), from].join("\n"));
+    });
 }
 
 export function changesExport(path, before, after) {
@@ -57,11 +104,19 @@ function changesExistingExport(root, from, to, files) {
   });
 }
 
+function isCommentLine(path, line) {
+  if (HASH_COMMENT_FILE.test(path)) return HASH_COMMENT.test(line);
+  return SLASH_COMMENT_FILE.test(path) && (SLASH_COMMENT.test(line) || SUPPRESSION.test(line));
+}
+
+/** 자리를 옮기거나 들여쓰기만 바꾼 주석은 더한 것이 아니다 */
 function addsComment(root, from, to, files) {
-  return files
-    .filter(({ path, generated, binary }) => !generated && !binary && CODE_FILE.test(path))
-    .flatMap((file) => hunksOf(root, from, to, file).flatMap(({ added }) => added))
-    .some((line) => COMMENT_LINE.test(line) || SUPPRESSION.test(line));
+  const changed = files
+    .filter(({ generated, binary }) => !generated && !binary)
+    .flatMap((file) => hunksOf(root, from, to, file).map((hunk) => ({ path: file.path, ...hunk })));
+  const commentsIn = (side) =>
+    changed.flatMap((hunk) => hunk[side].map((line) => line.trim()).filter((line) => isCommentLine(hunk.path, line)));
+  return without(commentsIn("added"), commentsIn("removed")).length > 0;
 }
 
 /**
@@ -79,7 +134,10 @@ export function requiredReviews(root, from, to, files, { split = false } = {}) {
     changesExistingExport(root, from, to, files) && "기존 export를 바꾸거나 지웠다",
     split && "변경이 커서 기본 리뷰를 나눴다",
   ];
-  const comments = [addsComment(root, from, to, files) && "주석이나 lint 억제를 더했다"];
+  const comments = [
+    addsComment(root, from, to, files) && "주석이나 lint 억제를 더했다",
+    paths.includes(EXCEPTION_LIST) && "lint 예외 목록을 바꿨다",
+  ];
   return Object.entries({ basic: ["늘 한다"], security, impact, comments })
     .map(([kind, reasons]) => ({ kind, why: reasons.filter(Boolean).join(", ") }))
     .filter(({ why }) => why !== "");
@@ -104,6 +162,6 @@ export async function chooseMore({ ask, cwd, required, materials }) {
     });
     return { added, failed: null, models, costUsd };
   } catch (error) {
-    return { added: [], failed: error.message, models: [], costUsd: 0 };
+    return { added: [], failed: error.message, models: [], costUsd: 0, ...error.spent };
   }
 }

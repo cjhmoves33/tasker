@@ -5,10 +5,11 @@ import { tempRepos } from "./testRepo.mjs";
 
 const repo = tempRepos();
 
-function changed({ root }) {
+function changedItems({ root }) {
   const { base, tree } = takeSnapshot(root);
-  return changedChecks(root, base, tree, changedFiles(root, base, tree)).map(({ name, what }) => `${what}: ${name}`);
+  return changedChecks(root, base, tree, changedFiles(root, base, tree));
 }
+const changed = (r) => changedItems(r).map(({ name, what }) => `${what}: ${name}`);
 
 const TEST = "src/a.test.ts";
 const test = (body) => `import { a } from "./a";\n\nconst LIMIT = 3;\n\ndescribe("셈", () => {\n${body}\n});\n`;
@@ -19,6 +20,27 @@ describe("지우거나 바꾼 기존 테스트", () => {
     const r = repo({ [TEST]: test(`${ADDS}\n  it("뺀다", () => {});\n  it("곱한다", () => {});`) });
     r.write(TEST, test(`${ADDS.replace("toBe(2)", "toBe(3)")}\n  it.skip("곱한다", () => {});`));
     expect(changed(r)).toEqual(["바꿈: 셈 > 더한다", "지움: 셈 > 뺀다", "바꿈: 셈 > 곱한다"]);
+  });
+
+  it("항목마다 파일과 전후의 글을 담는다", () => {
+    const r = repo({ [TEST]: test(ADDS) });
+    r.write(TEST, test(ADDS.replace("toBe(2)", "toBe(3)")));
+    expect(changedItems(r)).toEqual([
+      {
+        file: TEST,
+        name: "셈 > 더한다",
+        what: "바꿈",
+        before: expect.stringContaining("toBe(2)"),
+        after: expect.stringContaining("toBe(3)"),
+      },
+    ]);
+  });
+
+  it("여러 줄 글자값 안의 들여쓰기만 바꿔도 나온다", () => {
+    const list = (indent) => test(`  it("목록", () => {\n    expect(a()).toBe(\`- 하나\n${indent}- 둘\`);\n  });`);
+    const r = repo({ [TEST]: list("  ") });
+    r.write(TEST, list(""));
+    expect(changed(r)).toEqual(["바꿈: 셈 > 목록"]);
   });
 
   it("새로 더한 테스트, 그 테스트가 쓰는 import, 주석과 들여쓰기만 바꾼 것은 빠진다", () => {
@@ -46,6 +68,22 @@ describe("지우거나 바꾼 기존 테스트", () => {
     const r = repo({ [TEST]: test(ADDS) });
     r.write(TEST, test(ADDS).replace("LIMIT = 3", "LIMIT = 4").replace("describe(", "describe.skip("));
     expect(changed(r)).toEqual(["바꿈: 검사들이 함께 쓰는 코드"]);
+  });
+
+  it.each([
+    ["가로채기를 더하면", (text) => text.replace("const LIMIT", 'vi.mock("./a");\nconst LIMIT')],
+    ["줄의 순서를 바꾸면", () => test(ADDS).replace(/(const LIMIT = 3;)\n\n([\s\S]*)/, "$2$1\n")],
+  ])("테스트들이 함께 쓰는 코드에 %s 나온다", (_, change) => {
+    const r = repo({ [TEST]: test(ADDS) });
+    r.write(TEST, change(test(ADDS)));
+    expect(changed(r)).toEqual(["바꿈: 검사들이 함께 쓰는 코드"]);
+  });
+
+  it("테스트가 더는 돌지 않는 이름으로 파일을 옮기면 지운 것으로 나온다", () => {
+    const r = repo({ [TEST]: test(ADDS) });
+    r.rm(TEST);
+    r.write("src/a.checks.ts", test(ADDS));
+    expect(changed(r)).toEqual(["지움: 파일 전체 (1개)"]);
   });
 
   it("파일을 통째로 지우거나, 옮기면서 바꿔도 나온다", () => {
@@ -83,11 +121,58 @@ describe("지우거나 바꾼 기존 시나리오", () => {
 });
 
 describe("느슨하게 한 검사 설정", () => {
-  it("올린 한도는 나오고 낮춘 한도는 빠진다", () => {
+  it("올린 한도는 따로 나오고, 낮춘 한도는 검사 장치의 변경으로만 나온다", () => {
     const limits = (agents, comments) => `const AGENTS_LIMIT = ${agents};\nconst COMMENT_BASELINE = ${comments};\n`;
     const r = repo({ "scripts/check-text.mjs": limits("1_700", 49) });
     r.write("scripts/check-text.mjs", limits("1_800", 48));
-    expect(changed(r)).toEqual(["한도를 올림: const AGENTS_LIMIT = 1_700;"]);
+    expect(changed(r)).toEqual(["한도를 올림: const AGENTS_LIMIT = 1_700;", "바꿈: 검사 장치"]);
+  });
+
+  it("모양이 같은 한도가 이어져 있어도 저마다 제 짝과 견준다", () => {
+    const r = repo({ "scripts/check-a.mjs": "f([\n  300,\n  200,\n]);\n" });
+    r.write("scripts/check-a.mjs", "f([\n  100,\n  250,\n]);\n");
+    expect(changedItems(r)[0]).toMatchObject({ what: "한도를 올림", before: "200,", after: "250," });
+  });
+
+  it.each([
+    ["한도를 식으로 바꿈", "scripts/check-text.mjs", "const LIMIT = 1700;\n", "const LIMIT = Infinity;\n"],
+    ["lint 설정에 줄만 더함", ".oxlintrc.json", '{\n  "a": "error"\n}\n', '{\n  "b": "off",\n  "a": "error"\n}\n'],
+    ["knip 설정에서 줄만 지움", "knip.jsonc", '{\n  "strict": true,\n  "a": 1\n}\n', '{\n  "a": 1\n}\n'],
+    ["hook 등록을 지움", ".claude/settings.json", '{\n  "hooks": {},\n  "a": 1\n}\n', '{\n  "a": 1\n}\n'],
+    ["CI의 검사를 지움", ".github/workflows/check.yml", "- run: pnpm check\n- run: b\n", "- run: b\n"],
+  ])("%s", (_, path, before, after) => {
+    const r = repo({ [path]: before });
+    r.write(path, after);
+    expect(changed(r)).toEqual(["바꿈: 검사 장치"]);
+  });
+
+  it("package.json은 스크립트를 바꿨을 때만 나온다", () => {
+    const manifest = (check, version) => JSON.stringify({ scripts: { check }, version });
+    const r = repo({ "package.json": manifest("lint && test", "1") });
+    r.write("package.json", manifest("lint && test", "2"));
+    expect(changed(r)).toEqual([]);
+    r.write("package.json", manifest("lint", "2"));
+    expect(changed(r)).toEqual(["바꿈: scripts"]);
+  });
+
+  it("검사 스크립트를 지우거나 다른 자리로 옮기면 지운 것으로 나온다", () => {
+    const r = repo({ "scripts/check-a.mjs": "const a = 1;\n", "scripts/check-b.mjs": "const b = 22;\n" });
+    r.rm("scripts/check-a.mjs");
+    r.rm("scripts/check-b.mjs");
+    r.write("scripts/old-b.mjs", "const b = 22;\n");
+    r.git("add", "-N", "scripts/old-b.mjs");
+    expect(changed(r)).toEqual(["지움: 파일 전체", "지움: 파일 전체"]);
+  });
+
+  it("한 파일에 이름이 같은 항목이 둘이면 구별한다", () => {
+    const jobs = (a, b) => `a:\n  timeout-minutes: ${a}\nb:\n  timeout-minutes: ${b}\n`;
+    const r = repo({ ".github/workflows/check.yml": jobs(10, 10) });
+    r.write(".github/workflows/check.yml", jobs(20, 30));
+    expect(changed(r)).toEqual([
+      "한도를 올림: timeout-minutes: 10",
+      "한도를 올림: timeout-minutes: 10 (2)",
+      "바꿈: 검사 장치",
+    ]);
   });
 
   it("더한 lint 예외가 나온다", () => {
@@ -95,12 +180,7 @@ describe("느슨하게 한 검사 설정", () => {
     const r = repo({ "scripts/lint/exceptions.json": JSON.stringify([entry("src/a.tsx")]) });
     r.write("scripts/lint/exceptions.json", JSON.stringify([entry("src/a.tsx"), entry("src/b.tsx")]));
     expect(changed(r)).toEqual(["예외를 더함: src/b.tsx react/forbid-elements"]);
-  });
-
-  it("바꾼 lint 규칙과 더한 knip 예외가 나온다", () => {
-    const r = repo({ ".oxlintrc.json": '{\n  "a": "error"\n}\n', "knip.jsonc": '{\n  "entry": [\n  ]\n}\n' });
-    r.write(".oxlintrc.json", '{\n  "a": "off"\n}\n');
-    r.write("knip.jsonc", '{\n  "entry": [\n    "scripts/x.mjs"\n  ]\n}\n');
-    expect(changed(r)).toEqual(['규칙을 바꿈: "a": "error"', '예외를 더함: "scripts/x.mjs"']);
+    r.write("scripts/lint/exceptions.json", JSON.stringify([entry("src/a.tsx"), entry("src/a.tsx")]));
+    expect(changed(r)).toEqual(["예외를 더함: src/a.tsx react/forbid-elements"]);
   });
 });

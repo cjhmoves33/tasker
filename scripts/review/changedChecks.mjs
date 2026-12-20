@@ -1,18 +1,22 @@
 import { hunksOf, readAt } from "./materials.mjs";
-import { bareText, childrenOf, parse, trimmedLines } from "./syntax.mjs";
+import { bareLines, childrenOf, parse, without } from "./syntax.mjs";
 
 export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SCENARIO_FILE = /^\.claude\/skills\/verify-tasker\/features\/[^/]+\.mjs$/;
-const EXCEPTION_LIST = "scripts/lint/exceptions.json";
-const LIMIT_FILES = [
+export const EXCEPTION_LIST = "scripts/lint/exceptions.json";
+// 검사와 관문을 이루는 파일. 무엇을 느슨하게 했는지 모양만으로 가릴 수 없어, 바꾸면 파일마다 한 항목으로 올린다
+const RULE_FILES = [
   /^scripts\/check-[^/]*\.mjs$/,
   /^scripts\/(?:lint|review)\//,
   /^scripts\/verify-gate\.mjs$/,
   /^\.claude\/skills\/verify-tasker\/(?:driver|run-all)\.mjs$/,
   /^\.claude\/hooks\//,
+  /^\.claude\/settings\.json$/,
+  /^\.githooks\//,
   /^\.github\/workflows\//,
   /^\.oxlintrc\.json$/,
   /^knip\.jsonc$/,
+  /^package\.json$/,
 ];
 const NUMBER = /\d[\d_]*(?:\.\d+)?/g;
 // 무엇을 확인하는지가 아니라 시나리오 목록에 보일 안내다
@@ -58,7 +62,6 @@ function scenarioNotes(program) {
   return (exported?.properties ?? []).filter((property) => SCENARIO_NOTES.has(keyOf(property)));
 }
 
-// 가져오는 이름을 더하기만 한 것이 바꾼 것으로 잡히지 않게 이름마다 한 줄로 푼다
 const importLines = (text, imports) =>
   imports.flatMap((node) => [
     `import ${node.source.raw}`,
@@ -67,128 +70,130 @@ const importLines = (text, imports) =>
     ),
   ]);
 
+/** 이름이 겹치면 번호를 붙인다. 겹친 채로 두면 하나의 답이 다른 것의 답을 가린다 */
+function uniqueNames(items, scopeOf = () => "") {
+  const used = new Set();
+  return items.map((item) => {
+    let name = item.name;
+    for (let n = 2; used.has(`${scopeOf(item)}\n${name}`); n++) name = `${item.name} (${n})`;
+    used.add(`${scopeOf(item)}\n${name}`);
+    return { ...item, name };
+  });
+}
+
 /** 파일 하나를 검사(테스트나 시나리오)들과, 검사들이 함께 쓰는 나머지 줄로 나눈다. 읽지 못하면 null */
 function splitChecks(path, text) {
   const source = parse(path, text);
   if (source === null) return null;
   const isScenario = SCENARIO_FILE.test(path);
-  const found = isScenario ? scenariosIn(source.program) : testsIn(text, source.program);
-  const checks = new Map();
-  for (const { node, name } of found) {
-    let unique = name;
-    for (let n = 2; checks.has(unique); n++) unique = `${name} (${n})`;
-    checks.set(unique, { text: text.slice(node.start, node.end), bare: bareText(source, node) });
-  }
+  const found = uniqueNames(isScenario ? scenariosIn(source.program) : testsIn(text, source.program));
+  const checks = new Map(
+    found.map(({ node, name }) => [
+      name,
+      { text: text.slice(node.start, node.end), bare: bareLines(source, node).join("\n") },
+    ]),
+  );
   const imports = source.program.body.filter((node) => node.type === "ImportDeclaration");
   const holes = [...found.map(({ node }) => node), ...imports, ...(isScenario ? scenarioNotes(source.program) : [])];
+  const whole = { ...source.program, start: 0, end: text.length };
   // 검사를 들어낸 자리에는 쉼표나 세미콜론만 남는다
-  const rest = trimmedLines(bareText(source, { start: 0, end: text.length }, holes)).filter((l) =>
-    /[\p{L}\p{N}]/u.test(l),
-  );
-  return { checks, shared: [...importLines(text, imports), ...rest] };
+  const shared = bareLines(source, whole, holes).filter((line) => /[\p{L}\p{N}]/u.test(line));
+  return { checks, shared, imports: importLines(text, imports) };
 }
 
-function without(lines, others) {
-  const left = [...others];
-  return lines.filter((line) => {
-    const at = left.indexOf(line);
-    if (at !== -1) left.splice(at, 1);
-    return at === -1;
-  });
+/** 함께 쓰는 줄은 더하기만 해도 기존 검사를 무르게 할 수 있어(가로채기, 먼저 돌려주기) 올린다. import는 더한 것만으로는 아니다 */
+function changedShared(file, old, now) {
+  const removedImports = without(old.imports, now.imports);
+  if (removedImports.length === 0 && old.shared.join("\n") === now.shared.join("\n")) return [];
+  const removed = [...removedImports, ...without(old.shared, now.shared)];
+  const added = without(now.shared, old.shared);
+  const isMoved = removed.length === 0 && added.length === 0;
+  const [before, after] = isMoved ? [old.shared, now.shared] : [removed, added];
+  return [{ file, name: "검사들이 함께 쓰는 코드", what: "바꿈", before: before.join("\n"), after: after.join("\n") }];
 }
 
 function changedInCheckFile(path, oldPath, before, after) {
   const old = splitChecks(oldPath, before);
-  if (after === null) {
-    const count = old === null ? "" : ` (${old.checks.size}개)`;
-    return [{ file: path, name: `파일 전체${count}`, what: "지움", before, after: "" }];
-  }
   const now = splitChecks(path, after);
   if (old === null || now === null) return [{ file: path, name: "파일 전체", what: "바꿈", before, after }];
-  const items = [];
-  for (const [name, check] of old.checks) {
+  const changed = [...old.checks].flatMap(([name, check]) => {
     const same = now.checks.get(name);
-    if (same === undefined) items.push({ file: path, name, what: "지움", before: check.text, after: "" });
-    else if (same.bare !== check.bare)
-      items.push({ file: path, name, what: "바꿈", before: check.text, after: same.text });
-  }
-  const removed = without(old.shared, now.shared);
-  if (removed.length > 0) {
-    const added = without(now.shared, old.shared);
-    const name = "검사들이 함께 쓰는 코드";
-    items.push({ file: path, name, what: "바꿈", before: removed.join("\n"), after: added.join("\n") });
-  }
-  return items;
+    if (same === undefined) return [{ file: path, name, what: "지움", before: check.text, after: "" }];
+    return same.bare === check.bare ? [] : [{ file: path, name, what: "바꿈", before: check.text, after: same.text }];
+  });
+  return [...changed, ...changedShared(path, old, now)];
 }
 
 function raisedLimits(file, hunks) {
   const shape = (line) => line.trim().replace(NUMBER, "N");
   const numbers = (line) => (line.match(NUMBER) ?? []).map((number) => Number(number.replaceAll("_", "")));
-  return hunks.flatMap(({ removed, added }) =>
-    removed.flatMap((before) => {
-      const after = added.find((line) => shape(line) === shape(before) && line.trim() !== before.trim());
-      if (after === undefined) return [];
+  return hunks.flatMap(({ removed, added }) => {
+    const left = [...added];
+    return removed.flatMap((before) => {
+      const at = left.findIndex((line) => shape(line) === shape(before));
+      if (at === -1) return [];
+      const [after] = left.splice(at, 1);
       const old = numbers(before);
       if (!numbers(after).some((number, i) => number > old[i])) return [];
       return [{ file, name: before.trim(), what: "한도를 올림", before: before.trim(), after: after.trim() }];
-    }),
-  );
+    });
+  });
 }
 
 function addedExceptions(before, after) {
-  const listed = new Set(JSON.parse(before).map((entry) => JSON.stringify(entry)));
-  return JSON.parse(after)
-    .filter((entry) => !listed.has(JSON.stringify(entry)))
-    .map((entry) => ({
-      file: EXCEPTION_LIST,
-      name: `${entry.file} ${entry.rule}`,
-      what: "예외를 더함",
-      before: "",
-      after: JSON.stringify(entry),
-    }));
+  const entries = (text) => JSON.parse(text).map((entry) => JSON.stringify(entry));
+  return without(entries(after), entries(before)).map((added) => {
+    const { file, rule } = JSON.parse(added);
+    return { file: EXCEPTION_LIST, name: `${file} ${rule}`, what: "예외를 더함", before: "", after: added };
+  });
 }
 
-const changedConfig = (file, what, hunks) =>
-  hunks.map(({ removed, added }) => ({
-    file,
-    name: (removed[0] ?? added[0]).trim(),
-    what,
-    before: removed.join("\n"),
-    after: added.join("\n"),
-  }));
+function changedInRuleFile(root, from, to, file, before, after) {
+  const { path } = file;
+  if (path === EXCEPTION_LIST) return addedExceptions(before, after);
+  if (path === "package.json") {
+    const [old, now] = [before, after].map((text) => JSON.stringify(JSON.parse(text).scripts, null, 2) ?? "");
+    return old === now ? [] : [{ file: path, name: "scripts", what: "바꿈", before: old, after: now }];
+  }
+  const hunks = hunksOf(root, from, to, file);
+  if (hunks.length === 0) return [];
+  const linesIn = (side) => hunks.map((hunk) => hunk[side].join("\n")).join("\n…\n");
+  const whole = { file: path, name: "검사 장치", what: "바꿈", before: linesIn("removed"), after: linesIn("added") };
+  return [...raisedLimits(path, hunks), whole];
+}
+
+function kindOf(path) {
+  if (TEST_FILE.test(path)) return "test";
+  if (SCENARIO_FILE.test(path)) return "scenario";
+  return RULE_FILES.some((pattern) => pattern.test(path)) ? "rule" : null;
+}
+
+function removedFile(path, oldPath, before) {
+  const checks = kindOf(oldPath) === "rule" ? null : splitChecks(oldPath, before)?.checks;
+  const count = checks ? ` (${checks.size}개)` : "";
+  const listed = checks ? [...checks.keys()].join("\n") : before;
+  const after = path === oldPath ? "" : `${path}로 옮겨 더는 돌지 않는다`;
+  return { file: path, name: `파일 전체${count}`, what: "지움", before: listed, after };
+}
 
 function changedIn(root, from, to, file) {
   const { path, oldPath, binary } = file;
-  if (binary) return [];
-  const before = readAt(root, from, oldPath);
+  const kind = kindOf(oldPath);
+  const before = binary || kind === null ? null : readAt(root, from, oldPath);
   if (before === null) return [];
-  const isCheck = [path, oldPath].some((name) => TEST_FILE.test(name) || SCENARIO_FILE.test(name));
   const after = readAt(root, to, path);
-  if (isCheck) return changedInCheckFile(path, oldPath, before, after);
-  if (!LIMIT_FILES.some((pattern) => pattern.test(path))) return [];
-  if (after === null) return [{ file: path, name: "파일 전체", what: "지움", before, after: "" }];
-  if (path === EXCEPTION_LIST) return addedExceptions(before, after);
-  const hunks = hunksOf(root, from, to, file);
-  if (path === "knip.jsonc")
-    return changedConfig(
-      path,
-      "예외를 더함",
-      hunks.filter(({ added }) => added.length > 0),
-    );
-  if (path === ".oxlintrc.json")
-    return changedConfig(
-      path,
-      "규칙을 바꿈",
-      hunks.filter(({ removed }) => removed.length > 0),
-    );
-  return raisedLimits(path, hunks);
+  if (after === null || kindOf(path) !== kind) return [removedFile(path, oldPath, before)];
+  if (kind === "rule") return changedInRuleFile(root, from, to, file, before, after);
+  return changedInCheckFile(path, oldPath, before, after);
 }
 
 /**
- * 지우거나 바꾼 기존 테스트와 시나리오, 올린 한도, 더한 예외. 새로 더하기만 한 것은 빠진다.
- * 리뷰어가 하나하나에 답해야 하는 목록이라 빠뜨리지 않는 쪽으로 뽑는다.
+ * 지우거나 바꾼 기존 테스트와 시나리오, 올린 한도, 더한 예외, 바꾼 검사 장치. 새로 더한 테스트와 시나리오는 빠진다.
  * @returns {{ file: string, name: string, what: string, before: string, after: string }[]}
  */
 export function changedChecks(root, from, to, files) {
-  return files.flatMap((file) => changedIn(root, from, to, file));
+  return uniqueNames(
+    files.flatMap((file) => changedIn(root, from, to, file)),
+    ({ file }) => file,
+  );
 }

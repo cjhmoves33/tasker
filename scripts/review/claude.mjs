@@ -1,12 +1,18 @@
 import { spawn } from "node:child_process";
+import { delimiter } from "node:path";
 import { z } from "zod";
 
 const MODEL = "claude-opus-5-5";
 export const EFFORT = { review: "high", choose: "medium" };
 const TIMEOUT_MINUTES = 20;
 
-/** 리뷰를 끝내지 못했다. 통과 표시를 남기지 않고 이유를 알린다 */
-export class ReviewStopped extends Error {}
+export class ReviewStopped extends Error {
+  /** @param {{ models: string[], costUsd: number }} spent 답을 쓰지 못해도 든 비용 */
+  constructor(message, spent = { models: [], costUsd: 0 }) {
+    super(message);
+    this.spent = spent;
+  }
+}
 
 // 작성자의 말이 리뷰어에게 들어갈 길을 막는다. 기본값이면 Claude Code가 최근 커밋 메시지와 저장소 안내, 메모리를
 // 첫 입력에 넣고, hook도 돌린다. out/에는 지난 지적과 반박이 있다
@@ -32,10 +38,16 @@ process.on("exit", () => {
   for (const child of running) child.kill("SIGKILL");
 });
 
-function run(command, args, { cwd, input }) {
+function envFor(cwd) {
   const { CLAUDE_CODE_EFFORT_LEVEL: _, ...env } = process.env; // 있으면 --effort보다 앞선다
+  // pnpm이 PATH 앞에 두는 node_modules/.bin의 같은 이름이 진짜 claude 대신 돌지 않게 한다
+  const path = (env.PATH ?? "").split(delimiter).filter((dir) => !dir.startsWith(cwd));
+  return { ...env, PATH: path.join(delimiter), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+}
+
+function run(command, args, { cwd, input }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env: { ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } });
+    const child = spawn(command, args, { cwd, env: envFor(cwd) });
     running.add(child);
     const output = { stdout: "", stderr: "" };
     for (const name of ["stdout", "stderr"])
@@ -71,6 +83,12 @@ function parseResult({ stdout, stderr }) {
   }
 }
 
+function failureOf(result) {
+  if (result.stop_reason === "refusal") return "모델이 답을 거절했다";
+  if (!result.is_error && result.subtype === "success") return null;
+  return `claude가 실패했다: ${result.result || result.errors?.join(", ") || result.subtype}`;
+}
+
 /**
  * 새 Claude 프로세스에 한 번 묻고 정해진 모양의 답을 받는다.
  * @param {{ prompt: string, schema: import("zod").ZodType, effort: string, cwd: string, command?: string }} question
@@ -81,10 +99,10 @@ export async function askClaude({ prompt, schema, effort, cwd, command = "claude
   const asked = ["--model", MODEL, "--effort", effort, "--json-schema", JSON.stringify(jsonSchema)];
   const args = ["-p", "--output-format", "json", ...asked, ...ISOLATION];
   const result = parseResult(await run(command, args, { cwd, input: prompt }));
-  if (result.stop_reason === "refusal") throw new ReviewStopped("모델이 답을 거절했다");
-  if (result.is_error || result.subtype !== "success")
-    throw new ReviewStopped(`claude가 실패했다: ${result.result || result.subtype}`);
+  const spent = { models: Object.keys(result.modelUsage ?? {}), costUsd: result.total_cost_usd ?? 0 };
+  const failure = failureOf(result);
+  if (failure !== null) throw new ReviewStopped(failure, spent);
   const parsed = schema.safeParse(result.structured_output);
-  if (!parsed.success) throw new ReviewStopped(`답이 정해진 모양이 아니다: ${z.prettifyError(parsed.error)}`);
-  return { answer: parsed.data, models: Object.keys(result.modelUsage ?? {}), costUsd: result.total_cost_usd ?? 0 };
+  if (!parsed.success) throw new ReviewStopped(`답이 정해진 모양이 아니다: ${z.prettifyError(parsed.error)}`, spent);
+  return { answer: parsed.data, ...spent };
 }

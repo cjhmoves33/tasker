@@ -1,32 +1,60 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { baseOf, git } from "../verify-gate.mjs";
 
 export const MAX_ROUNDS = 3;
-const stateFile = (root) => join(root, "out/verify/review.json");
+const dirOf = (root) => join(root, "out/verify/review");
+const fileOf = (root, branch) => join(dirOf(root), `${encodeURIComponent(branch)}.json`);
 
-/** 리뷰 기록. 없거나 깨졌으면 null */
-export function readState(root) {
+export const branchOf = (root) =>
+  git(root, ["branch", "--show-current"]).trim() || `detached@${baseOf("HEAD", "origin", root)}`;
+
+function readFile(file) {
+  let text;
   try {
-    return JSON.parse(readFileSync(stateFile(root), "utf8"));
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  try {
+    return JSON.parse(text);
   } catch {
-    return null;
+    throw new Error(`리뷰 기록 ${file}이 깨졌다. 이 파일을 지우면 리뷰를 처음부터 다시 한다.`);
   }
 }
 
+/** 지금 브랜치의 리뷰 기록. 없으면 null */
+export const readState = (root, branch = branchOf(root)) => readFile(fileOf(root, branch));
+
+export function readAllStates(root) {
+  let names;
+  try {
+    names = readdirSync(dirOf(root));
+  } catch {
+    return [];
+  }
+  return names.filter((name) => name.endsWith(".json")).map((name) => readFile(join(dirOf(root), name)));
+}
+
+/** 쓰다가 죽어도 잘린 기록이 남지 않게 새 파일에 쓰고 바꿔 끼운다 */
 export function writeState(root, state) {
-  const file = stateFile(root);
+  const file = fileOf(root, state.branch);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+  writeFileSync(`${file}.new`, `${JSON.stringify(state, null, 2)}\n`);
+  renameSync(`${file}.new`, file);
 }
 
 export const newState = (branch) => ({
   branch,
-  rounds: 0, // 마지막으로 통과한 뒤 돈 횟수
+  rounds: 0,
+  fixing: false,
   passed: false,
   resumed: 0,
   scenarios: null,
   reviewed: null,
   pending: null,
+  numbers: [],
   issues: [],
   runs: [],
   asks: [],

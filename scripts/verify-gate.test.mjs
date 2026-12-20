@@ -7,6 +7,7 @@ import {
   appChanged,
   commitFingerprint,
   fingerprint,
+  pushesAppCode,
   prePushProblems,
   pushNotice,
   pushProblem,
@@ -14,6 +15,17 @@ import {
   unverifiedAppFiles,
   workingTreeFingerprint,
 } from "./verify-gate.mjs";
+
+const REVIEW = {
+  issues: [96],
+  reviews: [],
+  rebutted: [],
+  unclear: [],
+  chooserFailed: null,
+  resumed: 0,
+  models: ["claude-opus-5-5"],
+  costUsd: 1.5,
+};
 
 describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () => {
   it("앱 소스를 하나라도 바꾸면 돌린다", () => {
@@ -211,7 +223,7 @@ describe("실제 git 저장소에서", () => {
     expect(prePushProblems(pushLine(sha), { root })).toEqual([
       { ref: "refs/heads/feat", problem: expect.stringMatching(/통과 표시가 없/), files: ["src/a.ts"] },
     ]);
-    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: REVIEW });
     expect(prePushProblems(pushLine(sha), { root })).toEqual([]);
   });
 
@@ -219,7 +231,7 @@ describe("실제 git 저장소에서", () => {
     const { root, write, commit, pushLine } = repo();
     write("src/a.ts", "export const a = 2;\n");
     commit("앱");
-    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: REVIEW });
     write("AGENTS.md", "고친 안내\n");
     expect(prePushProblems(pushLine(commit("문서")), { root })).toEqual([]);
     write("src/a.ts", "export const a = 3;\n");
@@ -230,7 +242,7 @@ describe("실제 git 저장소에서", () => {
   it("커밋하기 전에 통과한 앱 코드도 그대로 커밋했으면 push된다", () => {
     const { root, write, commit, pushLine } = repo();
     write("src/a.ts", "export const a = 2;\n");
-    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: REVIEW });
     expect(prePushProblems(pushLine(commit("앱")), { root })).toEqual([]);
   });
 
@@ -243,7 +255,12 @@ describe("실제 git 저장소에서", () => {
     const { root, write, commit, pushLine } = repo();
     write("src/a.ts", "export const a = 2;\n");
     const sha = commit("앱");
-    const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, retried: ["기능/시나리오"] });
+    const message = startPassMark(root).finish({
+      scenarios: 2,
+      seconds: 1,
+      retried: ["기능/시나리오"],
+      review: REVIEW,
+    });
     expect(message).toMatch(/다시 돌려 통과한 1개\(기능\/시나리오\)는 가끔만 나는 결함일 수 있다/);
     expect(pushNotice(root)).toMatch(/기능\/시나리오/);
     expect(prePushProblems(pushLine(sha), { root })).toEqual([]);
@@ -256,14 +273,10 @@ describe("실제 git 저장소에서", () => {
     write("src/a.ts", "export const a = 2;\n");
     const place = { kind: "basic", file: "src/a.ts", line: 3 };
     const review = {
-      issues: [96],
+      ...REVIEW,
       reviews: [{ kind: "basic", reasons: [{ by: "규칙", why: "늘 한다" }], found: 2, fixed: 1, rebutted: 1 }],
       rebutted: [{ ...place, id: 2, title: "틀린 지적", reason: "재현되지 않는다" }],
       unclear: [{ file: "src/a.test.ts", name: "최소 폭", reason: "요구 사항이 모호하다" }],
-      chooserFailed: null,
-      resumed: 0,
-      models: ["claude-opus-5-5"],
-      costUsd: 1.5,
     };
     const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, review });
     for (const text of [message, pushNotice(root)]) {
@@ -282,8 +295,37 @@ describe("실제 git 저장소에서", () => {
     commit("앱");
     write("src/new.ts", "export const n = 1;\n");
     expect(unverifiedAppFiles(root)).toEqual(["src/a.ts", "src/new.ts"]);
-    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: REVIEW });
     expect(unverifiedAppFiles(root)).toEqual([]);
+    write("src/a.ts", "export const a = 3;\n");
+    expect(unverifiedAppFiles(root)).toEqual(["src/a.ts", "src/new.ts"]);
+  });
+
+  it("이름이 한글인 앱 파일도 앱 코드로 본다", () => {
+    const { root, write, commit, pushLine } = repo();
+    write("src/한글.ts", "export const a = 1;\n");
+    expect(unverifiedAppFiles(root)).toEqual(["src/한글.ts"]);
+    expect(prePushProblems(pushLine(commit("한글")), { root })).toHaveLength(1);
+  });
+
+  it("리뷰 없이 남은 통과 표시로는 앱 코드를 push하지 못한다", () => {
+    const { root, write, commit, pushLine } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    const sha = commit("앱");
+    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    expect(prePushProblems(pushLine(sha), { root })[0].problem).toMatch(/리뷰가 없다/);
+  });
+
+  it("PR에 적을 글은 앱 코드를 바꾼 push에서만 알린다", () => {
+    const { root, git, write, commit, pushLine } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    const passed = commit("앱");
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: REVIEW });
+    expect(pushesAppCode(pushLine(passed), { root })).toBe(true);
+    git("switch", "-q", "-c", "docs", "main");
+    write("AGENTS.md", "고친 안내\n");
+    expect(pushesAppCode(pushLine(commit("문서")), { root })).toBe(false);
+    expect(pushesAppCode(`(delete) ${"0".repeat(40)} refs/heads/old ${passed}\n`, { root })).toBe(false);
   });
 
   it("시나리오를 도는 동안 앱 코드가 바뀌면 통과 표시를 남기지 않는다", () => {
@@ -292,7 +334,7 @@ describe("실제 git 저장소에서", () => {
     const sha = commit("앱");
     const mark = startPassMark(root);
     write("src/a.ts", "export const a = 3;\n");
-    expect(mark.finish({ scenarios: 1, seconds: 1 })).toMatch(/남기지 않았다/);
+    expect(mark.finish({ scenarios: 1, seconds: 1, review: REVIEW })).toMatch(/남기지 않았다/);
     expect(prePushProblems(pushLine(sha), { root })[0].problem).toMatch(/통과 표시가 없/);
   });
 });

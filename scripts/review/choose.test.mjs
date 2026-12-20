@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ReviewStopped } from "./claude.mjs";
 import { changesExport, chooseMore, requiredReviews } from "./choose.mjs";
 import { changedFiles, takeSnapshot } from "./materials.mjs";
 import { tempRepos } from "./testRepo.mjs";
@@ -49,6 +50,36 @@ describe("규칙이 정하는 리뷰", () => {
       `const a = 1; ${"//"} oxlint-disable-line no-x -- 이유\n`,
       ["basic", "comments"],
     ],
+    [
+      "화면 요소 사이에 주석을 더하면 주석",
+      "src/a.tsx",
+      "<a>\n</a>;\n",
+      "<a>\n  {/* 감춘다 */}\n</a>;\n",
+      ["basic", "comments"],
+    ],
+    ["CI 설정에 주석을 더하면 주석", ".github/workflows/a.yml", "a: 1\n", "# 까닭\na: 1\n", ["basic", "comments"]],
+    ["lint 예외를 더하면 주석", "scripts/lint/exceptions.json", "[]\n", "[1]\n", ["basic", "comments"]],
+    [
+      "CI가 쓰는 액션을 바꾸면 보안",
+      ".github/workflows/a.yml",
+      "- uses: a@v1\n",
+      "- uses: a@v2\n",
+      ["basic", "security"],
+    ],
+    [
+      "패키지 관리자의 판을 바꾸면 보안",
+      "package.json",
+      manifest(),
+      manifest({ packageManager: "pnpm@2" }),
+      ["basic", "security"],
+    ],
+    [
+      "주석을 옮기기만 하면 기본만",
+      "src/a.ts",
+      "// 하나\nf();\ng();\n",
+      "f();\nif (a) {\n  // 하나\n  g();\n}\n",
+      ["basic"],
+    ],
     ["주석을 지우기만 하면 기본만", "src/a.ts", "// 하나\nconst a = 1;\n", "const a = 1;\n", ["basic"]],
   ])("%s", (_, path, before, after, kinds) => {
     const r = repo({ [path]: before });
@@ -64,10 +95,15 @@ describe("규칙이 정하는 리뷰", () => {
 });
 
 describe("기존 export를 바꿨는가", () => {
-  const before = "export function f(a: number) {\n  return a;\n}\nexport type T = { a: string };\n";
+  const before =
+    'type P = { c: string };\nexport function f(a: number, p: P) {\n  return a;\n}\nexport type T = { a: string };\nconst k = 1;\nexport { k };\nexport { x } from "./x";\n';
   it.each([
     ["함수의 몸통만 바꿈", before.replace("return a", "return a + 1"), false],
     ["새 export를 더함", `${before}export const b = 1;\n`, false],
+    ["묶어 내보내는 목록에 이름을 더함", before.replace("{ x }", "{ x, y }"), false],
+    ["묶어 내보내는 곳을 바꿈", before.replace("./x", "./y"), true],
+    ["인자의 타입으로 쓰는, 내보내지 않은 타입을 바꿈", before.replace("c: string", "c: number"), true],
+    ["따로 내보낸 값을 바꿈", before.replace("k = 1", "k = 2"), true],
     ["인자를 바꿈", before.replace("a: number", "a: number, b: number"), true],
     ["타입의 칸을 바꿈", before.replace("a: string", "a?: string"), true],
     ["이름을 바꿈", before.replace("function f", "function g"), true],
@@ -99,8 +135,9 @@ describe("Claude가 더하는 리뷰", () => {
     expect(choice.added).toEqual([{ kind: "adversarial", why: "저장이 겹친다" }]);
   });
 
-  it("고르기가 실패해도 멈추지 않고 실패한 이유를 남긴다", async () => {
-    const ask = () => Promise.reject(new Error("네트워크 오류"));
-    expect(await chooseMore({ ask, ...given })).toMatchObject({ added: [], failed: "네트워크 오류" });
+  it("고르기가 실패해도 멈추지 않고 실패한 이유와 든 비용을 남긴다", async () => {
+    const spent = { models: ["m"], costUsd: 0.2 };
+    const ask = () => Promise.reject(new ReviewStopped("네트워크 오류", spent));
+    expect(await chooseMore({ ask, ...given })).toEqual({ added: [], failed: "네트워크 오류", ...spent });
   });
 });

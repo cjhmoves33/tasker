@@ -3,7 +3,6 @@ import { KINDS } from "./prompts.mjs";
 const place = ({ file, line }) => (line === null ? file : `${file}:${line}`);
 const list = (title, lines) => (lines.length === 0 ? [] : [`${title}:`, ...lines.map((line) => `  - ${line}`)]);
 
-/** 통과 표시에 담을 리뷰 기록 */
 export function summaryOf(state) {
   const reviews = [...Map.groupBy(state.runs, (run) => run.kind)].map(([kind, runs]) => {
     const findings = state.findings.filter((finding) => finding.kind === kind);
@@ -33,7 +32,6 @@ export function summaryOf(state) {
   };
 }
 
-/** push할 때 PR 설명에 적으라고 알리는 글 */
 export function reviewReport(summary) {
   const { issues, reviews, rebutted, unclear, chooserFailed, resumed, models, costUsd } = summary;
   const reviewLine = ({ kind, reasons, found, fixed, rebutted }) =>

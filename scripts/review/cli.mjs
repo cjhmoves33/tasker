@@ -36,13 +36,18 @@ export function resume(root) {
   return openReport(state);
 }
 
-function status(root) {
+export function status(root) {
   const state = readState(root);
-  return state === null || openFindings(state).length === 0 ? "처리하지 않은 지적이 없다." : openReport(state);
+  if (state === null) return "이 브랜치의 리뷰 기록이 없다. pnpm verify가 먼저다.";
+  const unfinished = state.pending?.jobs.filter((job) => job.result === null).length ?? 0;
+  if (unfinished > 0) return `리뷰 ${unfinished}개가 아직 끝나지 않았다. pnpm verify를 다시 돌리면 이어 간다.`;
+  return openFindings(state).length === 0 ? "처리하지 않은 지적이 없다." : openReport(state);
 }
 
 function main([command, ids = "", ...reason]) {
   if (command === undefined) return status(ROOT);
+  // 사용자에게 묻게 한 권한 규칙은 명령의 글자로 가리니, 인자를 덧붙인 꼴은 받지 않는다
+  if (command === "resume" && ids !== "") throw new Error(USAGE);
   if (command === "rebut") return rebut(ROOT, ids, reason.join(" "));
   if (command === "resume") return resume(ROOT);
   throw new Error(USAGE);

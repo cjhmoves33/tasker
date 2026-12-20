@@ -4,21 +4,21 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isHandedOver, readState } from "../../scripts/review/state.mjs";
-import { git, unverifiedAppFiles } from "../../scripts/verify-gate.mjs";
+import { branchOf, isHandedOver, readState } from "../../scripts/review/state.mjs";
+import { unverifiedAppFiles } from "../../scripts/verify-gate.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const FULL_VERIFY = /^pnpm verify(?:\s+--jobs=\d+)?$/;
+
+const isRunningFullVerify = ({ command = "", status }) => status === "running" && FULL_VERIFY.test(command.trim());
 
 /**
  * 되돌려 보낼 이유. 그대로 끝내게 하면 null.
  * @param {{ stop_hook_active?: boolean, background_tasks?: { command?: string, status?: string }[] }} input
  */
 export function reasonToContinue(input, root = ROOT) {
-  if (input.stop_hook_active) return null;
-  // 뒤에서 도는 pnpm verify가 끝나기를 기다리는 중이다
-  if (input.background_tasks?.some(({ command }) => command?.includes("pnpm verify"))) return null;
-  if (git(root, ["branch", "--show-current"]).startsWith("proto/")) return null;
-  if (isHandedOver(readState(root))) return null;
+  if (input.stop_hook_active || input.background_tasks?.some(isRunningFullVerify)) return null;
+  if (branchOf(root).startsWith("proto/") || isHandedOver(readState(root))) return null;
   const files = unverifiedAppFiles(root);
   if (files.length === 0) return null;
   return (
