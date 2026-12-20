@@ -113,8 +113,6 @@ export function dragDetail({ room, from, delta }: { room: number; from: WidthAtP
 export function dragSidebar({ room, from, delta }: { room: number; from: WidthAtPress; delta: number }): number {
   const pulled = from.shown + movedUnlessShaky(from, delta);
   if (pulled < SIDEBAR_COLLAPSES_BELOW) return pulled;
-  const limit = Math.max(from.shown, room);
-  const width = clamp(pulled, SIDEBAR_SIZE.min, limit);
-  const isStoppedByLimit = width === limit && from.chosen > limit;
-  return width === from.shown || isStoppedByLimit ? from.chosen : width;
+  const width = clamp(pulled, SIDEBAR_SIZE.min, Math.max(from.shown, room));
+  return width === from.shown ? from.chosen : width;
 }

@@ -34,13 +34,13 @@ import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
-import { leaveFocusedField } from "./leaveFocusedField";
+import { leaveFocusedText } from "./leaveFocusedField";
 import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
 import { useSkipCovered } from "./useSkipCovered";
 import { type Dispatch, useTasker } from "./useTasker";
-import { CENTER_VIEWS, type CenterView, hasSidebar, timelineNames } from "./panelLayout";
+import { CENTER_VIEWS, type CenterView, SIDEBAR_SIZE, hasSidebar, timelineNames } from "./panelLayout";
 import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
@@ -92,7 +92,7 @@ export function App() {
 
   const setView = (view: CenterView) => {
     panels.dropSidebarOverlay();
-    if (panels.fit.detailCoversCenter) leaveFocusedField();
+    if (panels.fit.detailCoversCenter) leaveFocusedText();
     setUi((u) => ({ ...u, view, selected: panels.fit.detailCoversCenter ? null : u.selected }));
   };
   const setScope = (scope: Scope) => {
@@ -333,28 +333,28 @@ export function App() {
           <CauseText message={problem.message} />
         </Banner>
       )}
-      <Layout
-        height="fill"
-        start={
-          fit.isIconBarAtBottom ? undefined : (
-            <LayoutPanel width={56} hasDivider padding={2} label="뷰 전환">
-              <VStack gap={2} hAlign="center">
-                {iconBarButtons}
-              </VStack>
-            </LayoutPanel>
-          )
-        }
-        footer={
-          fit.isIconBarAtBottom ? (
-            <LayoutFooter hasDivider padding={2} label="뷰 전환">
-              <HStack justify="around" align="center">
-                {iconBarButtons}
-              </HStack>
-            </LayoutFooter>
-          ) : undefined
-        }
-        content={
-          <LayoutContent padding={0} isScrollable={false}>
+      <LayoutContent padding={0} isScrollable={false}>
+        <Layout
+          height="fill"
+          start={
+            fit.isIconBarAtBottom ? undefined : (
+              <LayoutPanel width={56} hasDivider padding={2} label="뷰 전환">
+                <VStack gap={2} hAlign="center">
+                  {iconBarButtons}
+                </VStack>
+              </LayoutPanel>
+            )
+          }
+          footer={
+            fit.isIconBarAtBottom ? (
+              <LayoutFooter hasDivider padding={2} label="뷰 전환">
+                <HStack justify="around" align="center">
+                  {iconBarButtons}
+                </HStack>
+              </LayoutFooter>
+            ) : undefined
+          }
+          content={
             <Layout
               height="fill"
               start={
@@ -453,9 +453,9 @@ export function App() {
                 ) : undefined
               }
             />
-          </LayoutContent>
-        }
-      />
+          }
+        />
+      </LayoutContent>
       {isSidebarView && fit.isTooNarrowForSidebar && (
         <Drawer
           key={panels.sidebarOverlayKey}
@@ -463,7 +463,7 @@ export function App() {
           isOpen={panels.isSidebarOverlayOpen}
           onOpenChange={panels.setSidebarOverlayOpen}
           side="start"
-          width={panels.sidebarInnerWidth}
+          width={SIDEBAR_SIZE.default}
           padding={3}
           label={sidebarLabel}
         >

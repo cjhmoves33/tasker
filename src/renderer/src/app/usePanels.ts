@@ -32,7 +32,6 @@ type Panels = {
 };
 
 type DetailAtPress = WidthAtPress & { isWidened: boolean };
-type SidebarAtPress = WidthAtPress & { size: number };
 
 function onWindowResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -93,8 +92,6 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     setSidebarCollapsed(value);
     saveSidebarCollapsed(value);
   };
-  const [sidebarAtPress, setSidebarAtPress] = useState<SidebarAtPress | null>(null);
-  const chosenBeforeCollapsing = sidebarAtPress?.chosen ?? lastExpandedSidebarWidth;
   const sidebar = useResizable({
     defaultSize: SIDEBAR_SIZE.default,
     minSize: SIDEBAR_SIZE.min,
@@ -103,10 +100,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     collapsible: true,
     collapsedSize: SIDEBAR_COLLAPSES_BELOW,
     isCollapsed: isSidebarCollapsed,
-    onCollapseChange: (isCollapsed) => {
-      setCollapsed(isCollapsed);
-      if (isCollapsed) setLastExpandedSidebarWidth(chosenBeforeCollapsing);
-    },
+    onCollapseChange: setCollapsed,
     onSizeChange: (size) => {
       if (size > 0) setLastExpandedSidebarWidth(size);
     },
@@ -114,33 +108,31 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
 
   const isSidebarBeside = !isSidebarCollapsed && !fit.isTooNarrowForSidebar;
-  const sidebarNow: SidebarAtPress = {
-    chosen: lastExpandedSidebarWidth,
-    shown: isSidebarBeside ? fit.sidebarWidth : 0,
-    size: sidebar.size,
-  };
+  const sidebarAtPress = useRef<WidthAtPress | null>(null);
   const sidebarHandleWithinRoom: ResizableProps = {
     ...sidebar.props,
-    _size: sidebarNow.shown,
-    _minSizePx: isSidebarCollapsed ? lastExpandedSidebarWidth : SIDEBAR_SIZE.min,
+    _size: fit.sidebarWidth,
     _onResizeStart: () => {
-      setSidebarAtPress(sidebarNow);
+      sidebarAtPress.current = { chosen: sidebar.size, shown: fit.sidebarWidth };
       sidebar.props._onResizeStart();
     },
     _onResizeMove: (delta) => {
-      const from = sidebarAtPress ?? sidebarNow;
-      sidebar.props._onResizeMove(dragSidebar({ room: fit.sidebarRoom, from, delta }) - from.size);
+      const from = sidebarAtPress.current;
+      const isOpeningByLibraryHandle = from === null;
+      sidebar.props._onResizeMove(
+        isOpeningByLibraryHandle ? delta : dragSidebar({ room: fit.sidebarRoom, from, delta }) - from.chosen,
+      );
     },
     _onResizeEnd: () => {
-      setSidebarAtPress(null);
+      sidebarAtPress.current = null;
       sidebar.props._onResizeEnd();
     },
     _onResizeCancel: () => {
-      setSidebarAtPress(null);
+      sidebarAtPress.current = null;
       sidebar.props._onResizeCancel?.();
     },
   };
-  const isSidebarFreeToResize = fit.sidebarRoom >= SIDEBAR_SIZE.max;
+  const isSidebarLimited = !isSidebarCollapsed && fit.sidebarRoom < SIDEBAR_SIZE.max;
 
   if (!fit.isTooNarrowForSidebar && isSidebarOverlayOpen) setSidebarOverlayOpen(false);
 
@@ -152,14 +144,12 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [sidebarSlide, setSidebarSlide] = useState<Animation | null>(null);
   return {
-    sidebarHandle: isSidebarFreeToResize ? sidebar.props : sidebarHandleWithinRoom,
+    sidebarHandle: isSidebarLimited ? sidebarHandleWithinRoom : sidebar.props,
     detailHandle,
     fit,
     isSidebarShown: isSidebarBeside || isSidebarOverlayOpen,
     hasSidebarDivider: isSidebarBeside || sidebarSlide !== null,
-    sidebarInnerWidth: fit.isTooNarrowForSidebar
-      ? lastExpandedSidebarWidth
-      : Math.min(lastExpandedSidebarWidth, fit.sidebarRoom),
+    sidebarInnerWidth: Math.min(lastExpandedSidebarWidth, fit.sidebarRoom),
     sidebarRef,
     toggleSidebar: () => {
       if (fit.isTooNarrowForSidebar) return setSidebarOverlayOpen(!isSidebarOverlayOpen);

@@ -210,6 +210,48 @@ export default {
       ],
     },
     {
+      name: "handle-enter-narrower",
+      title:
+        "넓은 창에서 끌어 접거나 접은 채 다시 켠 사이드바를, 좁은 창에서 손잡이의 Enter로 펴도 고른 폭을 잃지 않는다",
+      fixes: ["#103"],
+      steps: [
+        `hover:${SIDEBAR_HANDLE}`,
+        "drag:78,0",
+        `wait-for:${SIDEBAR_WIDTH} === "350"`,
+        ...[[], ["eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)"]].flatMap(
+          (reload) => [
+            `hover:${SIDEBAR_HANDLE}`,
+            "drag:-340,0",
+            `wait-for:${SIDEBAR_HIDDEN}`,
+            ...reload,
+            `wait-for:!window.tkBeforeReload && ${SIDEBAR_HIDDEN}`,
+            "click-text:스탠드업",
+            `wait-for:${DETAIL_OPEN}`,
+            "viewport:960,600",
+            `eval:document.querySelector('${SIDEBAR_HANDLE}').focus()`,
+            "key:Enter",
+            `wait-for:${SIDEBAR_SHOWN} && ${SIDEBAR_WIDTH} === "200"`,
+            "viewport:1320,828",
+            `wait-for:${SIDEBAR_WIDTH} === "350"`,
+          ],
+        ),
+      ],
+    },
+    {
+      name: "handle-both-sides",
+      title: "접은 사이드바의 손잡이는 아이콘 바 쪽에서도 잡힌다",
+      fixes: ["#103"],
+      steps: [
+        `hover:${SIDEBAR_HANDLE}`,
+        "drag:-262,0",
+        `wait-for:${SIDEBAR_HIDDEN}`,
+        `hover:${SIDEBAR_HANDLE}`,
+        "move-by:-5,0",
+        "drag:250,0",
+        `wait-for:${SIDEBAR_SHOWN}`,
+      ],
+    },
+    {
       name: "hidden-memory",
       title: "끝까지 끌면 접히고, 앱을 다시 열어도 접혀 있으며, 단추로 다시 보인다",
       steps: [

@@ -244,7 +244,7 @@ const STEPS = {
   },
   viewport: {
     example: "viewport:960,600",
-    does: "화면 폭과 높이를 흉내 낸다. 창 크기(최소 960×600)는 그대로다",
+    does: "화면 폭과 높이를 흉내 낸다. 창 크기(최소 360×600)는 그대로다",
     run: async (wh) => {
       const { x: width, y: height } = point(wh);
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 0, mobile: false });

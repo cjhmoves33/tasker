@@ -126,12 +126,6 @@ describe("손잡이 끌기", () => {
     for (const delta of [-10, -60, -159]) expect(dragSidebar({ room: 200, from: shrunkSidebar, delta })).toBe(272);
     expect(dragSidebar({ room: 200, from: shrunkSidebar, delta: -170 })).toBeLessThan(40);
   });
-
-  it("접은 사이드바를 좁은 창에서 펴도 한도에 막힌 것이면 고른 폭을 지키고, 한도 안에서 멈추면 그 폭이 된다", () => {
-    const collapsed = { chosen: 272, shown: 0 };
-    expect(dragSidebar({ room: 200, from: collapsed, delta: 272 })).toBe(272);
-    expect(dragSidebar({ room: 400, from: collapsed, delta: 240 })).toBe(240);
-  });
 });
 
 describe("타임라인의 이름 칸 (timelineNames)", () => {

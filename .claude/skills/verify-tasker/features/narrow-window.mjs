@@ -170,6 +170,18 @@ export default {
       ],
     },
     {
+      name: "icon-bar-keeps-focus",
+      title: "좁은 창에서 아이콘 바의 단추를 키보드로 눌러 뷰를 바꿔도 포커스가 그 단추에 남는다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:756,700",
+        `eval:document.querySelector('${ICON_BAR} [aria-label="캘린더"]').focus()`,
+        "key:Enter",
+        "see:2026년 12월",
+        'check:document.activeElement.getAttribute("aria-label") === "캘린더"',
+      ],
+    },
+    {
       name: "overlay-then-shortcut",
       title: "사이드바를 겹쳐 연 채 ⌘N·⌘L·메뉴 막대의 빠른 추가를 쓰면 사이드바가 닫히고 포커스가 그 자리에 남는다",
       fixes: ["#103"],
