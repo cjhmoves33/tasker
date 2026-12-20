@@ -73,7 +73,7 @@ export function contentProblems({ files, required, mainCode, hasOurIcon }) {
   if (!hasOurIcon) {
     problems.push(
       `앱 아이콘이 ${ICON}와 다릅니다.\n` +
-        "  electron-builder는 아이콘을 찾지 못해도 멈추지 않고 Electron 기본 아이콘을 씁니다(#101). 파일이 없으면 node scripts/app-icon.mjs로 다시 만드세요.",
+        "  electron-builder는 아이콘을 찾지 못해도 멈추지 않고 Electron 기본 아이콘을 씁니다(#101). 파일이 없으면 node scripts/app-icon.mjs로 다시 만들고, 있으면 package.json의 build가 다른 자리를 보게 바뀌었는지 보세요.",
     );
   }
   return problems;

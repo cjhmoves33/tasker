@@ -9,7 +9,7 @@ function chunk(type, data) {
   return Buffer.concat([length, body, crc]);
 }
 
-export function png(size, pixels, dpi) {
+export function png(size, pixels, dpi = 72) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(size, 0);
   header.writeUInt32BE(size, 4);
