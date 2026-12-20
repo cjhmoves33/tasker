@@ -17,8 +17,8 @@ import { slideWidth } from "./slideWidth";
 import {
   DETAIL_SIZE_KEY,
   SIDEBAR_SIZE_KEY,
+  loadSavedSidebarWidth,
   loadSidebarCollapsed,
-  loadSidebarWidthSavedBeforeDrag,
   saveSidebarCollapsed,
 } from "./uiPrefs";
 
@@ -35,6 +35,7 @@ type Panels = {
   setSidebarOverlayOpen: (isOpen: boolean) => void;
   sidebarOverlayKey: number;
   dropSidebarOverlay: () => void;
+  isCenterHiddenIn: (view: CenterView) => boolean;
   isCompactRows: boolean;
 };
 
@@ -118,9 +119,10 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const isSidebarBeside = !isSidebarCollapsed && !fit.isTooNarrowForSidebar;
   const sidebarAtPress = useRef<SidebarAtPress | null>(null);
   const moveSidebar = (delta: number) => {
-    const opening = () => ({ chosen: loadSidebarWidthSavedBeforeDrag(), shown: 0, startSize: 0 });
+    const opening = () => ({ chosen: loadSavedSidebarWidth(), shown: 0, startSize: 0 });
     const from = (sidebarAtPress.current ??= opening());
-    sidebar.props._onResizeMove(dragSidebar({ room: fit.sidebarDragRoom, from, delta }) - from.startSize);
+    const room = Math.max(fit.sidebarDragRoom, Math.min(from.chosen, fit.sidebarRoom));
+    sidebar.props._onResizeMove(dragSidebar({ room, from, delta }) - from.startSize);
   };
   const sidebarHandleWithinRoom: ResizableProps = {
     ...sidebar.props,
@@ -145,8 +147,9 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   if (!fit.isTooNarrowForSidebar && isSidebarOverlayOpen) setSidebarOverlayOpen(false);
 
-  const needsWidening = isDetailOpen && !fitsWithoutWidening(input);
-  if (isDetailWidened && detailAtPress === null && !needsWidening) setDetailWidened(false);
+  const fitsBesideSettledSidebar = () => fitsWithoutWidening({ ...input, sidebar: loadSavedSidebarWidth() });
+  if (isDetailWidened && detailAtPress === null && (!isDetailOpen || fitsBesideSettledSidebar()))
+    setDetailWidened(false);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [sidebarSlide, setSidebarSlide] = useState<Animation | null>(null);
@@ -171,6 +174,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       setSidebarOverlayOpen(false);
       remountSidebarOverlay();
     },
+    isCenterHiddenIn: (next) => fitPanels({ ...input, view: next }).isCenterHidden,
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }

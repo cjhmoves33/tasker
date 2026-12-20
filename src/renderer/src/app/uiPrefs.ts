@@ -29,7 +29,7 @@ export const SIDEBAR_SIZE_KEY = "tasker.sidebar";
 export const DETAIL_SIZE_KEY = "tasker.detailPanel";
 const SIDEBAR_COLLAPSED_KEY = "tasker.sidebarCollapsed";
 
-export function loadSidebarWidthSavedBeforeDrag(): number {
+export function loadSavedSidebarWidth(): number {
   return readPref(
     `astryx-resizable:${SIDEBAR_SIZE_KEY}`,
     (saved) => {

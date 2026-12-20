@@ -94,8 +94,9 @@ export function App() {
 
   const setView = (view: CenterView) => {
     panels.dropSidebarOverlay();
-    if (panels.fit.isCenterHidden) leaveFocusedText();
-    setUi((u) => ({ ...u, view, selected: panels.fit.isCenterHidden ? null : u.selected }));
+    const closesDetail = panels.isCenterHiddenIn(view);
+    if (closesDetail) leaveFocusedText();
+    setUi((u) => ({ ...u, view, selected: closesDetail ? null : u.selected }));
   };
   const setScope = (scope: Scope) => {
     detailOpenedFrom.current = document.activeElement;
@@ -104,7 +105,7 @@ export function App() {
       ...u,
       view: "checklist",
       scope,
-      selected: panels.fit.isCenterHidden
+      selected: panels.isCenterHiddenIn("checklist")
         ? null
         : scope.kind === "project"
           ? { kind: "project", id: scope.projectId }

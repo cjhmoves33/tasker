@@ -6,20 +6,30 @@ const sameSpot = (el: HTMLElement) => {
   return label === null ? null : document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`);
 };
 
+const isNothingFocused = () => document.activeElement === document.body;
+const isTakenByLayout = (el: HTMLElement) => !el.isConnected || el.closest("[inert]") !== null;
+
 export function useFocusAcrossLayouts(layout: string): void {
-  const lastFocused = useRef<HTMLElement | null>(null);
+  const held = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const listening = new AbortController();
     const options = { capture: true, signal: listening.signal };
-    const remember = (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement) lastFocused.current = e.target;
+    const hold = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement) held.current = e.target;
     };
-    window.addEventListener("pointerdown", () => (lastFocused.current = null), options);
-    window.addEventListener("focusin", remember, options);
+    const letGoIfLeft = () => {
+      if (isNothingFocused() && held.current && !isTakenByLayout(held.current)) held.current = null;
+    };
+    const letGoIfElsewhere = () => {
+      if (isNothingFocused()) held.current = null;
+    };
+    window.addEventListener("focusin", hold, options);
+    window.addEventListener("focusout", () => queueMicrotask(letGoIfLeft), options);
+    window.addEventListener("pointerdown", letGoIfElsewhere, options);
     return () => listening.abort();
   }, []);
 
   useEffect(() => {
-    if (document.activeElement === document.body && lastFocused.current) sameSpot(lastFocused.current)?.focus();
+    if (isNothingFocused() && held.current) sameSpot(held.current)?.focus();
   }, [layout]);
 }
