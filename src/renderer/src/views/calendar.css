@@ -154,6 +154,15 @@
     clip-path: inset(50%);
   }
 }
+@container (width < 4.5rem) {
+  .tk-month .tk-line__time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .tk-line[data-span] {
   --tk-lead-start: var(--spacing-0-5);
   border: 0 solid var(--tk-hue-edge);

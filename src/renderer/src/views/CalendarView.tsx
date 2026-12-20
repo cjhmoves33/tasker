@@ -454,7 +454,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
             // 감싼 요소가 FullCalendar의 단추(role=button)라 안에는 글자만 둔다.
             moreLinkContent={(arg) => (
               <Text size="sm" color="secondary" weight="medium">
-                {arg.text}
+                {arg.isNarrow ? arg.numericText : arg.text}
               </Text>
             )}
             eventDisplay="block"

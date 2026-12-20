@@ -1,6 +1,7 @@
 import { type ResizableProps, type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import {
+  CENTER_MIN_FOR_DRAGGED_DETAIL,
   COMPACT_ROWS_BELOW,
   type CenterView,
   DETAIL_SIZE,
@@ -14,7 +15,7 @@ import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCol
 type Panels = {
   layoutRef: (el: HTMLDivElement | null) => void;
   sidebar: ResizableRegion;
-  detailHandle: { resizable: ResizableProps; isDisabled: boolean };
+  detailHandle: ResizableProps;
   fit: PanelFit;
   isSidebarShown: boolean;
   hasSidebarDivider: boolean;
@@ -23,6 +24,8 @@ type Panels = {
   toggleSidebar: () => void;
   isCompactRows: boolean;
 };
+
+type DetailAtPress = { chosen: number; shown: number; isWidened: boolean };
 
 export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const [layoutEl, layoutRef] = useState<HTMLDivElement | null>(null);
@@ -36,6 +39,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [isSidebarReopenedWhileNarrow, setSidebarReopenedWhileNarrow] = useState(false);
+  const [isDetailWidenedWhileNarrow, setDetailWidenedWhileNarrow] = useState(false);
   const [lastExpandedSidebarWidth, setLastExpandedSidebarWidth] = useState(SIDEBAR_SIZE.default);
   const detail = useResizable({
     defaultSize: DETAIL_SIZE.default,
@@ -51,30 +55,39 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     isSidebarCollapsed,
     isSidebarReopenedWhileNarrow,
     openDetailWidth: isDetailOpen ? detail.size : null,
+    isDetailWidenedWhileNarrow,
   };
   const fit = fitPanels(input);
-  const isDetailShrunk = isDetailOpen && fit.detailWidth < detail.size;
-  const isDetailStuckAtMin = isDetailShrunk && fit.detailWidth === DETAIL_SIZE.min;
-  const [hiddenDetailWidthAtPress, setHiddenDetailWidthAtPress] = useState<number | null>(null);
-  const isResizingDetail = hiddenDetailWidthAtPress !== null;
-  const detailHandleProps: ResizableProps = {
+  const [detailAtPress, setDetailAtPress] = useState<DetailAtPress | null>(null);
+  const detailNow: DetailAtPress = {
+    chosen: detail.size,
+    shown: fit.detailWidth,
+    isWidened: isDetailWidenedWhileNarrow,
+  };
+  const roomFor = (sidebarWidth: number) => input.available - sidebarWidth - CENTER_MIN_FOR_DRAGGED_DETAIL;
+  const isSidebarInDetailsWay = isSidebarReopenedWhileNarrow && roomFor(lastExpandedSidebarWidth) < DETAIL_SIZE.default;
+  const widestDetail = roomFor(isSidebarReopenedWhileNarrow && !isSidebarInDetailsWay ? lastExpandedSidebarWidth : 0);
+  const detailHandle: ResizableProps = {
     ...detail.props,
     _size: fit.detailWidth,
     _onResizeStart: () => {
-      setHiddenDetailWidthAtPress(detail.size - fit.detailWidth);
+      setDetailAtPress(detailNow);
       detail.props._onResizeStart();
     },
     _onResizeMove: (delta) => {
-      const hiddenWidth = hiddenDetailWidthAtPress ?? detail.size - fit.detailWidth;
-      const isWideningShrunk = hiddenWidth > 0 && delta >= 0;
-      detail.props._onResizeMove(isWideningShrunk ? 0 : delta - hiddenWidth);
+      const from = detailAtPress ?? detailNow;
+      const next = Math.min(from.shown + delta, Math.max(from.shown, widestDetail));
+      const isWidening = next > from.shown;
+      if (isWidening && isSidebarInDetailsWay) setSidebarReopenedWhileNarrow(false);
+      setDetailWidenedWhileNarrow(isWidening || from.isWidened);
+      detail.props._onResizeMove(next === from.shown ? 0 : next - from.chosen);
     },
     _onResizeEnd: () => {
-      setHiddenDetailWidthAtPress(null);
+      setDetailAtPress(null);
       detail.props._onResizeEnd();
     },
     _onResizeCancel: () => {
-      setHiddenDetailWidthAtPress(null);
+      setDetailAtPress(null);
       detail.props._onResizeCancel?.();
     },
   };
@@ -108,9 +121,12 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   });
   if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
 
-  if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow && !isResizingDetail) {
+  if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow && detailAtPress === null) {
     setSidebarReopenedWhileNarrow(false);
   }
+  const doesChosenDetailFit =
+    !isDetailOpen || fitPanels({ ...input, isDetailWidenedWhileNarrow: false }).detailWidth === detail.size;
+  if (isDetailWidenedWhileNarrow && doesChosenDetailFit && detailAtPress === null) setDetailWidenedWhileNarrow(false);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -118,7 +134,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   return {
     layoutRef,
     sidebar,
-    detailHandle: { resizable: detailHandleProps, isDisabled: isDetailStuckAtMin },
+    detailHandle,
     fit,
     isSidebarShown,
     hasSidebarDivider: isSidebarShown || sidebarSlide !== null,

@@ -11,6 +11,7 @@ const base = {
   isSidebarCollapsed: false,
   isSidebarReopenedWhileNarrow: false,
   openDetailWidth: 360,
+  isDetailWidenedWhileNarrow: false,
 };
 
 describe("좁은 창의 틀 (fitPanels)", () => {
@@ -75,6 +76,14 @@ describe("좁은 창의 틀 (fitPanels)", () => {
       detailWidth: 332,
       center: 572,
     });
+  });
+
+  it("좁은 창에서 상세 패널을 직접 넓히면 어느 뷰든 가운데 칸을 440까지 내준다", () => {
+    for (const view of ["checklist", "calendar", "timeline"] as const) {
+      const widened = { ...base, view, available: IN_NARROWEST_WINDOW, isDetailWidenedWhileNarrow: true };
+      expect(fitPanels({ ...widened, openDetailWidth: 400 })).toMatchObject({ detailWidth: 400, center: 504 });
+      expect(fitPanels({ ...widened, openDetailWidth: 560 })).toMatchObject({ detailWidth: 464, center: 440 });
+    }
   });
 
   it("숨긴 사이드바를 사용자가 다시 열면 두고, 상세 패널이 최소 폭까지 내준다", () => {

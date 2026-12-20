@@ -15,6 +15,8 @@ const CENTER_MIN: Record<CenterView, number> = {
   timeline: TIMELINE_NAME_COLUMN + TIMELINE_MIN_DAYS * TIMELINE_DAY_CELL,
 };
 
+export const CENTER_MIN_FOR_DRAGGED_DETAIL = CENTER_MIN.checklist;
+
 export const hasSidebar = (view: CenterView) => view !== "timeline";
 
 export const COMPACT_ROWS_BELOW = 600;
@@ -26,6 +28,7 @@ type PanelFitInput = {
   isSidebarCollapsed: boolean;
   isSidebarReopenedWhileNarrow: boolean;
   openDetailWidth: number | null;
+  isDetailWidenedWhileNarrow: boolean;
 };
 
 export type PanelFit = {
@@ -42,6 +45,7 @@ export function fitPanels({
   isSidebarCollapsed,
   isSidebarReopenedWhileNarrow,
   openDetailWidth,
+  isDetailWidenedWhileNarrow,
 }: PanelFitInput): PanelFit {
   const min = CENTER_MIN[view];
   const isCollapsed = isSidebarCollapsed || !hasSidebar(view);
@@ -49,7 +53,10 @@ export function fitPanels({
   const isTooNarrowForSidebar = !isCollapsed && available - sidebar - detailWanted < min;
   const isSidebarHidden = isTooNarrowForSidebar && !isSidebarReopenedWhileNarrow;
   const sidebarWidth = isCollapsed || isSidebarHidden ? 0 : sidebar;
+  const minBesideDetail = isDetailWidenedWhileNarrow ? CENTER_MIN_FOR_DRAGGED_DETAIL : min;
   const detailWidth =
-    openDetailWidth === null ? 0 : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - min));
+    openDetailWidth === null
+      ? 0
+      : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - minBesideDetail));
   return { isTooNarrowForSidebar, isSidebarHidden, detailWidth, center: available - sidebarWidth - detailWidth };
 }
