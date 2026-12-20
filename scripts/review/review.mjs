@@ -259,10 +259,13 @@ function findingText({ id, kind, file, line, title, detail, severity, confidence
 }
 
 const HAND_OVER = `리뷰를 ${MAX_ROUNDS}번 돌고도 지적이 남았다. 여기서 멈추고 남은 지적을 사용자에게 보여 어떻게 할지 묻는다. 사용자가 이어 가라고 하면 \`pnpm review resume\` 뒤에 고치거나 반박한다.`;
-const HANDLE = `지적마다 먼저 재현해 본다. 맞으면 고치고 pnpm verify를 다시 돌린다. 틀렸으면 \`pnpm review rebut <번호> "<재현해 본 결과와 틀린 이유>"\`로 남긴다. 모두 처리하면 pnpm verify를 다시 돌린다(코드가 그대로면 시나리오는 건너뛴다).`;
+const HANDLE = `지적마다 먼저 재현해 본다. 맞으면 고치고 pnpm verify를 다시 돌린다. 틀렸으면 \`pnpm review rebut <번호> "<재현해 본 결과와 틀린 이유>"\`로 남긴다(같은 지적 여럿은 1,3,7처럼 한 번에). 모두 처리하면 pnpm verify를 다시 돌린다(코드가 그대로면 시나리오는 건너뛴다).`;
+
+/** 여러 리뷰어가 같은 문제를 따로 적는 일이 많아 같은 자리의 지적을 붙여 보인다 */
+const byPlace = (a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.id - b.id;
 
 export function openReport(state) {
-  const open = openFindings(state);
+  const open = openFindings(state).sort(byPlace);
   const notice = isHandedOver(state) ? HAND_OVER : HANDLE;
   return [
     `처리하지 않은 리뷰 지적 ${open.length}개. 통과 표시를 남기지 않았다.`,

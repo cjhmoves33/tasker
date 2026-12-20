@@ -225,6 +225,22 @@ describe("지적 처리", () => {
     expect(again.asked).toEqual([]);
   });
 
+  it("같은 자리의 지적은 붙여 보이고, 같은 이유로 한 번에 반박할 수 있다", async () => {
+    const r = changedRepo();
+    const result = await review(
+      r,
+      fakeClaude({
+        고르기: { add: [{ kind: "adversarial", why: "까닭" }] },
+        기본: { findings: [finding("가"), finding("나", "src/b.ts")] },
+        "깨뜨려 보기": { findings: [finding("가와 같음")] },
+      }),
+    );
+    expect([...result.message.matchAll(/^\[(\d)\]/gm)].map((match) => match[1])).toEqual(["1", "3", "2"]);
+    expect(() => rebut(r.root, "1,9", "재현되지 않는다")).toThrow(/9번이 없다/);
+    rebut(r.root, "1,2,3", "재현되지 않는다");
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { rebutted: { length: 3 } } });
+  });
+
   it("고친 뒤에는 고친 부분만, 기본 리뷰와 지적이 나왔던 리뷰로 본다", async () => {
     const r = changedRepo();
     const add = ["adversarial", "standards"].map((kind) => ({ kind, why: "까닭" }));
