@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 앱 코드를 바꾼 push는 시나리오 전체와 독립 리뷰(pnpm verify)를 통과한 뒤에만 되게 한다.
-// - 통과 표시: run-all.mjs가 시나리오 전체를 통과하고 리뷰의 지적이 모두 처리되면 그때의 앱 코드 지문을 out/verify/passed.json에
+// - 통과 표시: run-all.mjs가 시나리오 전체를 통과하고 리뷰에 막는 지적이 없으면 그때의 앱 코드 지문을 out/verify/passed.json에
 //   남긴다(startPassMark).
 // - pre-push: git pre-push 훅(.githooks/pre-push)이 부른다. push하는 커밋이 main과 견줘 앱 코드를 바꿨으면,
 //   그 커밋의 앱 코드 지문이 통과 표시와 같아야 push된다. 커밋이 아니라 내용으로 견주므로 통과 뒤 문서만 고친 커밋도 된다.
@@ -28,7 +28,7 @@ const APP_PATHS = [
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   "patches/",
-  "electron.vite.config.ts",
+  "electron.vite.config.*",
   "tsconfig.json",
   "vitest.config.*",
   "vite.config.*",
@@ -157,14 +157,13 @@ function passedFingerprint(root) {
   return mark?.review ? mark.fingerprint : null;
 }
 
-/** 커밋 메시지에서 이슈 번호만 꺼낸다 */
 export function issueNumbers(root, base, commit = "HEAD") {
   const range = base === EMPTY_TREE ? commit : `${base}..${commit}`;
   const messages = git(root, ["log", "--no-merges", "--format=%B", range]);
   return [...new Set([...messages.matchAll(/(?<![\w&/])#([1-9]\d*)\b/g)].map((match) => Number(match[1])))];
 }
 
-/** 커밋하기 전에 리뷰해 요구 사항과 견주지 못했는데, 이제 커밋에 이슈 번호가 있는가 */
+/** 이슈 없이 리뷰했는데 이제 커밋에 이슈 번호가 있는가 */
 function missedIssue(root, base, commit) {
   const { issues = [], numbers = [] } = readMark(root)?.review ?? {};
   return issues.length === 0 && issueNumbers(root, base, commit).some((number) => !numbers.includes(number));

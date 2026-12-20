@@ -49,7 +49,9 @@ const CHECKS = z.array(
     reason: z.string(),
   }),
 );
-const PRIOR = z.array(z.object({ id: z.number().int(), verdict: z.enum(["fixed", "remains"]), reason: z.string() }));
+const PRIOR = z.array(
+  z.object({ id: z.number().int(), verdict: z.enum(["fixed", "remains"]), severity: level, reason: z.string() }),
+);
 
 const answerSchema = ({ checks, prior }) =>
   z.object({
@@ -82,7 +84,6 @@ function alreadyMerged(root, { base, tree }, newBase) {
   return git(root, ["diff", "--name-only", tree, newBase, "--", ...paths]) === "";
 }
 
-/** 리뷰한 변경이 지금 작업에 남아 있는가. 이름이 같은 브랜치면 고친 파일이 겹치는지만, 다르면 그대로 남은 파일이 있는지 본다 */
 function isSameWork(root, { branch, reviewed }, snapshot) {
   if (isAncestor(root, reviewed.head, "HEAD") && !isAncestor(root, reviewed.head, snapshot.base)) return true;
   const ours = new Set(pathsOf(changedFiles(root, snapshot.base, snapshot.tree)));
@@ -152,7 +153,7 @@ async function planRound({ root, snapshot, state, ask }) {
   const required = requiredReviews(root, from, snapshot.tree, files, { split: groups.length > 1 });
   const reviews = required.map((review) => ({ ...review, by: "규칙" }));
   const add = (kind, by, why) => reviews.some((review) => review.kind === kind) || reviews.push({ kind, by, why });
-  for (const { kind } of state.fixing ? state.findings : blockingFindings(state))
+  for (const { kind } of state.fixing ? state.findings : openFindings(state))
     add(kind, "규칙", "지난 리뷰에서 지적이 나왔다");
   let chooserFailed = null;
   if (!state.fixing) {
@@ -268,11 +269,11 @@ function applyRound(state, plan) {
     if (finding) addFinding("basic", finding);
   }
   for (const job of plan.jobs) {
-    for (const { id, verdict, reason } of job.result.prior) {
+    for (const { id, verdict, severity, reason } of job.result.prior) {
       const finding = openFindings(state).find((open) => open.id === id);
       if (finding === undefined) continue;
       if (verdict === "fixed") finding.status = "fixed";
-      else finding.detail += `\n다시 본 결과: ${reason}`;
+      else Object.assign(finding, { severity, detail: `${finding.detail}\n다시 본 결과: ${reason}` });
     }
     for (const finding of job.result.findings) addFinding(job.kind, finding);
     state.runs.push({ kind: job.kind, by: job.by, why: job.why });
@@ -316,7 +317,7 @@ async function reviewRound(context) {
 }
 
 /**
- * 앱 코드가 그대로면 다시 보지 않는다. 다만 지적이 남았으면 문서만 고친 것도 다시 본다. 지적은 문서에도 나온다.
+ * 앱 코드가 그대로면 다시 보지 않는다. 다만 막는 지적이 남았으면 문서만 고친 것도 다시 본다. 지적은 문서에도 나온다.
  * 중간에 멈춘 리뷰는 지적을 모두 반박했어도 끝낸다.
  */
 function needsRound(state, { fingerprint, tree }) {

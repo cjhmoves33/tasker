@@ -56,7 +56,6 @@ function namesUsedIn(node) {
   return node.type === "Identifier" ? [node.name, ...inside] : inside;
 }
 
-/** 묶이는 이름만 모은다. 적어 둔 타입이나 기본값의 이름은 선언한 것이 아니다 */
 function boundNames(pattern) {
   if (pattern === null) return [];
   if (pattern.type === "Identifier") return [pattern.name];
@@ -66,7 +65,6 @@ function boundNames(pattern) {
   return boundNames(pattern.left ?? pattern.argument);
 }
 
-/** 이름과 그것을 선언한 노드. import는 문 전체가 아니라 그 이름만 짝짓는다 */
 function declarationsIn(node) {
   if (node.type === "ImportDeclaration") return node.specifiers.map((specifier) => [specifier.local.name, specifier]);
   if (node.type === "VariableDeclaration")

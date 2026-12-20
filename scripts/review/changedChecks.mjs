@@ -4,7 +4,6 @@ import { bareLines, childrenOf, parse, without } from "./syntax.mjs";
 export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SCENARIO_FILE = /^\.claude\/skills\/verify-tasker\/features\/[^/]+\.mjs$/;
 export const EXCEPTION_LIST = "scripts/lint/exceptions.json";
-// 검사와 관문을 이루는 파일
 const RULE_FILES = [
   /^scripts\/check-[^/]*\.mjs$/,
   /^scripts\/(?:lint|review)\//,

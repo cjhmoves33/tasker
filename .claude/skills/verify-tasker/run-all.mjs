@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 사용: pnpm verify [--jobs=동시 개수] [기능 | 기능/시나리오 ...] | pnpm verify --list   (빌드는 pnpm verify가 먼저 한다)
 // 시나리오는 features/<기능>.mjs에 있다. 기능을 고르지 않고 전체가 통과하면 이어서 독립 리뷰(scripts/review/)를 돌리고,
-// 지적이 모두 처리되면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다.
+// 막는 지적이 없으면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";

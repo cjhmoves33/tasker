@@ -39,7 +39,7 @@ function fakeClaude(answers = {}) {
       add: [],
       findings: [],
       checks: ids("changed-checks").map((id) => ({ id, verdict: "equivalent", quote: "", reason: "그대로다" })),
-      prior: ids("prior-findings").map((id) => ({ id, verdict: "fixed", reason: "고쳤다" })),
+      prior: ids("prior-findings").map((id) => ({ id, verdict: "fixed", severity: "low", reason: "고쳤다" })),
       ...given,
     };
     return { answer: schema.parse(answer), models: ["claude-opus-5-5"], costUsd: 0.25 };
@@ -357,14 +357,26 @@ describe("지적 처리", () => {
     expect(again.asked).toEqual([]);
   });
 
-  it("낮은 지적은 막지 않고 PR에 적을 목록으로 남으며, 다음 리뷰에서 고쳐졌으면 빠진다", async () => {
+  it("낮은 지적은 막지 않고 PR에 적을 목록으로 남으며, 그 리뷰를 다시 돌려 고쳐졌으면 빠진다", async () => {
     const r = changedRepo();
     const minor = { ...finding("사소함"), severity: "low" };
-    const result = await review(r, fakeClaude({ 기본: { findings: [minor] } }));
+    const add = choosing("adversarial");
+    const result = await review(r, fakeClaude({ 고르기: add, "깨뜨려 보기": { findings: [minor] } }));
     expect(result).toMatchObject({ passed: true, review: { minor: [{ id: 1, title: "사소함" }] } });
     expect(status(r.root)).toMatch(/막는 지적이 없다[\s\S]*\[1\] src\/a\.ts:1 사소함/);
     r.write("src/a.ts", "const a = 3;\n");
     expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { minor: [] } });
+  });
+
+  it("낮다고 한 지적도 다시 볼 때 심각해졌으면 막는다", async () => {
+    const r = changedRepo();
+    await review(r, fakeClaude({ 기본: { findings: [{ ...finding("사소함"), severity: "low" }] } }));
+    r.write("src/a.ts", "const a = 3;\n");
+    const worse = { prior: [{ id: 1, verdict: "remains", severity: "high", reason: "이제 늘 난다" }] };
+    expect(await review(r, fakeClaude({ 기본: worse }))).toMatchObject({
+      passed: false,
+      message: expect.stringMatching(/심각 높음[\s\S]*이제 늘 난다/),
+    });
   });
 
   it("막는 지적과 낮은 지적이 함께 나오면 막는 것만 처리하면 된다", async () => {
@@ -458,7 +470,7 @@ describe("지적 처리", () => {
       }),
     );
     r.write("src/a.ts", "const a = 3;\n");
-    const answer = (id, verdict) => ({ id, verdict, reason: "까닭" });
+    const answer = (id, verdict) => ({ id, verdict, severity: "medium", reason: "까닭" });
     const result = await review(
       r,
       fakeClaude({
@@ -510,7 +522,7 @@ describe("지적 처리", () => {
     const r = changedRepo();
     await review(r, found("틀림"));
     r.write("src/a.ts", "const a = 3;\n");
-    const remains = { prior: [{ id: 1, verdict: "remains", reason: "한쪽만 고쳤다" }] };
+    const remains = { prior: [{ id: 1, verdict: "remains", severity: "medium", reason: "한쪽만 고쳤다" }] };
     expect(await review(r, fakeClaude({ 기본: remains }))).toMatchObject({
       passed: false,
       message: expect.stringContaining("한쪽만 고쳤다"),
@@ -530,7 +542,7 @@ describe("지적 처리", () => {
     const r = changedRepo();
     const remains = (prompt) =>
       prompt.includes("<prior-findings-")
-        ? { prior: [{ id: 1, verdict: "remains", reason: "그대로다" }] }
+        ? { prior: [{ id: 1, verdict: "remains", severity: "medium", reason: "그대로다" }] }
         : { findings: [finding("안 고쳐짐")] };
     const handedOver = [];
     for (let n = 3; n <= 5; n++) {

@@ -5,7 +5,7 @@ import { baseOf, git } from "../verify-gate.mjs";
 
 export const MAX_ROUNDS = 3;
 const dirOf = (root) => join(root, "out/verify/review");
-// 한글 이름은 그대로 옮기면 파일 이름의 한도를 넘을 수 있다
+// 브랜치 이름에는 파일 이름에 쓸 수 없는 글자가 있고, 바꿔 적으면 길이 한도를 넘을 수 있다
 const fileOf = (root, branch) =>
   join(dirOf(root), `${createHash("sha256").update(branch).digest("hex").slice(0, 16)}.json`);
 

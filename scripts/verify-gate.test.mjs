@@ -42,6 +42,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       "pnpm-workspace.yaml",
       "patches/@astryxdesign__richtext.patch",
       "electron.vite.config.ts",
+      "electron.vite.config.js",
       "tsconfig.json",
       "resources/trayTemplate@2x.png",
     ]) {

@@ -8,7 +8,7 @@ import { LOCK_FILE } from "./prompts.mjs";
 import { branchOf } from "./state.mjs";
 
 const ASTRYX_GENERATED = /^src\/(?:astryx-themes\.ts|themes\/([^/]+)\/(?:\1\.(?:js|css)|[^/]+\.d\.ts))$/;
-// 만든 파일은 다시 만들면 길게 바뀐다. 짧게 바뀐 것은 손으로 고친 것일 수 있어 보인다
+// 만든 파일도 짧게 바뀌었으면 보인다. 손으로 고친 것일 수 있다
 const SHORT_LINES = 100;
 const TEXT_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml|sh|svg|patch)$|^\.githooks\/|^\.git\w+$/;
 const LOCKED_PACKAGE = /^[ +-]\s+(?:'?@?[^\s:']+@[^\s:']+'?:$|resolution:|tarball:|hasBin:|requiresBuild:)/;
@@ -64,7 +64,7 @@ export function changedFiles(root, from, to) {
     const [added, deleted, name] = fields[i].split("\t");
     const [oldPath, path] = name === "" ? [fields[++i], fields[++i]] : [name, name];
     const file = { path, oldPath };
-    // .gitattributes 한 줄이나 NUL 글자 하나로 코드를 글자가 아닌 파일로 바꿔 리뷰에서 빼지 못하게 한다
+    // git이 글자가 아니라고 해도 다 믿지 않는다. .gitattributes 한 줄로도 그렇게 만들 수 있다
     const isHiddenByGit = added === "-";
     const binary = isHiddenByGit && !TEXT_FILE.test(path) && hasNul(root, from, to, file);
     const lines = binary ? 0 : isHiddenByGit ? linesInDiff(root, from, to, file) : Number(added) + Number(deleted);
@@ -78,7 +78,7 @@ function hasNul(root, from, to, { path, oldPath }) {
   try {
     return (readAt(root, to, path) ?? readAt(root, from, oldPath)).includes("\0");
   } catch {
-    return true; // 한 번에 읽지 못할 만큼 큰 파일이다
+    return true; // 너무 커서 읽지 못하면 보여 줄 수도 없다
   }
 }
 
@@ -93,7 +93,7 @@ function diffOf(root, from, to, { path, oldPath }, context) {
   return git(root, ["diff", ...options, from, to, "--", ...paths]);
 }
 
-/** 잠금 파일은 길어, 무엇을 어디서 받고 설치 때 무엇을 돌리는지만 남긴다 */
+/** 잠금 파일은 길어, 바뀐 패키지와 그것을 받는 곳만 남긴다 */
 function lockedPackages(root, from, to, file) {
   const lines = diffOf(root, from, to, file, 1).split("\n");
   return [`${LOCK_FILE}에서 바뀐 패키지`, ...lines.filter((line) => LOCKED_PACKAGE.test(line))].join("\n");
