@@ -1,5 +1,5 @@
-const QA_DETAIL_OPEN =
-  '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목" && i.value === "QA 대응")';
+const ANSWER_DETAIL_OPEN =
+  '[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목" && i.value === "질문 답변")';
 
 export default {
   title: "창 닫기와 끄기(닫으면 숨기기, 다시 열기, 숨긴 채 설정, 끄기 전 저장)",
@@ -11,12 +11,12 @@ export default {
         "닫으면 창을 없애지 않고 숨긴다(데이터 불러오기·실행 취소 이력·저장을 화면이 맡는다). 다시 열면(activate) 같은 창, 다시 불러오지 않은 화면, 숨긴 채 설정",
       steps: [
         "click-text:다음 7일",
-        "click-text:QA 대응",
-        `wait-for:${QA_DETAIL_OPEN}`,
+        "click-text:질문 답변",
+        `wait-for:${ANSWER_DETAIL_OPEN}`,
         "eval:window.alive = true",
         'main:(() => { const { BrowserWindow } = require("electron"); const w = BrowserWindow.getAllWindows()[0]; w.close(); return !w.isDestroyed() && BrowserWindow.getAllWindows().length === 1 })()',
         'main:(() => { const { app, BrowserWindow } = require("electron"); app.emit("activate"); return BrowserWindow.getAllWindows().length === 1 })()',
-        `check:window.alive === true && [...document.querySelectorAll("h3")].some((h) => h.textContent === "다음 7일") && ${QA_DETAIL_OPEN}`,
+        `check:window.alive === true && [...document.querySelectorAll("h3")].some((h) => h.textContent === "다음 7일") && ${ANSWER_DETAIL_OPEN}`,
         "shot:다시연뒤",
         "menu:설정…",
         'wait-for:document.querySelector("dialog[open]")?.innerText.includes("쉬는 날")',

@@ -208,7 +208,7 @@ const STEPS = {
   },
   "menu-bar": {
     example: "menu-bar:빠른 추가…",
-    does: '메뉴 막대 아이콘의 메뉴에서 이름이 같거나 " <이름>"으로 끝나는 항목("09:30 스탠드업")을 누른다',
+    does: '메뉴 막대 아이콘의 메뉴에서 이름이 같거나 " <이름>"으로 끝나는 항목("09:30 팀 모임")을 누른다',
     run: (label) => clickMenuBar(label),
   },
   ai: {
@@ -568,7 +568,7 @@ async function clickMenu(label) {
 
 /**
  * 메뉴 막대 아이콘의 메뉴에서 항목을 누른다. 숨긴 실행은 아이콘 없이 메뉴만 만들어 두고, 개발 실행의 확인용 손잡이(taskerDev)로 닿는다.
- * 할 일 항목은 "09:30 스탠드업"처럼 시각이 앞에 붙으므로 글자가 같거나 " <글자>"로 끝나는 항목을 고른다
+ * 할 일 항목은 "09:30 팀 모임"처럼 시각이 앞에 붙으므로 글자가 같거나 " <글자>"로 끝나는 항목을 고른다
  */
 async function clickMenuBar(label) {
   const clicked = await mainEvaluate(`(() => {

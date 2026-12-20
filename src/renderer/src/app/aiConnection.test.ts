@@ -11,7 +11,7 @@ const changed = (did: AiChanged["did"], kind: AiChanged["kind"], name: string): 
 
 describe("AI가 바꾼 뒤의 알림", () => {
   it.each([
-    ["하나면 이름을 보인다", [changed("added", "task", "디자인 회의")], "AI가 추가함: 디자인 회의"],
+    ["하나면 이름을 보인다", [changed("added", "task", "송년회 회의")], "AI가 추가함: 송년회 회의"],
     [
       "여러 개면 수를 보인다",
       [changed("edited", "task", "가"), changed("edited", "task", "나"), changed("edited", "task", "다")],
@@ -19,7 +19,7 @@ describe("AI가 바꾼 뒤의 알림", () => {
     ],
     [
       "업무와 할 일이 섞이면 나눠 센다",
-      [changed("added", "project", "개편"), changed("added", "task", "가"), changed("added", "task", "나")],
+      [changed("added", "project", "송년회"), changed("added", "task", "가"), changed("added", "task", "나")],
       "AI가 업무 1개, 할 일 2개 추가함",
     ],
     [
@@ -36,7 +36,7 @@ describe("AI가 바꾼 뒤의 알림", () => {
 describe("되돌리지 않고 남긴 것의 알림", () => {
   it("직접 고친 것이 하나면 이름을, 여럿이면 수를 보이고, 없으면 알리지 않는다", () => {
     expect(keptNotice([changed("added", "task", "손댄 일")])).toBe("직접 고친 것은 그대로 두었습니다: 손댄 일");
-    expect(keptNotice([changed("added", "project", "개편"), changed("added", "task", "가")])).toBe(
+    expect(keptNotice([changed("added", "project", "송년회"), changed("added", "task", "가")])).toBe(
       "직접 고친 것은 그대로 두었습니다: 업무 1개, 할 일 1개",
     );
     expect(keptNotice([])).toBeNull();
@@ -71,8 +71,8 @@ describe("연결하는 방법", () => {
 
 describe("AI에게 알리는 거절 이유", () => {
   it("어느 것이 왜 안 되는지와 다음에 할 일을 말한다", () => {
-    expect(aiRejectionText(new AiRejection("changed-since-read", "디자인 회의"))).toBe(
-      '"디자인 회의": 읽은 뒤 Tasker에서 바뀌었습니다. 다시 읽고 고치세요.',
+    expect(aiRejectionText(new AiRejection("changed-since-read", "송년회 회의"))).toBe(
+      '"송년회 회의": 읽은 뒤 Tasker에서 바뀌었습니다. 다시 읽고 고치세요.',
     );
   });
 });

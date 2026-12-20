@@ -52,7 +52,7 @@ export default {
         "창을 좁히면 상세 패널과 사이드바가 최소 폭까지 줄고 사이드바는 640까지 남으며, 넓히면 고른 폭으로 돌아온다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(360),
         "viewport:960,600",
         detailWidth(332),
@@ -77,7 +77,7 @@ export default {
       title: `좁은 창의 ${label}에서도 상세 패널을 끌기와 방향키로 560까지 넓히고 다시 좁힐 수 있다`,
       fixes: ["#103", "02c9845"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(360),
         `click-label:${label}`,
         "viewport:960,600",
@@ -102,7 +102,7 @@ export default {
       title: "좁은 창에서 넓힌 상세 패널은 다른 뷰에 다녀와도 그대로이고, 창을 넓히거나 패널을 닫으면 풀린다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:960,600",
         detailWidth(332),
         ...dragDetailBy(-68),
@@ -120,7 +120,7 @@ export default {
         detailWidth(400),
         "click-label:상세 패널 닫기 (Esc)",
         `wait-for:${NO_DETAIL}`,
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(332),
       ],
     },
@@ -129,7 +129,7 @@ export default {
       title: "좁은 창에서 넓힌 상세 패널은 사이드바를 접었다 펴거나 창을 더 좁혔다 되돌려도 그대로이다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:960,600",
         detailWidth(332),
         ...dragDetailBy(-108),
@@ -148,7 +148,7 @@ export default {
         "좁은 창에서 넓힌 상세 패널은 사이드바를 단추로 접든, 끌어서 접든, 손잡이의 Enter로 접든 다시 펴도 그대로이다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:1100,700",
         ...dragDetailBy(-80),
         detailWidth(440),
@@ -181,7 +181,7 @@ export default {
       title: "넓힌 상세 패널 옆에서 접은 사이드바를 끌어 열면 마우스를 따라 넓어지고, 고른 폭에서 멈춘다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:1100,700",
         ...dragDetailBy(-140),
         detailWidth(500),
@@ -207,7 +207,7 @@ export default {
       title: "넓힌 상세 패널이 중앙 뷰와 겹친 동안 사이드바를 끌어도 중앙 뷰를 더 가리지 않고, 좁히기는 된다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:1100,700",
         ...dragDetailBy(-140),
         detailWidth(500),
@@ -228,11 +228,11 @@ export default {
       steps: [
         ...[
           ["key:Meta+KeyN", `wait-for:${ADDING} && ${FOCUSED_IS_SEEN}`],
-          ["click-text:결제 페이지 리뉴얼", `wait-for:${NO_DETAIL} && ${listNamed("결제 페이지 리뉴얼")}`],
+          ["click-text:신년 워크숍 준비", `wait-for:${NO_DETAIL} && ${listNamed("신년 워크숍 준비")}`],
         ].flatMap(([leave, centerIsSeen]) => [
           "viewport:1320,828",
           "click-text:오늘",
-          "click-text:스탠드업",
+          "click-text:팀 모임",
           "viewport:830,700",
           detailWidth(332),
           ...dragDetailBy(-600),
@@ -253,7 +253,7 @@ export default {
       ].flatMap(([leave, listIsSeen]) => [
         "viewport:1320,828",
         "click-text:오늘",
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:타임라인",
         "see:완료한 할 일 보기",
         "viewport:830,700",
@@ -268,7 +268,7 @@ export default {
       title: "리스트의 할 일 추가 줄은 중앙 뷰가 좁아도 마감 칸과 [추가]가 겹치거나 잘리지 않는다",
       fixes: ["#103"],
       steps: [
-        "click-text:샵바이",
+        "click-text:회사",
         `wait-for:${DETAIL_OPEN}`,
         ...[1320, 1060, 1000, 972].flatMap((width) => [
           `viewport:${width},700`,
@@ -291,7 +291,7 @@ export default {
       fixes: ["#103"],
       steps: [
         "viewport:360,700",
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
         "click-label:삭제",
         "see:삭제함",
@@ -308,7 +308,7 @@ export default {
       title: "쓰던 칸이나 고른 단추의 포커스는 창 폭이 800이나 440을 지났다 돌아와도 그 자리에 있다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:할 일 추가",
         "type:쓰다 만",
         "click-label:할 일 추가",
@@ -336,7 +336,7 @@ export default {
       title: "빈 곳을 누르거나 Esc로 떠난 칸은 창 폭이 바뀌어도 포커스를 되가져가지 않는다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         ...[
           ["click-label:할 일 추가", "click-at:700,800"],
           ["click-label:메모", "type:메모 씀", "key:Escape"],
@@ -359,7 +359,7 @@ export default {
       title: "상세 패널이 중앙 뷰 위로 겹친 동안에만 그림자가 있고, 나란히 놓이거나 다 덮으면 없다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(360),
         shadow(false),
         "viewport:960,600",
@@ -387,7 +387,7 @@ export default {
       title: "Tab과 Shift+Tab은 겹친 상세 패널 밑에 가려진 단추를 건너뛴다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "viewport:800,700",
         detailWidth(332),
         "click-label:할 일 추가",
@@ -408,7 +408,7 @@ export default {
       fixes: ["#103"],
       steps: [
         "viewport:900,700",
-        "click-text:샵바이",
+        "click-text:회사",
         `wait-for:${DETAIL_OPEN}`,
         'click:input[placeholder="마감"]',
         `wait-for:!!document.querySelector('[aria-label="다음 달"]')?.checkVisibility()`,
@@ -425,13 +425,13 @@ export default {
       fixes: ["#103"],
       steps: [
         "viewport:756,700",
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
         "click-label:메모",
         "type:쓰던 메모",
         "key:Meta+KeyN",
         `wait-for:${NO_DETAIL} && ${ADDING}`,
-        'data:d.tasks.find((t) => t.title === "스탠드업").memo.includes("쓰던 메모")',
+        'data:d.tasks.find((t) => t.title === "팀 모임").memo.includes("쓰던 메모")',
       ],
     },
     {
@@ -455,7 +455,7 @@ export default {
         ...[
           ["key:Meta+KeyN", ADDING],
           ["menu-bar:빠른 추가…", ADDING],
-          ["key:Meta+KeyL", `document.activeElement?.closest("li")?.innerText.includes("주문 목록 필터 QA")`],
+          ["key:Meta+KeyL", `document.activeElement?.closest("li")?.innerText.includes("교육 자료 목록 확인")`],
         ].flatMap(([shortcut, isFocused]) => [
           ...openSidebar,
           shortcut,
@@ -474,8 +474,8 @@ export default {
         ...openSidebar,
         "key:Meta+KeyK",
         'wait-for:document.activeElement?.placeholder?.includes("찾기")',
-        "type:스탠드업",
-        "see:할 일 · 결제 페이지 리뉴얼",
+        "type:팀 모임",
+        "see:할 일 · 신년 워크숍 준비",
         "key:ArrowDown",
         "key:Enter",
         `wait-for:${DETAIL_OPEN} && !${OVERLAY_OPEN}`,
@@ -526,7 +526,7 @@ export default {
       title: "좁은 창에서 최소 폭으로 줄어든 사이드바를 더 좁히려 해도 창을 넓히면 고른 폭으로 돌아온다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         ...[
           [`hover:${SIDEBAR_HANDLE}`, "drag:-60,0"],
           [`eval:document.querySelector('${SIDEBAR_HANDLE}').focus()`, "key:ArrowLeft"],
@@ -546,7 +546,7 @@ export default {
       fixes: ["#103"],
       steps: [
         "viewport:756,700",
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
         ...["사이드바 숨기기", "사이드바 보이기"].map(
           (label) => `check:(async () => {
@@ -564,7 +564,7 @@ export default {
       title: "어느 창 폭에서든, 상세 패널을 끝까지 넓혀도 창 전체에 스크롤이 생기지 않는다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(360),
         ...[1320, 1072, 972, 960, 800, 799, 756, 640, 639, 440, 439, 360].flatMap((width) => [
           `viewport:${width},700`,
@@ -583,16 +583,16 @@ export default {
       fixes: ["#103"],
       steps: [
         "viewport:756,600",
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN} && ${CENTER_COVERED}`,
         `check:${SIDEBAR_SHOWN}`,
         `check:!document.querySelector('${DETAIL_HANDLE}')`,
         "shot:덮은뒤",
         "click-label:상세 패널 닫기 (Esc)",
-        `wait-for:document.activeElement.innerText.includes("스탠드업")`,
-        "click-text:스탠드업",
+        `wait-for:document.activeElement.innerText.includes("팀 모임")`,
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         `wait-for:${NO_DETAIL}`,
         "see:진행률 1/6",
         "shot:업무를누른뒤",
@@ -601,7 +601,7 @@ export default {
         "click-label:캘린더",
         `wait-for:${NO_DETAIL}`,
         "see:2026년 12월",
-        "click-text:스크린리더 테스트",
+        "click-text:전화번호 확인하기",
         `wait-for:${DETAIL_OPEN}`,
         "key:Meta+KeyN",
         `wait-for:${NO_DETAIL} && document.activeElement?.placeholder?.startsWith("할 일 추가")`,
@@ -637,13 +637,13 @@ export default {
       steps: [
         '--state={"view":"calendar"}',
         "viewport:600,700",
-        "see:관리자 주문 목록 개선",
+        "see:신입 사원 교육 준비",
         ...openSidebar,
-        "click-label:샵바이",
-        'wait-for:!document.body.innerText.includes("관리자 주문 목록 개선")',
+        "click-label:회사",
+        'wait-for:!document.body.innerText.includes("신입 사원 교육 준비")',
         "shot:끈뒤",
-        "click-label:샵바이",
-        "see:관리자 주문 목록 개선",
+        "click-label:회사",
+        "see:신입 사원 교육 준비",
         `check:${OVERLAY_OPEN}`,
       ],
     },
