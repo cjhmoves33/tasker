@@ -8,9 +8,10 @@ import {
   commitFingerprint,
   fingerprint,
   prePushProblems,
+  pushNotice,
   pushProblem,
-  retriedInMark,
   startPassMark,
+  unverifiedAppFiles,
   workingTreeFingerprint,
 } from "./verify-gate.mjs";
 
@@ -49,17 +50,26 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
     }
   });
 
-  it("확인 스킬의 설명 문서, 테스트 아닌 다른 설정, PR에 화면을 올리는 도구, CI 설정만 바꾸면 돌리지 않는다", () => {
-    expect(
-      appChanged([
-        ".claude/skills/verify-tasker/SKILL.md",
-        ".claude/settings.json",
-        ".claude/hooks/excluded-alone.test.mjs",
-        "scripts/pr-shots.sh",
-        ".github/workflows/check.yml",
-        ".github/dependabot.yml",
-      ]),
-    ).toBe(false);
+  it("검사와 그 설정, 리뷰를 돌리는 코드만 바꿔도 돌린다", () => {
+    for (const file of [
+      "scripts/check-text.mjs",
+      "scripts/check-text.test.mjs",
+      "scripts/lint/exceptions.json",
+      "scripts/review/prompts.mjs",
+      ".oxlintrc.json",
+      "knip.jsonc",
+      ".claude/settings.json",
+      ".claude/hooks/excluded-alone.test.mjs",
+      ".github/workflows/check.yml",
+    ]) {
+      expect(appChanged(["AGENTS.md", file]), file).toBe(true);
+    }
+  });
+
+  it("확인 스킬의 설명 문서, PR에 화면을 올리는 도구, Dependabot 설정만 바꾸면 돌리지 않는다", () => {
+    expect(appChanged([".claude/skills/verify-tasker/SKILL.md", "scripts/pr-shots.sh", ".github/dependabot.yml"])).toBe(
+      false,
+    );
   });
 
   it("이름만 닮은 다른 곳의 파일은 앱 코드가 아니다", () => {
@@ -235,10 +245,45 @@ describe("실제 git 저장소에서", () => {
     const sha = commit("앱");
     const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, retried: ["기능/시나리오"] });
     expect(message).toMatch(/다시 돌려 통과한 1개\(기능\/시나리오\)는 가끔만 나는 결함일 수 있다/);
-    expect(retriedInMark(root)).toEqual(["기능/시나리오"]);
+    expect(pushNotice(root)).toMatch(/기능\/시나리오/);
     expect(prePushProblems(pushLine(sha), { root })).toEqual([]);
     expect(startPassMark(root).finish({ scenarios: 2, seconds: 1 })).not.toMatch(/다시 돌려/);
-    expect(retriedInMark(root)).toEqual([]);
+    expect(pushNotice(root)).toBe("");
+  });
+
+  it("리뷰 결과, 반박한 지적, 판단 못 한 검사가 통과 표시에 남아 push할 때 PR에 적을 글로 보인다", () => {
+    const { root, write } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    const place = { kind: "basic", file: "src/a.ts", line: 3 };
+    const review = {
+      issues: [96],
+      reviews: [{ kind: "basic", reasons: [{ by: "규칙", why: "늘 한다" }], found: 2, fixed: 1, rebutted: 1 }],
+      rebutted: [{ ...place, id: 2, title: "틀린 지적", reason: "재현되지 않는다" }],
+      unclear: [{ file: "src/a.test.ts", name: "최소 폭", reason: "요구 사항이 모호하다" }],
+      chooserFailed: null,
+      resumed: 0,
+      models: ["claude-opus-5-5"],
+      costUsd: 1.5,
+    };
+    const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, review });
+    for (const text of [message, pushNotice(root)]) {
+      expect(text).toContain("이슈 #96, claude-opus-5-5, 예상 $1.5");
+      expect(text).toContain("기본(규칙: 늘 한다): 지적 2, 고침 1, 반박 1");
+      expect(text).toContain("[2] src/a.ts:3 틀린 지적 → 재현되지 않는다");
+      expect(text).toContain("최소 폭 (src/a.test.ts): 요구 사항이 모호하다");
+    }
+  });
+
+  it("main과 견줘 앱 코드를 바꾸고 통과하지 않은 동안에만 확인할 앱 코드가 있다", () => {
+    const { root, write, commit } = repo();
+    write("AGENTS.md", "고친 안내\n");
+    expect(unverifiedAppFiles(root)).toEqual([]);
+    write("src/a.ts", "export const a = 2;\n");
+    commit("앱");
+    write("src/new.ts", "export const n = 1;\n");
+    expect(unverifiedAppFiles(root)).toEqual(["src/a.ts", "src/new.ts"]);
+    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    expect(unverifiedAppFiles(root)).toEqual([]);
   });
 
   it("시나리오를 도는 동안 앱 코드가 바뀌면 통과 표시를 남기지 않는다", () => {

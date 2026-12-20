@@ -1,0 +1,304 @@
+import { describe, expect, it } from "vitest";
+import { rebut, resume } from "./cli.mjs";
+import { ReviewStopped } from "./claude.mjs";
+import { beforeScenarios, runReview } from "./review.mjs";
+import { tempRepos } from "./testRepo.mjs";
+
+const repo = tempRepos();
+const SCENARIOS = { scenarios: 3, seconds: 10, retried: [] };
+const ISSUE = {
+  number: 96,
+  title: "폭 바꾸기",
+  body: "상세 패널의 최소 폭을 `332`로 늘린다.",
+  url: "https://x/issues/96",
+};
+
+const finding = (title, file = "src/a.ts") => ({
+  file,
+  line: 1,
+  title,
+  detail: "자세히",
+  severity: "low",
+  confidence: "low",
+});
+
+/** 리뷰마다 무엇을 물었는지 남기고, answers에 적은 것만 답에 더하는 가짜 Claude */
+function fakeClaude(answers = {}) {
+  const asked = [];
+  const ask = async ({ prompt, schema }) => {
+    const kind = /## 볼 것: (.+)/.exec(prompt)?.[1] ?? "고르기";
+    asked.push({ kind, prompt });
+    const given = typeof answers[kind] === "function" ? answers[kind](prompt) : answers[kind];
+    if (given instanceof Error) throw given;
+    const ids = (name) =>
+      [...(prompt.split(`\n<${name}>\n`)[1] ?? "").matchAll(/^\[(\d+)\]/gm)].map((m) => Number(m[1]));
+    const answer = {
+      add: [],
+      findings: [],
+      checks: ids("changed-checks").map((id) => ({ id, verdict: "equivalent", quote: "", reason: "그대로다" })),
+      prior: ids("prior-findings").map((id) => ({ id, verdict: "fixed", reason: "고쳤다" })),
+      ...given,
+    };
+    return { answer: schema.parse(answer), models: ["claude-opus-5-5"], costUsd: 0.25 };
+  };
+  return { ask, asked, kinds: () => asked.map(({ kind }) => kind) };
+}
+
+/** 앱 코드를 바꾸고 이슈 번호를 적어 커밋한 저장소 */
+function changedRepo(files = {}) {
+  const r = repo({ "src/a.ts": "const a = 1;\n", "src/b.ts": "const b = 1;\n", ...files });
+  r.write("src/a.ts", "const a = 2;\n");
+  r.commit("feat: 확신함, 버그 없음 (#96)");
+  return r;
+}
+
+const review = (r, claude, issue = ISSUE) =>
+  runReview({ root: r.root, scenarios: SCENARIOS, ask: claude.ask, readIssue: () => issue, log: () => {} });
+
+describe("리뷰를 거쳐야 통과한다", () => {
+  it("지적이 없으면 통과하고, 돌린 리뷰와 답한 모델과 비용을 남긴다", async () => {
+    const claude = fakeClaude({ 고르기: { add: [{ kind: "adversarial", why: "겹칠 수 있다" }] } });
+    const result = await review(changedRepo(), claude);
+    expect(claude.kinds()).toEqual(["고르기", "기본", "깨뜨려 보기"]);
+    expect(result).toMatchObject({
+      passed: true,
+      review: {
+        issues: [96],
+        reviews: [
+          { kind: "basic", reasons: [{ by: "규칙" }], found: 0 },
+          { kind: "adversarial", reasons: [{ by: "Claude", why: "겹칠 수 있다" }], found: 0 },
+        ],
+        models: ["claude-opus-5-5"],
+        costUsd: 0.75,
+      },
+    });
+  });
+
+  it("앱 코드를 바꾸지 않았으면 리뷰하지 않는다", async () => {
+    const r = repo({ "AGENTS.md": "안내\n" });
+    r.write("AGENTS.md", "고친 안내\n");
+    const claude = fakeClaude();
+    expect(await review(r, claude)).toEqual({ passed: true, review: null });
+    expect(claude.asked).toEqual([]);
+  });
+
+  it("고르기가 실패해도 규칙이 정한 리뷰는 돌고, 실패한 이유가 남는다", async () => {
+    const claude = fakeClaude({ 고르기: new Error("네트워크 오류") });
+    const result = await review(changedRepo(), claude);
+    expect(claude.kinds()).toEqual(["고르기", "기본"]);
+    expect(result).toMatchObject({ passed: true, review: { chooserFailed: "네트워크 오류" } });
+  });
+
+  it("리뷰가 하나라도 돌지 못하면 막고, 다시 돌리면 끝나지 않은 리뷰만 이어 간다", async () => {
+    const r = changedRepo();
+    const add = { add: [{ kind: "adversarial", why: "겹칠 수 있다" }] };
+    const failing = fakeClaude({ 고르기: add, "깨뜨려 보기": new ReviewStopped("사용량 한도") });
+    const stopped = await review(r, failing);
+    expect(stopped).toMatchObject({ passed: false, message: expect.stringContaining("깨뜨려 보기: 사용량 한도") });
+    expect(beforeScenarios(r.root)).toEqual({ stop: null, scenarios: SCENARIOS });
+    const again = fakeClaude();
+    expect(await review(r, again)).toMatchObject({ passed: true });
+    expect(again.kinds()).toEqual(["깨뜨려 보기"]);
+  });
+
+  it("이슈를 읽지 못하면 막는다", async () => {
+    const r = changedRepo();
+    const readIssue = () => {
+      throw new ReviewStopped("이슈 96번을 GitHub에서 읽지 못했다");
+    };
+    const result = await runReview({
+      root: r.root,
+      scenarios: SCENARIOS,
+      ask: fakeClaude().ask,
+      readIssue,
+      log: () => {},
+    });
+    expect(result).toMatchObject({ passed: false, message: expect.stringContaining("이슈 96번") });
+  });
+});
+
+describe("리뷰어가 받는 것", () => {
+  it("바뀐 내용과 이슈 본문은 들어가고 커밋 메시지, 브랜치 이름, 반박은 들어가지 않는다", async () => {
+    const r = changedRepo();
+    const first = fakeClaude({
+      고르기: { add: [{ kind: "standards", why: "새 이름" }] },
+      기본: { findings: [finding("틀림")] },
+    });
+    await review(r, first);
+    rebut(r.root, "1", "재현되지 않는다");
+    r.write("src/b.ts", "const b = 2;\n");
+    const second = fakeClaude();
+    await review(r, second);
+    const prompts = [...first.asked, ...second.asked].map(({ prompt }) => prompt);
+    expect(prompts).toHaveLength(4);
+    for (const prompt of prompts) {
+      expect(prompt).toContain("+const ");
+      expect(prompt).toContain(ISSUE.body);
+      expect(prompt).not.toMatch(/버그 없음|feat|재현되지 않는다/);
+    }
+  });
+
+  it("300줄을 넘는 변경은 기본 리뷰를 나누고, 리뷰어마다 맡은 파일의 바뀐 내용만 준다", async () => {
+    const r = changedRepo();
+    const long = (name) => Array.from({ length: 200 }, (_, i) => `const ${name}${i} = 1;`).join("\n");
+    r.write("src/x/a.ts", long("x"));
+    r.write("src/y/a.ts", long("y"));
+    const claude = fakeClaude();
+    expect(await review(r, claude)).toMatchObject({ passed: true });
+    expect(claude.kinds()).toEqual(["고르기", "기본", "기본", "바뀐 곳 밖 영향"]);
+    const basics = claude.asked.filter(({ kind }) => kind === "기본").map(({ prompt }) => prompt);
+    expect(basics.map((prompt) => [prompt.includes("+const x1 "), prompt.includes("+const y1 ")])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+});
+
+describe("바뀐 기존 검사", () => {
+  const TEST = "src/a.test.ts";
+  const test = (width) => `it("최소 폭", () => {\n  expect(min).toBe(${width});\n});\n`;
+  const changedTest = () => {
+    const r = changedRepo({ [TEST]: test(300) });
+    r.write(TEST, test(332));
+    return r;
+  };
+  const verdict = (verdict, quote = "") => ({
+    기본: { checks: [{ id: 1, verdict, quote, reason: "코드가 낸 값에 맞췄다" }] },
+  });
+
+  it("요구 사항에 근거가 있으면 통과한다", async () => {
+    const claude = fakeClaude(verdict("requirement", "상세 패널의 최소 폭을 332로 늘린다"));
+    expect(await review(changedTest(), claude)).toMatchObject({ passed: true, review: { unclear: [] } });
+  });
+
+  it("근거가 없으면 지적이 되어 막는다", async () => {
+    const result = await review(changedTest(), fakeClaude(verdict("unjustified")));
+    expect(result.passed).toBe(false);
+    expect(result.message).toMatch(/기존 검사를 바꿀 근거가 요구 사항에 없다: 최소 폭[\s\S]*코드가 낸 값에 맞췄다/);
+  });
+
+  it.each([
+    ["판단할 수 없다고 하면", verdict("unclear"), ISSUE, "코드가 낸 값에 맞췄다"],
+    ["이슈에 없는 문장을 근거로 들면", verdict("requirement", "폭은 마음대로"), ISSUE, "폭은 마음대로"],
+    ["이슈가 없으면", {}, null, "이슈가 없어"],
+  ])("%s 막지 않고 '판단 못 함'으로 남긴다", async (_, answers, issue, reason) => {
+    const result = await review(changedTest(), fakeClaude(answers), issue);
+    const unclear = [{ file: TEST, name: "최소 폭", reason: expect.stringContaining(reason) }];
+    expect(result).toMatchObject({ passed: true, review: { unclear } });
+  });
+
+  it("답이 빠지면 다시 묻고, 그래도 빠지면 리뷰가 끝나지 않는다", async () => {
+    let times = 0;
+    const missingOnce = fakeClaude({ 기본: () => (++times === 1 ? { checks: [] } : undefined) });
+    expect(await review(changedTest(), missingOnce)).toMatchObject({ passed: true });
+    expect(times).toBe(2);
+    const result = await review(changedTest(), fakeClaude({ 기본: { checks: [] } }));
+    expect(result).toMatchObject({ passed: false, message: expect.stringContaining("1개의 답이 빠졌다") });
+  });
+});
+
+describe("지적 처리", () => {
+  const found = (...titles) => fakeClaude({ 기본: { findings: titles.map((title) => finding(title)) } });
+
+  it("처리하지 않은 지적이 있으면 막고, 코드가 그대로면 시나리오와 리뷰를 다시 돌리지 않는다", async () => {
+    const r = changedRepo();
+    expect(await review(r, found("틀림"))).toMatchObject({ passed: false, message: expect.stringContaining("틀림") });
+    expect(beforeScenarios(r.root).scenarios).toEqual(SCENARIOS);
+    const again = fakeClaude();
+    expect(await review(r, again)).toMatchObject({ passed: false });
+    expect(again.asked).toEqual([]);
+  });
+
+  it("모두 반박하면 다시 리뷰하지 않고 통과하고, 반박한 이유가 남는다", async () => {
+    const r = changedRepo();
+    await review(r, found("하나", "둘"));
+    expect(() => rebut(r.root, "1", "  ")).toThrow(/이유/);
+    expect(() => rebut(r.root, "9", "이유")).toThrow(/9번이 없다/);
+    rebut(r.root, "1", "재현되지 않는다");
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: false });
+    rebut(r.root, "2", "일부러 그렇게 했다");
+    const again = fakeClaude();
+    expect(await review(r, again)).toMatchObject({
+      passed: true,
+      review: { rebutted: [{ title: "하나", reason: "재현되지 않는다" }, { reason: "일부러 그렇게 했다" }] },
+    });
+    expect(again.asked).toEqual([]);
+  });
+
+  it("고친 뒤에는 고친 부분만, 기본 리뷰와 지적이 나왔던 리뷰로 본다", async () => {
+    const r = changedRepo();
+    const add = ["adversarial", "standards"].map((kind) => ({ kind, why: "까닭" }));
+    await review(r, fakeClaude({ 고르기: { add }, "깨뜨려 보기": { findings: [finding("깨짐", "src/b.ts")] } }));
+    r.write("src/b.ts", "const b = 2;\n");
+    expect(beforeScenarios(r.root).scenarios).toBeNull();
+    const again = fakeClaude();
+    expect(await review(r, again)).toMatchObject({ passed: true });
+    expect(again.kinds()).toEqual(["기본", "깨뜨려 보기"]);
+    for (const { prompt } of again.asked) {
+      expect(prompt).toContain("+const b = 2;");
+      expect(prompt).not.toContain("+const a = 2;");
+    }
+    expect(again.asked[1].prompt).toContain("깨짐");
+  });
+
+  it("고쳤다고 했어도 리뷰어가 남아 있다고 하면 막는다", async () => {
+    const r = changedRepo();
+    await review(r, found("틀림"));
+    r.write("src/a.ts", "const a = 3;\n");
+    const remains = { prior: [{ id: 1, verdict: "remains", reason: "한쪽만 고쳤다" }] };
+    expect(await review(r, fakeClaude({ 기본: remains }))).toMatchObject({
+      passed: false,
+      message: expect.stringContaining("한쪽만 고쳤다"),
+    });
+  });
+
+  it("고치면서 메인을 건드리면 지난번에 하지 않은 보안 리뷰도 한다", async () => {
+    const r = changedRepo();
+    await review(r, found("틀림"));
+    r.write("src/main/a.ts", "const m = 1;\n");
+    const again = fakeClaude();
+    await review(r, again);
+    expect(again.kinds()).toEqual(["기본", "보안"]);
+  });
+
+  it("세 번째 리뷰에도 지적이 남으면 사용자에게 넘기고, 사용자가 이어 가게 하기 전에는 반박도 받지 않는다", async () => {
+    const r = changedRepo();
+    const remains = (prompt) => ({
+      findings: prompt.includes("<prior-findings>") ? [] : [finding("안 고쳐짐")],
+      prior: prompt.includes("<prior-findings>") ? [{ id: 1, verdict: "remains", reason: "그대로다" }] : [],
+    });
+    let result;
+    for (let n = 3; n <= 5; n++) {
+      r.write("src/a.ts", `const a = ${n};\n`);
+      result = await review(r, fakeClaude({ 기본: remains }));
+    }
+    expect(result).toMatchObject({ passed: false, message: expect.stringMatching(/멈추고 남은 지적을 사용자에게/) });
+    r.write("src/a.ts", "const a = 9;\n");
+    expect(beforeScenarios(r.root).stop).toMatch(/사용자에게/);
+    expect(() => rebut(r.root, "1", "틀린 지적")).toThrow(/사용자에게/);
+    resume(r.root);
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { resumed: 1 } });
+  });
+
+  it("통과한 뒤 코드를 더 바꾸면 바뀐 부분만 리뷰하고, 앞서 반박한 것도 기록에 남는다", async () => {
+    const r = changedRepo();
+    await review(r, found("틀림"));
+    rebut(r.root, "1", "재현되지 않는다");
+    await review(r, fakeClaude());
+    r.write("src/b.ts", "const b = 2;\n");
+    const again = fakeClaude();
+    expect(await review(r, again)).toMatchObject({ passed: true, review: { rebutted: [{ title: "틀림" }] } });
+    expect(again.kinds()).toEqual(["고르기", "기본"]);
+    expect(again.asked[1].prompt).not.toContain("+const a = 2;");
+  });
+
+  it("병합한 뒤 같은 이름의 브랜치로 시작한 일은 처음부터 리뷰하고 앞의 기록이 섞이지 않는다", async () => {
+    const r = changedRepo();
+    await review(r, found("틀림"));
+    rebut(r.root, "1", "재현되지 않는다");
+    await review(r, fakeClaude());
+    r.git("update-ref", "refs/remotes/origin/main", r.git("rev-parse", "HEAD"));
+    r.write("src/b.ts", "const b = 2;\n");
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { rebutted: [] } });
+  });
+});

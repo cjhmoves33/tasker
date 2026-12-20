@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// 앱 코드를 바꾼 push는 시나리오 전체(pnpm verify)를 통과한 뒤에만 되게 한다.
-// - 통과 표시: run-all.mjs가 시나리오 전체를 통과하면 그때의 앱 코드 지문을 out/verify/passed.json에 남긴다(startPassMark).
+// 앱 코드를 바꾼 push는 시나리오 전체와 독립 리뷰(pnpm verify)를 통과한 뒤에만 되게 한다.
+// - 통과 표시: run-all.mjs가 시나리오 전체를 통과하고 리뷰의 지적이 모두 처리되면 그때의 앱 코드 지문을 out/verify/passed.json에
+//   남긴다(startPassMark).
 // - pre-push: git pre-push 훅(.githooks/pre-push)이 부른다. push하는 커밋이 main과 견줘 앱 코드를 바꿨으면,
 //   그 커밋의 앱 코드 지문이 통과 표시와 같아야 push된다. 커밋이 아니라 내용으로 견주므로 통과 뒤 문서만 고친 커밋도 된다.
 // - check-hooks: pnpm check가 부른다. git이 훅 폴더를 쓰는지 본다. pnpm install(package.json의 prepare)이 켜지만,
@@ -10,15 +11,16 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { reviewReport } from "./review/summary.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const HOOKS_DIR = ".githooks";
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 // out/은 git이 무시하고 빌드가 지우지 않는다. 이 맥에만 있다
 const markFile = (root) => join(root, "out/verify/passed.json");
 
 // 앱 코드의 범위. 폴더는 /로 끝나 그 아래 전부이고, 그 밖의 항목은 저장소 루트에서 센 파일이다. *는 / 말고 아무 글자다.
-// 앱과 의존성에 더해, 시나리오를 돌리는 확인 도구와 이 장치도 넣는다. 고치면 시나리오와 장치가 여전히 도는지 봐야 한다.
+// 앱과 의존성에 더해, 시나리오를 돌리는 확인 도구와 검사, 이 장치도 넣는다. 검사만 느슨하게 바꾼 push도 리뷰를 거치게 한다.
 const APP_PATHS = [
   "src/",
   "resources/",
@@ -33,9 +35,15 @@ const APP_PATHS = [
   ".claude/skills/verify-tasker/features/",
   "scripts/capture/seed*.json",
   "scripts/verify-gate.mjs",
+  "scripts/review/",
+  "scripts/check-*.mjs",
+  "scripts/lint/",
+  ".oxlintrc.json",
+  "knip.jsonc",
   `${HOOKS_DIR}/`,
-  ".claude/hooks/no-hook-bypass.mjs",
-  ".claude/hooks/excluded-alone.mjs", // no-hook-bypass가 명령을 나눌 때 쓴다
+  ".claude/hooks/",
+  ".claude/settings.json",
+  ".github/workflows/",
 ];
 
 const matchers = APP_PATHS.map((entry) => {
@@ -48,7 +56,7 @@ const matchers = APP_PATHS.map((entry) => {
 const isAppFile = (file) => matchers.some((matches) => matches(file));
 
 /**
- * 바꾼 파일 가운데 앱 코드가 있는가. 있으면 시나리오 전체가 필요하다.
+ * 바꾼 파일 가운데 앱 코드가 있는가. 있으면 시나리오 전체와 리뷰가 필요하다.
  * @param {string[]} files 저장소 루트에서 센 경로
  */
 export function appChanged(files) {
@@ -74,12 +82,12 @@ export function fingerprint(files) {
  */
 export function pushProblem({ changed, pushedPrint, passedPrint }) {
   if (!appChanged(changed)) return null;
-  if (passedPrint === null) return "앱 코드를 바꿨는데 시나리오 전체의 통과 표시가 없다";
-  if (pushedPrint !== passedPrint) return "앱 코드가 시나리오 전체를 마지막으로 통과한 때와 다르다";
+  if (passedPrint === null) return "앱 코드를 바꿨는데 시나리오 전체와 리뷰의 통과 표시가 없다";
+  if (pushedPrint !== passedPrint) return "앱 코드가 시나리오 전체와 리뷰를 마지막으로 통과한 때와 다르다";
   return null;
 }
 
-const git = (root, args, input) =>
+export const git = (root, args, input) =>
   execFileSync("git", args, { cwd: root, encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
 const split = (text, separator = "\n") => text.split(separator).filter(Boolean);
 
@@ -102,32 +110,34 @@ export function commitFingerprint(commit, root = ROOT) {
 
 /**
  * 시나리오 전체를 돌기 전에 부른다. 돌기 전 앱 코드를 재 두고, finish가 다시 재어 그대로일 때만 통과 표시를 남긴다.
- * 표시에는 PR 설명에 적을 통과 수와 걸린 시간, 다시 돌려 통과한 시나리오도 담는다.
+ * 표시에는 PR 설명에 적을 통과 수와 걸린 시간, 다시 돌려 통과한 시나리오, 리뷰 결과도 담는다.
  */
 export function startPassMark(root = ROOT) {
   const before = workingTreeFingerprint(root);
   return {
     /**
-     * @param {{ scenarios: number, seconds: number, retried?: string[] }} result retried: 다시 돌려 통과한 <기능>/<시나리오>
+     * @param {{ scenarios: number, seconds: number, retried?: string[], review?: object | null }} result
+     *   retried: 다시 돌려 통과한 <기능>/<시나리오>, review: 리뷰 기록. main과 견줘 바뀐 앱 코드가 없어 리뷰하지 않았으면 null
      * @returns {string} 남겼는지 알리는 문장
      */
-    finish({ scenarios, seconds, retried = [] }) {
+    finish({ scenarios, seconds, retried = [], review = null }) {
       if (workingTreeFingerprint(root) !== before) {
-        return "시나리오를 도는 동안 앱 코드가 바뀌어 통과 표시를 남기지 않았다. 다시 돌려야 한다.";
+        return "시나리오와 리뷰를 도는 동안 앱 코드가 바뀌어 통과 표시를 남기지 않았다. 다시 돌려야 한다.";
       }
       const file = markFile(root);
       mkdirSync(dirname(file), { recursive: true });
-      const mark = { fingerprint: before, scenarios, seconds, retried, at: new Date().toISOString() };
+      const mark = { fingerprint: before, scenarios, seconds, retried, review, at: new Date().toISOString() };
       writeFileSync(file, `${JSON.stringify(mark, null, 2)}\n`);
-      return `통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있고, PR 설명에 ${scenarios}개 통과(${seconds}초)를 적는다.${retriedNotice(retried)}`;
+      return `통과 표시를 남겼다(out/verify/passed.json). 이 앱 코드는 push할 수 있고, PR 설명에 ${scenarios}개 통과(${seconds}초)를 적는다.${noticeOf(mark)}`;
     },
   };
 }
 
-/** 다시 돌려 통과한 시나리오는 가끔만 나는 결함일 수 있다. push는 막지 않고 원인을 가리게 알린다 */
-function retriedNotice(retried) {
-  if (retried.length === 0) return "";
-  return `\n다시 돌려 통과한 ${retried.length}개(${retried.join(", ")})는 가끔만 나는 결함일 수 있다. 처음 증거(<시나리오>.first/)로 원인을 가려 PR 설명에 적는다.`;
+/** push는 막지 않고 PR 설명에 적으라고 알릴 것. 다시 돌려 통과한 시나리오는 가끔만 나는 결함일 수 있다 */
+function noticeOf({ retried = [], review }) {
+  const reviewed = review ? `\n${reviewReport(review)}` : "";
+  if (retried.length === 0) return reviewed;
+  return `${reviewed}\n다시 돌려 통과한 ${retried.length}개(${retried.join(", ")})는 가끔만 나는 결함일 수 있다. 처음 증거(<시나리오>.first/)로 원인을 가려 PR 설명에 적는다.`;
 }
 
 function readMark(root) {
@@ -142,13 +152,13 @@ function passedFingerprint(root) {
   return readMark(root)?.fingerprint ?? null;
 }
 
-/** 통과 표시에 남은, 다시 돌려 통과한 시나리오. push할 때 알린다 */
-export function retriedInMark(root = ROOT) {
-  return readMark(root)?.retried ?? [];
+/** 통과 표시에 남은, push할 때 알릴 글 */
+export function pushNotice(root = ROOT) {
+  return noticeOf(readMark(root) ?? {}).trim();
 }
 
 /** main과 갈라진 자리. 원격의 main이 없으면 로컬 main, 그것도 없으면 빈 트리(모든 파일이 바뀐 것으로 본다) */
-function baseOf(commit, remote, root) {
+export function baseOf(commit, remote, root) {
   for (const candidate of [`refs/remotes/${remote}/main`, "refs/heads/main"]) {
     try {
       return git(root, ["merge-base", commit, candidate]).trim();
@@ -177,11 +187,19 @@ export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) 
   return blocked;
 }
 
+/** 작업 트리가 main과 견줘 바꾼 앱 코드 가운데 통과 표시가 없는 것. 지금 코드로 통과했으면 빈다 */
+export function unverifiedAppFiles(root = ROOT) {
+  const tracked = split(git(root, ["diff", "--name-only", "--no-renames", baseOf("HEAD", "origin", root)]));
+  const untracked = split(git(root, ["ls-files", "--others", "--exclude-standard"]));
+  const changed = [...tracked, ...untracked].filter(isAppFile);
+  return changed.length === 0 || workingTreeFingerprint(root) === passedFingerprint(root) ? [] : changed;
+}
+
 function prePush(remote) {
   const blocked = prePushProblems(readFileSync(0, "utf8"), { remote });
   if (blocked.length === 0) {
-    const notice = retriedNotice(retriedInMark());
-    if (notice) process.stderr.write(`${notice.trim()}\n`);
+    const notice = pushNotice();
+    if (notice) process.stderr.write(`${notice}\n`);
     return 0;
   }
   for (const { ref, problem, files } of blocked) {
@@ -190,7 +208,7 @@ function prePush(remote) {
     process.stderr.write(`push를 막았습니다(${ref}): ${problem}.\n바뀐 앱 코드:\n${shown.join("\n")}\n`);
   }
   process.stderr.write(
-    "`pnpm verify`(기능 이름 없이)로 시나리오 전체를 통과시킨 뒤 다시 push하세요. 통과하면 그 앱 코드가 통과 표시로 남습니다(#30).\n",
+    "`pnpm verify`(기능 이름 없이)로 시나리오 전체와 리뷰를 통과시킨 뒤 다시 push하세요. 통과하면 그 앱 코드가 통과 표시로 남습니다(#30, #96).\n",
   );
   return 1;
 }

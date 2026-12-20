@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 사용: pnpm verify [--jobs=동시 개수] [기능 | 기능/시나리오 ...] | pnpm verify --list   (빌드는 pnpm verify가 먼저 한다)
-// 시나리오는 features/<기능>.mjs에 있다. 기능을 고르지 않고 전체가 통과하면 그 앱 코드를 통과 표시로 남기고, pre-push 훅이 이것과 견준다.
+// 시나리오는 features/<기능>.mjs에 있다. 기능을 고르지 않고 전체가 통과하면 이어서 독립 리뷰(scripts/review/)를 돌리고,
+// 지적이 모두 처리되면 그 앱 코드를 통과 표시로 남긴다. pre-push 훅이 이것과 견준다.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { beforeScenarios, runReview } from "../../../scripts/review/review.mjs";
 import { startPassMark } from "../../../scripts/verify-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +35,19 @@ const passMark = names.length === 0 ? startPassMarkOrNull() : null;
 
 const running = new Set();
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, stopAll);
+
+if (passMark) {
+  const before = beforeScenarios(ROOT);
+  if (before.stop !== null) {
+    console.log(before.stop);
+    process.exit(1);
+  }
+  if (before.scenarios !== null) {
+    console.log("이 코드는 시나리오 전체를 이미 통과했다. 리뷰부터 이어 간다.");
+    await reviewThenMark(before.scenarios);
+    process.exit();
+  }
+}
 
 const started = Date.now();
 const runs = runsOf(chosen);
@@ -76,7 +91,7 @@ if (failed > 0) {
   process.exit(1);
 }
 const retried = passedOnRetry.map((run) => `${run.feature.name}/${run.scenario.name}`);
-if (passMark) console.log(passMark.finish({ scenarios: passed.length, seconds, retried }));
+if (passMark) await reviewThenMark({ scenarios: passed.length, seconds, retried });
 else if (retried.length > 0)
   console.log(
     "가끔만 나는 결함일 수 있으니 처음 증거로 원인을 가린다. 전체를 돌렸다면 PR 설명에 이름과 이유를 적는다.",
@@ -247,6 +262,13 @@ function printList() {
   console.log(
     `\n기능 ${features.length}개, 시나리오 ${count}개. 돌리기: pnpm verify <기능> 또는 pnpm verify <기능>/<시나리오>`,
   );
+}
+
+/** 리뷰의 지적이 모두 처리됐을 때만 통과 표시를 남긴다 */
+async function reviewThenMark(scenarios) {
+  const result = await runReview({ root: ROOT, scenarios });
+  console.log(`\n${result.passed ? passMark.finish({ ...scenarios, review: result.review }) : result.message}`);
+  if (!result.passed) process.exitCode = 1;
 }
 
 /** git을 읽지 못하면(저장소 밖 등) 통과 표시 없이 시나리오만 돈다 */

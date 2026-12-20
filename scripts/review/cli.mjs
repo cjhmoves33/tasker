@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { openReport } from "./review.mjs";
+import { isHandedOver, openFindings, readState, writeState } from "./state.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const USAGE = `사용:
+  pnpm review                         처리하지 않은 지적을 보인다
+  pnpm review rebut <번호> "<이유>"   틀린 지적을 이유와 함께 반박한다
+  pnpm review resume                  세 번 돌고 멈춘 리뷰를 사용자가 정한 뒤 이어 간다`;
+
+/** @returns {string} 알릴 글. 받지 않으면 이유를 담아 던진다 */
+export function rebut(root, id, reason) {
+  const state = readState(root);
+  if (state === null) throw new Error("리뷰 기록이 없다. pnpm verify가 먼저다.");
+  if (isHandedOver(state)) throw new Error(openReport(state));
+  const finding = openFindings(state).find((open) => String(open.id) === id);
+  if (finding === undefined) throw new Error(`처리하지 않은 지적 가운데 ${id}번이 없다.`);
+  if (reason.trim() === "") throw new Error("반박하는 이유를 적어야 한다.");
+  finding.status = "rebutted";
+  finding.reason = reason.trim();
+  writeState(root, state);
+  const left = openFindings(state).length;
+  return left === 0 ? "남은 지적이 없다. pnpm verify를 다시 돌린다." : `남은 지적 ${left}개.`;
+}
+
+export function resume(root) {
+  const state = readState(root);
+  if (!isHandedOver(state)) throw new Error("멈춘 리뷰가 없다.");
+  state.rounds = 0;
+  state.resumed += 1;
+  writeState(root, state);
+  return openReport(state);
+}
+
+function status(root) {
+  const state = readState(root);
+  return state === null || openFindings(state).length === 0 ? "처리하지 않은 지적이 없다." : openReport(state);
+}
+
+function main([command, id = "", ...reason]) {
+  if (command === undefined) return status(ROOT);
+  if (command === "rebut") return rebut(ROOT, id, reason.join(" "));
+  if (command === "resume") return resume(ROOT);
+  throw new Error(USAGE);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    console.log(main(process.argv.slice(2)));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
