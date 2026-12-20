@@ -66,6 +66,18 @@ describe("리뷰어에게 보일 바뀐 내용", () => {
     expect(shown(r)).toContain("+손으로 고침");
   });
 
+  it.each([
+    ["-diff라고 적은", "*.patch -diff\n.githooks/* -diff\n", ""],
+    ["NUL 글자를 넣은", "", "\0"],
+  ])("%s 패치와 git hook도 보인다", (_, attributes, nul) => {
+    const r = repo({ "patches/a.patch": "1\n", ".githooks/pre-push": "1\n" });
+    r.write(".gitattributes", attributes);
+    r.git("add", ".gitattributes");
+    for (const path of ["patches/a.patch", ".githooks/pre-push"]) r.write(path, `바꿈 ${path}${nul}\n`);
+    expect(shown(r)).toContain("+바꿈 patches/a.patch");
+    expect(shown(r)).toContain("+바꿈 .githooks/pre-push");
+  });
+
   it("글자가 아닌 파일은 빠진다", () => {
     const r = repo({ "src/a.ts": "1\n" });
     r.write("src/sound.mp3", "\0소리\n");

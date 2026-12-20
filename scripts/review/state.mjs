@@ -69,5 +69,9 @@ export const newState = (branch) => ({
 
 export const openFindings = (state) => state.findings.filter((finding) => finding.status === "open");
 
+/** "낮음"은 막지 않고 PR에 목록으로 남긴다. 큰 변경은 볼 때마다 가벼운 지적이 새로 나와 끝나지 않는다 */
+export const blockingFindings = (state) => openFindings(state).filter(({ severity }) => severity !== "low");
+
 /** 정한 횟수를 다 돌고도 지적이 남아 사용자가 정해야 하는가 */
-export const isHandedOver = (state) => state !== null && state.rounds >= MAX_ROUNDS && openFindings(state).length > 0;
+export const isHandedOver = (state) =>
+  state !== null && state.rounds >= MAX_ROUNDS && blockingFindings(state).length > 0;

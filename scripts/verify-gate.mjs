@@ -31,6 +31,7 @@ const APP_PATHS = [
   "electron.vite.config.ts",
   "tsconfig.json",
   "vitest.config.*",
+  "vite.config.*",
   ".claude/skills/verify-tasker/driver.mjs",
   ".claude/skills/verify-tasker/run-all.mjs",
   ".claude/skills/verify-tasker/features/",

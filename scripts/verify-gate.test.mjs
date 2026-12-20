@@ -22,6 +22,7 @@ const REVIEW = {
   numbers: [96],
   reviews: [],
   rebutted: [],
+  minor: [],
   unclear: [],
   chooserFailed: null,
   resumed: 0,
@@ -70,6 +71,8 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       "scripts/check-text.test.mjs",
       "scripts/lint/exceptions.json",
       "scripts/review/prompts.mjs",
+      "vite.config.ts",
+      "vitest.config.mjs",
       ".oxlintrc.json",
       "knip.jsonc",
       ".claude/settings.json",
@@ -270,7 +273,7 @@ describe("실제 git 저장소에서", () => {
     expect(pushNotice(root)).toBe("");
   });
 
-  it("리뷰 결과, 반박한 지적, 판단 못 한 검사가 통과 표시에 남아 push할 때 PR에 적을 글로 보인다", () => {
+  it("리뷰 결과, 반박한 지적, 막지 않은 낮은 지적, 판단 못 한 검사가 통과 표시에 남아 push할 때 PR에 적을 글로 보인다", () => {
     const { root, write } = repo();
     write("src/a.ts", "export const a = 2;\n");
     const place = { kind: "basic", file: "src/a.ts", line: 3 };
@@ -278,6 +281,7 @@ describe("실제 git 저장소에서", () => {
       ...REVIEW,
       reviews: [{ kind: "basic", reasons: [{ by: "규칙", why: "늘 한다" }], found: 2, fixed: 1, rebutted: 1 }],
       rebutted: [{ ...place, id: 2, title: "틀린 지적", reason: "재현되지 않는다" }],
+      minor: [{ ...place, id: 4, title: "사소한 지적" }],
       unclear: [{ file: "src/a.test.ts", name: "최소 폭", reason: "요구 사항이 모호하다" }],
     };
     const message = startPassMark(root).finish({ scenarios: 2, seconds: 1, review });
@@ -285,6 +289,7 @@ describe("실제 git 저장소에서", () => {
       expect(text).toContain("이슈 #96, claude-opus-5-5, 예상 $1.5");
       expect(text).toContain("기본(규칙: 늘 한다): 지적 2, 고침 1, 반박 1");
       expect(text).toContain("[2] src/a.ts:3 틀린 지적 → 재현되지 않는다");
+      expect(text).toContain("막지 않은 낮은 지적:\n  - [4] src/a.ts:3 사소한 지적");
       expect(text).toContain("최소 폭 (src/a.test.ts): 요구 사항이 모호하다");
     }
   });

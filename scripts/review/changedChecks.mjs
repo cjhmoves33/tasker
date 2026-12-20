@@ -18,7 +18,7 @@ const RULE_FILES = [
   /^knip\.jsonc$/,
   /^package\.json$/,
   /^tsconfig\.json$/,
-  /^vitest\.config\./,
+  /^vite(?:st)?\.config\./,
   /^\.prettierignore$/,
   /^GLOSSARY\.md$/,
 ];

@@ -56,10 +56,22 @@ function namesUsedIn(node) {
   return node.type === "Identifier" ? [node.name, ...inside] : inside;
 }
 
-function declaredNames(node) {
-  if (node.type === "VariableDeclaration") return node.declarations.flatMap(({ id }) => namesUsedIn(id));
-  if (node.type === "ImportDeclaration") return node.specifiers.map(({ local }) => local.name);
-  return node.id?.name ? [node.id.name] : [];
+/** 묶이는 이름만 모은다. 적어 둔 타입이나 기본값의 이름은 선언한 것이 아니다 */
+function boundNames(pattern) {
+  if (pattern === null) return [];
+  if (pattern.type === "Identifier") return [pattern.name];
+  if (pattern.type === "ObjectPattern")
+    return pattern.properties.flatMap((property) => boundNames(property.value ?? property.argument));
+  if (pattern.type === "ArrayPattern") return pattern.elements.flatMap(boundNames);
+  return boundNames(pattern.left ?? pattern.argument);
+}
+
+/** 이름과 그것을 선언한 노드. import는 문 전체가 아니라 그 이름만 짝짓는다 */
+function declarationsIn(node) {
+  if (node.type === "ImportDeclaration") return node.specifiers.map((specifier) => [specifier.local.name, specifier]);
+  if (node.type === "VariableDeclaration")
+    return node.declarations.flatMap(({ id }) => boundNames(id).map((name) => [name, node]));
+  return node.id?.name ? [[node.id.name, node]] : [];
 }
 
 /**
@@ -70,10 +82,14 @@ function exportsOf(path, text) {
   const source = parse(path, text);
   if (source === null) return null;
   const { body } = source.program;
-  const declared = new Map(
-    body.flatMap((node) => declaredNames(node.declaration ?? node).map((name) => [name, node.declaration ?? node])),
+  const declared = new Map(body.flatMap((node) => declarationsIn(node.declaration ?? node)));
+  const importedFrom = new Map(
+    body
+      .filter((node) => node.type === "ImportDeclaration")
+      .flatMap((node) => node.specifiers.map((specifier) => [specifier, node.source.raw])),
   );
   const outline = (node, seen = new Set()) => {
+    if (importedFrom.has(node)) return [...bareLines(source, node), importedFrom.get(node)];
     const used = namesUsedIn(node).filter((name) => declared.has(name) && declared.get(name) !== node);
     const lines = bareLines(source, node, functionBodies(node));
     for (const name of new Set(used)) {

@@ -104,13 +104,15 @@ describe("규칙이 정하는 리뷰", () => {
 
 describe("기존 export를 바꿨는가", () => {
   const before =
-    'import { z } from "./z";\nexport { z };\nconst memo = 1;\nexport const { d } = make(1);\ntype P = { c: string };\nexport function f(a: number, p: P) {\n  return a;\n}\nexport type T = { a: string; memo: string };\nconst k = 1;\nexport { k };\nexport { x } from "./x";\n';
+    'import { z, type Q } from "./z";\nexport { z };\nexport const q = (a: Q) => a;\nconst memo = 1;\nexport const { d } = make(1);\ntype P = { c: string };\nconst EMPTY: P = make();\nexport function f(a: number, p: P) {\n  return a;\n}\nexport type T = { a: string; memo: string };\nconst k = 1;\nexport { k };\nexport { x } from "./x";\n';
   it.each([
     ["함수의 몸통만 바꿈", before.replace("return a", "return a + 1"), false],
     ["새 export를 더함", `${before}export const b = 1;\n`, false],
     ["묶어 내보내는 목록에 이름을 더함", before.replace("{ x }", "{ x, y }"), false],
     ["값으로 내보내던 것을 타입으로만 내보냄", before.replace("export { x }", "export type { x }"), true],
     ["가져와서 내보내는 것의 출처를 바꿈", before.replace("./z", "./y"), true],
+    ["내보내는 것이 쓰지 않는 이름을 더 가져옴", before.replace("{ z, type Q }", "{ z, type Q, w }"), false],
+    ["인자의 타입을 다른 곳에서 가져옴", before.replace('type Q } from "./z"', 'type R as Q } from "./z"'), true],
     ["풀어서 내보내는 값을 바꿈", before.replace("make(1)", "make(2)"), true],
     ["칸 이름과 이름만 같은 값을 바꿈", before.replace("memo = 1", "memo = 2"), false],
     ["묶어 내보내는 곳을 바꿈", before.replace("./x", "./y"), true],

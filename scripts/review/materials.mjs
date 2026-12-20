@@ -10,7 +10,7 @@ import { branchOf } from "./state.mjs";
 const ASTRYX_GENERATED = /^src\/(?:astryx-themes\.ts|themes\/([^/]+)\/(?:\1\.(?:js|css)|[^/]+\.d\.ts))$/;
 // 만든 파일은 다시 만들면 길게 바뀐다. 짧게 바뀐 것은 손으로 고친 것일 수 있어 보인다
 const SHORT_LINES = 100;
-const TEXT_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml|sh)$/;
+const TEXT_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml|sh|svg|patch)$|^\.githooks\/|^\.git\w+$/;
 const LOCKED_PACKAGE = /^[ +-]\s+(?:'?@?[^\s:']+@[^\s:']+'?:$|resolution:|tarball:|hasBin:|requiresBuild:)/;
 const CONTEXT_LINES = 8;
 const SPLIT_LINES = 300;
@@ -63,15 +63,23 @@ export function changedFiles(root, from, to) {
   for (let i = 0; i < fields.length - 1; i++) {
     const [added, deleted, name] = fields[i].split("\t");
     const [oldPath, path] = name === "" ? [fields[++i], fields[++i]] : [name, name];
-    const isUncounted = added === "-";
-    const binary = isUncounted && !TEXT_FILE.test(path);
-    // .gitattributes 한 줄로 코드를 글자가 아닌 파일로 바꿔 리뷰에서 빼지 못하게 직접 센다
-    const counted = isUncounted ? linesInDiff(root, from, to, { path, oldPath }) : Number(added) + Number(deleted);
-    const lines = binary ? 0 : counted;
+    const file = { path, oldPath };
+    // .gitattributes 한 줄이나 NUL 글자 하나로 코드를 글자가 아닌 파일로 바꿔 리뷰에서 빼지 못하게 한다
+    const isHiddenByGit = added === "-";
+    const binary = isHiddenByGit && !TEXT_FILE.test(path) && hasNul(root, from, to, file);
+    const lines = binary ? 0 : isHiddenByGit ? linesInDiff(root, from, to, file) : Number(added) + Number(deleted);
     const generated = path === LOCK_FILE || (ASTRYX_GENERATED.test(path) && lines > SHORT_LINES);
-    files.push({ path, oldPath, lines, generated, binary });
+    files.push({ ...file, lines, generated, binary });
   }
   return files;
+}
+
+function hasNul(root, from, to, { path, oldPath }) {
+  try {
+    return (readAt(root, to, path) ?? readAt(root, from, oldPath)).includes("\0");
+  } catch {
+    return true; // 한 번에 읽지 못할 만큼 큰 파일이다
+  }
 }
 
 const linesInDiff = (root, from, to, file) =>

@@ -17,6 +17,9 @@ export function summaryOf(state) {
       rebutted: count("rebutted"),
     };
   });
+  const minor = state.findings
+    .filter((finding) => finding.status === "open")
+    .map(({ id, kind, file, line, title }) => ({ id, kind, file, line, title }));
   const rebutted = state.findings
     .filter((finding) => finding.status === "rebutted")
     .map(({ id, kind, file, line, title, reason }) => ({ id, kind, file, line, title, reason }));
@@ -25,6 +28,7 @@ export function summaryOf(state) {
     numbers: state.numbers,
     reviews,
     rebutted,
+    minor,
     unclear: state.unclear,
     chooserFailed: state.chooserFailed,
     resumed: state.resumed,
@@ -34,7 +38,7 @@ export function summaryOf(state) {
 }
 
 export function reviewReport(summary) {
-  const { issues, reviews, rebutted, unclear, chooserFailed, resumed, models, costUsd } = summary;
+  const { issues, reviews, rebutted, minor, unclear, chooserFailed, resumed, models, costUsd } = summary;
   const reviewLine = ({ kind, reasons, found, fixed, rebutted }) =>
     `${KINDS[kind].name}(${reasons.map(({ by, why }) => `${by}: ${why}`).join(" / ")}): 지적 ${found}, 고침 ${fixed}, 반박 ${rebutted}`;
   return [
@@ -43,6 +47,10 @@ export function reviewReport(summary) {
     ...list(
       "반박한 지적",
       rebutted.map((finding) => `[${finding.id}] ${place(finding)} ${finding.title} → ${finding.reason}`),
+    ),
+    ...list(
+      "막지 않은 낮은 지적",
+      minor.map((finding) => `[${finding.id}] ${place(finding)} ${finding.title}`),
     ),
     ...list(
       "판단 못 함(사용자가 볼 것)",

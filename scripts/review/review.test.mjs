@@ -19,7 +19,7 @@ const finding = (title, file = "src/a.ts") => ({
   line: 1,
   title,
   detail: "자세히",
-  severity: "low",
+  severity: "medium",
   confidence: "low",
 });
 
@@ -357,6 +357,25 @@ describe("지적 처리", () => {
     expect(again.asked).toEqual([]);
   });
 
+  it("낮은 지적은 막지 않고 PR에 적을 목록으로 남으며, 다음 리뷰에서 고쳐졌으면 빠진다", async () => {
+    const r = changedRepo();
+    const minor = { ...finding("사소함"), severity: "low" };
+    const result = await review(r, fakeClaude({ 기본: { findings: [minor] } }));
+    expect(result).toMatchObject({ passed: true, review: { minor: [{ id: 1, title: "사소함" }] } });
+    expect(status(r.root)).toMatch(/막는 지적이 없다[\s\S]*\[1\] src\/a\.ts:1 사소함/);
+    r.write("src/a.ts", "const a = 3;\n");
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { minor: [] } });
+  });
+
+  it("막는 지적과 낮은 지적이 함께 나오면 막는 것만 처리하면 된다", async () => {
+    const r = changedRepo();
+    const minor = { ...finding("사소함"), severity: "low" };
+    const result = await review(r, fakeClaude({ 기본: { findings: [finding("틀림"), minor] } }));
+    expect(result).toMatchObject({ passed: false, message: expect.stringMatching(/지적 1개[\s\S]*낮은 지적 1개/) });
+    expect(rebut(r.root, "1", "재현되지 않는다")).toMatch(/막는 지적이 없다/);
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true, review: { minor: [{ id: 2 }] } });
+  });
+
   it("같은 자리의 지적은 붙여 보이고, 같은 이유로 한 번에 반박할 수 있다", async () => {
     const r = changedRepo();
     const result = await review(
@@ -466,7 +485,10 @@ describe("지적 처리", () => {
     });
   });
 
-  it("문서를 고친 리뷰가 중간에 멈춘 사이 지적을 모두 반박해도, 끝나지 않은 리뷰를 마저 돈다", async () => {
+  it.each([
+    ["그대로 두면 멈춘 리뷰만", "고친 안내\n", ["깨뜨려 보기"]],
+    ["문서를 또 고치면 모두", "또 고친 안내\n", ["기본", "깨뜨려 보기"]],
+  ])("문서를 고친 리뷰가 중간에 멈춘 사이 지적을 모두 반박해도, %s 다시 돌고 나서 판정한다", async (_, text, kinds) => {
     const r = changedRepo({ "AGENTS.md": "안내\n" });
     r.write("AGENTS.md", "틀린 안내\n");
     const add = choosing("adversarial");
@@ -475,9 +497,13 @@ describe("지적 처리", () => {
     r.write("AGENTS.md", "고친 안내\n");
     await review(r, fakeClaude({ 기본: { findings: [finding("새 지적")] }, "깨뜨려 보기": LIMIT_REACHED }));
     rebut(r.root, "1,2", "재현되지 않는다");
-    const again = fakeClaude();
+    r.write("AGENTS.md", text);
+    const again = fakeClaude({ 기본: { findings: [finding("새 지적")] } });
     expect(await review(r, again)).toMatchObject({ passed: false, message: expect.stringContaining("새 지적") });
-    expect(again.kinds()).toEqual(["깨뜨려 보기"]);
+    expect(again.kinds()).toEqual(kinds);
+    rebut(r.root, "3", "재현되지 않는다");
+    expect(await review(r, fakeClaude())).toMatchObject({ passed: true });
+    expect(status(r.root)).not.toMatch(/끝나지 않은 리뷰/);
   });
 
   it("고쳤다고 했어도 리뷰어가 남아 있다고 하면 막는다", async () => {

@@ -2,7 +2,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openReport } from "./review.mjs";
-import { isHandedOver, openFindings, readState, writeState } from "./state.mjs";
+import { blockingFindings, isHandedOver, openFindings, readState, writeState } from "./state.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const USAGE = `사용:
@@ -23,8 +23,8 @@ export function rebut(root, ids, reason) {
     finding.reason = reason.trim();
   }
   writeState(root, state);
-  const left = openFindings(state).length;
-  return left === 0 ? "남은 지적이 없다. pnpm verify를 다시 돌린다." : `남은 지적 ${left}개.`;
+  const left = blockingFindings(state).length;
+  return left === 0 ? "막는 지적이 없다. pnpm verify를 다시 돌린다." : `남은 지적 ${left}개.`;
 }
 
 export function resume(root) {
@@ -41,8 +41,7 @@ export function status(root) {
   if (state === null) return "이 브랜치의 리뷰 기록이 없다. pnpm verify가 먼저다.";
   const isUnfinished = state.reviewed === null || state.pending !== null;
   const unfinished = "끝나지 않은 리뷰가 있다. pnpm verify를 다시 돌리면 이어 간다.";
-  const findings = openFindings(state).length === 0 ? "처리하지 않은 지적이 없다." : openReport(state);
-  return isUnfinished ? `${unfinished}\n\n${findings}` : findings;
+  return isUnfinished ? `${unfinished}\n\n${openReport(state)}` : openReport(state);
 }
 
 export function main([command, ...args], root = ROOT) {

@@ -14,7 +14,16 @@ import {
   takeSnapshot,
 } from "./materials.mjs";
 import { KINDS, reviewPrompt } from "./prompts.mjs";
-import { isHandedOver, MAX_ROUNDS, newState, openFindings, readAllStates, readState, writeState } from "./state.mjs";
+import {
+  blockingFindings,
+  isHandedOver,
+  MAX_ROUNDS,
+  newState,
+  openFindings,
+  readAllStates,
+  readState,
+  writeState,
+} from "./state.mjs";
 import { summaryOf } from "./summary.mjs";
 
 const MAX_AT_ONCE = 8;
@@ -143,7 +152,7 @@ async function planRound({ root, snapshot, state, ask }) {
   const required = requiredReviews(root, from, snapshot.tree, files, { split: groups.length > 1 });
   const reviews = required.map((review) => ({ ...review, by: "규칙" }));
   const add = (kind, by, why) => reviews.some((review) => review.kind === kind) || reviews.push({ kind, by, why });
-  for (const { kind } of state.fixing ? state.findings : openFindings(state))
+  for (const { kind } of state.fixing ? state.findings : blockingFindings(state))
     add(kind, "규칙", "지난 리뷰에서 지적이 나왔다");
   let chooserFailed = null;
   if (!state.fixing) {
@@ -274,7 +283,7 @@ function applyRound(state, plan) {
 async function reviewRound(context) {
   const { root, snapshot, state, log } = context;
   if (state.pending?.tree !== snapshot.tree) {
-    if (!state.fixing && openFindings(state).length === 0) state.rounds = 0;
+    if (!state.fixing && blockingFindings(state).length === 0) state.rounds = 0;
     state.pending = await planRound(context);
     save(root, state);
   }
@@ -311,8 +320,8 @@ async function reviewRound(context) {
  * 중간에 멈춘 리뷰는 지적을 모두 반박했어도 끝낸다.
  */
 function needsRound(state, { fingerprint, tree }) {
-  if (state.reviewed === null || state.pending?.tree === tree) return true;
-  return openFindings(state).length > 0 ? state.reviewed.tree !== tree : state.reviewed.fingerprint !== fingerprint;
+  if (state.reviewed === null || state.pending !== null) return true;
+  return blockingFindings(state).length > 0 ? state.reviewed.tree !== tree : state.reviewed.fingerprint !== fingerprint;
 }
 
 function findingText({ id, kind, file, line, title, detail, severity, confidence }) {
@@ -328,13 +337,19 @@ const HANDLE = `지적마다 먼저 재현해 본다. 맞으면 고치고 pnpm v
 const byPlace = (a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.id - b.id;
 
 export function openReport(state) {
-  const open = openFindings(state).sort(byPlace);
-  const notice = isHandedOver(state) ? HAND_OVER : HANDLE;
-  return [
-    `처리하지 않은 리뷰 지적 ${open.length}개. 통과 표시를 남기지 않았다.`,
-    ...open.map(findingText),
-    notice,
-  ].join("\n\n");
+  const blocking = blockingFindings(state).sort(byPlace);
+  const minor = openFindings(state)
+    .filter((finding) => !blocking.includes(finding))
+    .sort(byPlace)
+    .map(({ id, file, line, title }) => `  [${id}] ${line === null ? file : `${file}:${line}`} ${title}`);
+  const sections = [
+    ...(blocking.length === 0
+      ? ["막는 지적이 없다."]
+      : [`처리하지 않은 리뷰 지적 ${blocking.length}개. 통과 표시를 남기지 않았다.`, ...blocking.map(findingText)]),
+    ...(minor.length === 0 ? [] : [`막지 않는 낮은 지적 ${minor.length}개(PR에 목록으로 남는다)\n${minor.join("\n")}`]),
+    ...(blocking.length === 0 ? [] : [isHandedOver(state) ? HAND_OVER : HANDLE]),
+  ];
+  return sections.join("\n\n");
 }
 
 /**
@@ -352,7 +367,7 @@ export function beforeScenarios(root) {
 }
 
 /**
- * 시나리오 전체를 통과한 코드를 리뷰한다. 처리하지 않은 지적이 없을 때만 통과다.
+ * 시나리오 전체를 통과한 코드를 리뷰한다. 막는 지적이 없을 때만 통과다.
  * @param {{ root: string, fingerprint: string, scenarios: object, ask?: typeof askClaude,
  *   readIssue?: typeof readGithubIssue, log?: (text: string) => void }} options fingerprint: 시나리오가 돈 앱 코드의 지문
  * @returns {Promise<{ passed: true, review: object | null } | { passed: false, message: string }>} review: 통과 표시에 담을 기록. 리뷰할 것이 없으면 null
@@ -394,7 +409,7 @@ export async function runReview({
     return { passed: false, message };
   }
   save(root, state);
-  if (openFindings(state).length > 0) return { passed: false, message: openReport(state) };
+  if (blockingFindings(state).length > 0) return { passed: false, message: openReport(state) };
   Object.assign(state, { passed: true, fixing: false });
   save(root, state);
   return { passed: true, review: summaryOf(state) };
