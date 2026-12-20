@@ -1,10 +1,11 @@
 import { type ResizableProps, useResizable } from "@astryxdesign/core/Resizable";
-import { type RefObject, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import {
   COMPACT_ROWS_BELOW,
   type CenterView,
   DETAIL_SIZE,
   type PanelFit,
+  SIDEBAR_COLLAPSES_BELOW,
   SIDEBAR_SIZE,
   type WidthAtPress,
   dragDetail,
@@ -25,10 +26,13 @@ type Panels = {
   toggleSidebar: () => void;
   isSidebarOverlayOpen: boolean;
   setSidebarOverlayOpen: (isOpen: boolean) => void;
+  sidebarOverlayKey: number;
+  dropSidebarOverlay: () => void;
   isCompactRows: boolean;
 };
 
 type DetailAtPress = WidthAtPress & { isWidened: boolean };
+type SidebarAtPress = WidthAtPress & { size: number };
 
 function onWindowResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -40,6 +44,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [isSidebarOverlayOpen, setSidebarOverlayOpen] = useState(false);
+  const [sidebarOverlayKey, remountSidebarOverlay] = useReducer((n: number) => n + 1, 0);
   const [isDetailWidened, setDetailWidened] = useState(false);
   const [lastExpandedSidebarWidth, setLastExpandedSidebarWidth] = useState(SIDEBAR_SIZE.default);
   const detail = useResizable({
@@ -88,14 +93,20 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     setSidebarCollapsed(value);
     saveSidebarCollapsed(value);
   };
+  const [sidebarAtPress, setSidebarAtPress] = useState<SidebarAtPress | null>(null);
+  const chosenBeforeCollapsing = sidebarAtPress?.chosen ?? lastExpandedSidebarWidth;
   const sidebar = useResizable({
     defaultSize: SIDEBAR_SIZE.default,
     minSize: SIDEBAR_SIZE.min,
     maxSize: SIDEBAR_SIZE.max,
     autoSaveId: SIDEBAR_SIZE_KEY,
     collapsible: true,
+    collapsedSize: SIDEBAR_COLLAPSES_BELOW,
     isCollapsed: isSidebarCollapsed,
-    onCollapseChange: setCollapsed,
+    onCollapseChange: (isCollapsed) => {
+      setCollapsed(isCollapsed);
+      if (isCollapsed) setLastExpandedSidebarWidth(chosenBeforeCollapsing);
+    },
     onSizeChange: (size) => {
       if (size > 0) setLastExpandedSidebarWidth(size);
     },
@@ -103,18 +114,22 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
 
   const isSidebarBeside = !isSidebarCollapsed && !fit.isTooNarrowForSidebar;
-  const [sidebarAtPress, setSidebarAtPress] = useState<WidthAtPress | null>(null);
-  const sidebarNow: WidthAtPress = { chosen: sidebar.size, shown: isSidebarBeside ? fit.sidebarWidth : sidebar.size };
-  const sidebarHandle: ResizableProps = {
+  const sidebarNow: SidebarAtPress = {
+    chosen: lastExpandedSidebarWidth,
+    shown: isSidebarBeside ? fit.sidebarWidth : 0,
+    size: sidebar.size,
+  };
+  const sidebarHandleWithinRoom: ResizableProps = {
     ...sidebar.props,
     _size: sidebarNow.shown,
+    _minSizePx: isSidebarCollapsed ? lastExpandedSidebarWidth : SIDEBAR_SIZE.min,
     _onResizeStart: () => {
       setSidebarAtPress(sidebarNow);
       sidebar.props._onResizeStart();
     },
     _onResizeMove: (delta) => {
       const from = sidebarAtPress ?? sidebarNow;
-      sidebar.props._onResizeMove(dragSidebar({ room: fit.sidebarRoom, from, delta }) - from.chosen);
+      sidebar.props._onResizeMove(dragSidebar({ room: fit.sidebarRoom, from, delta }) - from.size);
     },
     _onResizeEnd: () => {
       setSidebarAtPress(null);
@@ -125,6 +140,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       sidebar.props._onResizeCancel?.();
     },
   };
+  const isSidebarFreeToResize = fit.sidebarRoom >= SIDEBAR_SIZE.max;
 
   if (!fit.isTooNarrowForSidebar && isSidebarOverlayOpen) setSidebarOverlayOpen(false);
 
@@ -136,7 +152,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [sidebarSlide, setSidebarSlide] = useState<Animation | null>(null);
   return {
-    sidebarHandle,
+    sidebarHandle: isSidebarFreeToResize ? sidebar.props : sidebarHandleWithinRoom,
     detailHandle,
     fit,
     isSidebarShown: isSidebarBeside || isSidebarOverlayOpen,
@@ -153,6 +169,11 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     },
     isSidebarOverlayOpen,
     setSidebarOverlayOpen,
+    sidebarOverlayKey,
+    dropSidebarOverlay: () => {
+      setSidebarOverlayOpen(false);
+      remountSidebarOverlay();
+    },
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }

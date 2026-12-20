@@ -188,6 +188,28 @@ export default {
       ],
     },
     {
+      name: "handle-enter",
+      title: "사이드바 손잡이에서 Enter로 접었다 펴면, 좁아서 줄어들어 있었어도 고른 폭을 잃지 않는다",
+      fixes: ["#103"],
+      steps: [
+        "click-text:스탠드업",
+        ...[
+          ["1320,828", "272"],
+          ["960,600", "200"],
+        ].flatMap(([size, shown]) => [
+          `viewport:${size}`,
+          `wait-for:${SIDEBAR_WIDTH} === "${shown}"`,
+          `eval:document.querySelector('${SIDEBAR_HANDLE}').focus()`,
+          "key:Enter",
+          `wait-for:${SIDEBAR_HIDDEN}`,
+          "key:Enter",
+          `wait-for:${SIDEBAR_SHOWN} && ${SIDEBAR_WIDTH} === "${shown}"`,
+        ]),
+        "viewport:1320,828",
+        `wait-for:${SIDEBAR_WIDTH} === "272"`,
+      ],
+    },
+    {
       name: "hidden-memory",
       title: "끝까지 끌면 접히고, 앱을 다시 열어도 접혀 있으며, 단추로 다시 보인다",
       steps: [

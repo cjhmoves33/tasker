@@ -120,6 +120,18 @@ describe("손잡이 끌기", () => {
     expect(dragSidebar({ room: 200, from: { chosen: 272, shown: 200 }, delta: 90 })).toBe(272);
     expect(dragSidebar({ room: 220, from: { chosen: 272, shown: 220 }, delta: -10 })).toBe(210);
   });
+
+  it("최소 폭으로 줄어든 사이드바를 더 좁혀도 고른 폭을 잃지 않고, 끝까지 끌면 접힌다", () => {
+    const shrunkSidebar = { chosen: 272, shown: 200 };
+    for (const delta of [-10, -60, -159]) expect(dragSidebar({ room: 200, from: shrunkSidebar, delta })).toBe(272);
+    expect(dragSidebar({ room: 200, from: shrunkSidebar, delta: -170 })).toBeLessThan(40);
+  });
+
+  it("접은 사이드바를 좁은 창에서 펴도 한도에 막힌 것이면 고른 폭을 지키고, 한도 안에서 멈추면 그 폭이 된다", () => {
+    const collapsed = { chosen: 272, shown: 0 };
+    expect(dragSidebar({ room: 200, from: collapsed, delta: 272 })).toBe(272);
+    expect(dragSidebar({ room: 400, from: collapsed, delta: 240 })).toBe(240);
+  });
 });
 
 describe("타임라인의 이름 칸 (timelineNames)", () => {

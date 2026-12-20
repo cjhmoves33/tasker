@@ -34,6 +34,7 @@ import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
+import { leaveFocusedField } from "./leaveFocusedField";
 import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
@@ -90,7 +91,8 @@ export function App() {
   const confirm = useConfirm();
 
   const setView = (view: CenterView) => {
-    panels.setSidebarOverlayOpen(false);
+    panels.dropSidebarOverlay();
+    if (panels.fit.detailCoversCenter) leaveFocusedField();
     setUi((u) => ({ ...u, view, selected: panels.fit.detailCoversCenter ? null : u.selected }));
   };
   const setScope = (scope: Scope) => {
@@ -132,6 +134,7 @@ export function App() {
     setSettingsOpen(true);
   };
   const goToday = () => {
+    panels.dropSidebarOverlay();
     setSearchOpen(false);
     setSettingsOpen(false);
     setScope({ kind: "today" });
@@ -253,6 +256,7 @@ export function App() {
   }
 
   const pick = (ref: DetailRef) => {
+    panels.dropSidebarOverlay();
     detailOpenedFrom.current = null;
     setUi((u) => ({ ...u, view: "checklist", scope: homeScopeOf(data, ref), selected: ref }));
   };
@@ -350,108 +354,112 @@ export function App() {
           ) : undefined
         }
         content={
-          <Layout
-            height="fill"
-            start={
-              isSidebarView && !fit.isTooNarrowForSidebar ? (
-                <>
-                  <HStack>
+          <LayoutContent padding={0} isScrollable={false}>
+            <Layout
+              height="fill"
+              start={
+                isSidebarView && !fit.isTooNarrowForSidebar ? (
+                  <>
+                    <HStack>
+                      <LayoutPanel
+                        ref={panels.sidebarRef}
+                        width={fit.sidebarWidth}
+                        padding={0}
+                        isScrollable={false}
+                        inert={!panels.isSidebarShown}
+                      >
+                        <LayoutPanel width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
+                          {sidebarContent}
+                        </LayoutPanel>
+                      </LayoutPanel>
+                    </HStack>
+                    <ResizeHandle
+                      hasDivider={panels.hasSidebarDivider}
+                      isAlwaysVisible={panels.isSidebarShown || ui.view !== "calendar"}
+                      resizable={panels.sidebarHandle}
+                      label="사이드바 폭 조절"
+                    />
+                  </>
+                ) : undefined
+              }
+              content={
+                <LayoutContent
+                  padding={0}
+                  isScrollable={false}
+                  inert={fit.visibleCenter === 0}
+                  onFocus={skipCovered}
+                  data-under-detail=""
+                >
+                  <VStack width={fit.visibleCenter < fit.center ? fit.center : "100%"} height="100%">
+                    {ui.view === "checklist" ? (
+                      <ChecklistView
+                        data={data}
+                        today={today}
+                        scope={scope}
+                        selected={ui.selected}
+                        onSelect={select}
+                        onScope={setScope}
+                        dispatch={dispatchAndFollow}
+                        quickAddRef={quickAddRef}
+                        listRef={listRef}
+                        isCompactRows={panels.isCompactRows}
+                      />
+                    ) : ui.view === "timeline" ? (
+                      <TimelineView
+                        data={data}
+                        today={today}
+                        selected={ui.selected}
+                        onSelect={select}
+                        onGoToDeadlines={goToDeadlines}
+                        dispatch={dispatchAndFollow}
+                        names={timelineNames(fit.center)}
+                      />
+                    ) : (
+                      <CalendarView
+                        data={data}
+                        today={today}
+                        hidden={ui.hidden}
+                        period={ui.calendarPeriod}
+                        onPeriodChange={setCalendarPeriod}
+                        onSelect={select}
+                        dispatch={dispatchAndFollow}
+                      />
+                    )}
+                  </VStack>
+                </LayoutContent>
+              }
+              end={
+                selected ? (
+                  <>
+                    {!fit.detailCoversCenter && (
+                      <ResizeHandle isReversed hasDivider label="상세 패널 폭 조절" resizable={panels.detailHandle} />
+                    )}
                     <LayoutPanel
-                      ref={panels.sidebarRef}
-                      width={fit.sidebarWidth}
+                      width={fit.detailWidth}
                       padding={0}
                       isScrollable={false}
-                      inert={!panels.isSidebarShown}
+                      label="상세"
+                      data-overlaps={fit.detailOverlapsCenter}
                     >
-                      <LayoutPanel width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
-                        {sidebarContent}
-                      </LayoutPanel>
+                      <DetailPanel
+                        d={selected}
+                        today={today}
+                        dispatch={dispatchAndFollow}
+                        onDelete={moveToTrash}
+                        onClose={closeDetail}
+                      />
                     </LayoutPanel>
-                  </HStack>
-                  <ResizeHandle
-                    hasDivider={panels.hasSidebarDivider}
-                    isAlwaysVisible={panels.isSidebarShown || ui.view !== "calendar"}
-                    resizable={panels.sidebarHandle}
-                    label="사이드바 폭 조절"
-                  />
-                </>
-              ) : undefined
-            }
-            content={
-              <LayoutContent
-                padding={0}
-                isScrollable={false}
-                inert={fit.visibleCenter === 0}
-                onFocus={skipCovered}
-                data-under-detail=""
-              >
-                <VStack width={fit.visibleCenter < fit.center ? fit.center : "100%"} height="100%">
-                  {ui.view === "checklist" ? (
-                    <ChecklistView
-                      data={data}
-                      today={today}
-                      scope={scope}
-                      selected={ui.selected}
-                      onSelect={select}
-                      onScope={setScope}
-                      dispatch={dispatchAndFollow}
-                      quickAddRef={quickAddRef}
-                      listRef={listRef}
-                      isCompactRows={panels.isCompactRows}
-                    />
-                  ) : ui.view === "timeline" ? (
-                    <TimelineView
-                      data={data}
-                      today={today}
-                      selected={ui.selected}
-                      onSelect={select}
-                      onGoToDeadlines={goToDeadlines}
-                      dispatch={dispatchAndFollow}
-                      names={timelineNames(fit.center)}
-                    />
-                  ) : (
-                    <CalendarView
-                      data={data}
-                      today={today}
-                      hidden={ui.hidden}
-                      period={ui.calendarPeriod}
-                      onPeriodChange={setCalendarPeriod}
-                      onSelect={select}
-                      dispatch={dispatchAndFollow}
-                    />
-                  )}
-                </VStack>
-              </LayoutContent>
-            }
-            end={
-              selected ? (
-                <>
-                  {!fit.detailCoversCenter && (
-                    <ResizeHandle isReversed hasDivider label="상세 패널 폭 조절" resizable={panels.detailHandle} />
-                  )}
-                  <LayoutPanel
-                    width={fit.detailWidth}
-                    padding={0}
-                    isScrollable={false}
-                    label="상세"
-                    data-overlaps={fit.detailOverlapsCenter}
-                  >
-                    <DetailPanel
-                      d={selected}
-                      today={today}
-                      dispatch={dispatchAndFollow}
-                      onDelete={moveToTrash}
-                      onClose={closeDetail}
-                    />
-                  </LayoutPanel>
-                </>
-              ) : undefined
-            }
-          />
+                  </>
+                ) : undefined
+              }
+            />
+          </LayoutContent>
         }
       />
       {isSidebarView && fit.isTooNarrowForSidebar && (
         <Drawer
+          key={panels.sidebarOverlayKey}
+          data-app-undo=""
           isOpen={panels.isSidebarOverlayOpen}
           onOpenChange={panels.setSidebarOverlayOpen}
           side="start"

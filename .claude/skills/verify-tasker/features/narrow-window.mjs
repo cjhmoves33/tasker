@@ -13,6 +13,8 @@ const ICON_BAR = '[aria-label="뷰 전환"]';
 const ICON_BAR_BOX = `document.querySelector('${ICON_BAR}').getBoundingClientRect()`;
 const NOTHING_MOVES = `wait-for:!document.getAnimations().some((a) => a.playState === "running")`;
 const NOTHING_OVERFLOWS = `((page) => page.scrollWidth <= innerWidth && page.scrollHeight <= innerHeight && page.clientWidth === innerWidth)(document.documentElement)`;
+const SIDEBAR_HANDLE = '[aria-label="사이드바 폭 조절"]';
+const ADDING = `!!document.activeElement?.placeholder?.startsWith("할 일 추가")`;
 const shadow = (isShown) => `wait-for:(getComputedStyle(${DETAIL}).boxShadow !== "none") === ${isShown}`;
 const FOCUS_SEEN = `((el) => el !== document.body && (${DETAIL}.contains(el) || el.getBoundingClientRect().left < ${DETAIL}.getBoundingClientRect().left))(document.activeElement)`;
 const openSidebar = ["click-label:사이드바 보이기", `wait-for:${OVERLAY_OPEN}`, NOTHING_MOVES];
@@ -150,6 +152,109 @@ export default {
         "see:2026년 12월",
         "click-label:월",
         ...Array.from({ length: 12 }, () => ["key:Tab", `check:${FOCUS_SEEN}`]).flat(),
+      ],
+    },
+    {
+      name: "shortcut-keeps-memo",
+      title: "상세 패널이 다 덮은 창에서 메모를 쓰다 ⌘N을 눌러도 쓰던 메모가 저장된다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:756,700",
+        "click-text:스탠드업",
+        `wait-for:${DETAIL_OPEN}`,
+        "click-label:메모",
+        "type:쓰던 메모",
+        "key:Meta+KeyN",
+        `wait-for:${NO_DETAIL} && ${ADDING}`,
+        'data:d.tasks.find((t) => t.title === "스탠드업").memo.includes("쓰던 메모")',
+      ],
+    },
+    {
+      name: "overlay-then-shortcut",
+      title: "사이드바를 겹쳐 연 채 ⌘N·⌘L·메뉴 막대의 빠른 추가를 쓰면 사이드바가 닫히고 포커스가 그 자리에 남는다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:600,700",
+        ...[
+          ["key:Meta+KeyN", ADDING],
+          ["menu-bar:빠른 추가…", ADDING],
+          ["key:Meta+KeyL", `document.activeElement?.closest("li")?.innerText.includes("주문 목록 필터 QA")`],
+        ].flatMap(([shortcut, isFocused]) => [
+          ...openSidebar,
+          shortcut,
+          `wait-for:!${OVERLAY_OPEN} && ${isFocused}`,
+          "wait:500",
+          `check:!${OVERLAY_OPEN} && ${isFocused}`,
+        ]),
+      ],
+    },
+    {
+      name: "overlay-then-search",
+      title: "사이드바를 겹쳐 연 채 검색에서 고르면 사이드바도 닫히고 고른 할 일의 상세 패널이 보인다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:600,700",
+        ...openSidebar,
+        "key:Meta+KeyK",
+        'wait-for:document.activeElement?.placeholder?.includes("찾기")',
+        "type:스탠드업",
+        "see:할 일 · 결제 페이지 리뉴얼",
+        "key:ArrowDown",
+        "key:Enter",
+        `wait-for:${DETAIL_OPEN} && !${OVERLAY_OPEN}`,
+      ],
+    },
+    {
+      name: "overlay-undo",
+      title: "사이드바를 겹쳐 연 동안에도 ⌘Z로 실행 취소할 수 있다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:600,700",
+        "click-label:할 일 추가",
+        "type:지울 할 일",
+        "key:Enter",
+        'data:d.tasks.some((t) => t.title === "지울 할 일")',
+        ...openSidebar,
+        "key:Meta+KeyZ",
+        'data:!d.tasks.some((t) => t.title === "지울 할 일")',
+      ],
+    },
+    {
+      name: "sidebar-restores",
+      title: "좁은 창에서 최소 폭으로 줄어든 사이드바를 더 좁히려 해도 창을 넓히면 고른 폭으로 돌아온다",
+      fixes: ["#103"],
+      steps: [
+        "click-text:스탠드업",
+        ...[
+          [`hover:${SIDEBAR_HANDLE}`, "drag:-60,0"],
+          [`eval:document.querySelector('${SIDEBAR_HANDLE}').focus()`, "key:ArrowLeft"],
+        ].flatMap((input) => [
+          "viewport:960,600",
+          sidebarWidth(200),
+          ...input,
+          sidebarWidth(200),
+          "viewport:1320,828",
+          sidebarWidth(272),
+        ]),
+      ],
+    },
+    {
+      name: "no-scroll-while-toggling",
+      title: "상세 패널이 다 덮은 창에서 사이드바를 접고 펴는 동안에도 창 전체에 스크롤이 생기지 않는다",
+      fixes: ["#103"],
+      steps: [
+        "viewport:756,700",
+        "click-text:스탠드업",
+        `wait-for:${DETAIL_OPEN}`,
+        ...["사이드바 숨기기", "사이드바 보이기"].map(
+          (label) => `check:(async () => {
+            const widths = new Set();
+            document.querySelector('[aria-label="${label}"]').click();
+            for (const start = performance.now(); performance.now() - start < 400; )
+              await new Promise((r) => requestAnimationFrame(() => r(widths.add(document.documentElement.scrollWidth))));
+            return Math.max(...widths) <= innerWidth;
+          })()`,
+        ),
       ],
     },
     {

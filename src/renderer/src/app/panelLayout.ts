@@ -12,6 +12,7 @@ const SIDEBAR_HIDDEN_BELOW = ICON_BAR + SIDEBAR_SIZE.min + CENTER_MIN;
 const DETAIL_COVERS_CENTER_BELOW = 800;
 
 const DRAG_THRESHOLD_PX = 5;
+export const SIDEBAR_COLLAPSES_BELOW = 40;
 
 export const COMPACT_ROWS_BELOW = 600;
 
@@ -110,6 +111,10 @@ export function dragDetail({ room, from, delta }: { room: number; from: WidthAtP
 }
 
 export function dragSidebar({ room, from, delta }: { room: number; from: WidthAtPress; delta: number }): number {
-  const width = Math.min(from.shown + movedUnlessShaky(from, delta), Math.max(from.shown, room));
-  return width === from.shown ? from.chosen : width;
+  const pulled = from.shown + movedUnlessShaky(from, delta);
+  if (pulled < SIDEBAR_COLLAPSES_BELOW) return pulled;
+  const limit = Math.max(from.shown, room);
+  const width = clamp(pulled, SIDEBAR_SIZE.min, limit);
+  const isStoppedByLimit = width === limit && from.chosen > limit;
+  return width === from.shown || isStoppedByLimit ? from.chosen : width;
 }

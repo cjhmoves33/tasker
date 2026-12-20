@@ -3,7 +3,10 @@ import { type FocusEvent, useEffect, useRef } from "react";
 const TABBABLE = "a[href], button, input, select, textarea, [contenteditable=true], [tabindex]";
 
 const isTabbable = (el: HTMLElement) =>
-  el.tabIndex >= 0 && !el.matches(":disabled") && !el.closest("[inert]") && el.checkVisibility();
+  el.tabIndex >= 0 &&
+  !el.matches(":disabled") &&
+  !el.closest("[inert]") &&
+  el.checkVisibility({ visibilityProperty: true });
 
 export function useSkipCovered(): (e: FocusEvent<HTMLElement>) => void {
   const tabStep = useRef<1 | -1 | null>(null);
