@@ -222,7 +222,7 @@ function keepScenarioWindowSize(win: BrowserWindow): void {
 function createWindow(): void {
   const win = new BrowserWindow({
     ...WINDOW_SIZE,
-    minWidth: 960,
+    minWidth: 360,
     minHeight: 600,
     show: !isHidden && !isOpenedByAi,
     enableLargerThanScreen: isHidden,

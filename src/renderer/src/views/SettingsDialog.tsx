@@ -6,6 +6,7 @@ import { DateInput } from "@astryxdesign/core/DateInput";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Divider } from "@astryxdesign/core/Divider";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -267,11 +268,12 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
     });
   };
 
+  const isNarrow = useMediaQuery("(width < 560px)");
   const columns: TableColumn<DayOffEntry>[] = [
     {
       key: "date",
       header: "날짜",
-      width: pixel(140),
+      width: pixel(isNarrow ? 100 : 140),
       renderCell: (d) => (
         <HStack align="center">
           <Text size="sm" color={d.dayOff ? "error" : "secondary"} hasTabularNumbers textWrap="nowrap">
@@ -302,7 +304,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
     {
       key: "action",
       header: "",
-      width: pixel(150),
+      width: pixel(isNarrow ? 130 : 150),
       align: "end",
       renderCell: (d) => {
         const label = d.mark === "removed" ? "다시 쉬는 날로" : "쉬는 날에서 빼기";
@@ -330,7 +332,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
         </Text>
       </VStack>
 
-      <HStack gap={4} align="end" justify="between">
+      <HStack gap={4} align="end" justify="between" wrap="wrap">
         <HStack gap={2} align="center">
           <IconButton
             label="이전 해"
@@ -375,7 +377,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
 
       <Table
         data={view.days}
-        columns={columns}
+        columns={isNarrow ? columns.filter(({ key }) => key !== "mark") : columns}
         idKey="date"
         density="compact"
         emptyState={<EmptyState title="쉬는 날이 없습니다" description="위에서 날짜를 골라 더하세요." isCompact />}

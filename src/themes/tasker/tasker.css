@@ -602,6 +602,19 @@
     overflow-wrap: break-word;
   }
 
+  .astryx-layout-content:is([data-under-detail]) {
+    isolation: isolate;
+  }
+
+  .astryx-layout-panel:is([data-overlaps]) {
+    position: relative;
+    transition: box-shadow var(--duration-medium-min) var(--ease-move);
+  }
+
+  .astryx-layout-panel:is([data-overlaps="true"]) {
+    box-shadow: var(--shadow-high);
+  }
+
   .astryx-dialog {
     word-break: keep-all;
     overflow-wrap: break-word;

@@ -63,6 +63,16 @@ const SELECTED_SEGMENT_OUTLINED = { boxShadow: "inset 0 0 0 1px var(--color-bord
 // 바깥에 그리면 목록이 줄의 좌우를 잘라 위아래 선만 남는다.
 const FOCUS_RING_INSIDE_ROW = { outlineOffset: "calc(-1 * var(--focus-outline-width))" };
 
+const CENTER_STAYS_UNDER_DETAIL = { ":is([data-under-detail])": { isolation: "isolate" } };
+
+const DETAIL_FLOATS_WHILE_OVERLAPPING = {
+  ":is([data-overlaps])": {
+    position: "relative",
+    transition: "box-shadow var(--duration-medium-min) var(--ease-move)",
+  },
+  ':is([data-overlaps="true"])': { boxShadow: "var(--shadow-high)" },
+};
+
 export const taskerTheme = defineTheme({
   name: "tasker",
   extends: neutralTheme,
@@ -73,6 +83,8 @@ export const taskerTheme = defineTheme({
       "color:success": { color: "var(--color-text-success)" },
     },
     layout: { base: KOREAN_LINE_BREAK },
+    "layout-content": { base: CENTER_STAYS_UNDER_DETAIL },
+    "layout-panel": { base: DETAIL_FLOATS_WHILE_OVERLAPPING },
     dialog: { base: KOREAN_LINE_BREAK },
     banner: { base: KOREAN_LINE_BREAK },
     toast: { base: KOREAN_LINE_BREAK },

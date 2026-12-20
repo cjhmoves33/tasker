@@ -7,6 +7,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
@@ -250,6 +251,7 @@ type LaneProps = {
   scale: TimelineScale;
   today: ISODate;
   isFolded: boolean;
+  isStatusAsDot: boolean;
   isSelected: boolean;
   preview: Period | null;
   parent: Period | null;
@@ -264,7 +266,7 @@ type LaneProps = {
 };
 
 const Lane = memo(function Lane(props: LaneProps) {
-  const { line, isFolded, isSelected, onFold, onSelect, onToggle } = props;
+  const { line, isFolded, isStatusAsDot, isSelected, onFold, onSelect, onToggle } = props;
   const { item, name, depth, hue } = line;
   const isTask = item?.kind === "task";
   const isDone = isTask && item.state === "done";
@@ -311,18 +313,28 @@ const Lane = memo(function Lane(props: LaneProps) {
           </Text>
           {isTask && item.recurring && <RecurringMark />}
         </HStack>
-        {item && <LaneStatus item={item} />}
+        {item && <LaneStatus item={item} isAsDot={isStatusAsDot} />}
       </HStack>
       <Track {...props} />
     </HStack>
   );
 });
 
-function LaneStatus({ item }: { item: Item }) {
+const nameColumn = (width: number): CSSProperties => ({ "--tk-tl-name": `${width}px` });
+
+function LaneStatus({ item, isAsDot }: { item: Item; isAsDot: boolean }) {
   const { remaining } = item;
   if (!remaining) return null;
   if (item.kind !== "task") return <RemainingText remaining={remaining} />;
-  if (item.state === "slipped") return <StatusText tone="error">{`밀림 ${-remaining.days}일`}</StatusText>;
+  if (item.state === "slipped") {
+    const text = `밀림 ${-remaining.days}일`;
+    if (!isAsDot) return <StatusText tone="error">{text}</StatusText>;
+    return (
+      <Tooltip content={text}>
+        <StatusDot variant="error" label={text} />
+      </Tooltip>
+    );
+  }
   if (item.state !== "ongoing") return null;
   return <RemainingText remaining={remaining} text={remaining.days === 0 ? "오늘까지" : undefined} />;
 }
@@ -559,9 +571,10 @@ type Props = {
   onSelect: (ref: DetailRef) => void;
   onGoToDeadlines: () => void;
   dispatch: Dispatch;
+  names: { width: number; isStatusAsDot: boolean };
 };
 
-export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines, dispatch }: Props) {
+export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines, dispatch, names }: Props) {
   const [showsDone, setShowsDone] = useState(false);
   const [folded, setFolded] = useState(loadTimelineFolded);
   const view = useMemo(() => timeline(data, today, KOREAN_HOLIDAYS, { showsDone }), [data, today, showsDone]);
@@ -601,9 +614,13 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
   const goTo = useCallback(
     (index: number) => {
       const el = scrollerRef.current;
-      if (el) scrollWhenReady(el, (index - DAYS_BEFORE_TODAY) * dayWidth());
+      if (!el) return;
+      const day = dayWidth();
+      const daysShown = Math.floor((el.clientWidth - names.width) / day);
+      const before = Math.max(0, Math.min(DAYS_BEFORE_TODAY, Math.floor(daysShown / 2)));
+      scrollWhenReady(el, (index - before) * day);
     },
-    [dayWidth],
+    [dayWidth, names.width],
   );
 
   const goToToday = useEffectEvent(() => goTo(todayIndex));
@@ -737,6 +754,7 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
               label="타임라인"
               height="100%"
               className="tk-timeline"
+              style={nameColumn(names.width)}
               data-dragging={drag?.edge}
             >
               <VStack width={`calc(var(--tk-tl-name) + ${cells(scale.dayCount)})`}>
@@ -759,6 +777,7 @@ export function TimelineView({ data, today, selected, onSelect, onGoToDeadlines,
                             scale={scale}
                             today={today}
                             isFolded={folded.has(line.key)}
+                            isStatusAsDot={names.isStatusAsDot}
                             isSelected={item !== null && selected?.kind === item.kind && selected.id === item.id}
                             preview={preview}
                             parent={(line.parentId && previews.get(line.parentId)) || (item?.parent ?? null)}

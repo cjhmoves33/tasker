@@ -4,87 +4,112 @@ export const DETAIL_SIZE = { default: 360, min: 332, max: 560 };
 export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
 
-const MONTH_DAY_CELL_MIN = 100;
-const TIMELINE_NAME_COLUMN = 320;
-const TIMELINE_DAY_CELL = 32;
-const TIMELINE_MIN_DAYS = 14;
+const ICON_BAR = 56;
+const CENTER_MIN = 384;
+const HANDLE_LINE = 1;
+const ICON_BAR_AT_BOTTOM_BELOW = ICON_BAR + CENTER_MIN;
+const SIDEBAR_HIDDEN_BELOW = ICON_BAR + SIDEBAR_SIZE.min + CENTER_MIN;
+const DETAIL_COVERS_CENTER_BELOW = 800;
 
-const CENTER_MIN: Record<CenterView, number> = {
-  checklist: 440,
-  calendar: 7 * MONTH_DAY_CELL_MIN,
-  timeline: TIMELINE_NAME_COLUMN + TIMELINE_MIN_DAYS * TIMELINE_DAY_CELL,
-};
-
-const CENTER_MIN_FOR_DRAGGED_DETAIL = CENTER_MIN.checklist;
 const DRAG_THRESHOLD_PX = 5;
-
-export const hasSidebar = (view: CenterView) => view !== "timeline";
 
 export const COMPACT_ROWS_BELOW = 600;
 
+const TIMELINE_NAME = { min: 200, max: 320 };
+const TIMELINE_TWO_WEEKS = 14 * 32;
+const TIMELINE_STATUS_AS_DOT_BELOW = 260;
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+
+export const hasSidebar = (view: CenterView) => view !== "timeline";
+
+export function timelineNames(center: number): { width: number; isStatusAsDot: boolean } {
+  const width = clamp(center - TIMELINE_TWO_WEEKS, TIMELINE_NAME.min, TIMELINE_NAME.max);
+  return { width, isStatusAsDot: width < TIMELINE_STATUS_AS_DOT_BELOW };
+}
+
 type PanelFitInput = {
-  available: number;
+  windowWidth: number;
   view: CenterView;
   sidebar: number;
   isSidebarCollapsed: boolean;
-  isSidebarReopenedWhileNarrow: boolean;
   openDetailWidth: number | null;
   isDetailWidenedWhileNarrow: boolean;
 };
 
 export type PanelFit = {
+  isIconBarAtBottom: boolean;
   isTooNarrowForSidebar: boolean;
-  isSidebarHidden: boolean;
+  detailCoversCenter: boolean;
+  detailOverlapsCenter: boolean;
+  sidebarWidth: number;
+  sidebarRoom: number;
   detailWidth: number;
+  detailRoom: number;
   center: number;
+  visibleCenter: number;
 };
 
 export function fitPanels({
-  available,
+  windowWidth,
   view,
   sidebar,
   isSidebarCollapsed,
-  isSidebarReopenedWhileNarrow,
   openDetailWidth,
   isDetailWidenedWhileNarrow,
 }: PanelFitInput): PanelFit {
-  const min = CENTER_MIN[view];
-  const isCollapsed = isSidebarCollapsed || !hasSidebar(view);
-  const detailWanted = openDetailWidth ?? 0;
-  const isTooNarrowForSidebar = !isCollapsed && available - sidebar - detailWanted < min;
-  const isSidebarHidden = isTooNarrowForSidebar && !isSidebarReopenedWhileNarrow;
-  const sidebarWidth = isCollapsed || isSidebarHidden ? 0 : sidebar;
-  const minBesideDetail = isDetailWidenedWhileNarrow ? CENTER_MIN_FOR_DRAGGED_DETAIL : min;
-  const detailWidth =
-    openDetailWidth === null
-      ? 0
-      : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - minBesideDetail));
-  return { isTooNarrowForSidebar, isSidebarHidden, detailWidth, center: available - sidebarWidth - detailWidth };
+  const isIconBarAtBottom = windowWidth < ICON_BAR_AT_BOTTOM_BELOW;
+  const isTooNarrowForSidebar = windowWidth < SIDEBAR_HIDDEN_BELOW;
+  const detailCoversCenter = windowWidth < DETAIL_COVERS_CENTER_BELOW;
+  const area = windowWidth - (isIconBarAtBottom ? 0 : ICON_BAR);
+
+  const besideCenter = openDetailWidth !== null && !detailCoversCenter ? DETAIL_SIZE.min : 0;
+  const sidebarRoom = Math.max(SIDEBAR_SIZE.min, area - CENTER_MIN - besideCenter);
+  const isSidebarBeside = hasSidebar(view) && !isSidebarCollapsed && !isTooNarrowForSidebar;
+  const sidebarWidth = isSidebarBeside ? Math.min(sidebar, sidebarRoom) : 0;
+
+  const besideSidebar = area - sidebarWidth;
+  const handleLines = [isSidebarBeside, !detailCoversCenter].filter(Boolean).length * HANDLE_LINE;
+  const detailRoom = besideSidebar - handleLines;
+  const fitting = Math.max(DETAIL_SIZE.min, besideSidebar - CENTER_MIN);
+  const detailBeside = Math.min(openDetailWidth ?? 0, isDetailWidenedWhileNarrow ? detailRoom : fitting);
+  const isCovered = openDetailWidth !== null && detailCoversCenter;
+  const detailWidth = isCovered ? detailRoom : detailBeside;
+
+  const visibleCenter = isCovered ? 0 : besideSidebar - detailWidth;
+  const center = isCovered ? besideSidebar : Math.max(visibleCenter, Math.min(CENTER_MIN, besideSidebar));
+  return {
+    isIconBarAtBottom,
+    isTooNarrowForSidebar,
+    detailCoversCenter,
+    detailOverlapsCenter: !isCovered && visibleCenter < center,
+    sidebarWidth,
+    sidebarRoom,
+    detailWidth,
+    detailRoom,
+    center,
+    visibleCenter,
+  };
 }
 
-export type DetailAtPress = { chosen: number; shown: number; isSidebarReopened: boolean };
+export type WidthAtPress = { chosen: number; shown: number };
 
-export function dragDetail({
-  available,
-  sidebar,
-  from,
-  delta,
-}: {
-  available: number;
-  sidebar: number;
-  from: DetailAtPress;
-  delta: number;
-}): { chosen: number; isResized: boolean; isSidebarReopened: boolean } {
-  const roomBeside = (sidebarWidth: number) => available - sidebarWidth - CENTER_MIN_FOR_DRAGGED_DETAIL;
-  const isSidebarInTheWay = from.isSidebarReopened && roomBeside(sidebar) < DETAIL_SIZE.default;
-  const room = roomBeside(from.isSidebarReopened && !isSidebarInTheWay ? sidebar : 0);
-  const wouldLoseByShakyClick = isSidebarInTheWay || from.chosen !== from.shown;
-  const moved = wouldLoseByShakyClick && Math.abs(delta) < DRAG_THRESHOLD_PX ? 0 : delta;
-  const width = Math.min(Math.max(from.shown + moved, DETAIL_SIZE.min), Math.max(from.shown, room));
+const movedUnlessShaky = ({ chosen, shown }: WidthAtPress, delta: number) => {
+  const wouldLoseChosen = chosen !== shown;
+  return wouldLoseChosen && Math.abs(delta) < DRAG_THRESHOLD_PX ? 0 : delta;
+};
+
+export function dragDetail({ room, from, delta }: { room: number; from: WidthAtPress; delta: number }): {
+  chosen: number;
+  isResized: boolean;
+} {
+  const max = Math.max(from.shown, Math.min(DETAIL_SIZE.max, room));
+  const width = clamp(from.shown + movedUnlessShaky(from, delta), DETAIL_SIZE.min, max);
   const isResized = width !== from.shown;
-  return {
-    chosen: isResized ? width : from.chosen,
-    isResized,
-    isSidebarReopened: from.isSidebarReopened && !(isSidebarInTheWay && width > from.shown),
-  };
+  return { chosen: isResized ? width : from.chosen, isResized };
+}
+
+export function dragSidebar({ room, from, delta }: { room: number; from: WidthAtPress; delta: number }): number {
+  const width = Math.min(from.shown + movedUnlessShaky(from, delta), Math.max(from.shown, room));
+  return width === from.shown ? from.chosen : width;
 }

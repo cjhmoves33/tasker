@@ -555,7 +555,7 @@ export default {
     {
       name: "month-narrow-cells",
       title:
-        '상세 패널을 넓혀 월 뷰의 칸이 좁아지면 "+n개 더보기"를 "+n"으로 줄이고(올리면 보이는 말은 그대로), 더 좁아지면 시각 대신 제목을 보인다. 밀린 할 일은 빨간 시각 대신 빨간 점을 둔다',
+        '창을 좁혀 월 뷰의 칸이 좁아지면 "+n개 더보기"를 "+n"으로 줄이고(올리면 보이는 말은 그대로), 더 좁아지면 시각 대신 제목을 보인다. 밀린 할 일은 빨간 시각 대신 빨간 점을 둔다',
       fixes: ["#103"],
       steps: [
         "click-text:스탠드업",
@@ -563,16 +563,11 @@ export default {
         `wait-for:${MORE}.length > 0 && ${MORE}.every((m) => /^\\+\\d+개 더보기$/.test(m.innerText.trim()))`,
         `check:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width > 20)`,
         `check:${SLIPPED_TIMES}.length > 0 && ${SLIPPED_TIMES}.every((t) => !(${SLIPPED_DOT_WIDTH})(t))`,
-        "viewport:960,828",
-        'hover:[aria-label="상세 패널 폭 조절"]',
-        "drag:-20,0",
-        "wait-for:Math.round(document.querySelector('[aria-label=\"상세\"]').getBoundingClientRect().width) === 352",
+        "viewport:1240,828",
         `wait-for:${MORE}.length > 0 && ${MORE}.every((m) => /^\\+\\d+$/.test(m.innerText.trim()) && /^일정 \\d+개 더 보기$/.test(m.title))`,
         `check:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width > 20)`,
         "shot:조금좁은칸",
-        'hover:[aria-label="상세 패널 폭 조절"]',
-        "drag:-300,0",
-        "wait-for:Math.round(document.querySelector('[aria-label=\"상세\"]').getBoundingClientRect().width) === 464",
+        "viewport:960,828",
         `wait-for:${TIMES}.length > 0 && ${TIMES}.every((t) => t.getBoundingClientRect().width <= 1)`,
         `check:${TIMES}.every((t) => t.closest(".tk-line").querySelector(".tk-line__title").getBoundingClientRect().width > 14)`,
         `check:${SLIPPED_TIMES}.length > 0 && ${SLIPPED_TIMES}.every((t) => (${SLIPPED_DOT_WIDTH})(t) > 0)`,

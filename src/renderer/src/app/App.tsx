@@ -2,10 +2,11 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useHotkeys } from "@astryxdesign/core/hooks";
+import { Drawer } from "@astryxdesign/core/Drawer";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { Layout, LayoutPanel } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutFooter, LayoutPanel } from "@astryxdesign/core/Layout";
 import { ResizeHandle } from "@astryxdesign/core/Resizable";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
@@ -36,8 +37,9 @@ import { KOREAN_HOLIDAYS } from "./holidays";
 import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
 import { useMenuBar } from "./useMenuBar";
+import { useSkipCovered } from "./useSkipCovered";
 import { type Dispatch, useTasker } from "./useTasker";
-import { CENTER_VIEWS, type CenterView, hasSidebar } from "./panelLayout";
+import { CENTER_VIEWS, type CenterView, hasSidebar, timelineNames } from "./panelLayout";
 import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
@@ -87,15 +89,20 @@ export function App() {
   const detailOpenedFrom = useRef<Element | null>(null);
   const confirm = useConfirm();
 
-  const setView = (view: CenterView) => setUi((u) => ({ ...u, view }));
+  const setView = (view: CenterView) => {
+    panels.setSidebarOverlayOpen(false);
+    setUi((u) => ({ ...u, view, selected: panels.fit.detailCoversCenter ? null : u.selected }));
+  };
   const setScope = (scope: Scope) => {
     detailOpenedFrom.current = document.activeElement;
+    panels.setSidebarOverlayOpen(false);
     setUi((u) => ({
       ...u,
       view: "checklist",
       scope,
-      selected:
-        scope.kind === "project"
+      selected: panels.fit.detailCoversCenter
+        ? null
+        : scope.kind === "project"
           ? { kind: "project", id: scope.projectId }
           : scope.kind === "area"
             ? { kind: "area", id: scope.areaId }
@@ -220,6 +227,7 @@ export function App() {
     [data, ui.selected, today],
   );
   const panels = usePanels(ui.view, selected !== null);
+  const skipCovered = useSkipCovered();
   const scope = data ? resolveScope(data, ui.scope) : ui.scope;
 
   const kept = selected ? ui.selected : null;
@@ -261,6 +269,52 @@ export function App() {
     />
   );
 
+  const { fit } = panels;
+  const iconBarButtons = (
+    <>
+      {railButton("checklist", "체크리스트", ListChecks)}
+      {railButton("calendar", "캘린더", CalendarDays)}
+      {railButton("timeline", "타임라인", ChartNoAxesGantt)}
+      <IconButton
+        label="검색 (⌘K)"
+        tooltip="검색 (⌘K)"
+        icon={<Icon icon="search" />}
+        variant="ghost"
+        onClick={openSearch}
+      />
+      <IconButton
+        label="설정 (⌘,)"
+        tooltip="설정 (⌘,)"
+        icon={<Icon icon={Settings} />}
+        variant="ghost"
+        onClick={openSettings}
+      />
+      {isSidebarView && (
+        <IconButton
+          label={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
+          tooltip={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
+          icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
+          variant="ghost"
+          onClick={panels.toggleSidebar}
+        />
+      )}
+    </>
+  );
+  const sidebarLabel = ui.view === "checklist" ? "범위" : "걸러 보기";
+  const sidebarContent =
+    ui.view === "checklist" ? (
+      <Sidebar
+        data={data}
+        today={today}
+        scope={scope}
+        onScope={setScope}
+        dispatch={dispatch}
+        askConfirm={confirm.ask}
+      />
+    ) : (
+      <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
+    );
+
   return (
     <VStack height="100vh">
       {problem?.kind === "save" && (
@@ -278,125 +332,110 @@ export function App() {
       <Layout
         height="fill"
         start={
-          <LayoutPanel width={56} hasDivider padding={2} label="뷰 전환">
-            <VStack gap={2} hAlign="center">
-              {railButton("checklist", "체크리스트", ListChecks)}
-              {railButton("calendar", "캘린더", CalendarDays)}
-              {railButton("timeline", "타임라인", ChartNoAxesGantt)}
-              <IconButton
-                label="검색 (⌘K)"
-                tooltip="검색 (⌘K)"
-                icon={<Icon icon="search" />}
-                variant="ghost"
-                onClick={openSearch}
-              />
-              <IconButton
-                label="설정 (⌘,)"
-                tooltip="설정 (⌘,)"
-                icon={<Icon icon={Settings} />}
-                variant="ghost"
-                onClick={openSettings}
-              />
-              {isSidebarView && (
-                <IconButton
-                  label={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-                  tooltip={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-                  icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
-                  variant="ghost"
-                  onClick={panels.toggleSidebar}
-                />
-              )}
-            </VStack>
-          </LayoutPanel>
+          fit.isIconBarAtBottom ? undefined : (
+            <LayoutPanel width={56} hasDivider padding={2} label="뷰 전환">
+              <VStack gap={2} hAlign="center">
+                {iconBarButtons}
+              </VStack>
+            </LayoutPanel>
+          )
+        }
+        footer={
+          fit.isIconBarAtBottom ? (
+            <LayoutFooter hasDivider padding={2} label="뷰 전환">
+              <HStack justify="around" align="center">
+                {iconBarButtons}
+              </HStack>
+            </LayoutFooter>
+          ) : undefined
         }
         content={
           <Layout
-            ref={panels.layoutRef}
             height="fill"
             start={
-              isSidebarView ? (
+              isSidebarView && !fit.isTooNarrowForSidebar ? (
                 <>
                   <HStack>
                     <LayoutPanel
                       ref={panels.sidebarRef}
-                      width={panels.isSidebarShown ? panels.sidebarWidth : 0}
+                      width={fit.sidebarWidth}
                       padding={0}
                       isScrollable={false}
                       inert={!panels.isSidebarShown}
                     >
-                      <LayoutPanel
-                        width={panels.sidebarWidth}
-                        padding={3}
-                        label={ui.view === "checklist" ? "범위" : "걸러 보기"}
-                      >
-                        {ui.view === "checklist" ? (
-                          <Sidebar
-                            data={data}
-                            today={today}
-                            scope={scope}
-                            onScope={setScope}
-                            dispatch={dispatch}
-                            askConfirm={confirm.ask}
-                          />
-                        ) : (
-                          <CalendarFilters
-                            data={data}
-                            hidden={ui.hidden}
-                            onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))}
-                          />
-                        )}
+                      <LayoutPanel width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
+                        {sidebarContent}
                       </LayoutPanel>
                     </LayoutPanel>
                   </HStack>
                   <ResizeHandle
                     hasDivider={panels.hasSidebarDivider}
                     isAlwaysVisible={panels.isSidebarShown || ui.view !== "calendar"}
-                    resizable={panels.sidebar.props}
+                    resizable={panels.sidebarHandle}
                     label="사이드바 폭 조절"
                   />
                 </>
               ) : undefined
             }
             content={
-              ui.view === "checklist" ? (
-                <ChecklistView
-                  data={data}
-                  today={today}
-                  scope={scope}
-                  selected={ui.selected}
-                  onSelect={select}
-                  onScope={setScope}
-                  dispatch={dispatchAndFollow}
-                  quickAddRef={quickAddRef}
-                  listRef={listRef}
-                  isCompactRows={panels.isCompactRows}
-                />
-              ) : ui.view === "timeline" ? (
-                <TimelineView
-                  data={data}
-                  today={today}
-                  selected={ui.selected}
-                  onSelect={select}
-                  onGoToDeadlines={goToDeadlines}
-                  dispatch={dispatchAndFollow}
-                />
-              ) : (
-                <CalendarView
-                  data={data}
-                  today={today}
-                  hidden={ui.hidden}
-                  period={ui.calendarPeriod}
-                  onPeriodChange={setCalendarPeriod}
-                  onSelect={select}
-                  dispatch={dispatchAndFollow}
-                />
-              )
+              <LayoutContent
+                padding={0}
+                isScrollable={false}
+                inert={fit.visibleCenter === 0}
+                onFocus={skipCovered}
+                data-under-detail=""
+              >
+                <VStack width={fit.visibleCenter < fit.center ? fit.center : "100%"} height="100%">
+                  {ui.view === "checklist" ? (
+                    <ChecklistView
+                      data={data}
+                      today={today}
+                      scope={scope}
+                      selected={ui.selected}
+                      onSelect={select}
+                      onScope={setScope}
+                      dispatch={dispatchAndFollow}
+                      quickAddRef={quickAddRef}
+                      listRef={listRef}
+                      isCompactRows={panels.isCompactRows}
+                    />
+                  ) : ui.view === "timeline" ? (
+                    <TimelineView
+                      data={data}
+                      today={today}
+                      selected={ui.selected}
+                      onSelect={select}
+                      onGoToDeadlines={goToDeadlines}
+                      dispatch={dispatchAndFollow}
+                      names={timelineNames(fit.center)}
+                    />
+                  ) : (
+                    <CalendarView
+                      data={data}
+                      today={today}
+                      hidden={ui.hidden}
+                      period={ui.calendarPeriod}
+                      onPeriodChange={setCalendarPeriod}
+                      onSelect={select}
+                      dispatch={dispatchAndFollow}
+                    />
+                  )}
+                </VStack>
+              </LayoutContent>
             }
             end={
               selected ? (
                 <>
-                  <ResizeHandle isReversed hasDivider label="상세 패널 폭 조절" resizable={panels.detailHandle} />
-                  <LayoutPanel width={panels.fit.detailWidth} padding={0} isScrollable={false} label="상세">
+                  {!fit.detailCoversCenter && (
+                    <ResizeHandle isReversed hasDivider label="상세 패널 폭 조절" resizable={panels.detailHandle} />
+                  )}
+                  <LayoutPanel
+                    width={fit.detailWidth}
+                    padding={0}
+                    isScrollable={false}
+                    label="상세"
+                    data-overlaps={fit.detailOverlapsCenter}
+                  >
                     <DetailPanel
                       d={selected}
                       today={today}
@@ -411,6 +450,18 @@ export function App() {
           />
         }
       />
+      {isSidebarView && fit.isTooNarrowForSidebar && (
+        <Drawer
+          isOpen={panels.isSidebarOverlayOpen}
+          onOpenChange={panels.setSidebarOverlayOpen}
+          side="start"
+          width={panels.sidebarInnerWidth}
+          padding={3}
+          label={sidebarLabel}
+        >
+          {sidebarContent}
+        </Drawer>
+      )}
       <SearchPalette data={data} today={today} isOpen={searchOpen} onOpenChange={setSearchOpen} onPick={pick} />
       <SettingsDialog
         data={data}
