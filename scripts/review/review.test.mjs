@@ -229,6 +229,7 @@ describe("지적 처리", () => {
     const r = changedRepo();
     const add = ["adversarial", "standards"].map((kind) => ({ kind, why: "까닭" }));
     await review(r, fakeClaude({ 고르기: { add }, "깨뜨려 보기": { findings: [finding("깨짐", "src/b.ts")] } }));
+    r.write("src/a.ts", "const a = 2;\nconst c = 1;\n");
     r.write("src/b.ts", "const b = 2;\n");
     expect(beforeScenarios(r.root).scenarios).toBeNull();
     const again = fakeClaude();
@@ -236,6 +237,7 @@ describe("지적 처리", () => {
     expect(again.kinds()).toEqual(["기본", "깨뜨려 보기"]);
     for (const { prompt } of again.asked) {
       expect(prompt).toContain("+const b = 2;");
+      expect(prompt).toContain("+const c = 1;");
       expect(prompt).not.toContain("+const a = 2;");
     }
     expect(again.asked[1].prompt).toContain("깨짐");
