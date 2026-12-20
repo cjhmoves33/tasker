@@ -111,7 +111,7 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, new
               label="새 리스트 이름"
               isLabelHidden
               size="sm"
-              placeholder="새 리스트 이름 (예: 샵바이)"
+              placeholder="새 리스트 이름 (예: 회사)"
               value={newList.name}
               onChange={(name) => onNewList({ ...newList, name })}
               onEnter={submitArea}

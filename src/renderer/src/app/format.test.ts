@@ -168,7 +168,7 @@ describe("빠른 추가 미리보기 줄 (quickAddPreviewText)", () => {
   it('반복은 "매일", "매주 월, 수", "매월 25일"로 쓴다', () => {
     expect(preview("매일 메일 정리", { kind: "today" })).toBe("12월 13일 (일) · 매일 · 제목: 메일 정리");
     expect(preview("매주 월, 수 운동", { kind: "today" })).toBe("12월 14일 (월) · 매주 월, 수 · 제목: 운동");
-    expect(preview("매월 25일 정산", { kind: "today" })).toBe("12월 25일 (금) · 매월 25일 · 제목: 정산");
+    expect(preview("매월 25일 보고", { kind: "today" })).toBe("12월 25일 (금) · 매월 25일 · 제목: 보고");
   });
 
   it("알아들은 것이 없으면 제목만 쓴다", () => {

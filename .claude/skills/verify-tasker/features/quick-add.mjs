@@ -40,7 +40,7 @@ export default {
       name: "project-due",
       title: "리스트 범위에서 업무 마감",
       steps: [
-        "click-text:샵바이",
+        "click-text:회사",
         'click:input[placeholder^="업무 추가"]',
         "type:금요일까지 기획서",
         "see:이름: 기획서",

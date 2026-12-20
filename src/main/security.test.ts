@@ -59,8 +59,8 @@ describe("외부 브라우저로 열 주소", () => {
 describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
   const view = {
     groups: [
-      { kind: "slipped", tasks: [{ id: "t1", title: "스키마 확인", time: null }] },
-      { kind: "ongoing", tasks: [{ id: "t2", title: "스탠드업", time: "09:30" }] },
+      { kind: "slipped", tasks: [{ id: "t1", title: "명단 확인", time: null }] },
+      { kind: "ongoing", tasks: [{ id: "t2", title: "팀 모임", time: "09:30" }] },
     ],
     more: 0,
     total: 2,
@@ -79,14 +79,14 @@ describe("화면이 보낸 메뉴 막대 아이콘의 메뉴 내용", () => {
       x: 1,
     };
     expect(menuBarViewFrom(extra)).toEqual({
-      groups: [{ kind: "slipped", tasks: [{ id: "t1", title: "스키마 확인", time: null }] }],
+      groups: [{ kind: "slipped", tasks: [{ id: "t1", title: "명단 확인", time: null }] }],
       more: 0,
       total: 1,
     });
   });
 
   const task = (patch: object) => ({
-    groups: [{ kind: "ongoing", tasks: [{ id: "t2", title: "스탠드업", time: "09:30", ...patch }] }],
+    groups: [{ kind: "ongoing", tasks: [{ id: "t2", title: "팀 모임", time: "09:30", ...patch }] }],
     more: 0,
     total: 1,
   });

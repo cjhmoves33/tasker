@@ -103,8 +103,8 @@ describe("빠른 추가 Enter 한 번에 추가 한 번 (createQuickAddEnter)", 
 
     it("③에서 추가가 거부된 뒤(업무 마감 없음) 마감 칸을 골랐다 돌아와 누른 Enter는 다시 추가한다", () => {
       expect(
-        addsOf([start, composingEnter("디자인 시안"), end("디자인 시안"), blur, plainEnter("디자인 시안")]),
-      ).toEqual(["디자인 시안", "디자인 시안"]);
+        addsOf([start, composingEnter("송년회 초대장"), end("송년회 초대장"), blur, plainEnter("송년회 초대장")]),
+      ).toEqual(["송년회 초대장", "송년회 초대장"]);
     });
   });
 });

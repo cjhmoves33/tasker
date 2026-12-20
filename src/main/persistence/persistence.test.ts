@@ -42,9 +42,9 @@ describe("저장", () => {
 
   it("저장한 데이터를 다시 읽을 수 있고, 임시 파일을 남기지 않는다", () => {
     const store = createPersistence({ dir, now: at("2026-12-09T10:00:00") });
-    store.save(sample("샵바이"));
+    store.save(sample("회사"));
 
-    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("샵바이"));
+    expect(createPersistence({ dir, now: at("2026-12-09T11:00:00") }).load()).toEqual(sample("회사"));
     expect(readdirSync(dir).sort()).toEqual(["data.json"]);
   });
   it("그날 처음 덮어쓸 때 덮어쓰기 직전 파일을 그날 날짜로 백업한다", () => {
@@ -158,11 +158,11 @@ describe("깨진 파일 복구", () => {
 
 const V1 = {
   version: 1,
-  areas: [{ id: "a1", name: "샵바이", createdAt: "2026-12-01T09:00:00" }],
+  areas: [{ id: "a1", name: "회사", createdAt: "2026-12-01T09:00:00" }],
   projects: [
     {
       id: "p1",
-      name: "결제 페이지 리뉴얼",
+      name: "신년 워크숍 준비",
       areaId: "a1",
       start: "2026-12-01",
       due: "2026-12-18",
@@ -174,7 +174,7 @@ const V1 = {
   tasks: [
     {
       id: "t1",
-      title: "시안 검토",
+      title: "초안 검토",
       projectId: "p1",
       scheduled: "2026-12-09",
       time: "14:00",
@@ -200,7 +200,7 @@ const V1_AS_V3: Data = {
   areas: [
     {
       id: "a1",
-      name: "샵바이",
+      name: "회사",
       start: null,
       due: null,
       memo: "",
@@ -212,7 +212,7 @@ const V1_AS_V3: Data = {
   projects: [
     {
       id: "p1",
-      name: "결제 페이지 리뉴얼",
+      name: "신년 워크숍 준비",
       areaId: "a1",
       start: "2026-12-01",
       due: "2026-12-18",
@@ -226,7 +226,7 @@ const V1_AS_V3: Data = {
   tasks: [
     {
       id: "t1",
-      title: "시안 검토",
+      title: "초안 검토",
       projectId: "p1",
       start: "2026-12-09",
       due: "2026-12-09",
@@ -390,9 +390,9 @@ describe("내보내기와 가져오기", () => {
     const store = createPersistence({ dir, now: at("2026-12-11T10:00:00") });
     const file = join(picked, "Tasker 백업 2026-12-11.json");
 
-    store.exportTo(file, sample("샵바이"));
+    store.exportTo(file, sample("회사"));
 
-    expect(store.readImport(file)).toEqual(sample("샵바이"));
+    expect(store.readImport(file)).toEqual(sample("회사"));
     expect(readdirSync(picked)).toEqual(["Tasker 백업 2026-12-11.json"]);
   });
 

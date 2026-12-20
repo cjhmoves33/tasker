@@ -110,7 +110,7 @@ export default {
       name: "no-motion-without-button",
       title: "창이 좁아져 숨을 때와 끌어서 접을 때는 움직임 없이 바로 바뀐다",
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
         "wait:600",
         COUNT_MOTIONS,
@@ -131,7 +131,7 @@ export default {
         "좁은 창에서 상세 패널을 넓히다 되돌아오거나, 누르다 조금 흔들리거나, 이미 최소 폭인데 더 좁혀도 창을 넓힐 때 고른 폭으로 돌아온다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         detailWidth(360),
         `hover:${DETAIL_HANDLE}`,
         "drag:-140,0",
@@ -161,7 +161,7 @@ export default {
       name: "wide-detail",
       title: "넓은 창에서는 상세 패널을 열어도 사이드바를 두고, 숨기기는 사이드바만 숨긴다",
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "wait:300",
         `check:${SIDEBAR_SHOWN}`,
         `check:${DETAIL_OPEN}`,
@@ -192,7 +192,7 @@ export default {
       title: "사이드바 손잡이에서 Enter로 접었다 펴면, 좁아서 줄어들어 있었어도 고른 폭을 잃지 않는다",
       fixes: ["#103"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         ...[
           ["1320,828", "272"],
           ["960,600", "200"],
@@ -225,7 +225,7 @@ export default {
             `wait-for:${SIDEBAR_HIDDEN}`,
             ...reload,
             `wait-for:!window.tkBeforeReload && ${SIDEBAR_HIDDEN}`,
-            "click-text:스탠드업",
+            "click-text:팀 모임",
             `wait-for:${DETAIL_OPEN}`,
             "viewport:960,600",
             `eval:document.querySelector('${SIDEBAR_HANDLE}').focus()`,
@@ -246,7 +246,7 @@ export default {
         `hover:${SIDEBAR_HANDLE}`,
         "drag:78,0",
         `wait-for:${SIDEBAR_WIDTH} === "350"`,
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         `wait-for:${DETAIL_OPEN}`,
         ...[
           { collapse: ["click-label:사이드바 숨기기"], dx: 250 },
@@ -257,7 +257,7 @@ export default {
               `wait-for:${SIDEBAR_HIDDEN}`,
               "eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)",
               "wait-for:!window.tkBeforeReload",
-              "click-text:스탠드업",
+              "click-text:팀 모임",
             ],
             dx: 250,
           },
@@ -308,7 +308,7 @@ export default {
       title: "사이드바에서 연 확인 창은 창을 좁혀 사이드바가 숨어도 남고, Esc는 그 창만 닫는다",
       fixes: ["#70"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "hover-text:대기 중",
         "click-label:'대기 중' 태그 메뉴",
         "wait:400",
@@ -333,7 +333,7 @@ export default {
         '--state={"view":"calendar"}',
         "see:2026년 12월",
         "key:Meta+KeyL",
-        'wait-for:document.activeElement?.closest("li")?.innerText.includes("주문 목록 필터 QA") && document.activeElement.matches(":focus-visible")',
+        'wait-for:document.activeElement?.closest("li")?.innerText.includes("교육 자료 목록 확인") && document.activeElement.matches(":focus-visible")',
         'check:[...document.querySelectorAll("h3")].some((h) => h.textContent === "오늘")',
         "shot:포커스",
         "click-label:할 일 추가",
