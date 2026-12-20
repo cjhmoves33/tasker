@@ -30,7 +30,8 @@ const MAX_AT_ONCE = 8;
 const ATTEMPTS = 2;
 const LEVEL = { high: "높음", medium: "보통", low: "낮음" };
 
-const level = z.enum(["high", "medium", "low"]);
+const SEVERITIES = ["high", "medium", "low"];
+const level = z.enum(SEVERITIES);
 const FINDINGS = z.array(
   z.object({
     file: z.string(),
@@ -255,6 +256,9 @@ function outcomeOf({ file, name }, answer, issues) {
   return { finding: { file, line: null, title, detail, severity: "high", confidence: "medium" } };
 }
 
+/** 다시 볼 때 심각도는 올리기만 한다. 내릴 수 있으면 막던 지적을 고치지도 반박하지도 않고 넘길 수 있다 */
+const graver = (a, b) => (SEVERITIES.indexOf(a) <= SEVERITIES.indexOf(b) ? a : b);
+
 function applyRound(state, plan) {
   const addFinding = (kind, finding) =>
     state.findings.push({ id: state.findings.length + 1, kind, ...finding, status: "open" });
@@ -273,7 +277,11 @@ function applyRound(state, plan) {
       const finding = openFindings(state).find((open) => open.id === id);
       if (finding === undefined) continue;
       if (verdict === "fixed") finding.status = "fixed";
-      else Object.assign(finding, { severity, detail: `${finding.detail}\n다시 본 결과: ${reason}` });
+      else
+        Object.assign(finding, {
+          severity: graver(finding.severity, severity),
+          detail: `${finding.detail}\n다시 본 결과: ${reason}`,
+        });
     }
     for (const finding of job.result.findings) addFinding(job.kind, finding);
     state.runs.push({ kind: job.kind, by: job.by, why: job.why });

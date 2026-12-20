@@ -379,6 +379,17 @@ describe("지적 처리", () => {
     });
   });
 
+  it("막던 지적은 남아 있는 한, 다시 볼 때 낮다고 해도 계속 막는다", async () => {
+    const r = changedRepo();
+    await review(r, found("틀림"));
+    r.write("src/b.ts", "const b = 2;\n");
+    const lower = { prior: [{ id: 1, verdict: "remains", severity: "low", reason: "영향이 작다" }] };
+    expect(await review(r, fakeClaude({ 기본: lower }))).toMatchObject({
+      passed: false,
+      message: expect.stringMatching(/심각 보통[\s\S]*영향이 작다/),
+    });
+  });
+
   it("막는 지적과 낮은 지적이 함께 나오면 막는 것만 처리하면 된다", async () => {
     const r = changedRepo();
     const minor = { ...finding("사소함"), severity: "low" };
