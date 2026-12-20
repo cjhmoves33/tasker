@@ -8,6 +8,7 @@ import {
   commitFingerprint,
   fingerprint,
   pushesAppCode,
+  issueNumbers,
   prePushProblems,
   pushNotice,
   pushProblem,
@@ -18,6 +19,7 @@ import {
 
 const REVIEW = {
   issues: [96],
+  numbers: [96],
   reviews: [],
   rebutted: [],
   unclear: [],
@@ -308,12 +310,30 @@ describe("실제 git 저장소에서", () => {
     expect(prePushProblems(pushLine(commit("한글")), { root })).toHaveLength(1);
   });
 
-  it("리뷰 없이 남은 통과 표시로는 앱 코드를 push하지 못한다", () => {
+  it("리뷰 없이 남은 통과 표시는 통과한 것으로 치지 않는다", () => {
     const { root, write, commit, pushLine } = repo();
     write("src/a.ts", "export const a = 2;\n");
     const sha = commit("앱");
     startPassMark(root).finish({ scenarios: 1, seconds: 1 });
-    expect(prePushProblems(pushLine(sha), { root })[0].problem).toMatch(/리뷰가 없다/);
+    expect(prePushProblems(pushLine(sha), { root })[0].problem).toMatch(/리뷰의 통과 표시가 없다/);
+    expect(unverifiedAppFiles(root)).toEqual(["src/a.ts"]);
+  });
+
+  it("이슈 번호는 커밋 메시지 어디에 적어도 찾고, 다른 말에 붙은 것은 번호로 보지 않는다", () => {
+    const { root, write, commit } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    commit("feat: 일함 (#96), a&#123; x/y#12\n\n이슈 #97을 닫는다");
+    expect(issueNumbers(root, "main")).toEqual([96, 97]);
+  });
+
+  it("이슈 없이 리뷰한 뒤 커밋에 이슈 번호를 적으면, 다시 리뷰하기 전까지 push를 막는다", () => {
+    const { root, write, commit, pushLine } = repo();
+    write("src/a.ts", "export const a = 2;\n");
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: { ...REVIEW, issues: [], numbers: [] } });
+    const line = pushLine(commit("feat: 일함 (#96)"));
+    expect(prePushProblems(line, { root })[0].problem).toMatch(/요구 사항과 견주지 못했다/);
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review: { ...REVIEW, issues: [], numbers: [96] } });
+    expect(prePushProblems(line, { root })).toEqual([]);
   });
 
   it("PR에 적을 글은 앱 코드를 바꾼 push에서만 알린다", () => {

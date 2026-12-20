@@ -4,7 +4,7 @@ import { bareLines, childrenOf, parse, without } from "./syntax.mjs";
 export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SCENARIO_FILE = /^\.claude\/skills\/verify-tasker\/features\/[^/]+\.mjs$/;
 export const EXCEPTION_LIST = "scripts/lint/exceptions.json";
-// 검사와 관문을 이루는 파일. 무엇을 느슨하게 했는지 모양만으로 가릴 수 없어, 바꾸면 파일마다 한 항목으로 올린다
+// 검사와 관문을 이루는 파일
 const RULE_FILES = [
   /^scripts\/check-[^/]*\.mjs$/,
   /^scripts\/(?:lint|review)\//,
@@ -17,7 +17,13 @@ const RULE_FILES = [
   /^\.oxlintrc\.json$/,
   /^knip\.jsonc$/,
   /^package\.json$/,
+  /^tsconfig\.json$/,
+  /^vitest\.config\./,
+  /^\.prettierignore$/,
+  /^GLOSSARY\.md$/,
 ];
+// check:terms가 규칙으로 읽는 줄
+const GLOSSARY_RULE = /_검사_/;
 const NUMBER = /\d[\d_]*(?:\.\d+)?/g;
 // 무엇을 확인하는지가 아니라 시나리오 목록에 보일 안내다
 const SCENARIO_NOTES = new Set(["title", "code"]);
@@ -70,7 +76,7 @@ const importLines = (text, imports) =>
     ),
   ]);
 
-/** 이름이 겹치면 번호를 붙인다. 겹친 채로 두면 하나의 답이 다른 것의 답을 가린다 */
+/** 검사는 이름으로 짝짓고 기록하니, 겹치면 번호를 붙여 하나가 다른 것을 덮지 않게 한다 */
 function uniqueNames(items, scopeOf = () => "") {
   const used = new Set();
   return items.map((item) => {
@@ -93,7 +99,8 @@ function splitChecks(path, text) {
       { text: text.slice(node.start, node.end), bare: bareLines(source, node).join("\n") },
     ]),
   );
-  const imports = source.program.body.filter((node) => node.type === "ImportDeclaration");
+  // 이름 없이 실행만 하는 import는 코드를 더한 것과 같아 함께 쓰는 줄에 남긴다
+  const imports = source.program.body.filter((node) => node.type === "ImportDeclaration" && node.specifiers.length > 0);
   const holes = [...found.map(({ node }) => node), ...imports, ...(isScenario ? scenarioNotes(source.program) : [])];
   const whole = { ...source.program, start: 0, end: text.length };
   // 검사를 들어낸 자리에는 쉼표나 세미콜론만 남는다
@@ -101,12 +108,13 @@ function splitChecks(path, text) {
   return { checks, shared, imports: importLines(text, imports) };
 }
 
-/** 함께 쓰는 줄은 더하기만 해도 기존 검사를 무르게 할 수 있어(가로채기, 먼저 돌려주기) 올린다. import는 더한 것만으로는 아니다 */
+/** 함께 쓰는 줄은 더하기만 해도 기존 검사를 무르게 할 수 있어(가로채기, 먼저 돌려주기) 올린다. 이름을 더 가져온 것은 뺀다 */
 function changedShared(file, old, now) {
   const removedImports = without(old.imports, now.imports);
   if (removedImports.length === 0 && old.shared.join("\n") === now.shared.join("\n")) return [];
   const removed = [...removedImports, ...without(old.shared, now.shared)];
-  const added = without(now.shared, old.shared);
+  const addedImports = removedImports.length > 0 ? without(now.imports, old.imports) : [];
+  const added = [...addedImports, ...without(now.shared, old.shared)];
   const isMoved = removed.length === 0 && added.length === 0;
   const [before, after] = isMoved ? [old.shared, now.shared] : [removed, added];
   return [{ file, name: "검사들이 함께 쓰는 코드", what: "바꿈", before: before.join("\n"), after: after.join("\n") }];
@@ -140,7 +148,7 @@ function raisedLimits(file, hunks) {
   });
 }
 
-function addedExceptions(before, after) {
+export function addedExceptions(before, after) {
   const entries = (text) => JSON.parse(text).map((entry) => JSON.stringify(entry));
   return without(entries(after), entries(before)).map((added) => {
     const { file, rule } = JSON.parse(added);
@@ -155,10 +163,17 @@ function changedInRuleFile(root, from, to, file, before, after) {
     const [old, now] = [before, after].map((text) => JSON.stringify(JSON.parse(text).scripts, null, 2) ?? "");
     return old === now ? [] : [{ file: path, name: "scripts", what: "바꿈", before: old, after: now }];
   }
-  const hunks = hunksOf(root, from, to, file);
+  const rule = { file: path, name: "검사 장치" };
+  // git hook이나 CI 설정은 이름이나 실행 권한만 바꿔도 꺼진다
+  if (before === after)
+    return [{ ...rule, what: "이름이나 권한을 바꿈", before: file.oldPath, after: `${path} (내용은 그대로다)` }];
+  const hunks = hunksOf(root, from, to, file).filter(
+    ({ removed, added }) => path !== "GLOSSARY.md" || [...removed, ...added].some((line) => GLOSSARY_RULE.test(line)),
+  );
   if (hunks.length === 0) return [];
+  // 무엇을 느슨하게 했는지 모양만으로 가릴 수 없어 파일의 변경을 한 항목으로 올린다
   const linesIn = (side) => hunks.map((hunk) => hunk[side].join("\n")).join("\n…\n");
-  const whole = { file: path, name: "검사 장치", what: "바꿈", before: linesIn("removed"), after: linesIn("added") };
+  const whole = { ...rule, what: "바꿈", before: linesIn("removed"), after: linesIn("added") };
   return [...raisedLimits(path, hunks), whole];
 }
 
@@ -177,9 +192,9 @@ function removedFile(path, oldPath, before) {
 }
 
 function changedIn(root, from, to, file) {
-  const { path, oldPath, binary } = file;
+  const { path, oldPath } = file;
   const kind = kindOf(oldPath);
-  const before = binary || kind === null ? null : readAt(root, from, oldPath);
+  const before = kind === null ? null : readAt(root, from, oldPath);
   if (before === null) return [];
   const after = readAt(root, to, path);
   if (after === null || kindOf(path) !== kind) return [removedFile(path, oldPath, before)];

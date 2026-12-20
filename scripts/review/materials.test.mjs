@@ -1,15 +1,7 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  changedFiles,
-  diffText,
-  issueNumbers,
-  issuesOf,
-  readGithubIssue,
-  splitByFolder,
-  takeSnapshot,
-} from "./materials.mjs";
+import { changedFiles, diffText, issuesOf, readGithubIssue, splitByFolder, takeSnapshot } from "./materials.mjs";
 import { tempRepos } from "./testRepo.mjs";
 
 const repo = tempRepos();
@@ -24,6 +16,16 @@ describe("리뷰할 코드", () => {
     const { base, tree } = takeSnapshot(r.root);
     expect(changedFiles(r.root, base, tree).map(({ path }) => path)).toEqual(["src/a.ts", "src/new.ts"]);
     expect(r.git("diff", "--cached", "--name-only")).toBe("");
+  });
+
+  it("앱 코드 밖의 새 파일은 git에 더했으면 담고, 아니면 빼고 알린다", () => {
+    const r = repo({ "src/a.ts": "1\n" });
+    r.write("docs/더함.md", "문서\n");
+    r.git("add", "docs");
+    r.write("메모.md", "메모\n");
+    const { base, tree, leftOut } = takeSnapshot(r.root);
+    expect(changedFiles(r.root, base, tree).map(({ path }) => path)).toEqual(["docs/더함.md"]);
+    expect(leftOut).toEqual(["메모.md"]);
   });
 
   it("main에 새로 들어온 변경은 빠진다", () => {
@@ -55,11 +57,19 @@ describe("리뷰어에게 보일 바뀐 내용", () => {
   });
 
   it("도구가 만든 테마 파일은 빠지고, 같은 폴더의 손으로 쓴 파일은 보인다", () => {
-    const files = { "src/themes/tasker/tasker.css": "a\n", "src/themes/tasker/tasker.fonts.css": "b\n" };
-    const r = repo(files);
-    for (const path of Object.keys(files)) r.write(path, `바꿈 ${path}\n`);
-    expect(shown(r)).toContain("+바꿈 src/themes/tasker/tasker.fonts.css");
-    expect(shown(r)).not.toContain("+바꿈 src/themes/tasker/tasker.css");
+    const [made, written] = ["src/themes/tasker/tasker.css", "src/themes/tasker/tasker.fonts.css"];
+    const r = repo({ [made]: "a\n", [written]: "b\n" });
+    for (const path of [made, written]) r.write(path, `바꿈 ${path}\n`.repeat(101));
+    expect(shown(r)).toContain(`+바꿈 ${written}`);
+    expect(shown(r)).not.toContain(`+바꿈 ${made}`);
+    r.write(made, "손으로 고침\n");
+    expect(shown(r)).toContain("+손으로 고침");
+  });
+
+  it("글자가 아닌 파일은 빠진다", () => {
+    const r = repo({ "src/a.ts": "1\n" });
+    r.write("src/sound.mp3", "\0소리\n");
+    expect(shown(r)).not.toContain("소리");
   });
 
   it(".gitattributes로 글자가 아니라고 적은 코드도 보인다", () => {
@@ -68,6 +78,8 @@ describe("리뷰어에게 보일 바뀐 내용", () => {
     r.git("add", ".gitattributes");
     r.write("src/a.ts", "const a = 2;\n");
     expect(shown(r)).toContain("+const a = 2;");
+    const { base, tree } = takeSnapshot(r.root);
+    expect(changedFiles(r.root, base, tree).at(-1)).toMatchObject({ path: "src/a.ts", lines: 2 });
   });
 });
 
@@ -86,8 +98,8 @@ describe("큰 변경 나누기", () => {
   });
 
   it("볼 내용이 없는 파일만으로는 묶음을 만들지 않는다", () => {
-    const files = [file("src/main/a.ts", 900), file("src/themes/tasker/tasker.css", 50, true)];
-    expect(paths(splitByFolder(files))).toEqual([["src/main/a.ts", "src/themes/tasker/tasker.css"]]);
+    const files = [file("pnpm-lock.yaml", 50, true), file("src/main/a.ts", 900), file("src/themes/a.css", 500, true)];
+    expect(paths(splitByFolder(files))).toEqual([["pnpm-lock.yaml", "src/main/a.ts", "src/themes/a.css"]]);
   });
 
   it("폴더 하나가 300줄을 넘으면 그 안을 파일로 나누고, 빠지는 파일이 없다", () => {
@@ -102,14 +114,6 @@ describe("요구 사항을 읽을 이슈", () => {
       96: { number, title: "이슈", body: "요구 사항", url: "https://github.com/x/y/issues/96" },
       82: { number, title: "PR", body: "버그 없음", url: "https://github.com/x/y/pull/82" },
     })[number] ?? null;
-
-  it("커밋 제목의 번호와 본문의 Closes로 찾고, 본문에 참고로 적은 번호는 보지 않는다", () => {
-    const r = repo({ "src/a.ts": "1\n" });
-    r.write("src/a.ts", "2\n");
-    r.commit("feat: 일함 (#96)\n\n#82에서 이어짐, a&#123; 참고\n\nCloses #97");
-    const { base } = takeSnapshot(r.root);
-    expect(issueNumbers(r.root, base)).toEqual([96, 97]);
-  });
 
   it("없는 번호와 PR 번호는 뺀다", () => {
     expect(issuesOf("/", [96, 82, 999], read)).toEqual([{ number: 96, title: "이슈", body: "요구 사항" }]);

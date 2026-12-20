@@ -69,7 +69,8 @@ describe("새 Claude 프로세스에 묻기", () => {
        });`,
     );
     vi.stubEnv("CLAUDE_CODE_EFFORT_LEVEL", "low");
-    vi.stubEnv("PATH", `${join(dir, "node_modules/.bin")}:${process.env.PATH}`);
+    const outside = [`${dir}-tools/bin`, ...process.env.PATH.split(":")];
+    vi.stubEnv("PATH", [join(dir, "node_modules/.bin"), "./node_modules/.bin", "", ...outside].join(":"));
     await ask(command);
     const { args, input, effort, noMemory, path } = JSON.parse(readFileSync(seen, "utf8"));
     expect(args.slice(0, 7)).toEqual([
@@ -85,7 +86,7 @@ describe("새 Claude 프로세스에 묻기", () => {
     expect(JSON.parse(args[8])).toMatchObject({ properties: { ok: { type: "boolean" } } });
     expect(args.slice(9)).toEqual(ISOLATED);
     expect({ input, effort, noMemory }).toEqual({ input: "물음", effort: undefined, noMemory: "1" });
-    expect(path).not.toContain(dir);
+    expect(path.split(":")).toEqual(outside);
   });
 
   it.each([

@@ -21,7 +21,8 @@ describe("통과 표시 없이 끝내려 할 때", () => {
 
   it("지금 코드로 통과했거나 앱 코드를 바꾸지 않았으면 끝내게 하고, 통과한 뒤 또 바꿨으면 되돌려 보낸다", () => {
     const { root, write } = changedRepo();
-    startPassMark(root).finish({ scenarios: 1, seconds: 1 });
+    const review = { issues: [], numbers: [], reviews: [], rebutted: [], unclear: [], models: [] };
+    startPassMark(root).finish({ scenarios: 1, seconds: 1, review });
     expect(reasonToContinue({}, root)).toBeNull();
     write("src/a.ts", "export const a = 3;\n");
     expect(reasonToContinue({}, root)).not.toBeNull();
@@ -33,6 +34,7 @@ describe("통과 표시 없이 끝내려 할 때", () => {
   it.each([
     ["pnpm verify", "running", true],
     ["pnpm verify --jobs=4", "running", true],
+    ["pnpm verify 2>&1", "running", true],
     ["pnpm verify", "completed", false],
     ["pnpm verify timeline", "running", false],
     ["sleep 99 # pnpm verify", "running", false],

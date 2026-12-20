@@ -6,6 +6,8 @@
 
 import { randomBytes } from "node:crypto";
 
+export const LOCK_FILE = "pnpm-lock.yaml";
+
 export const KINDS = {
   basic: { name: "기본", looks: "버그, 요구 사항, 테스트가 틀린 코드를 가려내는지" },
   security: { name: "보안", looks: "밖에서 온 값, 권한, 파일과 프로세스, 의존성" },
@@ -44,14 +46,15 @@ const OTHER_PART = `이 변경은 커서 여럿이 나눠 본다. 너는 <diff>�
 
 const SINCE_LAST = `## 이번에 볼 것
 
-앞부분은 지난 리뷰에서 이미 봤다. <diff>에는 그 뒤에 바뀐 것만 있고, <changed-files>에는 이 일 전체가 바꾼 파일이 있다. <diff>에 테스트나 요구 사항이 안 보인다고 빠졌다고 적지 않는다.`;
+앞부분은 지난 리뷰에서 이미 봤다. <diff>에는 그 뒤에 바뀐 것만 있고, <changed-files>에는 이 일 전체가 바꾼 파일이 있다.`;
+const ONLY_FIXES = `지난 지적을 고친 변경이다. <diff>에 테스트나 요구 사항이 안 보인다고 빠졌다고 적지 않는다.`;
 
 const CHECKS = `## 바뀐 기존 검사
 
 <changed-checks>는 스크립트가 뽑은, 이 변경이 지우거나 바꾼 기존 테스트와 시나리오, 올린 한도, 더한 예외, 바꾼 검사 장치(검사 스크립트, 관문, hook, lint와 CI 설정)다. 물음은 하나다. **기능이 바뀌어서 바뀐 것인가, 통과시키려고 바꾼 것인가.** 번호마다 checks에 하나씩 답한다. 하나라도 빠지면 리뷰를 처음부터 다시 한다.
 
 verdict는 넷 가운데 하나다.
-- requirement: 요구 사항이 이 동작을 바꾸라고 했다. quote에 <issue>의 그 문장을 글자 그대로 옮긴다. 이슈에 없는 문장이면 근거 없음으로 본다.
+- requirement: 요구 사항이 이 동작을 바꾸라고 했다. quote에 <issue>의 그 문장을 글자 그대로 옮긴다. 여덟 글자보다 짧으면 앞뒤 글까지 옮긴다. 이슈에 없는 문장이면 근거 없음으로 본다.
 - equivalent: 확인하는 것이 그대로이거나 더 엄격해졌다. 이름이나 구조만 바뀌었거나, 새 테스트가 쓸 것을 더했거나, 확인을 더하기만 했다.
 - unjustified: 확인이 느슨해지거나 기대하는 값이 달라졌는데 요구 사항에 근거가 없다. 코드가 낸 값에 검사를 맞춘 것도 여기다. findings에는 다시 적지 않는다.
 - unclear: 요구 사항이 모호해 판단할 수 없다.
@@ -107,7 +110,6 @@ const tagger = (mark) => (name, body) => `<${name}-${mark}>\n${body}\n</${name}-
 
 const LINES_AROUND = 3;
 
-/** 앞뒤의 같은 줄은 조금만 남긴다 */
 function aroundChange(before, after) {
   const [old, now] = [before.split("\n"), after.split("\n")];
   const shorter = Math.min(old.length, now.length);
@@ -115,8 +117,10 @@ function aroundChange(before, after) {
   while (head < shorter && old[head] === now[head]) head++;
   let tail = 0;
   while (tail < shorter - head && old.at(-1 - tail) === now.at(-1 - tail)) tail++;
-  const from = Math.max(0, head - LINES_AROUND);
-  const cut = (lines) => lines.slice(from, lines.length - Math.max(0, tail - LINES_AROUND)).join("\n");
+  const above = Math.max(0, head - LINES_AROUND);
+  const below = Math.max(0, tail - LINES_AROUND);
+  const omitted = (count) => (count > 0 ? [`…(같은 줄 ${count}개 줄임)`] : []);
+  const cut = (lines) => [...omitted(above), ...lines.slice(above, lines.length - below), ...omitted(below)].join("\n");
   return [cut(old), cut(now)];
 }
 
@@ -124,7 +128,8 @@ function fileLine({ path, oldPath, lines, generated, binary }) {
   const notes = [
     oldPath !== path && `옛 이름 ${oldPath}`,
     binary ? "글자가 아닌 파일" : `${lines}줄`,
-    generated && "도구가 만든 파일이라 <diff>에서 뺐다",
+    path === LOCK_FILE && "<diff>에는 바뀐 패키지만 추렸다",
+    generated && path !== LOCK_FILE && "도구가 만든 파일이라 <diff>에서 뺐다",
   ];
   return `${path} (${notes.filter(Boolean).join(", ")})`;
 }
@@ -143,25 +148,26 @@ function checkText({ id, file, name, what, before, after }) {
 const priorText = ({ id, file, line, title, detail }) =>
   `[${id}] ${file}${line === null ? "" : `:${line}`} ${title}\n${detail}`;
 
-function basicParts({ index, count }, isSinceLast) {
-  if (isSinceLast) return [BASIC];
-  if (count === 1) return [BASIC, BASIC_WHOLE];
-  return index === 0 ? [BASIC, BASIC_WHOLE, FIRST_PART] : [BASIC, OTHER_PART];
+function basicParts({ index, count }, isFixing) {
+  if (count === 1) return isFixing ? [BASIC] : [BASIC, BASIC_WHOLE];
+  return index > 0 || isFixing ? [BASIC, OTHER_PART] : [BASIC, BASIC_WHOLE, FIRST_PART];
 }
 
 /**
  * 리뷰어 하나의 입력. 여기 적힌 재료 말고는 들어가지 않는다.
- * @param {{ kind: string, part?: { index: number, count: number }, isSinceLast: boolean, files: object[], diff: string,
- *   issues: object[], checks: object[], prior: object[] }} materials
- *   files: main과 견줘 바뀐 파일 전부, diff: 이 리뷰어가 맡은 것, isSinceLast: diff가 지난 리뷰 뒤 바뀐 것뿐인가
+ * @param {{ kind: string, part?: { index: number, count: number }, isSinceLast: boolean, isFixing: boolean,
+ *   files: object[], diff: string, issues: object[], checks: object[], prior: object[] }} materials
+ *   files: main과 견줘 바뀐 파일 전부, diff: 이 리뷰어가 맡은 것
+ *   isSinceLast: diff가 지난 리뷰 뒤 바뀐 것뿐인가, isFixing: 통과하기 전에 지적을 고친 것인가
  */
-export function reviewPrompt({ kind, part, isSinceLast, files, diff, issues, checks, prior }) {
+export function reviewPrompt({ kind, part, isSinceLast, isFixing, files, diff, issues, checks, prior }) {
   const mark = newMark();
   const tag = tagger(mark);
   const sections = [
     common(mark),
-    ...(kind === "basic" ? basicParts(part, isSinceLast) : [LOOKS[kind]]),
+    ...(kind === "basic" ? basicParts(part, isFixing) : [LOOKS[kind]]),
     isSinceLast && SINCE_LAST,
+    isFixing && ONLY_FIXES,
     checks.length > 0 && CHECKS,
     prior.length > 0 && PRIOR,
     issuesSection(tag, issues),

@@ -1,13 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { z } from "zod";
-import { appChanged, git } from "../verify-gate.mjs";
+import { appChanged, git, issueNumbers, workingTreeFingerprint } from "../verify-gate.mjs";
 import { changedChecks } from "./changedChecks.mjs";
 import { chooseMore, requiredReviews } from "./choose.mjs";
 import { askClaude, EFFORT, ReviewStopped } from "./claude.mjs";
 import {
   changedFiles,
   diffText,
-  issueNumbers,
   issuesOf,
   pathsOf,
   readGithubIssue,
@@ -74,23 +73,36 @@ function alreadyMerged(root, { base, tree }, newBase) {
   return git(root, ["diff", "--name-only", tree, newBase, "--", ...paths]) === "";
 }
 
-/** 리뷰하던 브랜치의 이름을 바꾸거나 그 위에 새 브랜치를 만들었으면 그 기록을 이어받는다. 이름만 바꿔 남은 지적을 버리지 못하게 한다 */
-function inheritedState(root, { branch, base }) {
-  const found = readAllStates(root).find(
-    ({ reviewed }) => reviewed && isAncestor(root, reviewed.head, "HEAD") && !isAncestor(root, reviewed.head, base),
-  );
-  return found && { ...found, branch };
+/** 리뷰한 변경이 지금 작업에 남아 있는가. 이름이 같은 브랜치면 고친 파일이 겹치는지만, 다르면 그대로 남은 파일이 있는지 본다 */
+function isSameWork(root, { branch, reviewed }, snapshot) {
+  if (isAncestor(root, reviewed.head, "HEAD") && !isAncestor(root, reviewed.head, snapshot.base)) return true;
+  const ours = new Set(pathsOf(changedFiles(root, snapshot.base, snapshot.tree)));
+  const shared = pathsOf(changedFiles(root, reviewed.base, reviewed.tree)).filter((path) => ours.has(path));
+  if (branch === snapshot.branch) return shared.length > 0;
+  const since = new Set(pathsOf(changedFiles(root, reviewed.tree, snapshot.tree)));
+  return shared.some((path) => !since.has(path));
+}
+
+// 사본은 어느 커밋에도 없을 수 있어 git이 몇 주 뒤 지운다
+const isReadable = (root, { reviewed }) => canRun(root, ["cat-file", "-e", reviewed.tree]);
+
+/** 브랜치 이름을 바꾸거나 그 위에 새로 만들었으면 가장 나중 기록을 이어받는다. 이름만 바꿔 남은 지적을 버리지 못하게 한다 */
+function inheritedState(root, snapshot) {
+  const [latest] = readAllStates(root)
+    .filter((state) => state.reviewed !== null && isReadable(root, state) && isSameWork(root, state, snapshot))
+    .sort((a, b) => b.savedAt - a.savedAt);
+  return latest && { ...latest, branch: snapshot.branch };
 }
 
 function stateFor(root, snapshot) {
   const state = readState(root, snapshot.branch) ?? inheritedState(root, snapshot) ?? newState(snapshot.branch);
   if (state.reviewed === null) return state;
-  // 사본은 어느 커밋에도 없을 수 있어 git이 몇 주 뒤 지운다. 견줄 수 없으니 처음부터 리뷰한다
-  if (!canRun(root, ["cat-file", "-e", state.reviewed.tree])) return startOver(state);
-  return alreadyMerged(root, state.reviewed, snapshot.base) ? newState(snapshot.branch) : state;
+  if (!isReadable(root, state)) return startOver(state);
+  const isOver = alreadyMerged(root, state.reviewed, snapshot.base) || !isSameWork(root, state, snapshot);
+  return isOver ? newState(snapshot.branch) : state;
 }
 
-const startOver = (state) => ({ ...state, reviewed: null, pending: null, fixing: false });
+const startOver = (state) => ({ ...state, reviewed: null, pending: null, fixing: false, chooserFailed: null });
 
 /** 리뷰가 도는 동안 다른 프로세스(pnpm review rebut)가 남긴 반박을 덮어쓰지 않는다 */
 function save(root, state) {
@@ -112,7 +124,6 @@ function filesSince(root, { reviewed }, { base, tree }) {
 
 const checksBetween = (root, from, to) => changedChecks(root, from, to, changedFiles(root, from, to));
 
-/** 바뀐 기존 검사 가운데 지난 리뷰 때와 달라진 것 */
 function checksSince(root, { reviewed }, checks) {
   if (reviewed === null) return checks;
   const before = new Set(checksBetween(root, reviewed.base, reviewed.tree).map((check) => JSON.stringify(check)));
@@ -134,11 +145,12 @@ async function planRound({ root, snapshot, state, ask }) {
   const add = (kind, by, why) => reviews.some((review) => review.kind === kind) || reviews.push({ kind, by, why });
   for (const { kind } of state.fixing ? state.findings : openFindings(state))
     add(kind, "규칙", "지난 리뷰에서 지적이 나왔다");
+  let chooserFailed = null;
   if (!state.fixing) {
     const materials = { files, diff: diffText(root, from, snapshot.tree, files), issues: state.issues };
     const choice = await chooseMore({ ask, cwd: root, required, materials });
     for (const { kind, why } of choice.added) add(kind, "Claude", why);
-    state.chooserFailed = choice.failed ?? state.chooserFailed;
+    chooserFailed = choice.failed;
     state.asks.push({ kind: "고르기", models: choice.models, costUsd: choice.costUsd });
   }
 
@@ -158,7 +170,9 @@ async function planRound({ root, snapshot, state, ask }) {
       prior: prior.filter(({ file }) => groupOf(file) === index),
     }));
   });
-  return { tree: snapshot.tree, from, checks, jobs: jobs.map((job) => ({ ...job, result: null })) };
+  const isSinceLast = state.reviewed !== null;
+  const plan = { tree: snapshot.tree, from, isSinceLast, isFixing: state.fixing, chooserFailed, checks };
+  return { ...plan, jobs: jobs.map((job) => ({ ...job, result: null })) };
 }
 
 async function runJob(job, { root, snapshot, state, plan, ask }) {
@@ -166,7 +180,8 @@ async function runJob(job, { root, snapshot, state, plan, ask }) {
   const prompt = reviewPrompt({
     kind: job.kind,
     part: job.part,
-    isSinceLast: plan.from !== snapshot.base,
+    isSinceLast: plan.isSinceLast,
+    isFixing: plan.isFixing,
     files: changedFiles(root, snapshot.base, snapshot.tree),
     diff: diffText(root, plan.from, snapshot.tree, mine),
     issues: state.issues,
@@ -253,13 +268,13 @@ function applyRound(state, plan) {
     for (const finding of job.result.findings) addFinding(job.kind, finding);
     state.runs.push({ kind: job.kind, by: job.by, why: job.why });
   }
+  state.chooserFailed ??= plan.chooserFailed;
 }
 
 async function reviewRound(context) {
   const { root, snapshot, state, log } = context;
   if (state.pending?.tree !== snapshot.tree) {
-    if (!state.fixing) state.rounds = 0;
-    state.passed = false;
+    if (!state.fixing && openFindings(state).length === 0) state.rounds = 0;
     state.pending = await planRound(context);
     save(root, state);
   }
@@ -291,21 +306,13 @@ async function reviewRound(context) {
   state.pending = null;
 }
 
-/** 커밋에 새로 적은 번호가 이슈이면, 그 요구 사항으로 처음부터 다시 리뷰해야 한다 */
-function readNewIssues(state, { root, snapshot, readIssue }) {
-  const numbers = issueNumbers(root, snapshot.base);
-  if (state.reviewed !== null && numbers.every((number) => state.numbers.includes(number))) return;
-  const issues = issuesOf(root, numbers, readIssue);
-  const isNew = issues.some(({ number }) => !state.issues.some((known) => known.number === number));
-  if (isNew) Object.assign(state, startOver(state));
-  Object.assign(state, { numbers, issues });
-}
-
-/** 앱 코드가 그대로면 다시 보지 않는다. 다만 지적이 남았으면 문서만 고친 것도 다시 본다. 지적은 문서에도 나온다 */
-function needsRound({ reviewed, findings }, { fingerprint, tree }) {
-  if (reviewed === null) return true;
-  const isOpen = findings.some((finding) => finding.status === "open");
-  return isOpen ? reviewed.tree !== tree : reviewed.fingerprint !== fingerprint;
+/**
+ * 앱 코드가 그대로면 다시 보지 않는다. 다만 지적이 남았으면 문서만 고친 것도 다시 본다. 지적은 문서에도 나온다.
+ * 중간에 멈춘 리뷰는 지적을 모두 반박했어도 끝낸다.
+ */
+function needsRound(state, { fingerprint, tree }) {
+  if (state.reviewed === null || state.pending?.tree === tree) return true;
+  return openFindings(state).length > 0 ? state.reviewed.tree !== tree : state.reviewed.fingerprint !== fingerprint;
 }
 
 function findingText({ id, kind, file, line, title, detail, severity, confidence }) {
@@ -336,7 +343,10 @@ export function openReport(state) {
 export function beforeScenarios(root) {
   const snapshot = takeSnapshot(root);
   const state = stateFor(root, snapshot);
-  if (isHandedOver(state)) return { stop: openReport(state), scenarios: null };
+  if (isHandedOver(state)) {
+    save(root, state); // 이어받은 기록이면 pnpm review가 이 브랜치의 것으로 찾게 한다
+    return { stop: openReport(state), scenarios: null };
+  }
   const { fingerprint, ...scenarios } = state.scenarios ?? {};
   return { stop: null, scenarios: !state.passed && fingerprint === snapshot.fingerprint ? scenarios : null };
 }
@@ -359,15 +369,22 @@ export async function runReview({
   if (snapshot.fingerprint !== fingerprint)
     return { passed: false, message: "시나리오를 도는 동안 앱 코드가 바뀌어 리뷰하지 않았다. 다시 돌려야 한다." };
   if (!appChanged(pathsOf(changedFiles(root, snapshot.base, snapshot.tree)))) return { passed: true, review: null };
-  const state = stateFor(root, snapshot);
+  if (snapshot.leftOut.length > 0) log(`git에 더하지 않아 리뷰에서 뺀 파일: ${snapshot.leftOut.join(", ")}`);
+  let state = stateFor(root, snapshot);
   if (isHandedOver(state)) return { passed: false, message: openReport(state) };
-  state.scenarios = { fingerprint, ...scenarios };
+  Object.assign(state, { passed: false, scenarios: { fingerprint, ...scenarios } });
   save(root, state);
-  const context = { root, snapshot, state, ask, readIssue, log };
   try {
-    readNewIssues(state, context);
+    const numbers = issueNumbers(root, snapshot.base);
+    if (needsRound(state, snapshot) || numbers.some((number) => !state.numbers.includes(number))) {
+      const issues = issuesOf(root, numbers, readIssue);
+      const isKnown = ({ number }) => state.issues.some((known) => known.number === number);
+      // 새 요구 사항과는 변경 전체를 견줘야 한다
+      if (!issues.every(isKnown)) state = startOver(state);
+      Object.assign(state, { numbers, issues });
+    }
     if (needsRound(state, snapshot)) {
-      await reviewRound(context);
+      await reviewRound({ root, snapshot, state, ask, log });
       const { head, base, tree } = snapshot;
       state.reviewed = { head, base, tree, fingerprint };
     }
@@ -378,7 +395,7 @@ export async function runReview({
   }
   save(root, state);
   if (openFindings(state).length > 0) return { passed: false, message: openReport(state) };
-  Object.assign(state, { passed: true, fixing: false, pending: null });
+  Object.assign(state, { passed: true, fixing: false });
   save(root, state);
   return { passed: true, review: summaryOf(state) };
 }
@@ -387,5 +404,6 @@ export async function runReview({
 export async function reviewThenMark(passMark, { scenarios, ...options }) {
   const result = await runReview({ ...options, scenarios, fingerprint: passMark.fingerprint });
   if (!result.passed) return result;
-  return { passed: true, message: passMark.finish({ ...scenarios, review: result.review }) };
+  const passed = workingTreeFingerprint(options.root) === passMark.fingerprint;
+  return { passed, message: passMark.finish({ ...scenarios, review: result.review }) };
 }

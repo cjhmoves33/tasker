@@ -22,6 +22,7 @@ export function summaryOf(state) {
     .map(({ id, kind, file, line, title, reason }) => ({ id, kind, file, line, title, reason }));
   return {
     issues: state.issues.map(({ number }) => number),
+    numbers: state.numbers,
     reviews,
     rebutted,
     unclear: state.unclear,

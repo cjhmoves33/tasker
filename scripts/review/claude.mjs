@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { delimiter } from "node:path";
+import { delimiter, resolve, sep } from "node:path";
 import { z } from "zod";
 
 const MODEL = "claude-opus-5-5";
@@ -38,15 +38,22 @@ process.on("exit", () => {
   for (const child of running) child.kill("SIGKILL");
 });
 
+/** pnpm이 PATH 앞에 두는 node_modules/.bin의 같은 이름이 진짜 claude나 gh 대신 돌지 않게 한다 */
+export function pathOutside(root) {
+  const isInside = (dir) => `${resolve(root, dir)}${sep}`.startsWith(`${resolve(root)}${sep}`);
+  return (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((dir) => !isInside(dir))
+    .join(delimiter);
+}
+
 function envFor(cwd) {
   const { CLAUDE_CODE_EFFORT_LEVEL: _, ...env } = process.env; // 있으면 --effort보다 앞선다
-  // pnpm이 PATH 앞에 두는 node_modules/.bin의 같은 이름이 진짜 claude 대신 돌지 않게 한다
-  const path = (env.PATH ?? "").split(delimiter).filter((dir) => !dir.startsWith(cwd));
-  return { ...env, PATH: path.join(delimiter), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
+  return { ...env, PATH: pathOutside(cwd), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
 }
 
 function run(command, args, { cwd, input }) {
-  return new Promise((resolve, reject) => {
+  return new Promise((fulfill, reject) => {
     const child = spawn(command, args, { cwd, env: envFor(cwd) });
     running.add(child);
     const output = { stdout: "", stderr: "" };
@@ -67,7 +74,7 @@ function run(command, args, { cwd, input }) {
     );
     child.once(
       "close",
-      done(() => resolve(output)),
+      done(() => fulfill(output)),
     );
     child.stdin.on("error", () => {}); // 먼저 끝난 프로세스에 쓰면 난다. 까닭은 close 뒤의 출력에 있다
     child.stdin.end(input);

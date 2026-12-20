@@ -1,40 +1,46 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { baseOf, commitFingerprint, EMPTY_TREE, git, isAppFile } from "../verify-gate.mjs";
-import { ReviewStopped } from "./claude.mjs";
+import { dirname, join, resolve } from "node:path";
+import { baseOf, commitFingerprint, git, isAppFile } from "../verify-gate.mjs";
+import { pathOutside, ReviewStopped } from "./claude.mjs";
+import { LOCK_FILE } from "./prompts.mjs";
 import { branchOf } from "./state.mjs";
 
-const LOCK_FILE = "pnpm-lock.yaml";
-// .prettierignore에 적힌, astryx가 만드는 파일
-const GENERATED = [
-  /^pnpm-lock\.yaml$/,
-  /^src\/astryx-themes\.ts$/,
-  /^src\/themes\/([^/]+)\/(?:\1\.(?:js|css)|[^/]+\.d\.ts)$/,
-];
-const BINARY = /\.(?:png|jpe?g|gif|webp|ico|icns|woff2?|ttf|otf|pdf|zip)$/i;
+const ASTRYX_GENERATED = /^src\/(?:astryx-themes\.ts|themes\/([^/]+)\/(?:\1\.(?:js|css)|[^/]+\.d\.ts))$/;
+// 만든 파일은 다시 만들면 길게 바뀐다. 짧게 바뀐 것은 손으로 고친 것일 수 있어 보인다
+const SHORT_LINES = 100;
+const TEXT_FILE = /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml|sh)$/;
 const LOCKED_PACKAGE = /^[ +-]\s+(?:'?@?[^\s:']+@[^\s:']+'?:$|resolution:|tarball:|hasBin:|requiresBuild:)/;
 const CONTEXT_LINES = 8;
 const SPLIT_LINES = 300;
 
 /**
- * 커밋하지 않은 변경까지 담은 작업 트리의 사본. 쓰는 사람의 스테이징을 건드리지 않게 임시 인덱스에 담는다.
- * git에 더하지 않은 파일은 앱 코드만 담는다. 잠시 둔 메모나 PR 설명 초안이 리뷰어에게 가지 않게 한다.
+ * 커밋하지 않은 변경까지 담은 작업 트리의 사본. 쓰는 사람의 스테이징을 건드리지 않게 인덱스를 복사해 담는다.
+ * git에 더하지 않은 파일은 앱 코드만 담고, 뺀 것은 알린다. 잠시 둔 메모나 PR 설명 초안이 바뀐 내용에 섞이지 않게 한다.
  */
 export function takeSnapshot(root) {
   const dir = mkdtempSync(join(tmpdir(), "tasker-review-"));
   try {
-    const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
+    const index = join(dir, "index");
+    // git은 인덱스의 수정 시각으로 방금 바뀐 파일을 가린다. 시각이 새로 찍히면 바뀐 파일을 놓친다
+    const original = resolve(root, git(root, ["rev-parse", "--git-path", "index"]).trim());
+    cpSync(original, index, { preserveTimestamps: true });
+    const env = { ...process.env, GIT_INDEX_FILE: index };
     const withIndex = (args, input) => execFileSync("git", args, { cwd: root, encoding: "utf8", env, input }).trim();
-    withIndex(["read-tree", "HEAD"]);
     withIndex(["add", "--update"]);
-    const untracked = withIndex(["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(isAppFile);
-    if (untracked.length > 0) withIndex(["add", "--pathspec-from-file=-", "--pathspec-file-nul"], untracked.join("\0"));
+    const untracked = withIndex(["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean);
+    const added = untracked.filter(isAppFile);
+    if (added.length > 0) withIndex(["add", "--pathspec-from-file=-", "--pathspec-file-nul"], added.join("\0"));
     const tree = withIndex(["write-tree"]);
-    const head = git(root, ["rev-parse", "HEAD"]).trim();
-    const base = baseOf("HEAD", "origin", root);
-    return { branch: branchOf(root), head, base, tree, fingerprint: commitFingerprint(tree, root) };
+    return {
+      branch: branchOf(root),
+      head: git(root, ["rev-parse", "HEAD"]).trim(),
+      base: baseOf("HEAD", "origin", root),
+      tree,
+      fingerprint: commitFingerprint(tree, root),
+      leftOut: untracked.filter((path) => !isAppFile(path)),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -52,18 +58,24 @@ export function readAt(root, tree, path) {
  * @returns {ChangedFile[]}
  */
 export function changedFiles(root, from, to) {
-  // --text가 없으면 .gitattributes 한 줄로 코드를 글자가 아닌 파일로 바꿔 리뷰에서 뺄 수 있다
-  const fields = git(root, ["diff", "--numstat", "-z", "--text", "--find-renames", from, to]).split("\0");
+  const fields = git(root, ["diff", "--numstat", "-z", "--find-renames", from, to]).split("\0");
   const files = [];
   for (let i = 0; i < fields.length - 1; i++) {
     const [added, deleted, name] = fields[i].split("\t");
     const [oldPath, path] = name === "" ? [fields[++i], fields[++i]] : [name, name];
-    const binary = BINARY.test(path);
-    const generated = GENERATED.some((pattern) => pattern.test(path));
-    files.push({ path, oldPath, lines: binary ? 0 : Number(added) + Number(deleted), generated, binary });
+    const isUncounted = added === "-";
+    const binary = isUncounted && !TEXT_FILE.test(path);
+    // .gitattributes 한 줄로 코드를 글자가 아닌 파일로 바꿔 리뷰에서 빼지 못하게 직접 센다
+    const counted = isUncounted ? linesInDiff(root, from, to, { path, oldPath }) : Number(added) + Number(deleted);
+    const lines = binary ? 0 : counted;
+    const generated = path === LOCK_FILE || (ASTRYX_GENERATED.test(path) && lines > SHORT_LINES);
+    files.push({ path, oldPath, lines, generated, binary });
   }
   return files;
 }
+
+const linesInDiff = (root, from, to, file) =>
+  hunksOf(root, from, to, file).reduce((sum, { removed, added }) => sum + removed.length + added.length, 0);
 
 export const pathsOf = (files) => files.flatMap(({ path, oldPath }) => [path, oldPath]);
 
@@ -73,7 +85,7 @@ function diffOf(root, from, to, { path, oldPath }, context) {
   return git(root, ["diff", ...options, from, to, "--", ...paths]);
 }
 
-/** 잠금 파일에서는 더하거나 뺀 패키지의 이름과 판, 받는 곳만 보인다 */
+/** 잠금 파일은 길어, 무엇을 어디서 받고 설치 때 무엇을 돌리는지만 남긴다 */
 function lockedPackages(root, from, to, file) {
   const lines = diffOf(root, from, to, file, 1).split("\n");
   return [`${LOCK_FILE}에서 바뀐 패키지`, ...lines.filter((line) => LOCKED_PACKAGE.test(line))].join("\n");
@@ -114,32 +126,20 @@ export function splitByFolder(files, limit = SPLIT_LINES) {
   );
   const groups = [[]];
   for (const unit of units) {
-    const isFull = groups.at(-1).length > 0 && linesOf([...groups.at(-1), ...unit]) > limit;
-    if (isFull && linesOf(unit) > 0) groups.push([]);
+    const [filled, more] = [linesOf(groups.at(-1)), linesOf(unit)];
+    if (filled > 0 && more > 0 && filled + more > limit) groups.push([]);
     groups.at(-1).push(...unit);
   }
   return groups;
-}
-
-/**
- * 커밋 메시지에서는 이슈 번호만 꺼낸다. 메시지 자체는 작성자의 설명이라 리뷰어에게 주지 않는다.
- * 본문에 참고로 적은 번호가 요구 사항이 되지 않게, 제목의 번호와 본문의 Closes만 본다.
- */
-export function issueNumbers(root, base) {
-  const range = base === EMPTY_TREE ? "HEAD" : `${base}..HEAD`;
-  const read = (format) => git(root, ["log", "--no-merges", `--format=${format}`, range]);
-  const found = [
-    ...read("%s").matchAll(/(?<![\w&/])#([1-9]\d*)\b/g),
-    ...read("%b").matchAll(/\b(?:close|fix|resolve)(?:s|d|es|ed)?:? #([1-9]\d*)\b/gi),
-  ];
-  return [...new Set(found.map((match) => Number(match[1])))];
 }
 
 /** 없는 번호면 null */
 export function readGithubIssue(root, number, command = "gh") {
   try {
     const args = ["issue", "view", String(number), "--json", "number,title,body,url"];
-    return JSON.parse(execFileSync(command, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    const env = { ...process.env, PATH: pathOutside(root) };
+    const options = { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
+    return JSON.parse(execFileSync(command, args, options));
   } catch (error) {
     const reason = String(error.stderr ?? "").trim() || error.message;
     if (/Could not resolve to an? (?:issue|PullRequest)/i.test(reason)) return null;

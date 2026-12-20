@@ -1,10 +1,13 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { baseOf, git } from "../verify-gate.mjs";
 
 export const MAX_ROUNDS = 3;
 const dirOf = (root) => join(root, "out/verify/review");
-const fileOf = (root, branch) => join(dirOf(root), `${encodeURIComponent(branch)}.json`);
+// 한글 이름은 그대로 옮기면 파일 이름의 한도를 넘을 수 있다
+const fileOf = (root, branch) =>
+  join(dirOf(root), `${createHash("sha256").update(branch).digest("hex").slice(0, 16)}.json`);
 
 export const branchOf = (root) =>
   git(root, ["branch", "--show-current"]).trim() || `detached@${baseOf("HEAD", "origin", root)}`;
@@ -41,8 +44,9 @@ export function readAllStates(root) {
 export function writeState(root, state) {
   const file = fileOf(root, state.branch);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(`${file}.new`, `${JSON.stringify(state, null, 2)}\n`);
-  renameSync(`${file}.new`, file);
+  const written = `${file}.${process.pid}`;
+  writeFileSync(written, `${JSON.stringify({ ...state, savedAt: Date.now() }, null, 2)}\n`);
+  renameSync(written, file);
 }
 
 export const newState = (branch) => ({

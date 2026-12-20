@@ -30,6 +30,7 @@ const APP_PATHS = [
   "patches/",
   "electron.vite.config.ts",
   "tsconfig.json",
+  "vitest.config.*",
   ".claude/skills/verify-tasker/driver.mjs",
   ".claude/skills/verify-tasker/run-all.mjs",
   ".claude/skills/verify-tasker/features/",
@@ -77,15 +78,13 @@ export function fingerprint(files) {
 
 /**
  * push 하나를 막을 이유. 막지 않으면 null.
- * @param {{ changed: string[], pushedPrint: string, passedPrint: string | null, isReviewed?: boolean }} push
+ * @param {{ changed: string[], pushedPrint: string, passedPrint: string | null }} push
  *   changed: main과 견줘 바뀐 파일, pushedPrint: push하는 커밋의 앱 코드 지문, passedPrint: 통과 표시의 지문(없으면 null)
- *   isReviewed: 통과 표시에 리뷰가 들어 있는가
  */
-export function pushProblem({ changed, pushedPrint, passedPrint, isReviewed = true }) {
+export function pushProblem({ changed, pushedPrint, passedPrint }) {
   if (!appChanged(changed)) return null;
   if (passedPrint === null) return "앱 코드를 바꿨는데 시나리오 전체와 리뷰의 통과 표시가 없다";
   if (pushedPrint !== passedPrint) return "앱 코드가 시나리오 전체와 리뷰를 마지막으로 통과한 때와 다르다";
-  if (!isReviewed) return "통과 표시에 리뷰가 없다";
   return null;
 }
 
@@ -151,8 +150,23 @@ function readMark(root) {
   }
 }
 
+/** main과 견줘 바뀐 것이 없어 리뷰하지 않은 표시는, 그 뒤 main이 나아가면 리뷰 없는 변경을 보낼 수 있어 치지 않는다 */
 function passedFingerprint(root) {
-  return readMark(root)?.fingerprint ?? null;
+  const mark = readMark(root);
+  return mark?.review ? mark.fingerprint : null;
+}
+
+/** 커밋 메시지에서 이슈 번호만 꺼낸다 */
+export function issueNumbers(root, base, commit = "HEAD") {
+  const range = base === EMPTY_TREE ? commit : `${base}..${commit}`;
+  const messages = git(root, ["log", "--no-merges", "--format=%B", range]);
+  return [...new Set([...messages.matchAll(/(?<![\w&/])#([1-9]\d*)\b/g)].map((match) => Number(match[1])))];
+}
+
+/** 커밋하기 전에 리뷰해 요구 사항과 견주지 못했는데, 이제 커밋에 이슈 번호가 있는가 */
+function missedIssue(root, base, commit) {
+  const { issues = [], numbers = [] } = readMark(root)?.review ?? {};
+  return issues.length === 0 && issueNumbers(root, base, commit).some((number) => !numbers.includes(number));
 }
 
 /** 통과 표시에 남은, push할 때 알릴 글 */
@@ -177,16 +191,19 @@ export function baseOf(commit, remote, root) {
  * @returns {{ ref: string, problem: string, files: string[] }[]} 막을 ref들. 비면 push한다
  */
 export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) {
-  const mark = readMark(root);
-  const passedPrint = mark?.fingerprint ?? null;
-  const isReviewed = Boolean(mark?.review);
+  const passedPrint = passedFingerprint(root);
   const blocked = [];
   for (const line of split(input)) {
     const [ref, commit] = line.split(" ");
     if (/^0+$/.test(commit)) continue; // 원격 브랜치를 지우는 push
     // 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다(앱 코드 밖으로 옮긴 것도 앱을 바꾼 것이다)
-    const changed = changedPaths(root, baseOf(commit, remote, root), commit);
-    const problem = pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint, isReviewed });
+    const base = baseOf(commit, remote, root);
+    const changed = changedPaths(root, base, commit);
+    const problem =
+      pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint }) ??
+      (appChanged(changed) && missedIssue(root, base, commit)
+        ? "커밋에 이슈 번호를 적기 전에 리뷰해 요구 사항과 견주지 못했다"
+        : null);
     if (problem) blocked.push({ ref, problem, files: changed.filter(isAppFile) });
   }
   return blocked;
@@ -204,7 +221,6 @@ export function unverifiedAppFiles(root = ROOT) {
   return changed.length === 0 || workingTreeFingerprint(root) === passedFingerprint(root) ? [] : changed;
 }
 
-/** 앱 코드를 바꾼 push인가. 아니면 통과 표시가 다른 일의 것일 수 있어 그 결과를 알리지 않는다 */
 export function pushesAppCode(input, { remote = "origin", root = ROOT } = {}) {
   return split(input)
     .map((line) => line.split(" ")[1])
@@ -216,6 +232,7 @@ function prePush(remote) {
   const input = readFileSync(0, "utf8");
   const blocked = prePushProblems(input, { remote });
   if (blocked.length === 0) {
+    // 앱 코드를 바꾸지 않은 push라면 통과 표시가 다른 일의 것일 수 있다
     const notice = pushesAppCode(input, { remote }) ? pushNotice() : "";
     if (notice) process.stderr.write(`${notice}\n`);
     return 0;

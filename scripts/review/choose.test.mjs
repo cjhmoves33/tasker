@@ -58,7 +58,15 @@ describe("규칙이 정하는 리뷰", () => {
       ["basic", "comments"],
     ],
     ["CI 설정에 주석을 더하면 주석", ".github/workflows/a.yml", "a: 1\n", "# 까닭\na: 1\n", ["basic", "comments"]],
-    ["lint 예외를 더하면 주석", "scripts/lint/exceptions.json", "[]\n", "[1]\n", ["basic", "comments"]],
+    ["lint 예외를 더하면 주석", "scripts/lint/exceptions.json", "[]\n", '[{ "file": "a" }]\n', ["basic", "comments"]],
+    ["lint 예외를 지우기만 하면 기본만", "scripts/lint/exceptions.json", '[{ "file": "a" }]\n', "[]\n", ["basic"]],
+    [
+      "lint 억제를 다른 코드로 옮기면 주석",
+      "src/a.ts",
+      `${"//"} oxlint-disable-next-line no-x -- 이유\nf();\ng();\n`,
+      `f();\n${"//"} oxlint-disable-next-line no-x -- 이유\ng();\n`,
+      ["basic", "comments"],
+    ],
     [
       "CI가 쓰는 액션을 바꾸면 보안",
       ".github/workflows/a.yml",
@@ -96,11 +104,15 @@ describe("규칙이 정하는 리뷰", () => {
 
 describe("기존 export를 바꿨는가", () => {
   const before =
-    'type P = { c: string };\nexport function f(a: number, p: P) {\n  return a;\n}\nexport type T = { a: string };\nconst k = 1;\nexport { k };\nexport { x } from "./x";\n';
+    'import { z } from "./z";\nexport { z };\nconst memo = 1;\nexport const { d } = make(1);\ntype P = { c: string };\nexport function f(a: number, p: P) {\n  return a;\n}\nexport type T = { a: string; memo: string };\nconst k = 1;\nexport { k };\nexport { x } from "./x";\n';
   it.each([
     ["함수의 몸통만 바꿈", before.replace("return a", "return a + 1"), false],
     ["새 export를 더함", `${before}export const b = 1;\n`, false],
     ["묶어 내보내는 목록에 이름을 더함", before.replace("{ x }", "{ x, y }"), false],
+    ["값으로 내보내던 것을 타입으로만 내보냄", before.replace("export { x }", "export type { x }"), true],
+    ["가져와서 내보내는 것의 출처를 바꿈", before.replace("./z", "./y"), true],
+    ["풀어서 내보내는 값을 바꿈", before.replace("make(1)", "make(2)"), true],
+    ["칸 이름과 이름만 같은 값을 바꿈", before.replace("memo = 1", "memo = 2"), false],
     ["묶어 내보내는 곳을 바꿈", before.replace("./x", "./y"), true],
     ["인자의 타입으로 쓰는, 내보내지 않은 타입을 바꿈", before.replace("c: string", "c: number"), true],
     ["따로 내보낸 값을 바꿈", before.replace("k = 1", "k = 2"), true],

@@ -8,7 +8,7 @@ import { branchOf, isHandedOver, readState } from "../../scripts/review/state.mj
 import { unverifiedAppFiles } from "../../scripts/verify-gate.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const FULL_VERIFY = /^pnpm verify(?:\s+--jobs=\d+)?$/;
+const FULL_VERIFY = /^pnpm verify(?:\s+--jobs=\d+|\s+\d?>&\d)*$/;
 
 const isRunningFullVerify = ({ command = "", status }) => status === "running" && FULL_VERIFY.test(command.trim());
 

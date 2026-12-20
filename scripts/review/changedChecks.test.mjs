@@ -1,3 +1,5 @@
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { changedChecks } from "./changedChecks.mjs";
 import { changedFiles, takeSnapshot } from "./materials.mjs";
@@ -79,11 +81,30 @@ describe("지우거나 바꾼 기존 테스트", () => {
     expect(changed(r)).toEqual(["바꿈: 검사들이 함께 쓰는 코드"]);
   });
 
-  it("테스트가 더는 돌지 않는 이름으로 파일을 옮기면 지운 것으로 나온다", () => {
+  it.each(["src/a.checks.ts", "src/a.test.ts.zip"])(
+    "테스트를 더는 돌지 않는 이름(%s)으로 옮기면 지운 것으로 나온다",
+    (path) => {
+      const r = repo({ [TEST]: test(ADDS) });
+      r.rm(TEST);
+      r.write(path, test(ADDS));
+      expect(changedItems(r)).toMatchObject([
+        { name: "파일 전체 (1개)", what: "지움", after: expect.stringContaining(path) },
+      ]);
+    },
+  );
+
+  it("이름 없이 실행만 하는 import를 더하면 나온다", () => {
     const r = repo({ [TEST]: test(ADDS) });
-    r.rm(TEST);
-    r.write("src/a.checks.ts", test(ADDS));
-    expect(changed(r)).toEqual(["지움: 파일 전체 (1개)"]);
+    r.write(TEST, `import "./stubs";\n${test(ADDS)}`);
+    expect(changed(r)).toEqual(["바꿈: 검사들이 함께 쓰는 코드"]);
+  });
+
+  it("가져오는 곳을 바꾸면 무엇으로 바꿨는지까지 나온다", () => {
+    const r = repo({ [TEST]: test(ADDS) });
+    r.write(TEST, test(ADDS).replace("./a", "./fakeA"));
+    expect(changedItems(r)).toMatchObject([
+      { before: expect.stringContaining("./a"), after: expect.stringContaining("./fakeA") },
+    ]);
   });
 
   it("파일을 통째로 지우거나, 옮기면서 바꿔도 나온다", () => {
@@ -139,11 +160,31 @@ describe("느슨하게 한 검사 설정", () => {
     ["lint 설정에 줄만 더함", ".oxlintrc.json", '{\n  "a": "error"\n}\n', '{\n  "b": "off",\n  "a": "error"\n}\n'],
     ["knip 설정에서 줄만 지움", "knip.jsonc", '{\n  "strict": true,\n  "a": 1\n}\n', '{\n  "a": 1\n}\n'],
     ["hook 등록을 지움", ".claude/settings.json", '{\n  "hooks": {},\n  "a": 1\n}\n', '{\n  "a": 1\n}\n'],
+    ["타입 검사를 무르게 함", "tsconfig.json", '{\n  "strict": true\n}\n', '{\n  "strict": false\n}\n'],
+    ["용어 검사 줄을 지움", "GLOSSARY.md", "**업무**:\n_검사_: `작업`\n", "**업무**:\n"],
     ["CI의 검사를 지움", ".github/workflows/check.yml", "- run: pnpm check\n- run: b\n", "- run: b\n"],
   ])("%s", (_, path, before, after) => {
     const r = repo({ [path]: before });
     r.write(path, after);
     expect(changed(r)).toEqual(["바꿈: 검사 장치"]);
+  });
+
+  it("용어집의 다른 줄을 바꾼 것은 빠진다", () => {
+    const r = repo({ "GLOSSARY.md": "**업무**:\n일의 단위.\n_검사_: `작업`\n" });
+    r.write("GLOSSARY.md", "**업무**:\n할 일을 묶는 단위.\n_검사_: `작업`\n");
+    expect(changed(r)).toEqual([]);
+  });
+
+  it("git hook은 이름이나 실행 권한만 바꿔도 나온다", () => {
+    const hook = { ".githooks/pre-push": "#!/bin/sh\nexec node gate.mjs\n" };
+    const renamed = repo(hook);
+    renamed.git("mv", ".githooks/pre-push", ".githooks/pre-push.off");
+    expect(changed(renamed)).toEqual(["이름이나 권한을 바꿈: 검사 장치"]);
+    const disabled = repo(hook);
+    chmodSync(join(disabled.root, ".githooks/pre-push"), 0o755);
+    disabled.git("update-ref", "refs/remotes/origin/main", disabled.commit("실행 권한"));
+    chmodSync(join(disabled.root, ".githooks/pre-push"), 0o644);
+    expect(changed(disabled)).toEqual(["이름이나 권한을 바꿈: 검사 장치"]);
   });
 
   it("package.json은 스크립트를 바꿨을 때만 나온다", () => {
@@ -160,8 +201,11 @@ describe("느슨하게 한 검사 설정", () => {
     r.rm("scripts/check-a.mjs");
     r.rm("scripts/check-b.mjs");
     r.write("scripts/old-b.mjs", "const b = 22;\n");
-    r.git("add", "-N", "scripts/old-b.mjs");
-    expect(changed(r)).toEqual(["지움: 파일 전체", "지움: 파일 전체"]);
+    r.commit("옮김");
+    expect(changedItems(r)).toMatchObject([
+      { file: "scripts/check-a.mjs", what: "지움", after: "" },
+      { file: "scripts/old-b.mjs", what: "지움", after: expect.stringContaining("더는 돌지 않는다") },
+    ]);
   });
 
   it("한 파일에 이름이 같은 항목이 둘이면 구별한다", () => {
