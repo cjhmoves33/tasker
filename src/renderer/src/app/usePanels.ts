@@ -1,12 +1,13 @@
 import { type ResizableProps, type ResizableRegion, useResizable } from "@astryxdesign/core/Resizable";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import {
-  CENTER_MIN_FOR_DRAGGED_DETAIL,
   COMPACT_ROWS_BELOW,
   type CenterView,
   DETAIL_SIZE,
+  type DetailAtPress,
   type PanelFit,
   SIDEBAR_SIZE,
+  dragDetail,
   fitPanels,
 } from "./panelLayout";
 import { slideWidth } from "./slideWidth";
@@ -25,7 +26,7 @@ type Panels = {
   isCompactRows: boolean;
 };
 
-type DetailAtPress = { chosen: number; shown: number; isWidened: boolean };
+type Press = DetailAtPress & { widenedIn: CenterView | null };
 
 export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   const [layoutEl, layoutRef] = useState<HTMLDivElement | null>(null);
@@ -39,7 +40,7 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [isSidebarReopenedWhileNarrow, setSidebarReopenedWhileNarrow] = useState(false);
-  const [isDetailWidenedWhileNarrow, setDetailWidenedWhileNarrow] = useState(false);
+  const [detailWidenedIn, setDetailWidenedIn] = useState<CenterView | null>(null);
   const [lastExpandedSidebarWidth, setLastExpandedSidebarWidth] = useState(SIDEBAR_SIZE.default);
   const detail = useResizable({
     defaultSize: DETAIL_SIZE.default,
@@ -55,18 +56,16 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     isSidebarCollapsed,
     isSidebarReopenedWhileNarrow,
     openDetailWidth: isDetailOpen ? detail.size : null,
-    isDetailWidenedWhileNarrow,
+    isDetailWidenedWhileNarrow: detailWidenedIn !== null,
   };
   const fit = fitPanels(input);
-  const [detailAtPress, setDetailAtPress] = useState<DetailAtPress | null>(null);
-  const detailNow: DetailAtPress = {
+  const [detailAtPress, setDetailAtPress] = useState<Press | null>(null);
+  const detailNow: Press = {
     chosen: detail.size,
     shown: fit.detailWidth,
-    isWidened: isDetailWidenedWhileNarrow,
+    isSidebarReopened: isSidebarReopenedWhileNarrow,
+    widenedIn: detailWidenedIn,
   };
-  const roomFor = (sidebarWidth: number) => input.available - sidebarWidth - CENTER_MIN_FOR_DRAGGED_DETAIL;
-  const isSidebarInDetailsWay = isSidebarReopenedWhileNarrow && roomFor(lastExpandedSidebarWidth) < DETAIL_SIZE.default;
-  const widestDetail = roomFor(isSidebarReopenedWhileNarrow && !isSidebarInDetailsWay ? lastExpandedSidebarWidth : 0);
   const detailHandle: ResizableProps = {
     ...detail.props,
     _size: fit.detailWidth,
@@ -76,11 +75,10 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     },
     _onResizeMove: (delta) => {
       const from = detailAtPress ?? detailNow;
-      const next = Math.min(from.shown + delta, Math.max(from.shown, widestDetail));
-      const isWidening = next > from.shown;
-      if (isWidening && isSidebarInDetailsWay) setSidebarReopenedWhileNarrow(false);
-      setDetailWidenedWhileNarrow(isWidening || from.isWidened);
-      detail.props._onResizeMove(next === from.shown ? 0 : next - from.chosen);
+      const dragged = dragDetail({ available: input.available, sidebar: lastExpandedSidebarWidth, from, delta });
+      setSidebarReopenedWhileNarrow(dragged.isSidebarReopened);
+      setDetailWidenedIn(dragged.isWidened ? (from.widenedIn ?? view) : from.widenedIn);
+      detail.props._onResizeMove(dragged.chosen - from.chosen);
     },
     _onResizeEnd: () => {
       setDetailAtPress(null);
@@ -124,9 +122,11 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow && detailAtPress === null) {
     setSidebarReopenedWhileNarrow(false);
   }
-  const doesChosenDetailFit =
-    !isDetailOpen || fitPanels({ ...input, isDetailWidenedWhileNarrow: false }).detailWidth === detail.size;
-  if (isDetailWidenedWhileNarrow && doesChosenDetailFit && detailAtPress === null) setDetailWidenedWhileNarrow(false);
+  const fitsUnwidenedIn = (shownView: CenterView) =>
+    fitPanels({ ...input, view: shownView, isDetailWidenedWhileNarrow: false }).detailWidth === detail.size;
+  const canForgetWidening =
+    detailWidenedIn !== null && (!isDetailOpen || (fitsUnwidenedIn(view) && fitsUnwidenedIn(detailWidenedIn)));
+  if (canForgetWidening && detailAtPress === null) setDetailWidenedIn(null);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;
   const sidebarRef = useRef<HTMLDivElement>(null);

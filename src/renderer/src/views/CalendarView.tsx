@@ -246,6 +246,11 @@ function EventLine({
           {isSlipped && <VisuallyHidden>밀린 할 일</VisuallyHidden>}
         </span>
       )}
+      {isSlipped && placed.time && (
+        <span className="tk-line__dot-for-time" aria-hidden>
+          <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />
+        </span>
+      )}
       {isSlipped && !placed.time && <StatusDot variant="error" label="밀린 할 일" tooltip="밀린 할 일" />}
     </span>
   );

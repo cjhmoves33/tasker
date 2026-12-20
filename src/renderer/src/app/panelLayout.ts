@@ -15,7 +15,8 @@ const CENTER_MIN: Record<CenterView, number> = {
   timeline: TIMELINE_NAME_COLUMN + TIMELINE_MIN_DAYS * TIMELINE_DAY_CELL,
 };
 
-export const CENTER_MIN_FOR_DRAGGED_DETAIL = CENTER_MIN.checklist;
+const CENTER_MIN_FOR_DRAGGED_DETAIL = CENTER_MIN.checklist;
+const DRAG_THRESHOLD_PX = 5;
 
 export const hasSidebar = (view: CenterView) => view !== "timeline";
 
@@ -59,4 +60,31 @@ export function fitPanels({
       ? 0
       : Math.min(openDetailWidth, Math.max(DETAIL_SIZE.min, available - sidebarWidth - minBesideDetail));
   return { isTooNarrowForSidebar, isSidebarHidden, detailWidth, center: available - sidebarWidth - detailWidth };
+}
+
+export type DetailAtPress = { chosen: number; shown: number; isSidebarReopened: boolean };
+
+export function dragDetail({
+  available,
+  sidebar,
+  from,
+  delta,
+}: {
+  available: number;
+  sidebar: number;
+  from: DetailAtPress;
+  delta: number;
+}): { chosen: number; isWidened: boolean; isSidebarReopened: boolean } {
+  const roomBeside = (sidebarWidth: number) => available - sidebarWidth - CENTER_MIN_FOR_DRAGGED_DETAIL;
+  const isSidebarInTheWay = from.isSidebarReopened && roomBeside(sidebar) < DETAIL_SIZE.default;
+  const room = roomBeside(from.isSidebarReopened && !isSidebarInTheWay ? sidebar : 0);
+  const wouldLoseByShakyClick = isSidebarInTheWay || from.chosen !== from.shown;
+  const moved = wouldLoseByShakyClick && Math.abs(delta) < DRAG_THRESHOLD_PX ? 0 : delta;
+  const width = Math.min(Math.max(from.shown + moved, DETAIL_SIZE.min), Math.max(from.shown, room));
+  const isWidened = width > from.shown;
+  return {
+    chosen: width === from.shown ? from.chosen : width,
+    isWidened,
+    isSidebarReopened: from.isSidebarReopened && !(isWidened && isSidebarInTheWay),
+  };
 }
