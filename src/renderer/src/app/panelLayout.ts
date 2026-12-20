@@ -74,17 +74,17 @@ export function dragDetail({
   sidebar: number;
   from: DetailAtPress;
   delta: number;
-}): { chosen: number; isWidened: boolean; isSidebarReopened: boolean } {
+}): { chosen: number; isResized: boolean; isSidebarReopened: boolean } {
   const roomBeside = (sidebarWidth: number) => available - sidebarWidth - CENTER_MIN_FOR_DRAGGED_DETAIL;
   const isSidebarInTheWay = from.isSidebarReopened && roomBeside(sidebar) < DETAIL_SIZE.default;
   const room = roomBeside(from.isSidebarReopened && !isSidebarInTheWay ? sidebar : 0);
   const wouldLoseByShakyClick = isSidebarInTheWay || from.chosen !== from.shown;
   const moved = wouldLoseByShakyClick && Math.abs(delta) < DRAG_THRESHOLD_PX ? 0 : delta;
   const width = Math.min(Math.max(from.shown + moved, DETAIL_SIZE.min), Math.max(from.shown, room));
-  const isWidened = width > from.shown;
+  const isResized = width !== from.shown;
   return {
-    chosen: width === from.shown ? from.chosen : width,
-    isWidened,
-    isSidebarReopened: from.isSidebarReopened && !(isWidened && isSidebarInTheWay),
+    chosen: isResized ? width : from.chosen,
+    isResized,
+    isSidebarReopened: from.isSidebarReopened && !(isSidebarInTheWay && width > from.shown),
   };
 }

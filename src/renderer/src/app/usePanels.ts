@@ -59,6 +59,10 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
     isDetailWidenedWhileNarrow: detailWidenedIn !== null,
   };
   const fit = fitPanels(input);
+  const fitsUnwidened = (changed: Partial<typeof input>) => {
+    const unwidened = { ...input, ...changed, isDetailWidenedWhileNarrow: false };
+    return fitPanels(unwidened).detailWidth === unwidened.openDetailWidth;
+  };
   const [detailAtPress, setDetailAtPress] = useState<Press | null>(null);
   const detailNow: Press = {
     chosen: detail.size,
@@ -77,7 +81,15 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       const from = detailAtPress ?? detailNow;
       const dragged = dragDetail({ available: input.available, sidebar: lastExpandedSidebarWidth, from, delta });
       setSidebarReopenedWhileNarrow(dragged.isSidebarReopened);
-      setDetailWidenedIn(dragged.isWidened ? (from.widenedIn ?? view) : from.widenedIn);
+      const needsWideningIn = (v: CenterView | null) =>
+        v !== null &&
+        !fitsUnwidened({
+          view: v,
+          openDetailWidth: dragged.chosen,
+          isSidebarReopenedWhileNarrow: dragged.isSidebarReopened,
+        });
+      const widenedIn = dragged.isResized ? [from.widenedIn, view].find(needsWideningIn) : undefined;
+      setDetailWidenedIn(widenedIn ?? from.widenedIn);
       detail.props._onResizeMove(dragged.chosen - from.chosen);
     },
     _onResizeEnd: () => {
@@ -122,10 +134,8 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (!fit.isTooNarrowForSidebar && isSidebarReopenedWhileNarrow && detailAtPress === null) {
     setSidebarReopenedWhileNarrow(false);
   }
-  const fitsUnwidenedIn = (shownView: CenterView) =>
-    fitPanels({ ...input, view: shownView, isDetailWidenedWhileNarrow: false }).detailWidth === detail.size;
   const canForgetWidening =
-    detailWidenedIn !== null && (!isDetailOpen || (fitsUnwidenedIn(view) && fitsUnwidenedIn(detailWidenedIn)));
+    detailWidenedIn !== null && (!isDetailOpen || [view, detailWidenedIn].every((v) => fitsUnwidened({ view: v })));
   if (canForgetWidening && detailAtPress === null) setDetailWidenedIn(null);
 
   const isSidebarShown = !isSidebarCollapsed && !fit.isSidebarHidden;

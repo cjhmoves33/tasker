@@ -148,13 +148,13 @@ describe("상세 패널 손잡이 끌기 (dragDetail)", () => {
   const besideSidebar = { chosen: 360, shown: 332, isSidebarReopened: true };
 
   it("보이는 폭에서부터 넓히고, 가운데 칸을 440까지만 내준다", () => {
-    expect(dragDetail({ ...narrowest, from: shrunk, delta: 60 })).toMatchObject({ chosen: 392, isWidened: true });
-    expect(dragDetail({ ...narrowest, from: shrunk, delta: 300 })).toMatchObject({ chosen: 464, isWidened: true });
+    expect(dragDetail({ ...narrowest, from: shrunk, delta: 60 })).toMatchObject({ chosen: 392, isResized: true });
+    expect(dragDetail({ ...narrowest, from: shrunk, delta: 300 })).toMatchObject({ chosen: 464, isResized: true });
   });
 
   it("보이는 폭이 바뀌지 않으면 고른 폭을 잃지 않는다: 제자리, 5px 미만의 흔들림, 최소 폭에서 더 좁히기", () => {
     for (const delta of [0, 4, -4, -60])
-      expect(dragDetail({ ...narrowest, from: shrunk, delta })).toMatchObject({ chosen: 500, isWidened: false });
+      expect(dragDetail({ ...narrowest, from: shrunk, delta })).toMatchObject({ chosen: 500, isResized: false });
   });
 
   it("잃을 것이 없으면 1px부터 따라간다", () => {
@@ -165,13 +165,13 @@ describe("상세 패널 손잡이 끌기 (dragDetail)", () => {
   it("다시 연 사이드바를 두고 기본 폭(360)이 안 되면 넓힐 때만 사이드바를 숨긴다", () => {
     expect(dragDetail({ ...narrowest, from: besideSidebar, delta: 60 })).toEqual({
       chosen: 392,
-      isWidened: true,
+      isResized: true,
       isSidebarReopened: false,
     });
     for (const delta of [0, 4, -60])
       expect(dragDetail({ ...narrowest, from: besideSidebar, delta })).toEqual({
         chosen: 360,
-        isWidened: false,
+        isResized: false,
         isSidebarReopened: true,
       });
   });
@@ -180,7 +180,7 @@ describe("상세 패널 손잡이 끌기 (dragDetail)", () => {
     const from = { chosen: 560, shown: 552, isSidebarReopened: true };
     expect(dragDetail({ ...narrowest, available: IN_DEFAULT_WINDOW, from, delta: 50 })).toEqual({
       chosen: 560,
-      isWidened: false,
+      isResized: false,
       isSidebarReopened: true,
     });
   });

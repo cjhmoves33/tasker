@@ -336,6 +336,22 @@ export default {
         detailWidth(392),
         "click-label:캘린더",
         detailWidth(332),
+        // 1200px 창에서 430은 캘린더에는 그냥 맞고 타임라인에는 맞지 않는 폭이다
+        "viewport:1200,828",
+        detailWidth(392),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:-68,0",
+        detailWidth(460),
+        "click-label:타임라인",
+        "wait:200",
+        detailWidth(460),
+        `hover:${DETAIL_HANDLE}`,
+        "drag:30,0",
+        ...["타임라인", "캘린더", "타임라인"].flatMap((label) => [
+          `click-label:${label}`,
+          "wait:200",
+          detailWidth(430),
+        ]),
       ],
     },
     {
