@@ -23,8 +23,8 @@ const MAIN_CODE = `
   const zod = require("zod");
 `;
 
-const problemsOf = ({ files = NEEDED, mainCode = MAIN_CODE }) =>
-  contentProblems({ files, required: REQUIRED, mainCode });
+const problemsOf = ({ files = NEEDED, mainCode = MAIN_CODE, hasOurIcon = true }) =>
+  contentProblems({ files, required: REQUIRED, mainCode, hasOurIcon });
 
 describe("설치할 앱의 내용물 검사", () => {
   it("실행에 필요한 폴더와 라이브러리만 담은 앱은 통과한다", () => {
@@ -75,5 +75,11 @@ describe("설치할 앱의 내용물 검사", () => {
     const problems = problemsOf({ mainCode });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("@scope/late, new-library");
+  });
+
+  it("electron-builder가 아이콘을 찾지 못해 조용히 기본 아이콘을 넣으면 알린다", () => {
+    const problems = problemsOf({ hasOurIcon: false });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("build/icon.icns");
   });
 });

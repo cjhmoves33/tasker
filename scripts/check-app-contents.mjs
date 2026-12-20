@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import { openSync, readdirSync, readFileSync, readSync } from "node:fs";
+import { existsSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = relative(ROOT, fileURLToPath(import.meta.url));
-const APP = "release/mac-arm64/Tasker.app/Contents/Resources/app.asar";
+const APP_RESOURCES = "release/mac-arm64/Tasker.app/Contents/Resources";
+const APP = `${APP_RESOURCES}/app.asar`;
+const ICON = "build/icon.icns";
 
 const FOLDERS = ["out/main", "out/preload", "out/renderer", "resources"];
 const CALLED_BY_MAIN = ["@modelcontextprotocol/server", "date-fns", "zod"];
@@ -23,7 +25,7 @@ const libraryHolding = (file) => libraryOf(file.slice(file.lastIndexOf(MODULES) 
 const listed = (names) =>
   names.slice(0, SHOWN).join(", ") + (names.length > SHOWN ? ` 외 ${names.length - SHOWN}개` : "");
 
-export function contentProblems({ files, required, mainCode }) {
+export function contentProblems({ files, required, mainCode, hasOurIcon }) {
   const packed = new Set(files);
   const places = new Set(files.filter((file) => !file.includes(MODULES)).map(placeOf));
   const libraries = new Set(files.filter((file) => file.includes(MODULES)).map(libraryHolding));
@@ -68,6 +70,12 @@ export function contentProblems({ files, required, mainCode }) {
         `  이대로 설치하면 부르는 순간 앱이 멈춥니다. package.json의 dependencies로 옮기고, 사용자에게 물은 뒤 ${SELF}의 목록에 더하세요.`,
     );
   }
+  if (!hasOurIcon) {
+    problems.push(
+      `앱 아이콘이 ${ICON}와 다릅니다.\n` +
+        "  electron-builder는 아이콘을 찾지 못해도 멈추지 않고 Electron 기본 아이콘을 씁니다(#101). 파일이 없으면 node scripts/app-icon.mjs로 다시 만드세요.",
+    );
+  }
   return problems;
 }
 
@@ -90,6 +98,11 @@ const filesIn = (folder) =>
     .filter((entry) => entry.isFile() && entry.name !== ".DS_Store")
     .map((entry) => relative(ROOT, join(entry.parentPath, entry.name)));
 
+function hasOurIcon() {
+  const [ours, packed] = [ICON, `${APP_RESOURCES}/icon.icns`].map((file) => join(ROOT, file));
+  return existsSync(ours) && existsSync(packed) && readFileSync(ours).equals(readFileSync(packed));
+}
+
 if (import.meta.main) {
   const problems = contentProblems({
     files: packedFiles(join(ROOT, APP)),
@@ -97,6 +110,7 @@ if (import.meta.main) {
     mainCode: filesIn("out/main")
       .map((file) => readFileSync(join(ROOT, file), "utf8"))
       .join("\n"),
+    hasOurIcon: hasOurIcon(),
   });
   for (const problem of problems) console.error(problem);
   if (problems.length === 0) console.log("앱 내용물 검사 통과: 실행에 필요한 것만 빠짐없이 담겼다");
