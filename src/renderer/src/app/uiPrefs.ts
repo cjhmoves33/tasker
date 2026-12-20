@@ -1,4 +1,5 @@
 import { CALENDAR_PERIODS, type CalendarPeriod } from "../views/CalendarView";
+import { SIDEBAR_SIZE } from "./panelLayout";
 
 function readPref<T>(key: string, parse: (saved: string | null) => T, fallback: T): T {
   try {
@@ -27,6 +28,18 @@ export function saveCalendarPeriod(period: CalendarPeriod): void {
 export const SIDEBAR_SIZE_KEY = "tasker.sidebar";
 export const DETAIL_SIZE_KEY = "tasker.detailPanel";
 const SIDEBAR_COLLAPSED_KEY = "tasker.sidebarCollapsed";
+
+export function loadSidebarWidthSavedBeforeDrag(): number {
+  return readPref(
+    `astryx-resizable:${SIDEBAR_SIZE_KEY}`,
+    (saved) => {
+      const region: unknown = JSON.parse(saved ?? "null");
+      const isSized = typeof region === "object" && region !== null && "size" in region;
+      return isSized && typeof region.size === "number" ? region.size : SIDEBAR_SIZE.default;
+    },
+    SIDEBAR_SIZE.default,
+  );
+}
 
 export function loadSidebarCollapsed(): boolean {
   return readPref(SIDEBAR_COLLAPSED_KEY, (saved) => saved === "true", false);

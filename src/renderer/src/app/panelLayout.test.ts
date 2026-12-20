@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CENTER_VIEWS, dragDetail, dragSidebar, fitPanels, timelineNames } from "./panelLayout";
+import { CENTER_VIEWS, dragDetail, dragSidebar, fitPanels, fitsWithoutWidening, timelineNames } from "./panelLayout";
 
 const base = {
   view: "checklist" as const,
@@ -95,6 +95,31 @@ describe("창 폭에 따른 배치 (fitPanels)", () => {
       visibleCenter: 204,
     });
   });
+
+  it("직접 넓힌 상세 패널이 중앙 뷰를 100도 안 남기면 다 덮은 것처럼 중앙 뷰가 가려진 것으로 본다", () => {
+    const widened = { ...base, openDetailWidth: 560, isDetailWidenedWhileNarrow: true };
+    expect(fitPanels({ ...widened, windowWidth: 915 })).toMatchObject({ visibleCenter: 99, isCenterHidden: true });
+    expect(fitPanels({ ...widened, windowWidth: 916 })).toMatchObject({ visibleCenter: 100, isCenterHidden: false });
+    expect(fitPanels({ ...base, windowWidth: 800 }).isCenterHidden).toBe(false);
+    expect(fitPanels({ ...base, windowWidth: 799 }).isCenterHidden).toBe(true);
+  });
+
+  it("직접 넓힌 상세 패널이 겹친 동안에는 사이드바를 끌 자리를 상세 패널의 폭만큼 뺀다", () => {
+    const at1100 = { ...base, windowWidth: 1100, openDetailWidth: 500 };
+    expect(fitPanels({ ...at1100, isDetailWidenedWhileNarrow: true })).toMatchObject({
+      sidebarWidth: 272,
+      sidebarDragRoom: 200,
+    });
+    expect(fitPanels(at1100).sidebarDragRoom).toBe(328);
+  });
+
+  it("넓힌 상세 패널은 사이드바를 접거나 다 덮는 폭을 지나는 것으로는 풀리지 않고, 창이 넓어져야 풀린다", () => {
+    const widened = { ...base, openDetailWidth: 440, isDetailWidenedWhileNarrow: true };
+    expect(fitsWithoutWidening({ ...widened, windowWidth: 960, isSidebarCollapsed: true })).toBe(false);
+    expect(fitsWithoutWidening({ ...widened, windowWidth: 769 })).toBe(false);
+    expect(fitsWithoutWidening({ ...widened, windowWidth: 1151 })).toBe(false);
+    expect(fitsWithoutWidening({ ...widened, windowWidth: 1152 })).toBe(true);
+  });
 });
 
 describe("손잡이 끌기", () => {
@@ -125,6 +150,12 @@ describe("손잡이 끌기", () => {
     const shrunkSidebar = { chosen: 272, shown: 200 };
     for (const delta of [-10, -60, -159]) expect(dragSidebar({ room: 200, from: shrunkSidebar, delta })).toBe(272);
     expect(dragSidebar({ room: 200, from: shrunkSidebar, delta: -170 })).toBeLessThan(40);
+  });
+
+  it("접은 사이드바를 좁은 창에서 펴도 한도에 막힌 것이면 고른 폭을 지키고, 한도 안에서 멈추면 그 폭이 된다", () => {
+    const collapsed = { chosen: 272, shown: 0 };
+    expect(dragSidebar({ room: 200, from: collapsed, delta: 272 })).toBe(272);
+    expect(dragSidebar({ room: 400, from: collapsed, delta: 240 })).toBe(240);
   });
 });
 

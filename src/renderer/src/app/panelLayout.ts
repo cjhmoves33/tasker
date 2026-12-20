@@ -4,10 +4,11 @@ export const DETAIL_SIZE = { default: 360, min: 332, max: 560 };
 export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
 
-const ICON_BAR = 56;
+export const ICON_BAR = 56;
 const CENTER_MIN = 384;
+const CENTER_SEEN_FROM = 100;
 const HANDLE_LINE = 1;
-const ICON_BAR_AT_BOTTOM_BELOW = ICON_BAR + CENTER_MIN;
+export const ICON_BAR_AT_BOTTOM_BELOW = ICON_BAR + CENTER_MIN;
 const SIDEBAR_HIDDEN_BELOW = ICON_BAR + SIDEBAR_SIZE.min + CENTER_MIN;
 const DETAIL_COVERS_CENTER_BELOW = 800;
 
@@ -45,10 +46,12 @@ export type PanelFit = {
   detailOverlapsCenter: boolean;
   sidebarWidth: number;
   sidebarRoom: number;
+  sidebarDragRoom: number;
   detailWidth: number;
   detailRoom: number;
   center: number;
   visibleCenter: number;
+  isCenterHidden: boolean;
 };
 
 export function fitPanels({
@@ -66,6 +69,8 @@ export function fitPanels({
 
   const besideCenter = openDetailWidth !== null && !detailCoversCenter ? DETAIL_SIZE.min : 0;
   const sidebarRoom = Math.max(SIDEBAR_SIZE.min, area - CENTER_MIN - besideCenter);
+  const keptByDetail = besideCenter > 0 && isDetailWidenedWhileNarrow ? (openDetailWidth ?? 0) : besideCenter;
+  const sidebarDragRoom = Math.max(SIDEBAR_SIZE.min, area - CENTER_MIN - keptByDetail);
   const isSidebarBeside = hasSidebar(view) && !isSidebarCollapsed && !isTooNarrowForSidebar;
   const sidebarWidth = isSidebarBeside ? Math.min(sidebar, sidebarRoom) : 0;
 
@@ -86,11 +91,19 @@ export function fitPanels({
     detailOverlapsCenter: !isCovered && visibleCenter < center,
     sidebarWidth,
     sidebarRoom,
+    sidebarDragRoom,
     detailWidth,
     detailRoom,
     center,
     visibleCenter,
+    isCenterHidden: detailCoversCenter || visibleCenter < CENTER_SEEN_FROM,
   };
+}
+
+export function fitsWithoutWidening(input: PanelFitInput): boolean {
+  const besideSidebar = { ...input, view: "checklist" as const, isSidebarCollapsed: false };
+  const fit = fitPanels({ ...besideSidebar, isDetailWidenedWhileNarrow: false });
+  return !fit.detailCoversCenter && fit.detailWidth === input.openDetailWidth;
 }
 
 export type WidthAtPress = { chosen: number; shown: number };
@@ -113,6 +126,8 @@ export function dragDetail({ room, from, delta }: { room: number; from: WidthAtP
 export function dragSidebar({ room, from, delta }: { room: number; from: WidthAtPress; delta: number }): number {
   const pulled = from.shown + movedUnlessShaky(from, delta);
   if (pulled < SIDEBAR_COLLAPSES_BELOW) return pulled;
-  const width = clamp(pulled, SIDEBAR_SIZE.min, Math.max(from.shown, room));
-  return width === from.shown ? from.chosen : width;
+  const limit = Math.max(from.shown, room);
+  const width = clamp(pulled, SIDEBAR_SIZE.min, limit);
+  const isStoppedByLimit = width === limit && from.chosen > limit;
+  return width === from.shown || isStoppedByLimit ? from.chosen : width;
 }

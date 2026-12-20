@@ -366,7 +366,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   return (
     <VStack gap={1}>
-      <HStack gap={2} align="start">
+      <HStack gap={2} align="start" wrap="wrap">
         <StackItem size="fill">
           <TextInput
             ref={inputRef}
@@ -397,10 +397,12 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             status={errorStatus(error)}
           />
         </StackItem>
-        {spec.creates === "project" && (
-          <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
-        )}
-        <Button label="추가" variant="secondary" onClick={() => submit(title)} />
+        <HStack gap={2} align="start">
+          {spec.creates === "project" && (
+            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
+          )}
+          <Button label="추가" variant="secondary" onClick={() => submit(title)} />
+        </HStack>
       </HStack>
       {(preview || keepsPreviewLine) && (
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">

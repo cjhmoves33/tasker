@@ -11,9 +11,16 @@ import {
   dragDetail,
   dragSidebar,
   fitPanels,
+  fitsWithoutWidening,
 } from "./panelLayout";
 import { slideWidth } from "./slideWidth";
-import { DETAIL_SIZE_KEY, SIDEBAR_SIZE_KEY, loadSidebarCollapsed, saveSidebarCollapsed } from "./uiPrefs";
+import {
+  DETAIL_SIZE_KEY,
+  SIDEBAR_SIZE_KEY,
+  loadSidebarCollapsed,
+  loadSidebarWidthSavedBeforeDrag,
+  saveSidebarCollapsed,
+} from "./uiPrefs";
 
 type Panels = {
   sidebarHandle: ResizableProps;
@@ -32,6 +39,7 @@ type Panels = {
 };
 
 type DetailAtPress = WidthAtPress & { isWidened: boolean };
+type SidebarAtPress = WidthAtPress & { startSize: number };
 
 function onWindowResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -108,22 +116,23 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
   if (sidebar.size > 0 && sidebar.size !== lastExpandedSidebarWidth) setLastExpandedSidebarWidth(sidebar.size);
 
   const isSidebarBeside = !isSidebarCollapsed && !fit.isTooNarrowForSidebar;
-  const sidebarAtPress = useRef<WidthAtPress | null>(null);
+  const sidebarAtPress = useRef<SidebarAtPress | null>(null);
+  const moveSidebar = (delta: number) => {
+    const opening = () => ({ chosen: loadSidebarWidthSavedBeforeDrag(), shown: 0, startSize: 0 });
+    const from = (sidebarAtPress.current ??= opening());
+    sidebar.props._onResizeMove(dragSidebar({ room: fit.sidebarDragRoom, from, delta }) - from.startSize);
+  };
   const sidebarHandleWithinRoom: ResizableProps = {
     ...sidebar.props,
     _size: fit.sidebarWidth,
     _onResizeStart: () => {
-      sidebarAtPress.current = { chosen: sidebar.size, shown: fit.sidebarWidth };
+      sidebarAtPress.current = { chosen: sidebar.size, shown: fit.sidebarWidth, startSize: sidebar.size };
       sidebar.props._onResizeStart();
     },
-    _onResizeMove: (delta) => {
-      const from = sidebarAtPress.current;
-      const isOpeningByLibraryHandle = from === null;
-      sidebar.props._onResizeMove(
-        isOpeningByLibraryHandle ? delta : dragSidebar({ room: fit.sidebarRoom, from, delta }) - from.chosen,
-      );
-    },
+    _onResizeMove: moveSidebar,
     _onResizeEnd: () => {
+      const isOpenedInOneMove = sidebarAtPress.current === null;
+      if (isOpenedInOneMove) moveSidebar(sidebar.size);
       sidebarAtPress.current = null;
       sidebar.props._onResizeEnd();
     },
@@ -132,14 +141,12 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       sidebar.props._onResizeCancel?.();
     },
   };
-  const isSidebarLimited = !isSidebarCollapsed && fit.sidebarRoom < SIDEBAR_SIZE.max;
+  const isSidebarLimited = !isSidebarCollapsed && fit.sidebarDragRoom < SIDEBAR_SIZE.max;
 
   if (!fit.isTooNarrowForSidebar && isSidebarOverlayOpen) setSidebarOverlayOpen(false);
 
-  const inViewWithSidebar = { ...input, view: "checklist" as const };
-  const fitsWithoutWidening =
-    fitPanels({ ...inViewWithSidebar, isDetailWidenedWhileNarrow: false }).detailWidth === detail.size;
-  if (isDetailWidened && detailAtPress === null && (!isDetailOpen || fitsWithoutWidening)) setDetailWidened(false);
+  const needsWidening = isDetailOpen && !fitsWithoutWidening(input);
+  if (isDetailWidened && detailAtPress === null && !needsWidening) setDetailWidened(false);
 
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [sidebarSlide, setSidebarSlide] = useState<Animation | null>(null);

@@ -25,7 +25,8 @@ export function useSkipCovered(): (e: FocusEvent<HTMLElement>) => void {
     const step = tabStep.current;
     if (step === null) return;
     const end = center.getBoundingClientRect().right;
-    const isCovered = (el: HTMLElement) => center.contains(el) && el.getBoundingClientRect().left >= end;
+    const isCovered = (el: HTMLElement) =>
+      center.contains(el) && !el.closest(":popover-open") && el.getBoundingClientRect().left >= end;
     if (!isCovered(target)) return;
     const stops = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter(isTabbable);
     let next = stops.indexOf(target) + step;

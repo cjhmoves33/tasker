@@ -29,7 +29,7 @@ import { ChecklistView, focusFirstRow } from "../views/ChecklistView";
 import { DetailPanel } from "../views/DetailPanel";
 import { SearchPalette } from "../views/SearchPalette";
 import { SettingsDialog } from "../views/SettingsDialog";
-import { Sidebar } from "../views/Sidebar";
+import { type NewListDraft, Sidebar } from "../views/Sidebar";
 import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
@@ -37,10 +37,11 @@ import { KOREAN_HOLIDAYS } from "./holidays";
 import { leaveFocusedText } from "./leaveFocusedField";
 import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
+import { useFocusAcrossLayouts } from "./useFocusAcrossLayouts";
 import { useMenuBar } from "./useMenuBar";
 import { useSkipCovered } from "./useSkipCovered";
 import { type Dispatch, useTasker } from "./useTasker";
-import { CENTER_VIEWS, type CenterView, SIDEBAR_SIZE, hasSidebar, timelineNames } from "./panelLayout";
+import { CENTER_VIEWS, type CenterView, ICON_BAR, SIDEBAR_SIZE, hasSidebar, timelineNames } from "./panelLayout";
 import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
@@ -85,6 +86,7 @@ export function App() {
   const [ui, setUi] = useState<UiState>(initialUi);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newList, setNewList] = useState<NewListDraft>({ isOpen: false, name: "" });
   const quickAddRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const detailOpenedFrom = useRef<Element | null>(null);
@@ -92,8 +94,8 @@ export function App() {
 
   const setView = (view: CenterView) => {
     panels.dropSidebarOverlay();
-    if (panels.fit.detailCoversCenter) leaveFocusedText();
-    setUi((u) => ({ ...u, view, selected: panels.fit.detailCoversCenter ? null : u.selected }));
+    if (panels.fit.isCenterHidden) leaveFocusedText();
+    setUi((u) => ({ ...u, view, selected: panels.fit.isCenterHidden ? null : u.selected }));
   };
   const setScope = (scope: Scope) => {
     detailOpenedFrom.current = document.activeElement;
@@ -102,7 +104,7 @@ export function App() {
       ...u,
       view: "checklist",
       scope,
-      selected: panels.fit.detailCoversCenter
+      selected: panels.fit.isCenterHidden
         ? null
         : scope.kind === "project"
           ? { kind: "project", id: scope.projectId }
@@ -231,6 +233,7 @@ export function App() {
   );
   const panels = usePanels(ui.view, selected !== null);
   const skipCovered = useSkipCovered();
+  useFocusAcrossLayouts(`${panels.fit.isIconBarAtBottom} ${panels.fit.detailCoversCenter}`);
   const scope = data ? resolveScope(data, ui.scope) : ui.scope;
 
   const kept = selected ? ui.selected : null;
@@ -314,6 +317,8 @@ export function App() {
         onScope={setScope}
         dispatch={dispatch}
         askConfirm={confirm.ask}
+        newList={newList}
+        onNewList={setNewList}
       />
     ) : (
       <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
@@ -338,7 +343,7 @@ export function App() {
           height="fill"
           start={
             fit.isIconBarAtBottom ? undefined : (
-              <LayoutPanel width={56} hasDivider padding={2} label="뷰 전환">
+              <LayoutPanel width={ICON_BAR} hasDivider padding={2} label="뷰 전환">
                 <VStack gap={2} hAlign="center">
                   {iconBarButtons}
                 </VStack>

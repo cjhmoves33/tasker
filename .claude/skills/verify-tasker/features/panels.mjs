@@ -238,6 +238,43 @@ export default {
       ],
     },
     {
+      name: "handle-drag-narrower",
+      title:
+        "접은 사이드바를 좁은 창에서 끌어 펴도, 끌어 접었거나 접은 채 다시 켰어도, 창을 넓히면 고른 폭으로 돌아온다",
+      fixes: ["#103"],
+      steps: [
+        `hover:${SIDEBAR_HANDLE}`,
+        "drag:78,0",
+        `wait-for:${SIDEBAR_WIDTH} === "350"`,
+        "click-text:스탠드업",
+        `wait-for:${DETAIL_OPEN}`,
+        ...[
+          { collapse: ["click-label:사이드바 숨기기"], dx: 250 },
+          { collapse: [`hover:${SIDEBAR_HANDLE}`, "drag:-340,0"], dx: 41 },
+          {
+            collapse: [
+              "click-label:사이드바 숨기기",
+              `wait-for:${SIDEBAR_HIDDEN}`,
+              "eval:(window.tkBeforeReload = true, setTimeout(() => location.reload(), 0), true)",
+              "wait-for:!window.tkBeforeReload",
+              "click-text:스탠드업",
+            ],
+            dx: 250,
+          },
+        ].flatMap(({ collapse, dx }) => [
+          ...collapse,
+          `wait-for:${SIDEBAR_HIDDEN} && ${DETAIL_OPEN}`,
+          "viewport:960,600",
+          SIDEBAR_SETTLED,
+          `hover:${SIDEBAR_HANDLE}`,
+          `drag:${dx},0`,
+          `wait-for:${SIDEBAR_SHOWN} && ${SIDEBAR_WIDTH} === "200"`,
+          "viewport:1320,828",
+          `wait-for:${SIDEBAR_WIDTH} === "350"`,
+        ]),
+      ],
+    },
+    {
       name: "handle-both-sides",
       title: "접은 사이드바의 손잡이는 아이콘 바 쪽에서도 잡힌다",
       fixes: ["#103"],
