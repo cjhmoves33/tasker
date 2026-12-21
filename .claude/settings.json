@@ -14,7 +14,7 @@
       "Bash(pnpm proto)",
       "Bash(pnpm proto start *)"
     ],
-    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)", "Bash(pnpm proto done *)"],
+    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)", "Bash(gh api *statuses*)", "Bash(pnpm proto done *)"],
     "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
   },
   "sandbox": {
