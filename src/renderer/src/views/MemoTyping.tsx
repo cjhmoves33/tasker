@@ -6,15 +6,12 @@ import { $isTableCellNode } from "@lexical/table";
 import { $findMatchingParent } from "@lexical/utils";
 import {
   $addUpdateTag,
-  $createRangeSelectionFromDom,
   $createTextNode,
-  $getNodeByKey,
   $getSelection,
   $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
   $isTextNode,
-  $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
@@ -41,9 +38,10 @@ import {
   mergeRegister,
 } from "lexical";
 import { useEffect, useLayoutEffect } from "react";
-import { type TypedLink, endsWithUnfinishedLink, finishedLinkAround, webAddress } from "../app/memoLinks";
+import { webAddress } from "../app/memoLinks";
 import { pastedMarkdown } from "../app/pastedMarkdown";
 import { $blocksOf, $turnLineInto } from "./memoBlocks";
+import { registerTypedLinks } from "./memoTypedLinks";
 
 function $caret() {
   const selection = $getSelection();
@@ -141,6 +139,9 @@ const FORMATTED_HTML = /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|cod
 const $isTypingCode = (selection: RangeSelection) =>
   selection.hasFormat("code") || $findMatchingParent(selection.anchor.getNode(), $isCodeNode) !== null;
 
+const $isCaretInLink = (selection: RangeSelection) =>
+  selection.isCollapsed() && $findMatchingParent(selection.anchor.getNode(), $isLinkNode) !== null;
+
 function $pasteAsLink(selection: RangeSelection, address: string): void {
   if (!selection.isCollapsed()) {
     $toggleLink(address);
@@ -156,12 +157,10 @@ function registerMarkdownPaste(editor: LexicalEditor) {
     PASTE_COMMAND,
     (event) => {
       const data = event instanceof ClipboardEvent ? event.clipboardData : null;
-      const onScreen = $createRangeSelectionFromDom(window.getSelection(), editor);
-      if (onScreen) $setSelection(onScreen);
       const selection = $getSelection();
       if (!data || !$isRangeSelection(selection)) return false;
       const address = webAddress(data.getData("text/plain"));
-      if (address !== null && !$isTypingCode(selection)) {
+      if (address !== null && !$isTypingCode(selection) && !$isCaretInLink(selection)) {
         event.preventDefault();
         $addUpdateTag(PASTE_TAG);
         $pasteAsLink(selection, address);
@@ -180,74 +179,6 @@ function registerMarkdownPaste(editor: LexicalEditor) {
     },
     COMMAND_PRIORITY_NORMAL,
   );
-}
-
-const $typedBeforeCaret = () => {
-  const caret = $caret();
-  const text = caret?.getNode();
-  return caret && $isTextNode(text) ? text.getTextContent().slice(0, caret.offset) : "";
-};
-
-function registerUnfinishedLinkStaysText(editor: LexicalEditor) {
-  return editor.registerUpdateListener(({ tags, editorState, prevEditorState }) => {
-    if (!tags.has(HISTORY_PUSH_TAG) || tags.has(HISTORIC_TAG)) return;
-    const typed = prevEditorState.read($typedBeforeCaret);
-    if (endsWithUnfinishedLink(typed) && !editorState.read($typedBeforeCaret).endsWith(typed))
-      editor.dispatchCommand(UNDO_COMMAND, undefined);
-  });
-}
-
-type LinkAtCaret = { text: TextNode; link: TypedLink };
-
-function $finishedLinkAtCaret(): LinkAtCaret | null {
-  const caret = $caret();
-  const text = caret?.getNode();
-  if (!caret || !$isTextNode(text) || text.hasFormat("code")) return null;
-  if ($findMatchingParent(text, (n) => $isLinkNode(n) || $isCodeNode(n))) return null;
-  const link = finishedLinkAround(text.getTextContent(), caret.offset);
-  return link && { text, link };
-}
-
-function $replaceWithLink(text: TextNode, { start, end, label, url }: TypedLink): void {
-  const selection = $getSelection();
-  const caret =
-    $isRangeSelection(selection) && selection.isCollapsed() && selection.anchor.key === text.getKey()
-      ? selection.anchor.offset
-      : null;
-  const [first, second] = text.splitText(start, end);
-  const typed = start === 0 ? first : second;
-  const link = $createLinkNode(url).append($createTextNode(label).setFormat(typed.getFormat()));
-  typed.replace(link);
-  if (caret === null || caret < end) return;
-  const after = link.getNextSibling();
-  if ($isTextNode(after)) after.select(caret - end, caret - end);
-  else link.selectNext(0, 0);
-}
-
-export function $linkFinishedLinkAtCaret(): void {
-  const atCaret = $finishedLinkAtCaret();
-  if (atCaret) $replaceWithLink(atCaret.text, atCaret.link);
-}
-
-function registerFinishedLinkOnLeave(editor: LexicalEditor) {
-  const sameLink = (a: TypedLink, b: TypedLink) => a.start === b.start && a.end === b.end && a.url === b.url;
-  return editor.registerUpdateListener(({ tags, editorState, prevEditorState }) => {
-    if (tags.has(HISTORIC_TAG) || editor.isComposing()) return;
-    const left = prevEditorState.read(() => {
-      const atCaret = $finishedLinkAtCaret();
-      return atCaret && { key: atCaret.text.getKey(), link: atCaret.link };
-    });
-    if (!left) return;
-    const isStillInside = editorState.read(() => $finishedLinkAtCaret()?.text.getKey() === left.key);
-    if (isStillInside) return;
-    editor.update(() => {
-      const text: LexicalNode | null = $getNodeByKey(left.key);
-      if (!$isTextNode(text) || !text.isAttached()) return;
-      const now = finishedLinkAround(text.getTextContent(), left.link.start + 1);
-      if (now && sameLink(now, left.link) && $finishedLinkAtCaret()?.text.getKey() !== left.key)
-        $replaceWithLink(text, now);
-    });
-  });
 }
 
 function $toggleCodeByBacktick(): boolean {
@@ -335,8 +266,7 @@ export function MemoTyping() {
         registerBackspaceRevert(editor),
         registerMarkdownPaste(editor),
         registerLateSelectionStaysOutside(editor),
-        registerUnfinishedLinkStaysText(editor),
-        registerFinishedLinkOnLeave(editor),
+        registerTypedLinks(editor),
         registerBacktickCode(editor),
         registerArrowLeavesCode(editor),
         registerNewLineStartsPlain(editor),

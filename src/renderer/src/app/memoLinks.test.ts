@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsWithUnfinishedLink, finishedLinkAround, webAddress } from "./memoLinks";
+import { endsWithUnfinishedLink, finishedLinkAround, webAddress, withScheme } from "./memoLinks";
 
 describe("붙여 넣은 글이 웹 주소 하나인지 (webAddress)", () => {
   it.each([
@@ -44,6 +44,33 @@ describe("커서를 감싼, 글자와 주소를 다 채운 [글](주소) (finish
 
   it("여러 링크 가운데 커서가 있는 것을 고른다", () => {
     expect(finishedLinkAround("[가](a) [나](b)", 9)).toEqual({ start: 7, end: 13, label: "나", url: "b" });
+  });
+
+  it("고른 범위는 [부터 )까지 안에 있으면 그 링크 안이다", () => {
+    expect(finishedLinkAround(text, 4, 3)).toEqual({ start: 2, end: 18, label: "글", url: "https://a.b" });
+    expect(finishedLinkAround(text, 2, 18)).toEqual({ start: 2, end: 18, label: "글", url: "https://a.b" });
+    expect(finishedLinkAround(text, 1, 4)).toBeNull();
+  });
+
+  it("주소 안의 짝 맞은 괄호를 받아들인다", () => {
+    expect(finishedLinkAround("[A](https://w.org/A_(B))", 1)).toEqual({
+      start: 0,
+      end: 24,
+      label: "A",
+      url: "https://w.org/A_(B)",
+    });
+  });
+});
+
+describe("링크 창에 친 주소에 https:// 붙이기 (withScheme)", () => {
+  it.each([
+    ["스킴이 있는 주소", "https://a.b", "https://a.b"],
+    ["mailto", "mailto:me@a.b", "mailto:me@a.b"],
+    ["도메인만", "example.com/a", "https://example.com/a"],
+    ["포트가 붙은 localhost", "localhost:3000/a", "https://localhost:3000/a"],
+    ["포트가 붙은 도메인", "example.com:8080", "https://example.com:8080"],
+  ])("%s", (_, address, href) => {
+    expect(withScheme(address)).toBe(href);
   });
 });
 
