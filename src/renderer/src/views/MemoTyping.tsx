@@ -148,12 +148,22 @@ function $linkEndingAtCaret(selection: RangeSelection): LinkNode | null {
   return selection.anchor.offset === text.getTextContentSize() && text.is(link.getLastDescendant()) ? link : null;
 }
 
+function $selectsLinkText(selection: RangeSelection, start: PointType, end: PointType): boolean {
+  return selection.getNodes().some((node) => {
+    if (!$isTextNode(node) || !$findMatchingParent(node, $isLinkNode)) return false;
+    const from = node.is(start.getNode()) ? start.offset : 0;
+    const to = node.is(end.getNode()) ? end.offset : node.getTextContentSize();
+    return from < to;
+  });
+}
+
 function $keepsAddressAsText(selection: RangeSelection): boolean {
   const [start, end] = selection.isBackward()
     ? [selection.focus, selection.anchor]
     : [selection.anchor, selection.focus];
   if (selection.isCollapsed() && $findMatchingParent(start.getNode(), $isLinkNode))
     return $linkEndingAtCaret(selection) === null;
+  if ($selectsLinkText(selection, start, end)) return true;
   const textOf = (point: PointType) => {
     const node = point.getNode();
     return $isTextNode(node) ? node.getTextContent() : "";
