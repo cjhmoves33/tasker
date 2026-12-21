@@ -38,6 +38,8 @@ const LINK_ADDRESS = `[...document.querySelectorAll("input")].find((i) => i.aria
 // 숨긴 창에서는 화살표로 옮긴 커서가 편집기 상태에 늦게 닿는다. 사람은 옮긴 뒤 붙여 넣기까지 그보다 오래 걸린다
 const memoSelectionAt = (anchor, focus = anchor) =>
   `wait-for:((s) => s?.anchor.offset === ${anchor} && s.focus.offset === ${focus})(${MEMO}.__lexicalEditor.getEditorState()._selection)`;
+// 숨긴 창은 커서 변경 알림을 늦게 보낸다. 편집기가 놓은 커서의 알림이 오기 전에 화살표로 그 자리에 돌아오면, 편집기는 늦게 온 알림을 제 것으로 알고 버린다
+const MEMO_CARET_NOTICED = `wait-for:!${MEMO}.__lexicalEditor._inputState.isSelectionChangeFromDOMUpdate`;
 const memoSelectedText = (text) =>
   `wait-for:((e) => e.getEditorState().read(() => e.getEditorState()._selection?.getTextContent(), { editor: e }))(${MEMO}.__lexicalEditor) === ${JSON.stringify(text)}`;
 const CLICK_RIGHT_OF_MEMO_LINK = [`hover-js:${MEMO}.querySelector("a")`, "move-by:120,0", "mouse-down", "mouse-up"];
@@ -1344,6 +1346,7 @@ export default {
         ...typed(" 뒤"),
         "key:Enter",
         ...typed("[]()"),
+        MEMO_CARET_NOTICED,
         "key:ArrowLeft",
         "key:ArrowLeft",
         "key:ArrowLeft",
