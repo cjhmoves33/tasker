@@ -1,5 +1,5 @@
 import { $isCodeNode } from "@lexical/code";
-import { $createLinkNode, $isLinkNode, $toggleLink } from "@lexical/link";
+import { $createLinkNode, $isLinkNode, $toggleLink, type LinkNode } from "@lexical/link";
 import { $isListItemNode, type ListItemNode } from "@lexical/list";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $isTableCellNode } from "@lexical/table";
@@ -141,11 +141,19 @@ const FORMATTED_HTML = /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|cod
 const $isTypingCode = (selection: RangeSelection) =>
   selection.hasFormat("code") || $findMatchingParent(selection.anchor.getNode(), $isCodeNode) !== null;
 
+function $linkEndingAtCaret(selection: RangeSelection): LinkNode | null {
+  const text = selection.anchor.getNode();
+  const link = $findMatchingParent(text, $isLinkNode);
+  if (!link || !selection.isCollapsed() || !$isTextNode(text)) return null;
+  return selection.anchor.offset === text.getTextContentSize() && text.is(link.getLastDescendant()) ? link : null;
+}
+
 function $keepsAddressAsText(selection: RangeSelection): boolean {
   const [start, end] = selection.isBackward()
     ? [selection.focus, selection.anchor]
     : [selection.anchor, selection.focus];
-  if (selection.isCollapsed() && $findMatchingParent(start.getNode(), $isLinkNode)) return true;
+  if (selection.isCollapsed() && $findMatchingParent(start.getNode(), $isLinkNode))
+    return $linkEndingAtCaret(selection) === null;
   const textOf = (point: PointType) => {
     const node = point.getNode();
     return $isTextNode(node) ? node.getTextContent() : "";
@@ -161,7 +169,7 @@ function $pasteAsLink(selection: RangeSelection, address: string): void {
   }
   if (!selection.isCollapsed()) selection.removeText();
   const link = $createLinkNode(address).append($createTextNode(address));
-  selection.insertNodes([link]);
+  ($linkEndingAtCaret(selection)?.selectNext(0, 0) ?? selection).insertNodes([link]);
   link.selectNext(0, 0);
 }
 
