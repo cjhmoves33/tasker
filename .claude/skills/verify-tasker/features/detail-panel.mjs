@@ -1790,6 +1790,25 @@ export default {
       ],
     },
     {
+      name: "memo-link-paste-before-link",
+      title: "줄 첫머리 링크의 맨 앞에 커서가 있을 때 붙여 넣은 주소는 그 링크 앞의 새 링크가 된다",
+      fixes: ["#109"],
+      steps: [
+        "click-text:결제 페이지 리뉴얼",
+        "click-text:기획 문서",
+        `wait-for:!!${LINK_ADDRESS}`,
+        ...CLICK_RIGHT_OF_MEMO_LINK,
+        memoSelectionAt(5),
+        ...Array(5).fill("key:ArrowLeft"),
+        memoSelectionAt(0),
+        paste("https://z.w"),
+        `wait-for:${MEMO}.querySelector('a[href="https://z.w"]')?.innerText === "https://z.w"`,
+        `check:!${MEMO}.querySelector("a a") && ${MEMO}.querySelector('a[href="https://example.com"]').innerText === "기획 문서"`,
+        CLICK_EMPTY_SPOT,
+        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [https://z.w](https://z.w)[기획 문서](https://example.com)\\n")`,
+      ],
+    },
+    {
       name: "recurring-memo",
       title: "반복 할 일을 끝내면 다음 할 일의 메모 체크 상자는 빈다",
       steps: [

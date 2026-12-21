@@ -141,11 +141,13 @@ const FORMATTED_HTML = /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|cod
 const $isTypingCode = (selection: RangeSelection) =>
   selection.hasFormat("code") || $findMatchingParent(selection.anchor.getNode(), $isCodeNode) !== null;
 
-function $linkEndingAtCaret(selection: RangeSelection): LinkNode | null {
+function $linkEdgeAtCaret(selection: RangeSelection): { link: LinkNode; isStart: boolean } | null {
   const text = selection.anchor.getNode();
   const link = $findMatchingParent(text, $isLinkNode);
   if (!link || !selection.isCollapsed() || !$isTextNode(text)) return null;
-  return selection.anchor.offset === text.getTextContentSize() && text.is(link.getLastDescendant()) ? link : null;
+  const { offset } = selection.anchor;
+  if (offset === 0 && text.is(link.getFirstDescendant())) return { link, isStart: true };
+  return offset === text.getTextContentSize() && text.is(link.getLastDescendant()) ? { link, isStart: false } : null;
 }
 
 function $selectsLinkText(selection: RangeSelection, start: PointType, end: PointType): boolean {
@@ -162,7 +164,7 @@ function $keepsAddressAsText(selection: RangeSelection): boolean {
     ? [selection.focus, selection.anchor]
     : [selection.anchor, selection.focus];
   if (selection.isCollapsed() && $findMatchingParent(start.getNode(), $isLinkNode))
-    return $linkEndingAtCaret(selection) === null;
+    return $linkEdgeAtCaret(selection) === null;
   if ($selectsLinkText(selection, start, end)) return true;
   const textOf = (point: PointType) => {
     const node = point.getNode();
@@ -179,7 +181,10 @@ function $pasteAsLink(selection: RangeSelection, address: string): void {
   }
   if (!selection.isCollapsed()) selection.removeText();
   const link = $createLinkNode(address).append($createTextNode(address));
-  ($linkEndingAtCaret(selection)?.selectNext(0, 0) ?? selection).insertNodes([link]);
+  const edge = $linkEdgeAtCaret(selection);
+  if (edge?.isStart) edge.link.insertBefore(link);
+  else if (edge) edge.link.insertAfter(link);
+  else selection.insertNodes([link]);
   link.selectNext(0, 0);
 }
 
