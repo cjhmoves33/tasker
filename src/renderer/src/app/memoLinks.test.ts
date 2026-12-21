@@ -71,6 +71,13 @@ describe("링크 창이나 [글](주소)로 친 주소에 스킴 붙이기 (with
     ["도메인만", "example.com/a", "https://example.com/a"],
     ["포트가 붙은 localhost", "localhost:3000/a", "https://localhost:3000/a"],
     ["포트가 붙은 도메인", "example.com:8080", "https://example.com:8080"],
+    ["경로에 @가 든 웹 주소(유튜브 채널)는 메일 주소가 아니다", "youtube.com/@tasker", "https://youtube.com/@tasker"],
+    [
+      "경로에 @가 든 웹 주소(npm 패키지)",
+      "www.npmjs.com/package/@lexical/link",
+      "https://www.npmjs.com/package/@lexical/link",
+    ],
+    ["스킴이 있고 경로에 @가 든 주소", "https://youtube.com/@tasker", "https://youtube.com/@tasker"],
   ])("%s", (_, address, href) => {
     expect(withScheme(address)).toBe(href);
   });

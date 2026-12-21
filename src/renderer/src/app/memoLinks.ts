@@ -6,6 +6,7 @@ const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
 const LINK_LABEL_OPENED = /\[[^[\]\n]*$/u;
 const LINK_LABEL_CLOSED = /^[^[\]\n]*\]\(/u;
 const HOST_WITH_PORT = /^(?:localhost|[a-z\d-]+(?:\.[a-z\d-]+)+):\d{1,5}(?:[/?#]|$)/iu;
+const PATH_WITH_AT = /^[^\s:@/]+\/\S*@/u;
 
 export type TypedLink = { start: number; end: number; label: string; url: string };
 
@@ -15,7 +16,7 @@ export function webAddress(pasted: string): string | null {
 }
 
 export function withScheme(address: string): string {
-  return HOST_WITH_PORT.test(address) ? `https://${address}` : formatUrl(address);
+  return HOST_WITH_PORT.test(address) || PATH_WITH_AT.test(address) ? `https://${address}` : formatUrl(address);
 }
 
 export function finishedLinkAround(text: string, from: number, to = from): TypedLink | null {
