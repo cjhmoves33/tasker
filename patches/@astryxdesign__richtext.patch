@@ -24,3 +24,16 @@ index 62b865163e6685e5cf887a497628d0713f54b42e..3d83fdd09434a42229eeb28ddfcfd036
      const unregisterRoot = editor.registerRootListener(root => {
        observer?.disconnect();
        if (root != null) {
+diff --git a/dist/markdownLink.js b/dist/markdownLink.js
+index 86eae37964f27e83cb873e117bf41d76c4ace911..c0c2e564070d5d01e4b44044349339acf035d829 100644
+--- a/dist/markdownLink.js
++++ b/dist/markdownLink.js
+@@ -63,6 +63,8 @@ export const LINK_KEEPING_DESTINATIONS = {
+   // Lexical's own import reads every CommonMark destination and title shape,
+   // an angle-bracket destination included.
+   ...LINK,
++  // Tasker #109: 글자나 주소가 빈 []()는 쳐도 링크로 바꾸지 않는다. 글자 없는 링크는 바로 지워져 친 글이 사라진다: https://github.com/cjhmoves33/tasker/issues/109
++  regExp: new RegExp(String.raw`(?=\[[^\]])(?:${LINK.regExp.source})(?<!\(\s*\))`),
+   export: (node, exportChildren, exportFormat) => {
+     if (!$isLinkNode(node) || $isAutoLinkNode(node)) {
+       return null;

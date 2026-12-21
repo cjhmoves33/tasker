@@ -17,25 +17,14 @@ import {
   INSERT_PARAGRAPH_COMMAND,
   type LexicalEditor,
   type NodeKey,
-  REDO_COMMAND,
   type TextNode,
-  UNDO_COMMAND,
   mergeRegister,
 } from "lexical";
-import { type TypedLink, endsWithUnfinishedLink, finishedLinkAround, withScheme } from "../app/memoLinks";
+import { type TypedLink, finishedLinkAround, withScheme } from "../app/memoLinks";
 
 type Typing = { key: NodeKey; start: number };
 
 const typingIn = new WeakMap<LexicalEditor, Typing>();
-
-function $typedBeforeCaret(): { key: NodeKey; typed: string } | null {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-  const text = selection.anchor.getNode();
-  return $isTextNode(text)
-    ? { key: text.getKey(), typed: text.getTextContent().slice(0, selection.anchor.offset) }
-    : null;
-}
 
 function $selectedLinkText(): { text: TextNode; link: TypedLink } | null {
   const selection = $getSelection();
@@ -99,11 +88,6 @@ function $isCaretRightAfter(link: LinkNode): boolean {
 }
 
 export function registerTypedLinks(editor: LexicalEditor) {
-  let isRedoing = false;
-  const markRedoing = (isRedo: boolean) => () => {
-    isRedoing = isRedo;
-    return false;
-  };
   const followTyping = (editorState: EditorState, prevEditorState: EditorState) => {
     const at = editorState.read(() => {
       const found = $selectedLinkText();
@@ -141,28 +125,9 @@ export function registerTypedLinks(editor: LexicalEditor) {
     return false;
   };
   return mergeRegister(
-    editor.registerUpdateListener(({ tags, editorState, prevEditorState, dirtyElements, dirtyLeaves }) => {
-      const before = prevEditorState.read($typedBeforeCaret);
-      const isUnfinishedGone =
-        before !== null &&
-        endsWithUnfinishedLink(before.typed) &&
-        !textOf(editorState, before.key)?.startsWith(before.typed);
-      if (tags.has(HISTORIC_TAG)) {
-        if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
-        const wasRedo = isRedoing;
-        isRedoing = false;
-        if (wasRedo && isUnfinishedGone) editor.dispatchCommand(UNDO_COMMAND, undefined);
-        return;
-      }
-      if (tags.has(HISTORY_PUSH_TAG) && isUnfinishedGone) {
-        editor.dispatchCommand(UNDO_COMMAND, undefined);
-        return;
-      }
-      isRedoing = false;
-      followTyping(editorState, prevEditorState);
+    editor.registerUpdateListener(({ tags, editorState, prevEditorState }) => {
+      if (!tags.has(HISTORIC_TAG)) followTyping(editorState, prevEditorState);
     }),
-    editor.registerCommand(REDO_COMMAND, markRedoing(true), COMMAND_PRIORITY_CRITICAL),
-    editor.registerCommand(UNDO_COMMAND, markRedoing(false), COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(INSERT_PARAGRAPH_COMMAND, $finishBeforeNewLine, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(INSERT_LINE_BREAK_COMMAND, $finishBeforeNewLine, COMMAND_PRIORITY_CRITICAL),
     editor.registerRootListener((root, previous) => {

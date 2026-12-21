@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsWithUnfinishedLink, finishedLinkAround, isInTypedLink, webAddress, withScheme } from "./memoLinks";
+import { finishedLinkAround, isInTypedLink, webAddress, withScheme } from "./memoLinks";
 
 describe("붙여 넣은 글이 웹 주소 하나인지 (webAddress)", () => {
   it.each([
@@ -73,25 +73,6 @@ describe("링크 창이나 [글](주소)로 친 주소에 스킴 붙이기 (with
     ["포트가 붙은 도메인", "example.com:8080", "https://example.com:8080"],
   ])("%s", (_, address, href) => {
     expect(withScheme(address)).toBe(href);
-  });
-});
-
-describe("방금 친 )로 끝난 링크의 글자나 주소가 비었는지 (endsWithUnfinishedLink)", () => {
-  it.each([
-    ["둘 다 빈 것", "[]()"],
-    ["글자만 빈 것", "앞 [](https://a.b)"],
-    ["주소만 빈 것", "[글]()"],
-    ["괄호 안이 공백뿐인 것", "[글]( )"],
-  ])("%s은 링크로 바꾸지 않는다", (_, typed) => {
-    expect(endsWithUnfinishedLink(typed)).toBe(true);
-  });
-
-  it.each([
-    ["다 채운 것", "[글](https://a.b)"],
-    ["링크가 아닌 괄호", "합계(원)"],
-    ["끝이 )가 아닌 것", "[]() 뒤"],
-  ])("%s은 해당하지 않는다", (_, typed) => {
-    expect(endsWithUnfinishedLink(typed)).toBe(false);
   });
 });
 

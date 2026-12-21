@@ -2,7 +2,6 @@ import { formatUrl } from "@lexical/link";
 
 const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/iu;
 const FINISHED_LINK = /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu;
-const UNFINISHED_LINK_AT_END = /\[([^[\]\n]*)\]\(\s*([^()\s]*)\s*\)$/u;
 const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
 const LINK_LABEL_OPENED = /\[[^[\]\n]*$/u;
 const LINK_LABEL_CLOSED = /^[^[\]\n]*\]\(/u;
@@ -28,11 +27,6 @@ export function finishedLinkAround(text: string, from: number, to = from): Typed
     if (isInside) return { start, end, label: match[1], url: match[2] };
   }
   return null;
-}
-
-export function endsWithUnfinishedLink(typed: string): boolean {
-  const match = UNFINISHED_LINK_AT_END.exec(typed);
-  return match !== null && (match[1] === "" || match[2] === "");
 }
 
 export function isInTypedLink(before: string, after: string): boolean {
