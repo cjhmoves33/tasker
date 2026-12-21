@@ -12,7 +12,7 @@ export default {
       steps: [
         "--theme=dark",
         'check:matchMedia("(prefers-color-scheme: dark)").matches',
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "bright-under:2",
         "shot:체크리스트와상세",
         "click-label:캘린더",
@@ -23,7 +23,7 @@ export default {
         "bright-under:2",
         "shot:캘린더주",
         "click-label:타임라인",
-        "see:접근성 점검",
+        "see:연락처 점검",
         "bright-under:2",
         "shot:타임라인",
         "click-label:설정 (⌘,)",

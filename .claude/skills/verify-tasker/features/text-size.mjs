@@ -12,7 +12,7 @@ export default {
       name: "three-sizes",
       title: "주요 화면의 글자가 세 크기 가운데 하나다",
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "wait:500",
         ONLY_THREE_SIZES,
         "click-label:캘린더",
@@ -22,7 +22,7 @@ export default {
         `wait-for:document.querySelector('[data-time="10:00:00"]') && document.body.innerText.includes("7일 (월)")`,
         ONLY_THREE_SIZES,
         "click-label:타임라인",
-        "see:접근성 점검",
+        "see:연락처 점검",
         ONLY_THREE_SIZES,
         "click-label:설정 (⌘,)",
         "see:쉬는 날",

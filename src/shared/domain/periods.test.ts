@@ -127,7 +127,7 @@ describe("여러 날에 걸친 할 일", () => {
 
   it("줄에는 그 할 일의 남은 기간을 준다. 하루짜리(오늘에서는 모두 D-Day라 뜻이 없다), 밀린 것, 날짜가 하나뿐인 것에는 없다", () => {
     const rows = run([
-      project("결제 리뉴얼", null, null, "2026-12-30"),
+      project("워크숍 준비", null, null, "2026-12-30"),
       task("여러 날", "id1", "2026-12-08", "2026-12-10"),
       task("하루", "id1", "2026-12-09", "2026-12-09"),
       task("마감 없음", "id1", "2026-12-01", null),
@@ -219,7 +219,7 @@ describe("여러 날에 걸친 반복 할 일", () => {
 });
 
 describe("마감이 없는 업무", () => {
-  const data = run([area("샵바이"), project("언젠가", "id1", null, null), project("급함", "id1", null, "2026-12-10")]);
+  const data = run([area("회사"), project("언젠가", "id1", null, null), project("급함", "id1", null, "2026-12-10")]);
 
   it("사이드바와 리스트에는 마감 있는 업무 뒤에 나오고, 마감 임박과 캘린더에는 나오지 않는다", () => {
     expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0].projects.map((p) => [p.name, p.remaining?.label])).toEqual([
@@ -247,14 +247,14 @@ describe("마감이 없는 업무", () => {
 
 describe("리스트", () => {
   const base = run([
-    area("샵바이 결제 개편"),
-    project("결제 페이지", "id1", "2026-12-01", "2026-12-18"),
-    project("통계 화면", "id1", null, null),
-    task("PG 연동", "id2", "2026-12-08", "2026-12-10"),
+    area("회사 워크숍 계획"),
+    project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
+    project("참가 신청", "id1", null, null),
+    task("숙소 예약", "id2", "2026-12-08", "2026-12-10"),
     task("문구 정리", "id2", null, null),
-    task("지표 정의", "id3", null, null),
+    task("신청서 양식", "id3", null, null),
     { type: "task.toggle", id: "id5" },
-    area("고도몰"),
+    area("동호회"),
   ]);
   const areaDetail = (data: Data, id = "id1") => {
     const d = detail(data, { kind: "area", id }, TODAY, NO_HOLIDAYS);
@@ -268,12 +268,12 @@ describe("리스트", () => {
       {
         type: "area.update",
         id: "id1",
-        patch: { ...span("2026-12-01", "2027-01-08"), memo: "배경", name: " 결제 개편 " },
+        patch: { ...span("2026-12-01", "2027-01-08"), memo: "배경", name: " 워크숍 계획 " },
       },
       ctx(),
     );
     expect(sidebar(data, TODAY, NO_HOLIDAYS).areas[0]).toMatchObject({
-      name: "결제 개편",
+      name: "워크숍 계획",
       remaining: { label: "D-30" },
     });
     expect(areaDetail(data)).toMatchObject({
@@ -290,18 +290,18 @@ describe("리스트", () => {
     const done = apply(base, { type: "area.complete", id: "id1" }, ctx());
 
     it("안의 업무와 할 일도 함께 완료되고, 사이드바에서 빠져 완료 목록에 나온다", () => {
-      expect(sidebar(done, TODAY, NO_HOLIDAYS).areas.map((a) => a.name)).toEqual(["고도몰"]);
+      expect(sidebar(done, TODAY, NO_HOLIDAYS).areas.map((a) => a.name)).toEqual(["동호회"]);
       expect(done.projects.every((p) => p.completedAt !== null)).toBe(true);
       expect(done.tasks.every((t) => t.completedAt !== null)).toBe(true);
       expect(outline(done, { kind: "completed" })).toEqual([
-        ["2026-12-09", ["샵바이 결제 개편", "결제 페이지", "통계 화면", "PG 연동", "문구 정리", "지표 정의"]],
+        ["2026-12-09", ["회사 워크숍 계획", "워크숍 안내", "참가 신청", "숙소 예약", "문구 정리", "신청서 양식"]],
       ]);
       expect(areaDetail(done)).toMatchObject({ completedOn: "2026-12-09", row: { done: true } });
     });
 
     it("완료한 리스트를 열면 완료한 업무가 보이고 빠른 추가는 없다", () => {
       const scope: Scope = { kind: "area", areaId: "id1" };
-      expect(outline(done, scope)).toEqual([["done", ["결제 페이지", "통계 화면"]]]);
+      expect(outline(done, scope)).toEqual([["done", ["워크숍 안내", "참가 신청"]]]);
       expect(scopeView(done, scope, TODAY, NO_HOLIDAYS).quickAdd).toBeNull();
       expect(resolveScope(done, scope)).toEqual(scope);
     });
@@ -313,18 +313,21 @@ describe("리스트", () => {
         "area-completed",
       );
       expect(
-        codeOf(() => apply(done, { type: "project.update", id: "id2", patch: { memo: "회고" } }, ctx())),
+        codeOf(() => apply(done, { type: "project.update", id: "id2", patch: { memo: "마무리" } }, ctx())),
       ).toBeNull();
     });
 
     it("되돌리면 리스트만 진행 중이 된다. 안의 업무를 되돌리면 리스트도 함께 되돌아와 사이드바에서 찾을 수 있다", () => {
       const reopened = apply(done, { type: "area.reopen", id: "id1" }, ctx());
-      expect(sidebar(reopened, TODAY, NO_HOLIDAYS).areas[0]).toMatchObject({ name: "샵바이 결제 개편", projects: [] });
+      expect(sidebar(reopened, TODAY, NO_HOLIDAYS).areas[0]).toMatchObject({
+        name: "회사 워크숍 계획",
+        projects: [],
+      });
 
       const projectReopened = apply(done, { type: "project.reopen", id: "id2" }, ctx());
       expect(sidebar(projectReopened, TODAY, NO_HOLIDAYS).areas[0]).toMatchObject({
-        name: "샵바이 결제 개편",
-        projects: [{ name: "결제 페이지" }],
+        name: "회사 워크숍 계획",
+        projects: [{ name: "워크숍 안내" }],
       });
     });
   });
@@ -338,9 +341,9 @@ describe("리스트", () => {
 
     it("안의 업무, 할 일과 함께 가고, 휴지통에서 리스트 아래에 묶인다. 그 전에 지운 것은 따로 남는다", () => {
       expect(outline(deleted, trash)).toEqual([
-        ["2026-12-09", ["샵바이 결제 개편", "결제 페이지", "PG 연동", "문구 정리", "통계 화면", "지표 정의"]],
+        ["2026-12-09", ["회사 워크숍 계획", "워크숍 안내", "숙소 예약", "문구 정리", "참가 신청", "신청서 양식"]],
       ]);
-      expect(sidebar(deleted, TODAY, NO_HOLIDAYS)).toMatchObject({ areas: [{ name: "고도몰" }], unclassified: [] });
+      expect(sidebar(deleted, TODAY, NO_HOLIDAYS)).toMatchObject({ areas: [{ name: "동호회" }], unclassified: [] });
       expect(resolveScope(deleted, { kind: "area", areaId: "id1" })).toEqual({ kind: "today" });
       expect(detail(deleted, { kind: "area", id: "id1" }, TODAY, NO_HOLIDAYS)).toBeNull();
     });
@@ -348,17 +351,17 @@ describe("리스트", () => {
     it("복원하면 함께 지운 것만 제자리로 돌아온다", () => {
       const restored = apply(deleted, { type: "area.restore", id: "id1" }, c);
       expect(restored).toEqual(before);
-      expect(outline(restored, trash)).toEqual([["2026-12-09", ["지표 정의"]]]);
+      expect(outline(restored, trash)).toEqual([["2026-12-09", ["신청서 양식"]]]);
     });
 
     it("업무만 복원하면 리스트가 휴지통에 있으니 미분류로 간다", () => {
       const restored = apply(deleted, { type: "project.restore", id: "id2" }, c);
-      expect(sidebar(restored, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["결제 페이지"]);
+      expect(sidebar(restored, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name)).toEqual(["워크숍 안내"]);
       expect(outline(restored, { kind: "project", projectId: "id2" })).toEqual([
-        ["open", ["PG 연동"]],
+        ["open", ["숙소 예약"]],
         ["done", ["문구 정리"]],
       ]);
-      expect(outline(restored, trash)).toEqual([["2026-12-09", ["샵바이 결제 개편", "통계 화면", "지표 정의"]]]);
+      expect(outline(restored, trash)).toEqual([["2026-12-09", ["회사 워크숍 계획", "참가 신청", "신청서 양식"]]]);
     });
 
     it("영구 삭제하면 함께 지운 것도 없어지고, 따로 지운 것과 복원한 업무는 남는다", () => {
@@ -382,25 +385,25 @@ describe("리스트", () => {
     it("30일이 지나면 리스트도 정리되고, 실행 취소 기록에서도 사라져 되살아나지 않는다", () => {
       const history = record(startHistory(before), { type: "area.delete", id: "id1" }, at("2026-12-09T11:00:00"));
       const kept = purgeExpiredTrash(history, "2027-01-08");
-      expect(kept.data.areas.map((a) => a.name)).toEqual(["샵바이 결제 개편", "고도몰"]);
+      expect(kept.data.areas.map((a) => a.name)).toEqual(["회사 워크숍 계획", "동호회"]);
       const purged = purgeExpiredTrash(history, "2027-01-09");
-      expect(purged.data.areas.map((a) => a.name)).toEqual(["고도몰"]);
-      expect(undo(purged).data.areas.map((a) => a.name)).toEqual(["고도몰"]);
+      expect(purged.data.areas.map((a) => a.name)).toEqual(["동호회"]);
+      expect(undo(purged).data.areas.map((a) => a.name)).toEqual(["동호회"]);
     });
   });
 
   it("이름과 메모로 검색된다", () => {
-    const data = apply(base, { type: "area.update", id: "id7", patch: { memo: "쿠폰 정책" } }, ctx());
-    expect(search(data, "쿠폰", TODAY, NO_HOLIDAYS).map((r) => [r.kind, r.title])).toEqual([["area", "고도몰"]]);
-    expect(search(data, "결제 개편", TODAY, NO_HOLIDAYS).map((r) => r.kind)).toEqual(["area"]);
+    const data = apply(base, { type: "area.update", id: "id7", patch: { memo: "설문 안내" } }, ctx());
+    expect(search(data, "설문", TODAY, NO_HOLIDAYS).map((r) => [r.kind, r.title])).toEqual([["area", "동호회"]]);
+    expect(search(data, "워크숍 계획", TODAY, NO_HOLIDAYS).map((r) => r.kind)).toEqual(["area"]);
   });
 });
 
 describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것을 하나씩 다시 끌지 않게 함께 옮긴다", () => {
   const base = run([
-    area("결제 개편"),
-    project("결제 페이지", "id1", "2026-12-01", "2026-12-18"),
-    task("PG 연동", "id2", "2026-12-08", "2026-12-10"),
+    area("워크숍 계획"),
+    project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
+    task("숙소 예약", "id2", "2026-12-08", "2026-12-10"),
     task("날짜 없음", "id2", null, null),
     task("끝낸 일", "id2", "2026-12-01", "2026-12-02"),
     { type: "task.toggle", id: "id5" },
@@ -421,8 +424,8 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     expect(periods(moved.data)).toEqual(
       new Map([
         ...periods(base),
-        ["결제 페이지", ["2026-12-04", "2026-12-21"]],
-        ["PG 연동", ["2026-12-11", "2026-12-13"]],
+        ["워크숍 안내", ["2026-12-04", "2026-12-21"]],
+        ["숙소 예약", ["2026-12-11", "2026-12-13"]],
       ]),
     );
     expect(undo(moved).data).toEqual(base);
@@ -433,16 +436,16 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     expect(periods(moved)).toEqual(
       new Map([
         ...periods(base),
-        ["결제 개편", ["2026-11-30", "2027-01-07"]],
-        ["결제 페이지", ["2026-11-30", "2026-12-17"]],
-        ["PG 연동", ["2026-12-07", "2026-12-09"]],
+        ["워크숍 계획", ["2026-11-30", "2027-01-07"]],
+        ["워크숍 안내", ["2026-11-30", "2026-12-17"]],
+        ["숙소 예약", ["2026-12-07", "2026-12-09"]],
       ]),
     );
   });
 
   it("끝을 늘이거나 줄이면 그것만 바뀐다", () => {
     const shorter = apply(base, { type: "project.update", id: "id2", patch: { due: "2026-12-09" } }, ctx());
-    expect(periods(shorter)).toEqual(new Map([...periods(base), ["결제 페이지", ["2026-12-01", "2026-12-09"]]]));
+    expect(periods(shorter)).toEqual(new Map([...periods(base), ["워크숍 안내", ["2026-12-01", "2026-12-09"]]]));
   });
 
   it("완료한 것은 옮길 수 없다", () => {
@@ -458,8 +461,8 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
 
 describe("타임라인의 세 단계", () => {
   const base = run([
-    area("결제 개편"),
-    project("결제 페이지", "id1", "2026-12-01", "2026-12-18"),
+    area("워크숍 계획"),
+    project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
     task("끝낸 일", "id2", "2026-12-01", "2026-12-02"),
     task("앞으로", "id2", "2026-12-17", "2026-12-22"),
     task("지금", "id2", "2026-12-08", "2026-12-10"),
@@ -477,7 +480,7 @@ describe("타임라인의 세 단계", () => {
   it("리스트 아래에 업무, 업무 아래에 시작하는 날 순의 할 일을 두고, 기본함은 맨 아래다. 업무도 기간도 없는 리스트는 나오지 않는다", () => {
     const { groups } = view();
     expect(groups.map((g) => [g.area?.name ?? g.key, g.projects.map((p) => p.name)])).toEqual([
-      ["결제 개편", ["결제 페이지"]],
+      ["워크숍 계획", ["워크숍 안내"]],
       ["기간만 정한 리스트", []],
       ["inbox", []],
     ]);
@@ -561,7 +564,7 @@ describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
 
   it("오늘을 기준으로 따로 읽어 순서가 뒤집힌 두 날짜는 시작일 뒤의 마감, 마감 앞의 시작일로 맞춘다", () => {
     expect(read("월요일부터 금요일까지 교육")).toEqual(["교육", "2026-12-14", "2026-12-18"]);
-    expect(read("12/1~12/18 결제 개편")).toEqual(["결제 개편", "2026-12-01", "2026-12-18"]);
+    expect(read("12/1~12/18 워크숍 계획")).toEqual(["워크숍 계획", "2026-12-01", "2026-12-18"]);
   });
 
   it('"~" 뒤가 날짜가 아니면 읽지 않고 제목에 남긴다', () => {
@@ -578,9 +581,9 @@ describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
 
   it("업무를 만드는 범위에서도 기간을 읽고, 말 없이 쓴 날짜는 마감이다", () => {
     const AREA: Scope = { kind: "deadlines" };
-    expect(read("12/14~12/18 배포", AREA)).toEqual(["배포", "2026-12-14", "2026-12-18"]);
-    expect(read("내일부터 배포", AREA)).toEqual(["배포", "2026-12-10", null]);
-    expect(read("12/18 배포", AREA)).toEqual(["배포", null, "2026-12-18"]);
+    expect(read("12/14~12/18 행사", AREA)).toEqual(["행사", "2026-12-14", "2026-12-18"]);
+    expect(read("내일부터 행사", AREA)).toEqual(["행사", "2026-12-10", null]);
+    expect(read("12/18 행사", AREA)).toEqual(["행사", null, "2026-12-18"]);
   });
 
   it("오늘과 다음 7일에서 추가할 때 시작일이 없으면 오늘로 넣는다. 이미 지난 마감에는 넣지 않는다", () => {

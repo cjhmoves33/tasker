@@ -185,7 +185,7 @@
               },
               {
                 "regex": "(^|[-/])chrono($|[-/])",
-                "message": "빠른 추가 문장은 직접 만든 규칙(quickAddSentence.ts)으로 읽는다. 라이브러리는 '1/4분기'·'오늘의집'처럼 날짜가 아닌 말도 날짜로 잡고 그 경계를 고칠 수 없다. 받을 표현을 크게 넓힐 때 다시 본다: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/korean-natural-date-input.md"
+                "message": "빠른 추가 문장은 직접 만든 규칙(quickAddSentence.ts)으로 읽는다. 라이브러리는 '1/4분기'·'오늘의 메뉴'처럼 날짜가 아닌 말도 날짜로 잡고 그 경계를 고칠 수 없다. 받을 표현을 크게 넓힐 때 다시 본다: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/korean-natural-date-input.md"
               }
             ]
           }

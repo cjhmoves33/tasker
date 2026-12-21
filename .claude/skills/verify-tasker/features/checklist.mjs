@@ -18,16 +18,16 @@ export default {
       title:
         "고른 줄은 모서리가 둥글고 옆 줄과 떨어져 있다(Astryx List는 hasDividers를 켜면 모서리를 각지게 하고 간격을 없앤다)",
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "wait:300",
-        `check:parseFloat(getComputedStyle(${row("스탠드업")}).borderRadius) > 0`,
-        `check:${row("리뷰 회의")}.getBoundingClientRect().top > ${row("스탠드업")}.getBoundingClientRect().bottom`,
+        `check:parseFloat(getComputedStyle(${row("팀 모임")}).borderRadius) > 0`,
+        `check:${row("리뷰 회의")}.getBoundingClientRect().top > ${row("팀 모임")}.getBoundingClientRect().bottom`,
         "hover-text:리뷰 회의",
         "wait:300",
         "shot:줄",
         "click-label:타임라인",
-        "click-text:접근성 점검",
-        "hover-text:쿠폰 API 연동",
+        "click-text:연락처 점검",
+        "hover-text:설문 결과 정리",
         "wait:300",
         "shot:타임라인",
       ],
@@ -39,7 +39,7 @@ export default {
       steps: [
         "click-text:다음 7일",
         "see:밀린 할 일 · 9",
-        "see:12월 7일 (월) · 관리자 주문 목록 개선",
+        "see:12월 7일 (월) · 신입 사원 교육 준비",
         "not-see:밀림",
         "shot:다음7일",
       ],
@@ -48,7 +48,7 @@ export default {
       name: "sidebar-remaining",
       title: "사이드바의 업무는 D-n만 보이고(영업일까지 쓰면 업무 이름이 잘린다), 마우스를 올리면 영업일도 보인다",
       steps: [
-        `check:!${row("접근성 점검")}.innerText.includes("영업일")`,
+        `check:!${row("연락처 점검")}.innerText.includes("영업일")`,
         `check:((name) => name.scrollWidth <= name.clientWidth)([...${row("2028 연간 계획")}.querySelectorAll("span")].find((s) => s.textContent === "2028 연간 계획"))`,
         "hover-text:D-3",
         'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText.includes("D-3 · 영업일 3"))',
@@ -60,11 +60,11 @@ export default {
       title:
         "할 일과 업무 상세 패널의 머리글은 한 줄이라 뷰의 머리글 선과 이어진다(할 일의 태그는 머리글을 두 줄로 만들어 하단 바로 옮겼다)",
       steps: [
-        "click-text:PG 연동 테스트",
+        "click-text:참석 인원 확인",
         "wait:500",
         HEADER_LINES_MEET,
         "shot:할일",
-        "click-text:관리자 주문 목록 개선",
+        "click-text:신입 사원 교육 준비",
         "click-label:타임라인",
         "wait:500",
         HEADER_LINES_MEET,

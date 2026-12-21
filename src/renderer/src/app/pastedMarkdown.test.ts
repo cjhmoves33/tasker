@@ -5,7 +5,7 @@ describe("붙여 넣은 글을 마크다운으로 읽기 (pastedMarkdown)", () =
   it.each([
     ["서식이 없는 글", "첫 줄\n둘째 줄"],
     ["낱말 안의 *와 _", "합계 = 2*3*4 원"],
-    ["파일 이름의 __", "src/__init__.py"],
+    ["파일 이름의 __", "photos/__cover__.jpg"],
     ["빈 글", "  \n"],
   ])("%s은 마크다운으로 읽지 않는다(null)", (_, text) => {
     expect(pastedMarkdown(text)).toBeNull();
