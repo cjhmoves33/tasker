@@ -2,6 +2,8 @@ const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/iu;
 const FINISHED_LINK = /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu;
 const UNFINISHED_LINK_AT_END = /\[([^[\]\n]*)\]\(\s*([^()\s]*)\s*\)$/u;
 const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
+const LINK_LABEL_OPENED = /\[[^[\]\n]*$/u;
+const LINK_LABEL_CLOSED = /^[^[\]\n]*\]\(/u;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 const HOST_WITH_PORT = /^(?:localhost|[a-z\d-]+(?:\.[a-z\d-]+)+):\d{1,5}(?:[/?#]|$)/iu;
 
@@ -32,6 +34,6 @@ export function endsWithUnfinishedLink(typed: string): boolean {
   return match !== null && (match[1] === "" || match[2] === "");
 }
 
-export function isTypingLinkAddress(typed: string): boolean {
-  return LINK_ADDRESS_BEING_TYPED.test(typed);
+export function isInTypedLink(before: string, after: string): boolean {
+  return LINK_ADDRESS_BEING_TYPED.test(before) || (LINK_LABEL_OPENED.test(before) && LINK_LABEL_CLOSED.test(after));
 }

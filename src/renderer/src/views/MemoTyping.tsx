@@ -30,6 +30,7 @@ import {
   OUTDENT_CONTENT_COMMAND,
   PASTE_COMMAND,
   PASTE_TAG,
+  type PointType,
   type RangeSelection,
   SELECTION_CHANGE_COMMAND,
   SKIP_DOM_SELECTION_TAG,
@@ -39,7 +40,7 @@ import {
   mergeRegister,
 } from "lexical";
 import { useEffect, useLayoutEffect } from "react";
-import { isTypingLinkAddress, webAddress } from "../app/memoLinks";
+import { isInTypedLink, webAddress } from "../app/memoLinks";
 import { pastedMarkdown } from "../app/pastedMarkdown";
 import { $blocksOf, $turnLineInto } from "./memoBlocks";
 import { registerTypedLinks } from "./memoTypedLinks";
@@ -141,10 +142,15 @@ const $isTypingCode = (selection: RangeSelection) =>
   selection.hasFormat("code") || $findMatchingParent(selection.anchor.getNode(), $isCodeNode) !== null;
 
 function $keepsAddressAsText(selection: RangeSelection): boolean {
-  if (!selection.isCollapsed()) return false;
-  const text = selection.anchor.getNode();
-  if ($findMatchingParent(text, $isLinkNode)) return true;
-  return $isTextNode(text) && isTypingLinkAddress(text.getTextContent().slice(0, selection.anchor.offset));
+  const [start, end] = selection.isBackward()
+    ? [selection.focus, selection.anchor]
+    : [selection.anchor, selection.focus];
+  if (selection.isCollapsed() && $findMatchingParent(start.getNode(), $isLinkNode)) return true;
+  const textOf = (point: PointType) => {
+    const node = point.getNode();
+    return $isTextNode(node) ? node.getTextContent() : "";
+  };
+  return isInTypedLink(textOf(start).slice(0, start.offset), textOf(end).slice(end.offset));
 }
 
 function $pasteAsLink(selection: RangeSelection, address: string): void {

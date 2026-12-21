@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsWithUnfinishedLink, finishedLinkAround, isTypingLinkAddress, webAddress, withScheme } from "./memoLinks";
+import { endsWithUnfinishedLink, finishedLinkAround, isInTypedLink, webAddress, withScheme } from "./memoLinks";
 
 describe("붙여 넣은 글이 웹 주소 하나인지 (webAddress)", () => {
   it.each([
@@ -93,20 +93,24 @@ describe("방금 친 )로 끝난 링크의 글자나 주소가 비었는지 (end
   });
 });
 
-describe("커서 앞이 링크의 주소 자리인지 (isTypingLinkAddress)", () => {
+describe("커서나 고른 글이 먼저 친 링크의 글자 자리나 주소 자리 안인지 (isInTypedLink)", () => {
   it.each([
-    ["( 바로 뒤", "[글]("],
-    ["주소를 치던 중", "앞 [글](https://a"],
-    ["글자가 빈 링크", "[]("],
-  ])("%s는 주소 자리다", (_, typed) => {
-    expect(isTypingLinkAddress(typed)).toBe(true);
+    ["( 바로 뒤", "[글](", ""],
+    ["주소를 치던 중", "앞 [글](https://a", ""],
+    ["글자가 빈 링크의 주소 자리", "[](", ")"],
+    ["고른 주소", "[글](", ")"],
+    ["빈 글자 자리", "[", "]()"],
+    ["글자 사이", "앞 [가", "나](https://a.b) 뒤"],
+  ])("%s는 링크 안이다", (_, before, after) => {
+    expect(isInTypedLink(before, after)).toBe(true);
   });
 
   it.each([
-    ["닫힌 링크 뒤", "[글](https://a.b) "],
-    ["대괄호 안", "[글"],
-    ["보통 괄호", "합계("],
-  ])("%s는 주소 자리가 아니다", (_, typed) => {
-    expect(isTypingLinkAddress(typed)).toBe(false);
+    ["닫힌 링크 뒤", "[글](https://a.b) ", ""],
+    ["주소가 이어지지 않는 대괄호 안", "[글", "] 뒤"],
+    ["닫히지 않은 대괄호 안", "[글", ""],
+    ["보통 괄호", "합계(", ")"],
+  ])("%s는 링크 안이 아니다", (_, before, after) => {
+    expect(isInTypedLink(before, after)).toBe(false);
   });
 });
