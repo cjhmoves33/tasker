@@ -28,11 +28,13 @@ type Typing = { key: NodeKey; start: number };
 
 const typingIn = new WeakMap<LexicalEditor, Typing>();
 
-function $typedBeforeCaret(): string {
+function $typedBeforeCaret(): { key: NodeKey; typed: string } | null {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return "";
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
   const text = selection.anchor.getNode();
-  return $isTextNode(text) ? text.getTextContent().slice(0, selection.anchor.offset) : "";
+  return $isTextNode(text)
+    ? { key: text.getKey(), typed: text.getTextContent().slice(0, selection.anchor.offset) }
+    : null;
 }
 
 function $selectedLinkText(): { text: TextNode; link: TypedLink } | null {
@@ -140,8 +142,11 @@ export function registerTypedLinks(editor: LexicalEditor) {
   };
   return mergeRegister(
     editor.registerUpdateListener(({ tags, editorState, prevEditorState, dirtyElements, dirtyLeaves }) => {
-      const typed = prevEditorState.read($typedBeforeCaret);
-      const isUnfinishedGone = endsWithUnfinishedLink(typed) && !editorState.read($typedBeforeCaret).endsWith(typed);
+      const before = prevEditorState.read($typedBeforeCaret);
+      const isUnfinishedGone =
+        before !== null &&
+        endsWithUnfinishedLink(before.typed) &&
+        !textOf(editorState, before.key)?.startsWith(before.typed);
       if (tags.has(HISTORIC_TAG)) {
         if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
         const wasRedo = isRedoing;
