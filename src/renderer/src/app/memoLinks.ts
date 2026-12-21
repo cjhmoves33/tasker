@@ -1,6 +1,7 @@
 const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/iu;
 const FINISHED_LINK = /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu;
 const UNFINISHED_LINK_AT_END = /\[([^[\]\n]*)\]\(\s*([^()\s]*)\s*\)$/u;
+const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
 const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 const HOST_WITH_PORT = /^(?:localhost|[a-z\d-]+(?:\.[a-z\d-]+)+):\d{1,5}(?:[/?#]|$)/iu;
 
@@ -29,4 +30,8 @@ export function finishedLinkAround(text: string, from: number, to = from): Typed
 export function endsWithUnfinishedLink(typed: string): boolean {
   const match = UNFINISHED_LINK_AT_END.exec(typed);
   return match !== null && (match[1] === "" || match[2] === "");
+}
+
+export function isTypingLinkAddress(typed: string): boolean {
+  return LINK_ADDRESS_BEING_TYPED.test(typed);
 }

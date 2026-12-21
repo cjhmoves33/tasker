@@ -8,6 +8,7 @@ import {
   $addUpdateTag,
   $createTextNode,
   $getSelection,
+  $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
   $isRootNode,
@@ -38,7 +39,7 @@ import {
   mergeRegister,
 } from "lexical";
 import { useEffect, useLayoutEffect } from "react";
-import { webAddress } from "../app/memoLinks";
+import { isTypingLinkAddress, webAddress } from "../app/memoLinks";
 import { pastedMarkdown } from "../app/pastedMarkdown";
 import { $blocksOf, $turnLineInto } from "./memoBlocks";
 import { registerTypedLinks } from "./memoTypedLinks";
@@ -139,14 +140,21 @@ const FORMATTED_HTML = /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|cod
 const $isTypingCode = (selection: RangeSelection) =>
   selection.hasFormat("code") || $findMatchingParent(selection.anchor.getNode(), $isCodeNode) !== null;
 
-const $isCaretInLink = (selection: RangeSelection) =>
-  selection.isCollapsed() && $findMatchingParent(selection.anchor.getNode(), $isLinkNode) !== null;
+function $keepsAddressAsText(selection: RangeSelection): boolean {
+  if (!selection.isCollapsed()) return false;
+  const text = selection.anchor.getNode();
+  if ($findMatchingParent(text, $isLinkNode)) return true;
+  return $isTextNode(text) && isTypingLinkAddress(text.getTextContent().slice(0, selection.anchor.offset));
+}
 
 function $pasteAsLink(selection: RangeSelection, address: string): void {
-  if (!selection.isCollapsed()) {
+  const block = selection.anchor.getNode().getTopLevelElement();
+  const isInOneBlock = block !== null && block.is(selection.focus.getNode().getTopLevelElement());
+  if (!selection.isCollapsed() && isInOneBlock) {
     $toggleLink(address);
     return;
   }
+  if (!selection.isCollapsed()) selection.removeText();
   const link = $createLinkNode(address).append($createTextNode(address));
   selection.insertNodes([link]);
   link.selectNext(0, 0);
@@ -160,7 +168,7 @@ function registerMarkdownPaste(editor: LexicalEditor) {
       const selection = $getSelection();
       if (!data || !$isRangeSelection(selection)) return false;
       const address = webAddress(data.getData("text/plain"));
-      if (address !== null && !$isTypingCode(selection) && !$isCaretInLink(selection)) {
+      if (address !== null && !$isTypingCode(selection) && !$keepsAddressAsText(selection)) {
         event.preventDefault();
         $addUpdateTag(PASTE_TAG);
         $pasteAsLink(selection, address);
@@ -220,6 +228,8 @@ function registerArrowLeavesCode(editor: LexicalEditor) {
       const text = selection.anchor.getNode();
       if (!$isTextNode(text) || !text.hasFormat("code") || selection.anchor.offset !== text.getTextContentSize())
         return false;
+      const next = text.getNextSibling();
+      if (next !== null && !$isLineBreakNode(next)) return false;
       event.preventDefault();
       selection.formatText("code");
       return true;

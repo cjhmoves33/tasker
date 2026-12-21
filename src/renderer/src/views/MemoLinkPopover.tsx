@@ -15,6 +15,7 @@ import {
   BLUR_COMMAND,
   COMMAND_PRIORITY_NORMAL,
   type NodeKey,
+  SKIP_DOM_SELECTION_TAG,
   mergeRegister,
 } from "lexical";
 import { ExternalLink, Unlink } from "lucide-react";
@@ -93,7 +94,7 @@ export function MemoLinkPopover() {
         for (const child of link.getChildren()) link.insertBefore(child);
         link.remove();
       },
-      { discrete: true },
+      { discrete: true, tag: SKIP_DOM_SELECTION_TAG },
     );
     setShown((now) => (now?.key !== key ? now : url === null ? null : { key, url }));
   };
@@ -155,8 +156,8 @@ export function MemoLinkPopover() {
             variant="ghost"
             size="sm"
             onClick={() => {
-              const { url } = commitDraft();
-              if (url) window.open(url, "_blank");
+              const link = commitDraft().url === null ? null : editor.getElementByKey(shown.key);
+              if (link instanceof HTMLAnchorElement) window.open(link.href, "_blank");
             }}
           />
           <IconButton

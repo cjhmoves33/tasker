@@ -15,8 +15,8 @@ export function useUndoRedo(undo: () => void, redo: () => void): void {
         focused?.closest('dialog, [role="dialog"], [role="alertdialog"]') ??
         document.querySelector(':popover-open [role="dialog"]');
       const richText = focused?.closest("[data-own-undo]")?.querySelector("[contenteditable]");
-      if (richText) runInRichText(richText, action);
-      else if (isTextField(focused)) document.execCommand(action);
+      if (isTextField(focused)) document.execCommand(action);
+      else if (richText) runInRichText(richText, action);
       else if (dialog && !dialog.hasAttribute("data-app-undo")) return;
       else if (action === "undo") undo();
       else redo();

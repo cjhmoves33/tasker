@@ -2,6 +2,7 @@ import { $isCodeNode } from "@lexical/code";
 import { $createLinkNode, $isLinkNode, type LinkNode } from "@lexical/link";
 import { $findMatchingParent } from "@lexical/utils";
 import {
+  $addUpdateTag,
   $createTextNode,
   $getEditor,
   $getNodeByKey,
@@ -87,21 +88,36 @@ function $finishBeforeCloser(editor: LexicalEditor): boolean {
 
 const textOf = (state: EditorState, key: NodeKey) => state.read(() => $getNodeByKey(key)?.getTextContent());
 
+function $isCaretRightAfter(link: LinkNode): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+  const { anchor } = selection;
+  if (anchor.type === "text") return anchor.key === link.getNextSibling()?.getKey() && anchor.offset === 0;
+  return anchor.key === link.getParent()?.getKey() && anchor.offset === link.getIndexWithinParent() + 1;
+}
+
 export function registerTypedLinks(editor: LexicalEditor) {
-  let undidUnfinished = false;
+  let isRedoing = false;
+  const markRedoing = (isRedo: boolean) => () => {
+    isRedoing = isRedo;
+    return false;
+  };
   const followTyping = (editorState: EditorState, prevEditorState: EditorState) => {
     const at = editorState.read(() => {
       const found = $selectedLinkText();
       return found && { key: found.text.getKey(), start: found.link.start, text: found.text.getTextContent() };
     });
-    const typing = typingIn.get(editor);
     if (at && textOf(prevEditorState, at.key) !== at.text) {
       typingIn.set(editor, { key: at.key, start: at.start });
       return;
     }
-    if (!typing || (at?.key === typing.key && at.start === typing.start)) return;
+    const typing = typingIn.get(editor);
+    if (editor.isComposing() || !typing || (at?.key === typing.key && at.start === typing.start)) return;
     typingIn.delete(editor);
-    editor.update(() => void $linkTyping(typing));
+    editor.update(() => {
+      const link = $linkTyping(typing);
+      if (link && $isCaretRightAfter(link)) $addUpdateTag(HISTORY_PUSH_TAG);
+    });
   };
   const onBeforeInput = (event: InputEvent) => {
     if (event.inputType !== "insertText" || event.data !== " " || !typingIn.has(editor)) return;
@@ -124,18 +140,24 @@ export function registerTypedLinks(editor: LexicalEditor) {
   };
   return mergeRegister(
     editor.registerUpdateListener(({ tags, editorState, prevEditorState, dirtyElements, dirtyLeaves }) => {
-      if (tags.has(HISTORIC_TAG)) return;
-      if (dirtyElements.size > 0 || dirtyLeaves.size > 0) undidUnfinished = false;
       const typed = prevEditorState.read($typedBeforeCaret);
       const isUnfinishedGone = endsWithUnfinishedLink(typed) && !editorState.read($typedBeforeCaret).endsWith(typed);
-      if (tags.has(HISTORY_PUSH_TAG) && isUnfinishedGone) {
-        editor.dispatchCommand(UNDO_COMMAND, undefined);
-        undidUnfinished = true;
+      if (tags.has(HISTORIC_TAG)) {
+        if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
+        const wasRedo = isRedoing;
+        isRedoing = false;
+        if (wasRedo && isUnfinishedGone) editor.dispatchCommand(UNDO_COMMAND, undefined);
         return;
       }
-      if (!editor.isComposing()) followTyping(editorState, prevEditorState);
+      if (tags.has(HISTORY_PUSH_TAG) && isUnfinishedGone) {
+        editor.dispatchCommand(UNDO_COMMAND, undefined);
+        return;
+      }
+      isRedoing = false;
+      followTyping(editorState, prevEditorState);
     }),
-    editor.registerCommand(REDO_COMMAND, () => undidUnfinished, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(REDO_COMMAND, markRedoing(true), COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(UNDO_COMMAND, markRedoing(false), COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(INSERT_PARAGRAPH_COMMAND, $finishBeforeNewLine, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(INSERT_LINE_BREAK_COMMAND, $finishBeforeNewLine, COMMAND_PRIORITY_CRITICAL),
     editor.registerRootListener((root, previous) => {
