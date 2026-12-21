@@ -1,10 +1,11 @@
+import { formatUrl } from "@lexical/link";
+
 const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/iu;
 const FINISHED_LINK = /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu;
 const UNFINISHED_LINK_AT_END = /\[([^[\]\n]*)\]\(\s*([^()\s]*)\s*\)$/u;
 const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
 const LINK_LABEL_OPENED = /\[[^[\]\n]*$/u;
 const LINK_LABEL_CLOSED = /^[^[\]\n]*\]\(/u;
-const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 const HOST_WITH_PORT = /^(?:localhost|[a-z\d-]+(?:\.[a-z\d-]+)+):\d{1,5}(?:[/?#]|$)/iu;
 
 export type TypedLink = { start: number; end: number; label: string; url: string };
@@ -15,7 +16,7 @@ export function webAddress(pasted: string): string | null {
 }
 
 export function withScheme(address: string): string {
-  return SCHEME.test(address) && !HOST_WITH_PORT.test(address) ? address : `https://${address}`;
+  return HOST_WITH_PORT.test(address) ? `https://${address}` : formatUrl(address);
 }
 
 export function finishedLinkAround(text: string, from: number, to = from): TypedLink | null {

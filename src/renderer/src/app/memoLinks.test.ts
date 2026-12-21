@@ -62,10 +62,12 @@ describe("커서를 감싼, 글자와 주소를 다 채운 [글](주소) (finish
   });
 });
 
-describe("링크 창이나 [글](주소)로 친 주소에 https:// 붙이기 (withScheme)", () => {
+describe("링크 창이나 [글](주소)로 친 주소에 스킴 붙이기 (withScheme)", () => {
   it.each([
     ["스킴이 있는 주소", "https://a.b", "https://a.b"],
     ["mailto", "mailto:me@a.b", "mailto:me@a.b"],
+    ["메일 주소", "a@b.com", "mailto:a@b.com"],
+    ["전화번호", "010-1234-5678", "tel:010-1234-5678"],
     ["도메인만", "example.com/a", "https://example.com/a"],
     ["포트가 붙은 localhost", "localhost:3000/a", "https://localhost:3000/a"],
     ["포트가 붙은 도메인", "example.com:8080", "https://example.com:8080"],
