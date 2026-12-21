@@ -38,6 +38,7 @@ const LINK_ADDRESS = `[...document.querySelectorAll("input")].find((i) => i.aria
 // 숨긴 창에서는 화살표로 옮긴 커서가 편집기 상태에 늦게 닿는다. 사람은 옮긴 뒤 붙여 넣기까지 그보다 오래 걸린다
 const memoSelectionAt = (anchor, focus = anchor) =>
   `wait-for:((s) => s?.anchor.offset === ${anchor} && s.focus.offset === ${focus})(${MEMO}.__lexicalEditor.getEditorState()._selection)`;
+const CLICK_RIGHT_OF_MEMO_LINK = [`hover-js:${MEMO}.querySelector("a")`, "move-by:120,0", "mouse-down", "mouse-up"];
 const AI_SWITCH =
   '[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "AI 연결"))';
 const TURN_ON_AI = [
@@ -1242,7 +1243,7 @@ export default {
     },
     {
       name: "memo-link-window-undo",
-      title: "링크 창 주소 칸의 ⌘Z는 주소 칸의 입력만 되돌리고 메모는 그대로 둔다",
+      title: "링크 창 주소 칸의 ⌘Z는 주소 칸의 입력만 실행 취소하고 메모는 그대로 둔다",
       fixes: ["#109"],
       steps: [
         "click-text:결제 페이지 리뉴얼",
@@ -1381,7 +1382,7 @@ export default {
     {
       name: "memo-link-typed-revert",
       title:
-        "먼저 친 링크가 → 키로 바뀐 바로 뒤의 Backspace는 친 글자로 돌리고, 되돌린 []()는 ⌘Z·⌘⇧Z를 오가도 사라지지 않는다",
+        "먼저 친 링크가 → 키로 바뀐 바로 뒤의 Backspace는 친 글자로 돌리고, []()는 실행 취소(⌘Z)와 다시 실행(⌘⇧Z)을 오가도 사라지지 않는다",
       fixes: ["#109"],
       steps: [
         "click-text:스탠드업",
@@ -1477,6 +1478,45 @@ export default {
         `check:!${MEMO}.querySelector("a") && ${MEMO}.innerText.trim() === "[가](http://a.bco)"`,
         CLICK_EMPTY_SPOT,
         `data:${memoOf("스탠드업")} === "[가](http://a.bco)"`,
+      ],
+    },
+    {
+      name: "memo-link-tab-list",
+      title:
+        "목록 안에서는 커서가 링크에 있어도 Tab이 들여쓰기다(링크를 누르든 줄 끝을 누르든 커서가 링크 안에 놓이고, 줄 전체가 링크인 항목도 들여써야 한다)",
+      fixes: ["#109"],
+      steps: [
+        "click-text:결제 페이지 리뉴얼",
+        "click-text:기획 문서",
+        `wait-for:!!${LINK_ADDRESS}`,
+        "key:Tab",
+        `wait-for:${MEMO}.querySelector("li li a")?.innerText === "기획 문서"`,
+        `check:${MEMO}.contains(document.activeElement)`,
+        "key:Shift+Tab",
+        `wait-for:!${MEMO}.querySelector("li li a")`,
+        ...CLICK_RIGHT_OF_MEMO_LINK,
+        memoSelectionAt(5),
+        `wait-for:!!${LINK_ADDRESS}`,
+        "key:Tab",
+        `wait-for:${MEMO}.querySelector("li li a")?.innerText === "기획 문서"`,
+        `check:${MEMO}.contains(document.activeElement)`,
+        CLICK_EMPTY_SPOT,
+        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- PG사 교체에 맞춰 결제 UI 개편\\n  - [기획 문서](https://example.com)\\n")`,
+      ],
+    },
+    {
+      name: "memo-link-tab-paragraph",
+      title: "목록 밖 문단의 링크 안에서 Tab을 누르면 링크 창의 주소 칸으로 간다",
+      fixes: ["#109"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        paste("https://a.b"),
+        `wait-for:!!${MEMO}.querySelector("a")`,
+        "key:ArrowLeft",
+        `wait-for:!!${LINK_ADDRESS}`,
+        "key:Tab",
+        `wait-for:document.activeElement === ${LINK_ADDRESS}`,
       ],
     },
     {
