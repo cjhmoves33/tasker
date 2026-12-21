@@ -989,7 +989,7 @@ export default {
       title: "`[]()`를 먼저 쳐도 사라지지 않고, 글자와 주소를 채운 뒤 커서가 나가면 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[]()"),
         `wait-for:${MEMO}.innerText.trim() === "[]()"`,
@@ -1014,7 +1014,7 @@ export default {
         "key:ArrowRight",
         ...typed("https://c.d"),
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[글](https://a.b) 뒤\\n\\n[둘](https://c.d)"`,
+        `data:${memoOf("팀 모임")} === "[글](https://a.b) 뒤\\n\\n[둘](https://c.d)"`,
       ],
     },
     {
@@ -1023,7 +1023,7 @@ export default {
         "웹 주소를 붙여 넣으면 [주소](주소) 링크가 되고, 글자를 고른 채 붙여 넣으면 그 글자가 링크가 되며, 링크 글자 안에 붙여 넣은 주소는 그 링크의 글자가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         paste("https://example.com/plan?id=7"),
         `wait-for:${MEMO}.querySelector('a[href="https://example.com/plan?id=7"]')?.innerText === "https://example.com/plan?id=7"`,
@@ -1046,7 +1046,7 @@ export default {
         `wait-for:${memoLine(2)}?.innerText === "https://https://z.wx.y"`,
         `check:${memoLine(2)}.querySelectorAll("a").length === 1 && ${memoLine(2)}.querySelector("a").getAttribute("href") === "https://x.y"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[https://example.com/plan?id=7](https://example.com/plan?id=7)\\n\\n[자료](https://c.d)\\n\\n[https://https://z.wx.y](https://x.y)"`,
+        `data:${memoOf("팀 모임")} === "[https://example.com/plan?id=7](https://example.com/plan?id=7)\\n\\n[자료](https://c.d)\\n\\n[https://https://z.wx.y](https://x.y)"`,
       ],
     },
     {
@@ -1054,7 +1054,7 @@ export default {
       title: "인라인 코드 안에 붙여 넣은 글과 웹 주소는 코드 안에 글자로 들어간다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("`abc`"),
         "key:ArrowLeft",
@@ -1069,7 +1069,7 @@ export default {
         paste("https://x.y"),
         `wait-for:${memoLine(1)}?.querySelector("code")?.innerText === "dhttps://x.ye"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "\`abxyzc\`\\n\\n\`dhttps://x.ye\`"`,
+        `data:${memoOf("팀 모임")} === "\`abxyzc\`\\n\\n\`dhttps://x.ye\`"`,
       ],
     },
     {
@@ -1078,7 +1078,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:${LINK_ADDRESS}?.value === "https://example.com"`,
         "shot:링크창",
@@ -1093,12 +1093,12 @@ export default {
         `check:${MEMO}.contains(document.activeElement)`,
         CLICK_EMPTY_SPOT,
         `wait-for:!${LINK_ADDRESS}`,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [기획 문서](https://new.example)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- [기획 문서](https://new.example)\\n")`,
         "click-text:기획 문서",
         "click-label:링크 해제",
         `wait-for:!${MEMO}.querySelector("a") && ${MEMO}.contains(document.activeElement)`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- 기획 문서\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- 기획 문서\\n")`,
       ],
     },
     {
@@ -1106,7 +1106,7 @@ export default {
       title: "글자를 고르고 백틱을 누르면 코드가 되고, 고른 글자가 모두 코드면 풀린다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("가 나다"),
         "key:Shift+ArrowLeft",
@@ -1114,7 +1114,7 @@ export default {
         "type:`",
         `wait-for:${MEMO}.querySelector("code")?.innerText === "나다" && ${MEMO}.innerText.trim() === "가 나다"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "가 \`나다\`"`,
+        `data:${memoOf("팀 모임")} === "가 \`나다\`"`,
         "click-label:메모",
         "key:Meta+KeyA",
         "type:`",
@@ -1122,7 +1122,7 @@ export default {
         "type:`",
         `wait-for:!${MEMO}.querySelector("code") && ${MEMO}.innerText.trim() === "가 나다"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "가 나다"`,
+        `data:${memoOf("팀 모임")} === "가 나다"`,
       ],
     },
     {
@@ -1130,7 +1130,7 @@ export default {
       title: "코드로 쓰는 중에 백틱이나 → 키로 코드에서 나오고, Enter로 만든 새 줄은 서식 없이 시작한다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         // 서식 글자 끝까지 지우고 돌아오면 커서가 그 서식을 이어받는다
         ...typed("`code`"),
@@ -1161,7 +1161,7 @@ export default {
         "key:KeyZ",
         `wait-for:${memoLine(5)}?.innerText === "cdz" && ${memoLine(5)}.querySelector("code")?.innerText === "cd"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "\`code\`\\n\\nx\\n\\n**굵게**\\n\\nw\\n\\n\`ab\`y\\n\\n\`cd\`z"`,
+        `data:${memoOf("팀 모임")} === "\`code\`\\n\\nx\\n\\n**굵게**\\n\\nw\\n\\n\`ab\`y\\n\\n\`cd\`z"`,
       ],
     },
     {
@@ -1169,7 +1169,7 @@ export default {
       title: "링크 창을 쓴 뒤 다른 칸을 누르면 그 칸에 글이 들어가고, 주소 칸의 Esc 다음 Esc 한 번에 메모에서 나온다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         "click-label:링크 주소",
@@ -1198,7 +1198,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         "click-label:링크 주소",
@@ -1207,7 +1207,7 @@ export default {
         "key:Enter",
         "see:열 수 없는 주소입니다.",
         `check:${LINK_ADDRESS}.getAttribute("aria-invalid") === "true"`,
-        "click-text:PG사 교체에 맞춰 결제 UI 개편",
+        "click-text:장소 변경에 맞춰 일정 다시 잡기",
         `wait-for:!${LINK_ADDRESS}`,
         "click-text:기획 문서",
         `wait-for:${LINK_ADDRESS}?.value === "https://example.com"`,
@@ -1231,7 +1231,7 @@ export default {
       title: "링크 창에서 주소를 고치다 Enter 없이 다른 칸을 누르면 고친 주소가 저장되고 그 칸에 글이 들어간다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         "click-label:링크 주소",
@@ -1242,7 +1242,7 @@ export default {
         ...typed("새 일"),
         'check:document.activeElement.placeholder?.startsWith("할 일 추가") && document.activeElement.value === "새 일"',
         `check:${MEMO}.querySelector("a").innerText === "기획 문서" && !${LINK_ADDRESS}`,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [기획 문서](https://new.example)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- [기획 문서](https://new.example)\\n")`,
       ],
     },
     {
@@ -1250,8 +1250,8 @@ export default {
       title: "링크 창 주소 칸의 ⌘Z는 주소 칸의 입력만 실행 취소하고 메모는 그대로 둔다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
-        "click-text:간편결제 버튼을 위로",
+        "click-text:신년 워크숍 준비",
+        "click-text:저녁 식사는 숙소에서",
         ...typed(" 꼭"),
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
@@ -1263,7 +1263,7 @@ export default {
         "wait:300",
         `check:${LINK_ADDRESS}.value !== "https://x.y" && ${MEMO}.innerText === window.memoBeforeUndo`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes(" 꼭")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes(" 꼭")`,
       ],
     },
     {
@@ -1272,7 +1272,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("가", "example.com"),
         "key:ArrowRight",
@@ -1289,7 +1289,7 @@ export default {
       title: "먼저 친 링크는 ) 바로 앞에서 스페이스나 Enter를 눌러도 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("가", "https://a.b"),
         "type: ",
@@ -1301,7 +1301,7 @@ export default {
         `wait-for:${MEMO}.querySelector('a[href="https://c.d"]')?.innerText === "나"`,
         ...typed("끝"),
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[가](https://a.b) 뒤\\n\\n[나](https://c.d)\\n\\n끝"`,
+        `data:${memoOf("팀 모임")} === "[가](https://a.b) 뒤\\n\\n[나](https://c.d)\\n\\n끝"`,
       ],
     },
     {
@@ -1309,7 +1309,7 @@ export default {
       title: "먼저 친 링크 안에서 글자를 골라도 글자로 남고, 링크로 바꾸지 않은 []()는 다시 실행(⌘⇧Z)해도 남는다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[]()"),
         `wait-for:${MEMO}.innerText.trim() === "[]()"`,
@@ -1329,7 +1329,7 @@ export default {
         "type:X",
         `check:!${MEMO}.querySelector("a") && ${MEMO}.innerText.trim() === "[가나X](https://a.b)"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[가나X](https://a.b)"`,
+        `data:${memoOf("팀 모임")} === "[가나X](https://a.b)"`,
       ],
     },
     {
@@ -1337,7 +1337,7 @@ export default {
       title: "먼저 친 링크의 주소 자리에 붙여 넣은 주소는 글자로 들어가 그 링크의 주소가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[가]("),
         paste("https://a.b"),
@@ -1359,7 +1359,7 @@ export default {
         "key:ArrowRight",
         `wait-for:${MEMO}.querySelector('a[href="https://c.d"]')?.innerText === "나"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[가](https://a.b) 뒤\\n\\n[나](https://c.d)"`,
+        `data:${memoOf("팀 모임")} === "[가](https://a.b) 뒤\\n\\n[나](https://c.d)"`,
       ],
     },
     {
@@ -1367,7 +1367,7 @@ export default {
       title: "먼저 친 링크의 글자를 주소보다 나중에 한글로 채워도 커서가 나가면 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[]()"),
         "key:ArrowLeft",
@@ -1381,7 +1381,7 @@ export default {
         ...Array(14).fill("key:ArrowRight"),
         `wait-for:${MEMO}.querySelector('a[href="https://a.b"]')?.innerText === "글"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[글](https://a.b)"`,
+        `data:${memoOf("팀 모임")} === "[글](https://a.b)"`,
       ],
     },
     {
@@ -1390,7 +1390,7 @@ export default {
         "먼저 친 링크가 → 키로 바뀐 바로 뒤의 Backspace는 친 글자로 돌리고, []()는 실행 취소(⌘Z)와 다시 실행(⌘⇧Z)을 오가도 사라지지 않는다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("가", "https://a.b"),
         "key:ArrowRight",
@@ -1416,7 +1416,7 @@ export default {
       title: "코드 뒤에 글자가 이어지면 코드 끝의 → 키는 보통처럼 한 글자 옮긴다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("`ab`"),
         ...typed("cd"),
@@ -1437,7 +1437,7 @@ export default {
       title: "여러 줄을 고른 채 주소를 붙여 넣으면 고른 글이 그 주소의 링크 하나로 바뀐다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("첫 줄"),
         "key:Enter",
@@ -1447,7 +1447,7 @@ export default {
         paste("https://a.b"),
         `wait-for:${MEMO}.children.length === 1 && ${MEMO}.querySelector('a[href="https://a.b"]')?.innerText === "https://a.b"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[https://a.b](https://a.b)"`,
+        `data:${memoOf("팀 모임")} === "[https://a.b](https://a.b)"`,
       ],
     },
     {
@@ -1455,18 +1455,18 @@ export default {
       title: "글자로 저장된 [글](주소)는 커서가 들렀다 나가도 링크로 바꾸지 않는다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         paste("\\[참고\\](문서)"),
         `wait-for:${MEMO}.innerText.trim() === "[참고](문서)"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "\\\\[참고\\\\](문서)"`,
+        `data:${memoOf("팀 모임")} === "\\\\[참고\\\\](문서)"`,
         "click-text:[참고](문서)",
         "wait:300",
         CLICK_EMPTY_SPOT,
         "wait:300",
         `check:!${MEMO}.querySelector("a")`,
-        `data:${memoOf("스탠드업")} === "\\\\[참고\\\\](문서)"`,
+        `data:${memoOf("팀 모임")} === "\\\\[참고\\\\](문서)"`,
       ],
     },
     {
@@ -1475,14 +1475,14 @@ export default {
       fixes: ["#109"],
       steps: [
         ...TURN_ON_AI,
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("가", "http://a.b"),
         'ai:add_items { tasks: [{ title: "AI가 더한 일" }] }',
         ...typed("co"),
         `check:!${MEMO}.querySelector("a") && ${MEMO}.innerText.trim() === "[가](http://a.bco)"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[가](http://a.bco)"`,
+        `data:${memoOf("팀 모임")} === "[가](http://a.bco)"`,
       ],
     },
     {
@@ -1491,7 +1491,7 @@ export default {
         "목록 안에서는 커서가 링크에 있어도 Tab이 들여쓰기다(링크를 누르든 줄 끝을 누르든 커서가 링크 안에 놓이고, 줄 전체가 링크인 항목도 들여써야 한다)",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         "key:Tab",
@@ -1506,7 +1506,7 @@ export default {
         `wait-for:${MEMO}.querySelector("li li a")?.innerText === "기획 문서"`,
         `check:${MEMO}.contains(document.activeElement)`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- PG사 교체에 맞춰 결제 UI 개편\\n  - [기획 문서](https://example.com)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- 장소 변경에 맞춰 일정 다시 잡기\\n  - [기획 문서](https://example.com)\\n")`,
       ],
     },
     {
@@ -1514,7 +1514,7 @@ export default {
       title: "목록 밖 문단의 링크 안에서 Tab을 누르면 링크 창의 주소 칸으로 간다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         paste("https://a.b"),
         `wait-for:!!${MEMO}.querySelector("a")`,
@@ -1530,7 +1530,7 @@ export default {
         "목록의 여러 항목이나 ⇧Enter로 나눈 여러 줄을 고른 채 주소를 붙여 넣어도 고른 글이 그 주소의 링크 하나로 바뀐다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("- [ ] 하나"),
         "key:Enter",
@@ -1549,7 +1549,7 @@ export default {
         paste("https://c.d"),
         `wait-for:${MEMO}.querySelectorAll("a").length === 2 && ${MEMO}.querySelector('a[href="https://c.d"]')?.innerText === "https://c.d"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "- [ ] 하[https://a.b](https://a.b)\\n\\n첫 [https://c.d](https://c.d)"`,
+        `data:${memoOf("팀 모임")} === "- [ ] 하[https://a.b](https://a.b)\\n\\n첫 [https://c.d](https://c.d)"`,
       ],
     },
     {
@@ -1558,7 +1558,7 @@ export default {
         "먼저 친 링크의 주소를 고른 채 붙여 넣은 주소와 글자 자리에 붙여 넣은 주소도 글자로 들어가고, 커서가 나가면 그 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("글", "https://old.example"),
         ...Array(19).fill("key:Shift+ArrowLeft"),
@@ -1583,7 +1583,7 @@ export default {
         "key:ArrowRight",
         `wait-for:${MEMO}.querySelector('a[href="https://a.b"]')?.innerText === "https://x.y"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[글](https://new.example)\\n\\n[https://x.y](https://a.b)"`,
+        `data:${memoOf("팀 모임")} === "[글](https://new.example)\\n\\n[https://x.y](https://a.b)"`,
       ],
     },
     {
@@ -1591,7 +1591,7 @@ export default {
       title: "글자로 남은 []()·[글]() 뒤에 친 글과 Enter도 실행 취소한 뒤 다시 실행할 수 있다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[]()"),
         `wait-for:${memoLine(0)}?.innerText === "[]()"`,
@@ -1624,7 +1624,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("가", "localhost:3000"),
         "key:ArrowRight",
@@ -1638,7 +1638,7 @@ export default {
         "wait:300",
         'main:logged.filter((line) => line.includes("https://localhost:3000")).length === 2',
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[가](https://localhost:3000)"`,
+        `data:${memoOf("팀 모임")} === "[가](https://localhost:3000)"`,
       ],
     },
     {
@@ -1646,7 +1646,7 @@ export default {
       title: "줄 끝 링크의 오른쪽을 눌러 커서가 링크 끝에 있을 때 붙여 넣은 주소는 그 링크 뒤의 새 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         ...CLICK_RIGHT_OF_MEMO_LINK,
@@ -1655,7 +1655,7 @@ export default {
         `wait-for:${MEMO}.querySelector('a[href="https://z.w"]')?.innerText === "https://z.w"`,
         `check:!${MEMO}.querySelector("a a") && ${MEMO}.querySelector('a[href="https://example.com"]').innerText === "기획 문서"`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [기획 문서](https://example.com)[https://z.w](https://z.w)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- [기획 문서](https://example.com)[https://z.w](https://z.w)\\n")`,
       ],
     },
     {
@@ -1664,7 +1664,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("메일", "a@b.com"),
         "key:ArrowRight",
@@ -1690,7 +1690,7 @@ export default {
         "key:Enter",
         `wait-for:${memoLine(2)}.querySelector("a")?.getAttribute("href") === "mailto:b@c.com"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[메일](mailto:a@b.com)\\n\\n[전화](tel:010-1234-5678)\\n\\n[웹](mailto:b@c.com)"`,
+        `data:${memoOf("팀 모임")} === "[메일](mailto:a@b.com)\\n\\n[전화](tel:010-1234-5678)\\n\\n[웹](mailto:b@c.com)"`,
       ],
     },
     {
@@ -1700,7 +1700,7 @@ export default {
       fixes: ["#109"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typeLinkFirst("npm", "www.npmjs.com/package/@lexical/link"),
         "key:ArrowRight",
@@ -1720,7 +1720,7 @@ export default {
         `eval:${MEMO}.querySelector("a").getAttribute("href")`,
         `check:${MEMO}.querySelector("a").getAttribute("href") === "https://youtube.com/@tasker"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "[npm](https://youtube.com/@tasker)"`,
+        `data:${memoOf("팀 모임")} === "[npm](https://youtube.com/@tasker)"`,
       ],
     },
     {
@@ -1728,7 +1728,7 @@ export default {
       title: "링크 글자 일부를 고른 채 붙여 넣은 주소는 고른 글자를 대신하는 글자로 들어가고 링크의 주소는 그대로다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         ...CLICK_RIGHT_OF_MEMO_LINK,
@@ -1742,7 +1742,7 @@ export default {
         `wait-for:${MEMO}.querySelector("a")?.innerText === "기획https://z.w서"`,
         `check:${MEMO}.querySelectorAll("a").length === 1 && ${MEMO}.querySelector("a").getAttribute("href") === "https://example.com"`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [기획https://z.w서](https://example.com)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- [기획https://z.w서](https://example.com)\\n")`,
       ],
     },
     {
@@ -1751,7 +1751,7 @@ export default {
         "보통 글과 링크 글자 일부를 함께 고른 채 붙여 넣은 주소는 한 줄이든 여러 줄이든 고른 글을 대신하는 글자로 들어가고 링크의 주소는 그대로다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         paste("앞 [링크](https://old.example)\n\n첫 줄\n\n[둘째](https://old2.example)"),
         `wait-for:${MEMO}.querySelectorAll("a").length === 2`,
@@ -1768,7 +1768,7 @@ export default {
         `wait-for:${memoLine(1)}?.innerText === "첫 https://c.d째"`,
         `check:!${MEMO}.querySelector('a[href="https://c.d"]') && ${memoLine(1)}.querySelector("a")?.getAttribute("href") === "https://old2.example"`,
         CLICK_EMPTY_SPOT,
-        `data:${memoOf("스탠드업")} === "https://new.example[크](https://old.example)\\n\\n첫 https://c.d[째](https://old2.example)"`,
+        `data:${memoOf("팀 모임")} === "https://new.example[크](https://old.example)\\n\\n첫 https://c.d[째](https://old2.example)"`,
       ],
     },
     {
@@ -1776,7 +1776,7 @@ export default {
       title: "글자로 남은 []()·[글]()·[](주소)를 Backspace로 지운 것도 실행 취소한 뒤 다시 실행할 수 있다",
       fixes: ["#109"],
       steps: [
-        "click-text:스탠드업",
+        "click-text:팀 모임",
         "click-label:메모",
         ...typed("[]()"),
         `wait-for:${memoLine(0)}?.innerText === "[]()"`,
@@ -1824,7 +1824,7 @@ export default {
       title: "줄 첫머리 링크의 맨 앞에 커서가 있을 때 붙여 넣은 주소는 그 링크 앞의 새 링크가 된다",
       fixes: ["#109"],
       steps: [
-        "click-text:결제 페이지 리뉴얼",
+        "click-text:신년 워크숍 준비",
         "click-text:기획 문서",
         `wait-for:!!${LINK_ADDRESS}`,
         ...CLICK_RIGHT_OF_MEMO_LINK,
@@ -1835,7 +1835,7 @@ export default {
         `wait-for:${MEMO}.querySelector('a[href="https://z.w"]')?.innerText === "https://z.w"`,
         `check:!${MEMO}.querySelector("a a") && ${MEMO}.querySelector('a[href="https://example.com"]').innerText === "기획 문서"`,
         CLICK_EMPTY_SPOT,
-        `data:${projectMemoOf("결제 페이지 리뉴얼")}.includes("- [https://z.w](https://z.w)[기획 문서](https://example.com)\\n")`,
+        `data:${projectMemoOf("신년 워크숍 준비")}.includes("- [https://z.w](https://z.w)[기획 문서](https://example.com)\\n")`,
       ],
     },
     {
