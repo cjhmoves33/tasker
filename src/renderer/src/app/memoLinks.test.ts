@@ -62,7 +62,7 @@ describe("커서를 감싼, 글자와 주소를 다 채운 [글](주소) (finish
   });
 });
 
-describe("링크 창에 친 주소에 https:// 붙이기 (withScheme)", () => {
+describe("링크 창이나 [글](주소)로 친 주소에 https:// 붙이기 (withScheme)", () => {
   it.each([
     ["스킴이 있는 주소", "https://a.b", "https://a.b"],
     ["mailto", "mailto:me@a.b", "mailto:me@a.b"],

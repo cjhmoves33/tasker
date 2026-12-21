@@ -22,7 +22,7 @@ import {
   UNDO_COMMAND,
   mergeRegister,
 } from "lexical";
-import { type TypedLink, endsWithUnfinishedLink, finishedLinkAround } from "../app/memoLinks";
+import { type TypedLink, endsWithUnfinishedLink, finishedLinkAround, withScheme } from "../app/memoLinks";
 
 type Typing = { key: NodeKey; start: number };
 
@@ -55,7 +55,7 @@ function $replaceWithLink(text: TextNode, { start, end, label, url }: TypedLink)
       : null;
   const [first, second] = text.splitText(start, end);
   const typed = start === 0 ? first : second;
-  const link = $createLinkNode(url).append($createTextNode(label).setFormat(typed.getFormat()));
+  const link = $createLinkNode(withScheme(url)).append($createTextNode(label).setFormat(typed.getFormat()));
   typed.replace(link);
   const after = link.getNextSibling();
   if (caret !== null && caret > end && $isTextNode(after)) after.select(caret - end, caret - end);
