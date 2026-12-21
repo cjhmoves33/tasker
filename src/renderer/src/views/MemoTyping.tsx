@@ -148,9 +148,8 @@ function $keepsAddressAsText(selection: RangeSelection): boolean {
 }
 
 function $pasteAsLink(selection: RangeSelection, address: string): void {
-  const block = selection.anchor.getNode().getTopLevelElement();
-  const isInOneBlock = block !== null && block.is(selection.focus.getNode().getTopLevelElement());
-  if (!selection.isCollapsed() && isInOneBlock) {
+  const isInOneLine = !selection.getTextContent().includes("\n");
+  if (!selection.isCollapsed() && isInOneLine) {
     $toggleLink(address);
     return;
   }

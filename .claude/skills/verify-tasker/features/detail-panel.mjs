@@ -38,6 +38,8 @@ const LINK_ADDRESS = `[...document.querySelectorAll("input")].find((i) => i.aria
 // 숨긴 창에서는 화살표로 옮긴 커서가 편집기 상태에 늦게 닿는다. 사람은 옮긴 뒤 붙여 넣기까지 그보다 오래 걸린다
 const memoSelectionAt = (anchor, focus = anchor) =>
   `wait-for:((s) => s?.anchor.offset === ${anchor} && s.focus.offset === ${focus})(${MEMO}.__lexicalEditor.getEditorState()._selection)`;
+const memoSelectedText = (text) =>
+  `wait-for:((e) => e.getEditorState().read(() => e.getEditorState()._selection?.getTextContent(), { editor: e }))(${MEMO}.__lexicalEditor) === ${JSON.stringify(text)}`;
 const CLICK_RIGHT_OF_MEMO_LINK = [`hover-js:${MEMO}.querySelector("a")`, "move-by:120,0", "mouse-down", "mouse-up"];
 const AI_SWITCH =
   '[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "AI 연결"))';
@@ -1517,6 +1519,34 @@ export default {
         `wait-for:!!${LINK_ADDRESS}`,
         "key:Tab",
         `wait-for:document.activeElement === ${LINK_ADDRESS}`,
+      ],
+    },
+    {
+      name: "memo-link-paste-lines-in-block",
+      title:
+        "목록의 여러 항목이나 ⇧Enter로 나눈 여러 줄을 고른 채 주소를 붙여 넣어도 고른 글이 그 주소의 링크 하나로 바뀐다",
+      fixes: ["#109"],
+      steps: [
+        "click-text:스탠드업",
+        "click-label:메모",
+        ...typed("- [ ] 하나"),
+        "key:Enter",
+        ...typed("둘"),
+        ...Array(3).fill("key:Shift+ArrowLeft"),
+        memoSelectedText("나\n둘"),
+        paste("https://a.b"),
+        `wait-for:${MEMO}.querySelectorAll("a").length === 1 && ${MEMO}.querySelector('a[href="https://a.b"]')?.innerText === "https://a.b"`,
+        "key:Enter",
+        "key:Enter",
+        ...typed("첫 줄"),
+        "key:Shift+Enter",
+        ...typed("둘째"),
+        ...Array(4).fill("key:Shift+ArrowLeft"),
+        memoSelectedText("줄\n둘째"),
+        paste("https://c.d"),
+        `wait-for:${MEMO}.querySelectorAll("a").length === 2 && ${MEMO}.querySelector('a[href="https://c.d"]')?.innerText === "https://c.d"`,
+        CLICK_EMPTY_SPOT,
+        `data:${memoOf("스탠드업")} === "- [ ] 하[https://a.b](https://a.b)\\n\\n첫 [https://c.d](https://c.d)"`,
       ],
     },
     {
