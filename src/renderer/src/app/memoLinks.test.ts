@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { endsWithUnfinishedLink, finishedLinkAround, webAddress } from "./memoLinks";
+
+describe("붙여 넣은 글이 웹 주소 하나인지 (webAddress)", () => {
+  it.each([
+    ["http 주소", "http://a.b", "http://a.b"],
+    ["물음표와 경로가 있는 주소", "https://example.com/plan?id=7&x=1#top", "https://example.com/plan?id=7&x=1#top"],
+    ["앞뒤 공백과 줄바꿈", "  https://a.b\n", "https://a.b"],
+  ])("%s는 링크로 만들 주소다", (_, pasted, address) => {
+    expect(webAddress(pasted)).toBe(address);
+  });
+
+  it.each([
+    ["주소 뒤에 글", "https://a.b 참고"],
+    ["두 줄의 주소", "https://a.b\nhttps://c.d"],
+    ["http가 아닌 주소", "javascript:alert(1)"],
+    ["도메인만", "example.com"],
+    ["빈 글", ""],
+  ])("%s는 주소가 아니다(null)", (_, pasted) => {
+    expect(webAddress(pasted)).toBeNull();
+  });
+});
+
+describe("커서를 감싼, 글자와 주소를 다 채운 [글](주소) (finishedLinkAround)", () => {
+  const text = "앞 [글](https://a.b) 뒤";
+
+  it("커서가 [와 ) 사이에 있으면 그 링크를 돌려준다", () => {
+    expect(finishedLinkAround(text, 3)).toEqual({ start: 2, end: 18, label: "글", url: "https://a.b" });
+    expect(finishedLinkAround(text, 17)).toEqual({ start: 2, end: 18, label: "글", url: "https://a.b" });
+  });
+
+  it("커서가 [ 앞이나 ) 뒤에 있으면 링크 밖이다", () => {
+    expect(finishedLinkAround(text, 2)).toBeNull();
+    expect(finishedLinkAround(text, 18)).toBeNull();
+  });
+
+  it.each([
+    ["글자가 빈 것", "[](https://a.b)"],
+    ["주소가 빈 것", "[글]()"],
+    ["주소에 공백이 있는 것", "[글](https://a .b)"],
+  ])("%s은 아직 다 채우지 않았다", (_, typed) => {
+    expect(finishedLinkAround(typed, 1)).toBeNull();
+  });
+
+  it("여러 링크 가운데 커서가 있는 것을 고른다", () => {
+    expect(finishedLinkAround("[가](a) [나](b)", 9)).toEqual({ start: 7, end: 13, label: "나", url: "b" });
+  });
+});
+
+describe("방금 친 )로 끝난 링크의 글자나 주소가 비었는지 (endsWithUnfinishedLink)", () => {
+  it.each([
+    ["둘 다 빈 것", "[]()"],
+    ["글자만 빈 것", "앞 [](https://a.b)"],
+    ["주소만 빈 것", "[글]()"],
+    ["괄호 안이 공백뿐인 것", "[글]( )"],
+  ])("%s은 링크로 바꾸지 않는다", (_, typed) => {
+    expect(endsWithUnfinishedLink(typed)).toBe(true);
+  });
+
+  it.each([
+    ["다 채운 것", "[글](https://a.b)"],
+    ["링크가 아닌 괄호", "합계(원)"],
+    ["끝이 )가 아닌 것", "[]() 뒤"],
+  ])("%s은 해당하지 않는다", (_, typed) => {
+    expect(endsWithUnfinishedLink(typed)).toBe(false);
+  });
+});
