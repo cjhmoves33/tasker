@@ -6,8 +6,10 @@ import type { Command } from "../../../shared/domain";
 import { useSaveWithoutLeaving } from "../app/editedField";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
+import { MemoLinkPopover } from "./MemoLinkPopover";
 import { MemoSlashMenu } from "./MemoSlashMenu";
 import { MemoTyping } from "./MemoTyping";
+import { $linkTypedLinkOnLeave } from "./memoTypedLinks";
 
 export type MemoHandle = { focusStart: () => void };
 
@@ -68,7 +70,9 @@ export function MemoEditor({
         if (e.target === e.currentTarget) editor.current?.focus();
       }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) saveEdited();
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        editor.current?.getEditor().update($linkTypedLinkOnLeave, { discrete: true });
+        saveEdited();
       }}
     >
       <RichTextEditor
@@ -82,6 +86,7 @@ export function MemoEditor({
           <>
             <MemoTyping />
             <MemoSlashMenu />
+            <MemoLinkPopover />
           </>
         }
       />

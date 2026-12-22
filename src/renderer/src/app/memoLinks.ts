@@ -1,0 +1,35 @@
+import { formatUrl } from "@lexical/link";
+
+const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/iu;
+const FINISHED_LINK = /\[([^[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu;
+const LINK_ADDRESS_BEING_TYPED = /\[[^[\]\n]*\]\([^()\s]*$/u;
+const LINK_LABEL_OPENED = /\[[^[\]\n]*$/u;
+const LINK_LABEL_CLOSED = /^[^[\]\n]*\]\(/u;
+const HOST_WITH_PORT = /^(?:localhost|[a-z\d-]+(?:\.[a-z\d-]+)+):\d{1,5}(?:[/?#]|$)/iu;
+const PATH_WITH_AT = /^[^\s:@/]+\/\S*@/u;
+
+export type TypedLink = { start: number; end: number; label: string; url: string };
+
+export function webAddress(pasted: string): string | null {
+  const text = pasted.trim();
+  return WEB_ADDRESS.test(text) ? text : null;
+}
+
+export function withScheme(address: string): string {
+  return HOST_WITH_PORT.test(address) || PATH_WITH_AT.test(address) ? `https://${address}` : formatUrl(address);
+}
+
+export function finishedLinkAround(text: string, from: number, to = from): TypedLink | null {
+  const [left, right] = from <= to ? [from, to] : [to, from];
+  for (const match of text.matchAll(FINISHED_LINK)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const isInside = left === right ? start < left && left < end : start <= left && right <= end;
+    if (isInside) return { start, end, label: match[1], url: match[2] };
+  }
+  return null;
+}
+
+export function isInTypedLink(before: string, after: string): boolean {
+  return LINK_ADDRESS_BEING_TYPED.test(before) || (LINK_LABEL_OPENED.test(before) && LINK_LABEL_CLOSED.test(after));
+}
