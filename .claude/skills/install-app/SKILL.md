@@ -11,15 +11,15 @@ disable-model-invocation: true
 ## 순서
 
 1. **무엇을 빌드하는지 정한다.** `git status --short`와 `git log -1 --oneline`을 본다. 커밋하지 않은 변경이 있으면 그 변경까지 설치본에 들어간다고 말하고, 그대로 할지 묻는다.
-2. **검사한다.** `pnpm check`. 실패하면 설치하지 않는다.
+2. **패키지를 맞추고 검사한다.** `pnpm install --frozen-lockfile`을 단독으로 돌린 뒤 `pnpm check`. 패키지가 잠금 파일보다 오래되면 `patches/`의 수정이 빠진 채 빌드된다. 하나라도 실패하면 설치하지 않는다.
 3. **빌드한다.** `pnpm dist`. 결과는 `release/mac-arm64/Tasker.app`이다.
 4. **쓰던 앱을 끈다.** 켜져 있으면(`pgrep -x Tasker`) `osascript -e 'tell application id "local.tasker.app" to quit'`로 끄고, 프로세스가 사라질 때까지 10초 기다린다. 끄면서 남은 저장을 마친다. 10초 안에 꺼지지 않으면 강제로 끄지 말고 사용자에게 알린다. 켜져 있었는지 기억해 둔다.
-5. **바꾼다.** 쓰던 앱은 지우지 않고 옮겨 둔다.
+5. **바꾼다.** 쓰던 앱은 지우지 않고 옮겨 둔다. 빌드한 앱은 복사하지 않고 옮긴다. 복사하면 Spotlight에 Tasker가 두 개 나온다.
    ```bash
    B=release/installed-backup/Tasker-$(date +%Y%m%d-%H%M).app
    mkdir -p release/installed-backup
    [ -d /Applications/Tasker.app ] && mv /Applications/Tasker.app "$B"
-   ditto release/mac-arm64/Tasker.app /Applications/Tasker.app
+   mv release/mac-arm64/Tasker.app /Applications/Tasker.app
    ```
 6. **확인한다.** `codesign -dv /Applications/Tasker.app 2>&1 | grep -E 'Identifier|Signature'`가 `Identifier=local.tasker.app`, `Signature=adhoc`인지 본다. 4단계에서 켜져 있었으면 `open /Applications/Tasker.app`으로 다시 켠다.
 7. **보고한다.** 빌드한 커밋(커밋하지 않은 변경이 들어갔으면 그것도), 사본 경로, 그리고 사람이 설치본에서 확인할 이슈(`gh issue list --label ready-for-human --state open`)가 있으면 그 목록과 이슈의 체크리스트를 알린다.
