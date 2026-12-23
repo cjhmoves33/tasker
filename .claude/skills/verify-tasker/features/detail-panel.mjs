@@ -21,6 +21,23 @@ const scheduleOf = (title) =>
 const periodOf = (name) =>
   `((p) => [p.start, p.due].map(String).join(" "))(d.projects.find((p) => p.name === "${name}"))`;
 
+// 업무와 리스트 이름은 사이드바에도 있어 열린 선택 상자 안에서만 찾는다
+const choose = (label, option) => [
+  `click-label:${label}`,
+  "wait:400",
+  `hover-js:[...document.querySelectorAll("[role=option]")].find((o) => o.checkVisibility() && o.innerText.startsWith("${option}"))`,
+  "mouse-down",
+  "mouse-up",
+];
+const projectOf = (title) =>
+  `(d.projects.find((p) => p.id === d.tasks.find((t) => t.title === "${title}").projectId)?.name ?? null)`;
+const listOf = (name) =>
+  `(d.areas.find((a) => a.id === d.projects.find((p) => p.name === "${name}").areaId)?.name ?? null)`;
+const recurrenceIs = (rule) =>
+  `data:((t) => t.start === "2026-12-09" && t.due === "2026-12-09" && t.time === "09:30" && Object.entries(${JSON.stringify(rule)}).every(([k, v]) => JSON.stringify(t.recurrence[k]) === JSON.stringify(v)))(d.tasks.find((t) => t.title === "팀 모임"))`;
+const OPEN_RECURRENCE = [...OPEN_SCHEDULE, "click-label:반복", "wait:400"];
+const CONFIRM_SCHEDULE = ["click-text:확인", `wait-for:!${WINDOW}`];
+
 const CLOSE_IS_CLEAR = `check:((close, b) => b.right >= close.closest("[aria-label=상세]").getBoundingClientRect().right - 20 && [...close.closest("[aria-label=상세]").querySelectorAll("*")].filter((e) => !close.contains(e) && !e.contains(close) && (e.matches("button") || [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.data.trim()))).map((e) => e.getBoundingClientRect()).every((a) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom))(...((x) => [x, x.getBoundingClientRect()])(document.querySelector('[aria-label="상세 패널 닫기 (Esc)"]')))`;
 // 드라이버의 key:는 누르고 있는 키(repeat)를 보내지 못한다
 const pressEscape = (repeat) =>
@@ -106,7 +123,7 @@ const IMPORT_TRASHED_PROJECT = [
 
 export default {
   title:
-    "상세 패널(날짜 창과 기간 창, 이름·제목·우선순위·태그, 치는 대로 서식이 보이는 메모와 한글 조합, 반복 할 일의 메모 체크 상자, 폭을 끄는 동안의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위, 닫기 버튼과 Esc)",
+    "상세 패널(날짜 창과 기간 창, 반복 규칙, 다른 업무·리스트로 옮기기, 이름·제목·우선순위·태그, 치는 대로 서식이 보이는 메모와 한글 조합, 반복 할 일의 메모 체크 상자, 폭을 끄는 동안의 메모 체크 상자, 고치다 다른 할 일 누르기, 거부된 메모·우선순위, 닫기 버튼과 Esc)",
   code: [
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/PickerButton.tsx",
@@ -304,6 +321,86 @@ export default {
         `click:${dayButton("2027-01-05")}`,
         "click-text:확인",
         `data:${scheduleOf("팀 모임")} === "2026-12-14~2027-01-05 null none"`,
+      ],
+    },
+    {
+      name: "recurrence-kinds",
+      title: "날짜 창에서 고른 매일·매월·매년이 시작일에 맞춰 저장되고, [안 함]은 반복만 지운다",
+      steps: [
+        "click-text:팀 모임",
+        ...OPEN_RECURRENCE,
+        ...choose("반복", "매일"),
+        ...CONFIRM_SCHEDULE,
+        recurrenceIs({ kind: "daily", interval: 1, until: null }),
+        ...OPEN_RECURRENCE,
+        ...choose("반복", "매월"),
+        ...CONFIRM_SCHEDULE,
+        recurrenceIs({ kind: "monthly", interval: 1, until: null, monthDay: 9 }),
+        ...OPEN_RECURRENCE,
+        ...choose("반복", "매년"),
+        "wait:400",
+        "shot:매년",
+        ...CONFIRM_SCHEDULE,
+        recurrenceIs({ kind: "yearly", interval: 1, until: null, month: 12, monthDay: 9 }),
+        ...OPEN_RECURRENCE,
+        ...choose("반복", "안 함"),
+        ...CONFIRM_SCHEDULE,
+        `data:${scheduleOf("팀 모임")} === "2026-12-09 09:30 none"`,
+      ],
+    },
+    {
+      name: "recurrence-fields",
+      title: "날짜 창에서 고른 반복 간격, 요일, 끝나는 날이 함께 저장된다",
+      steps: [
+        "click-text:팀 모임",
+        ...OPEN_RECURRENCE,
+        ...choose("반복", "매주"),
+        "click-label:간격",
+        "key:Meta+KeyA",
+        "type:2",
+        "click-label:월",
+        "click-label:금",
+        "click-label:수",
+        "click-label:끝나는 날",
+        "wait:400",
+        "click-label:다음 달",
+        "wait:400",
+        "hover-js:[...document.querySelectorAll('button[data-date=\"2027-01-29\"]')].find((b) => b.checkVisibility())",
+        "mouse-down",
+        "mouse-up",
+        "wait:400",
+        "shot:고른뒤",
+        ...CONFIRM_SCHEDULE,
+        recurrenceIs({ kind: "weekly", interval: 2, weekdays: [1, 5], until: "2027-01-29" }),
+      ],
+    },
+    {
+      name: "task-move-project",
+      title: "할 일 상세 패널에서 할 일을 다른 업무로 옮기고 기본함으로 뺀다",
+      steps: [
+        "click-text:팀 모임",
+        ...choose("업무", "연락처 점검"),
+        `data:${projectOf("팀 모임")} === "연락처 점검"`,
+        "shot:옮긴뒤",
+        ...choose("업무", "기본함"),
+        'data:d.tasks.find((t) => t.title === "팀 모임").projectId === null',
+        "click-text:기본함",
+        "see:팀 모임",
+        "shot:기본함",
+      ],
+    },
+    {
+      name: "project-move-list",
+      title: "업무 상세 패널에서 업무를 다른 리스트로 옮기고 미분류로 뺀다",
+      steps: [
+        "click-text:연락처 점검",
+        `data:${listOf("연락처 점검")} === "동호회"`,
+        ...choose("리스트", "회사"),
+        `data:${listOf("연락처 점검")} === "회사"`,
+        "shot:옮긴뒤",
+        ...choose("리스트", "미분류"),
+        'data:d.projects.find((p) => p.name === "연락처 점검").areaId === null',
+        "shot:미분류",
       ],
     },
     {

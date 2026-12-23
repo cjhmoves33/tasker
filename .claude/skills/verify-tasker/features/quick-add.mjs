@@ -1,5 +1,15 @@
+const pickDue = (date) => [
+  'click:input[placeholder="마감"]',
+  "wait:400",
+  `hover-js:[...document.querySelectorAll('button[data-date="${date}"]')].find((b) => b.checkVisibility())`,
+  "mouse-down",
+  "mouse-up",
+  "wait:400",
+];
+const addedProject = (name) => `d.projects.find((p) => p.name === "${name}")`;
+
 export default {
-  title: "자연어 빠른 추가(한글 조합, 반복, 업무 마감, 날짜로 읽지 않기)",
+  title: "추가 줄(한글 조합, 반복, 글로 쓰거나 달력에서 고른 업무 마감, 날짜로 읽지 않기)",
   code: [
     "src/shared/domain/quickAddSentence.ts",
     "src/renderer/src/app/quickAddEnter.ts",
@@ -48,6 +58,32 @@ export default {
         "key:Enter",
         'data:(p => p && p.areaId === "a1" && new Date(`${p.due}T00:00`).getDay() === 5)(d.projects.find((p) => p.name === "기획서"))',
         "see:기획서",
+        "shot:추가후",
+      ],
+    },
+    {
+      name: "project-picked-due",
+      title: "추가 줄의 마감 칸에서 고른 날이 업무의 마감이 되고, 마감 임박에서는 마감 없이 추가되지 않는다",
+      steps: [
+        "click-text:회사",
+        'click:input[placeholder^="업무 추가"]',
+        "type:기획서",
+        ...pickDue("2026-12-24"),
+        "shot:고른뒤",
+        "click-label:추가",
+        `data:((p) => p?.areaId === "a1" && p.due === "2026-12-24")(${addedProject("기획서")})`,
+        "click-text:마감 임박",
+        'click:input[placeholder^="업무 추가"]',
+        "type:견적서",
+        "key:Enter",
+        "see:마감 임박에는 마감이 있는 업무만 보입니다.",
+        "shot:거절",
+        "wait:600",
+        `data:${addedProject("견적서")} === undefined`,
+        ...pickDue("2026-12-23"),
+        "click-label:추가",
+        `data:((p) => p?.areaId === null && p.due === "2026-12-23")(${addedProject("견적서")})`,
+        "not-see:마감 임박에는 마감이 있는 업무만 보입니다.",
         "shot:추가후",
       ],
     },
