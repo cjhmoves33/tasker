@@ -53,6 +53,22 @@ describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
     expect(bypassesGitHooks("sh -c 'git push --no-verify origin feat'")).toBe(true);
   });
 
+  it("--no-verify 바로 뒤에 괄호, 따옴표, 리다이렉트가 붙어도 막는다", () => {
+    for (const command of [
+      "(git push --no-verify)",
+      "(cd /x && git push --no-verify)",
+      'echo "$(git push --no-verify)"',
+      "echo `git push --no-verify`",
+      "sh -c 'git push --no-verify'",
+      "git push --no-verify>log",
+    ]) {
+      expect(bypassesGitHooks(command), command).toBe(true);
+    }
+    expect(bypassesGitHooks("(git push)")).toBe(false);
+    expect(bypassesGitHooks("git merge --no-verify-signatures x")).toBe(false);
+    expect(bypassesGitHooks('git log --grep="--no-verify"')).toBe(false);
+  });
+
   it("훅 폴더 설정을 읽기만 하는 호출은 막지 않는다", () => {
     expect(bypassesGitHooks("git config --get core.hooksPath")).toBe(false);
     expect(bypassesGitHooks("git config core.hooksPath && git status")).toBe(false);

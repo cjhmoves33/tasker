@@ -19,9 +19,52 @@ const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn"]);
 // 값을 받는 패키지 관리자 옵션(pnpm -C <폴더> dev)
 const VALUE_OPTIONS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F"]);
 const INFO_ONLY = new Set(["--version", "-v", "--help", "-h"]);
-const HEREDOC = /(?<!<)<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1[^\n]*\n(?:[\s\S]*?\n)??\t*\2(?=\n|$)/g;
+// 순서대로 견준다: \로 막은 글자, 작은따옴표, $(, here-string, heredoc 표시, 주석, 나머지 한 글자
+const TOKEN =
+  /\\[\s\S]|'[^']*'?|\$\(|<<<|<<(?<dash>-?)[ \t]*(?<mark>(?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s'"\\;&|<>()`])+)|(?<![^\s;&|()])#[^\n]*|[\s\S]/y;
 
-export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
+/** heredoc 본문들이 start에서 시작할 때 마지막 표시 줄의 끝. 끝나지 않는 본문이 있으면 null */
+function heredocsEnd(command, start, heredocs) {
+  let at = start;
+  for (const { mark, dash } of heredocs) {
+    for (;;) {
+      if (at >= command.length) return null;
+      const newline = command.indexOf("\n", at);
+      const end = newline === -1 ? command.length : newline;
+      const line = command.slice(at, end);
+      at = end + 1;
+      if ((dash ? line.replace(/^\t+/, "") : line) === mark) break;
+    }
+  }
+  return at - 1;
+}
+
+export function withoutHeredocsAndComments(command) {
+  let kept = "";
+  let heredocs = [];
+  const closers = [];
+  for (let at = 0; at < command.length;) {
+    TOKEN.lastIndex = at;
+    const match = TOKEN.exec(command);
+    const quoted = closers.at(-1) === '"';
+    const isSpecialInQuotes = /^(?:\\|\$\(|")/.test(match[0]);
+    const token = quoted && !isSpecialInQuotes ? command[at] : match[0];
+    at += token.length;
+    if (token === closers.at(-1)) closers.pop();
+    else if (token === '"') closers.push('"');
+    else if (!quoted && token === "(") closers.push(")");
+    else if (token === "$(") closers.push(")");
+    else if (!quoted && match.groups.mark !== undefined) {
+      heredocs.push({ mark: match.groups.mark.replace(/\\(.)|['"]/g, "$1"), dash: match.groups.dash === "-" });
+    } else if (!quoted && token === "\n" && heredocs.length > 0) {
+      at = heredocsEnd(command, at, heredocs) ?? at;
+      heredocs = [];
+      if (command[at] === "\n") at++;
+    }
+    kept += token.startsWith("#") ? "#" : token;
+  }
+  return kept;
+}
 const ungrouped = (part) => part.replace(/^(?:[({]\s*)+/, "").replace(/(?:\s*[)}])+$/, "");
 
 /**
@@ -132,7 +175,7 @@ function patternMatches(pattern, part) {
  * @returns {{ command: string, reasons: string[] } | null}
  */
 export function verdict(command, patterns) {
-  const { parts: written, breakers } = splitCommand(withoutHeredocBodies(command));
+  const { parts: written, breakers } = splitCommand(withoutHeredocsAndComments(command));
   const parts = written.map(ungrouped);
   const matches = (part) => patterns.some((pattern) => patternMatches(pattern, part));
   const excludedAt = parts.findIndex((part) => matches(part.replace(ENV_PREFIX, "")));
@@ -193,7 +236,7 @@ function startsApp(part) {
   return rest[0] === "dev" || (name !== "npm" && runsElectron(rest));
 }
 
-const launchesApp = (command) => splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
+const launchesApp = (command) => splitCommand(withoutHeredocsAndComments(command)).parts.some(startsApp);
 
 /**
  * 데이터 폴더를 정하지 않고 앱을 켜는 호출인가.

@@ -85,6 +85,28 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
     expect(blocked("gh pr comment 1 --body-file - <<'EOF'\ngh pr view 1\nEOF")).toBe(true);
   });
 
+  it("따옴표나 주석 속의 << 는 heredoc으로 보지 않아, 뒤따르는 예외 명령을 막는다", () => {
+    expect(blocked("echo '<<EOF'\ngh pr view 1\nEOF")).toBe(true);
+    expect(blocked('grep -n "<<EOF" a.sh\ngh pr view 1\ncat <<EOF > b\n글\nEOF')).toBe(true);
+    expect(blocked("# <<EOF 예시\ngh pr view 1\ncat <<EOF > b\n글\nEOF")).toBe(true);
+    expect(blocked("echo \\<<EOF\ngh pr view 1\nEOF")).toBe(true);
+  });
+
+  it("주석 속의 따옴표는 문자열로 보지 않아, 뒤따르는 예외 명령을 막는다", () => {
+    expect(blocked("# it's\ngh pr view 1")).toBe(true);
+    expect(blocked("ls # it's\ngh pr view 1")).toBe(true);
+    expect(blocked("gh pr view 1 # 확인")).toBe(false);
+  });
+
+  it("셸이 받는 heredoc 표시는 모두 알아본다", () => {
+    expect(blocked("cat > a.md <<'END.MD'\ngh pr view 1\nEND.MD")).toBe(false);
+    expect(blocked("cat > a.md <<\\EOF\ngh pr view 1\nEOF")).toBe(false);
+    expect(blocked("cat <<A <<B\ngh pr view 1\nA\ngh pr view 2\nB")).toBe(false);
+    expect(blocked("cat <<-EOF\n\tgh pr view 1\n\tEOF")).toBe(false);
+    expect(blocked("git commit -m \"$(cat <<'EOF'\nit's\ngh pr view 1\nEOF\n)\"")).toBe(false);
+    expect(blocked("git commit -m \"$(cat <<'EOF'\nit's\nEOF\n)\"\ngh pr view 1")).toBe(true);
+  });
+
   it("예외 명령이 없으면 무엇이든 통과시킨다", () => {
     expect(blocked("git status --short | head")).toBe(false);
     expect(blocked("cd src && grep -rn 'gh ' . > /tmp/x")).toBe(false);
