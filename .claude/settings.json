@@ -12,10 +12,27 @@
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(pnpm verify *)",
       "Bash(pnpm proto)",
-      "Bash(pnpm proto start *)"
+      "Bash(pnpm proto start *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)"
     ],
-    "ask": ["Bash(gh pr merge)", "Bash(gh pr merge *)", "Bash(gh api *statuses*)", "Bash(pnpm proto done *)"],
-    "deny": ["Read(~/Library/Application Support/Tasker/**)", "Edit(~/Library/Application Support/Tasker/**)"]
+    "ask": [
+      "Bash(gh pr merge)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *statuses*)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(gh api *rulesets*)",
+      "Bash(gh repo edit *)",
+      "Bash(pnpm proto done *)"
+    ],
+    "deny": [
+      "Read(~/Library/Application Support/Tasker/**)",
+      "Edit(~/Library/Application Support/Tasker/**)",
+      "Bash(gh repo delete *)"
+    ]
   },
   "sandbox": {
     "enabled": true,
