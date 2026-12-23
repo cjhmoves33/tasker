@@ -473,6 +473,8 @@ export default {
         OPEN,
         "click-label:주",
         "see:7일 (월)",
+        // 기본 폭에서는 맥의 스크롤바 설정에 따라 제목이 1px도 안 되게 잘려 툴팁이 뜨지 않는다
+        "viewport:1280,828",
         "hover-text:설문 응답자 명단 확인",
         'wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.matches(":popover-open") && t.textContent === "설문 응답자 명단 확인")',
         "shot:툴팁",

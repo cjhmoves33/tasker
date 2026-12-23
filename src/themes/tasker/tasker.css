@@ -635,6 +635,24 @@
     overflow-wrap: break-word;
   }
 
+  .astryx-tooltip:is([data-icon-bar] *) {
+    pointer-events: none;
+    margin-block: 0;
+    overflow: visible;
+    margin-inline-start: var(--spacing-2);
+  }
+
+  .astryx-tooltip:is([data-icon-bar] *)::before {
+    content: "";
+    position: absolute;
+    inset-inline-end: 100%;
+    inset-block-start: calc(50% - var(--spacing-1));
+    width: var(--spacing-1);
+    height: var(--spacing-2);
+    background-color: inherit;
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+
   .astryx-text-area[data-size="lg"] {
     border-width: 0;
     background-color: transparent;
