@@ -2,11 +2,32 @@ const sidebarRow = (row) => `[...document.querySelectorAll("li")].some((l) => l.
 const sidebarInOrder = (...rows) =>
   `check:(all => ${JSON.stringify(rows)}.every((row, i, want) => all.includes(row) && (i === 0 || all.indexOf(want[i - 1]) < all.indexOf(row))))([...document.querySelectorAll("li")].map((l) => l.textContent))`;
 const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
+const headingIs = (text) => `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "${text}")`;
+const HEADER_MENU = `[...document.querySelectorAll('.astryx-layout-header [aria-label="이름 바꾸기와 삭제"]')].some((b) => b.checkVisibility())`;
+const HEADER_MENU_IN_WINDOW = `document.querySelector('[aria-label="이름 바꾸기와 삭제"]').getBoundingClientRect().right <= innerWidth - 16`;
+const LONG_NAME = "신규입사자온보딩교육자료준비담당자확인필요항목".repeat(4);
+const NO_NEW_TAG_FIELD = `!document.querySelector('input[placeholder^="새 태그 이름"]')`;
+const typeNewName = (name) => ["click-label:이름 바꾸기", "key:Meta+KeyA", `type:${name}`];
+const CLICK_ELSEWHERE = 'click:input[placeholder^="할 일 추가"]';
+const NAME_TAKEN = "같은 이름의 태그가 이미 있습니다.";
+// 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
+const FIELD_SAYS_NAME_TAKEN = `wait-for:(document.activeElement.getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText === "${NAME_TAKEN}")`;
+const TOAST_SAYS_NAME_TAKEN = `!!document.querySelector("[data-toast-id]")?.innerText.includes("${NAME_TAKEN}")`;
+const renameClosedAs = (name) => [
+  'wait-for:![...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.textContent === "태그 이름")',
+  headingIs(`#${name}`),
+  `data:d.tags.map((t) => t.name).join() === "${name},대기 중,검토 요청"`,
+];
+const CONFIRM_DELETE = [
+  "click:dialog[open] button[data-variant=destructive]",
+  'wait-for:!document.querySelector("dialog[open]")',
+];
 
 export default {
-  title: "리스트 만들기·이름·기간·메모·완료, 태그 이름 바꾸기·지우기",
+  title: "리스트 만들기·이름·기간·메모·완료, 태그 만들기·이름 바꾸기·지우기",
   code: [
     "src/renderer/src/views/Sidebar.tsx",
+    "src/renderer/src/views/tagEditing.tsx",
     "src/renderer/src/views/ChecklistView.tsx",
     "src/renderer/src/views/DetailPanel.tsx",
     "src/renderer/src/views/PeriodButton.tsx",
@@ -79,6 +100,177 @@ export default {
         'data:d.areas.find((a) => a.name === "동호회").completedAt === null && d.projects.filter((p) => p.areaId === "a2").every((p) => p.completedAt !== null)',
         `wait-for:${sidebarRow("동호회")}`,
         "shot:되돌린뒤",
+      ],
+    },
+    {
+      name: "tag-create",
+      title: "사이드바의 +로 할 일 없이 태그를 만들면 입력칸이 닫히고 보던 범위는 그대로이며, ⌘Z 한 번으로 없어진다",
+      steps: [
+        "click-text:기본함",
+        headingIs("기본함"),
+        "click-label:태그 추가",
+        "type:출장",
+        "shot:입력",
+        "key:Enter",
+        'data:((made) => made.length === 1 && d.tasks.every((t) => !t.tagIds.includes(made[0].id)))(d.tags.filter((t) => t.name === "출장"))',
+        `wait-for:${sidebarRow("출장")} && ${NO_NEW_TAG_FIELD}`,
+        headingIs("기본함"),
+        "shot:만든뒤",
+        "key:Meta+KeyZ",
+        'data:d.tags.map((t) => t.name).join() === "회의,대기 중,검토 요청"',
+        `check:!${sidebarRow("출장")}`,
+      ],
+    },
+    {
+      name: "tag-create-existing",
+      title: "이미 있는 이름으로는 태그를 만들지 않고 까닭을 보이며, 친 글자를 남겨 고쳐 쓸 수 있다",
+      steps: [
+        "click-label:태그 추가",
+        "type:#회의",
+        "key:Enter",
+        FIELD_SAYS_NAME_TAKEN,
+        'check:document.activeElement.value === "#회의"',
+        "shot:겹침",
+        "type:록",
+        "key:Enter",
+        'data:d.tags.map((t) => t.name).join() === "회의,대기 중,검토 요청,회의록"',
+        `wait-for:${NO_NEW_TAG_FIELD}`,
+      ],
+    },
+    {
+      name: "tag-create-ime",
+      title: "새 태그 이름을 한글로 조합하던 중 Enter 한 번이면 태그가 하나만 생긴다",
+      steps: [
+        "click-label:태그 추가",
+        "type:월말 정",
+        "compose-key:산+Enter",
+        `wait-for:${NO_NEW_TAG_FIELD}`,
+        "wait:500",
+        'data:d.tags.map((t) => t.name).join() === "회의,대기 중,검토 요청,월말 정산"',
+      ],
+    },
+    {
+      name: "tag-none",
+      title: "태그가 하나도 없어도 사이드바에 '태그'와 + 단추가 보이고 거기서 태그를 만든다",
+      steps: [
+        ...["회의", "대기 중", "검토 요청"].flatMap((name) => [
+          `hover-text:${name}`,
+          `click-label:'${name}' 태그 메뉴`,
+          "click-label:삭제",
+          `see:'${name}' 태그를 삭제할까요?`,
+          ...CONFIRM_DELETE,
+        ]),
+        "data:d.tags.length === 0",
+        `check:((add) => add?.checkVisibility() && add.parentElement.innerText.trim() === "태그")(document.querySelector('button[aria-label="태그 추가"]'))`,
+        "shot:태그없음",
+        "click-label:태그 추가",
+        "type:출장",
+        "key:Enter",
+        'data:d.tags.map((t) => t.name).join() === "출장"',
+        `wait-for:${sidebarRow("출장")}`,
+      ],
+    },
+    {
+      name: "tag-header-menu",
+      title: "태그를 고르면 마우스를 올리지 않아도 머리글에 메뉴가 보이고, 다른 범위의 머리글에는 없다",
+      steps: [
+        "click-text:회의",
+        headingIs("#회의"),
+        "move-by:700,300",
+        "wait:200",
+        `check:${HEADER_MENU}`,
+        "shot:태그",
+        ...[
+          "오늘",
+          "다음 7일",
+          "마감 임박",
+          "기본함",
+          "회사",
+          "신년 워크숍 준비",
+          "미분류",
+          "완료 목록",
+          "휴지통",
+        ].flatMap((scope) => [`click-text:${scope}`, headingIs(scope), `check:!${HEADER_MENU}`]),
+      ],
+      look: "태그.png: 머리글 오른쪽 끝에 … 단추가 있다",
+    },
+    {
+      name: "tag-header-long-name",
+      title: "띄어쓰기 없는 긴 태그 이름이 머리글의 메뉴를 창 밖으로 밀어내지 않는다",
+      steps: [
+        "click-label:태그 추가",
+        `type:${LONG_NAME}`,
+        "key:Enter",
+        `click-text:${LONG_NAME}`,
+        headingIs(`#${LONG_NAME}`),
+        `check:${HEADER_MENU_IN_WINDOW}`,
+        "shot:넓은창",
+        "viewport:380,700",
+        "wait:300",
+        `check:${HEADER_MENU_IN_WINDOW}`,
+        "shot:좁은창",
+        "click-label:이름 바꾸기와 삭제",
+        "see:이름 바꾸기",
+      ],
+    },
+    ...[
+      { place: "header", from: "머리글", openMenu: () => ["click-label:이름 바꾸기와 삭제"] },
+      {
+        place: "row",
+        from: "사이드바 줄",
+        openMenu: (name) => [`hover-text:${name}`, `click-label:'${name}' 태그 메뉴`],
+      },
+    ].map(({ place, from, openMenu }) => ({
+      name: `tag-rename-from-${place}`,
+      title: `${from}의 메뉴로 태그 이름을 바꾸면 Enter와 칸을 떠날 때 저장하고, Esc는 취소하고, 겹치는 이름은 거부한다`,
+      steps: [
+        "click-text:회의",
+        headingIs("#회의"),
+        ...openMenu("회의"),
+        ...typeNewName("미팅"),
+        "shot:입력",
+        "key:Enter",
+        ...renameClosedAs("미팅"),
+        ...openMenu("미팅"),
+        ...typeNewName("면담"),
+        CLICK_ELSEWHERE,
+        ...renameClosedAs("면담"),
+        ...openMenu("면담"),
+        ...typeNewName("쓰다 만 이름"),
+        "key:Escape",
+        ...renameClosedAs("면담"),
+        ...openMenu("면담"),
+        ...typeNewName("대기 중"),
+        "key:Enter",
+        FIELD_SAYS_NAME_TAKEN,
+        'check:document.activeElement.value === "대기 중"',
+        "shot:겹침",
+        "key:Escape",
+        ...renameClosedAs("면담"),
+        `check:!${TOAST_SAYS_NAME_TAKEN}`,
+        ...openMenu("면담"),
+        ...typeNewName("대기 중"),
+        CLICK_ELSEWHERE,
+        `wait-for:${TOAST_SAYS_NAME_TAKEN}`,
+        ...renameClosedAs("면담"),
+      ],
+    })),
+    {
+      name: "tag-delete-from-header",
+      title: "머리글의 메뉴로 보던 태그를 지우면 오늘 범위로 가고, ⌘Z로 태그와 붙임이 돌아온다",
+      steps: [
+        "click-text:회의",
+        "click-label:이름 바꾸기와 삭제",
+        "wait:400",
+        "shot:메뉴",
+        "click-label:삭제",
+        "see:'회의' 태그를 삭제할까요?",
+        ...CONFIRM_DELETE,
+        'data:!d.tags.some((t) => t.name === "회의") && d.tasks.every((t) => !t.tagIds.includes("g1"))',
+        HEADING_TODAY,
+        "key:Meta+KeyZ",
+        'data:d.tags.some((t) => t.id === "g1" && t.name === "회의") && d.tasks.filter((t) => t.tagIds.includes("g1")).length === 4',
+        `wait-for:${sidebarRow("회의3")}`,
       ],
     },
     {

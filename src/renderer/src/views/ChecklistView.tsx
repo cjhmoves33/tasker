@@ -22,6 +22,7 @@ import {
   type QuickAddSpec,
   type Row,
   type Scope,
+  type Tag,
   TRASH_KEEP_DAYS,
   detail,
   parseQuickAdd,
@@ -40,8 +41,9 @@ import {
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
 import type { Dispatch } from "../app/useTasker";
-import { errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
+import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
+import { TagMenu, TagNameField } from "./tagEditing";
 
 type Props = {
   data: Data;
@@ -89,6 +91,7 @@ export function ChecklistView({
             today={today}
             scope={scope}
             dispatch={dispatch}
+            askConfirm={confirm.ask}
             isEmpty={view.groups.length === 0}
             onOpen={onSelect}
           />
@@ -239,17 +242,40 @@ function trashActions(row: Row): { restore: Command; purge: Command; purgeTitle:
 const homeRefOf = (scope: Extract<Scope, { kind: "area" | "project" }>): DetailRef =>
   scope.kind === "area" ? { kind: "area", id: scope.areaId } : { kind: "project", id: scope.projectId };
 
+type TagHeaderProps = { tag: Tag; title: string; dispatch: Dispatch; askConfirm: AskConfirm };
+
+function TagHeader({ tag, title, dispatch, askConfirm }: TagHeaderProps) {
+  const [isRenaming, setIsRenaming] = useState(false);
+  if (isRenaming) return <TagNameField tag={tag} dispatch={dispatch} onClose={() => setIsRenaming(false)} />;
+  return (
+    <HStack justify="between" align="center" gap={2} minHeight="var(--size-element-sm)">
+      <StackItem size="fill">
+        <Heading level={3} maxLines={1}>
+          {title}
+        </Heading>
+      </StackItem>
+      <TagMenu
+        label="이름 바꾸기와 삭제"
+        tag={tag}
+        onRename={() => setIsRenaming(true)}
+        dispatch={dispatch}
+        askConfirm={askConfirm}
+      />
+    </HStack>
+  );
+}
+
 type ScopeHeaderProps = {
   data: Data;
   today: ISODate;
   scope: Scope;
   dispatch: Dispatch;
+  askConfirm: AskConfirm;
   isEmpty: boolean;
   onOpen: (ref: DetailRef) => void;
 };
 
-function ScopeHeader({ data, today, scope, dispatch, isEmpty, onOpen }: ScopeHeaderProps) {
-  const confirm = useConfirm();
+function ScopeHeader({ data, today, scope, dispatch, askConfirm, isEmpty, onOpen }: ScopeHeaderProps) {
   const title = scopeTitle(scope, data);
 
   if (scope.kind === "trash") {
@@ -267,7 +293,7 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty, onOpen }: ScopeHea
           size="sm"
           isDisabled={isEmpty}
           onClick={() =>
-            confirm.ask({
+            askConfirm({
               title: "휴지통을 비울까요?",
               description: `휴지통의 모든 리스트, 업무, 할 일을 영구 삭제합니다. ${UNDO_WHILE_OPEN_TEXT}`,
               actionLabel: "비우기",
@@ -275,7 +301,6 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty, onOpen }: ScopeHea
             })
           }
         />
-        {confirm.dialog}
       </HStack>
     );
   }
@@ -302,6 +327,11 @@ function ScopeHeader({ data, today, scope, dispatch, isEmpty, onOpen }: ScopeHea
         </Text>
       </VStack>
     );
+  }
+
+  if (scope.kind === "tag") {
+    const tag = data.tags.find((t) => t.id === scope.tagId);
+    if (tag) return <TagHeader tag={tag} title={title} dispatch={dispatch} askConfirm={askConfirm} />;
   }
 
   return (
