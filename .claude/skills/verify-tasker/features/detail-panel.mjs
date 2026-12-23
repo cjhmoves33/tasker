@@ -1761,7 +1761,7 @@ export default {
     {
       name: "memo-link-mail-phone",
       title: "메일·전화 주소로 친 링크와 링크 창에서 메일 주소로 고친 링크는 mailto:·tel:로 열린다",
-      fixes: ["#109"],
+      fixes: ["#109", "#121"],
       steps: [
         'main:(globalThis.logged = [], console.log = (...words) => logged.push(words.join(" ")), true)',
         "click-text:팀 모임",
@@ -1780,8 +1780,10 @@ export default {
         `eval:[...${MEMO}.querySelectorAll("a")].map((a) => a.getAttribute("href")).join()`,
         `check:[...${MEMO}.querySelectorAll("a")].map((a) => a.getAttribute("href")).join() === "mailto:a@b.com,tel:010-1234-5678,https://example.com"`,
         `eval:${MEMO}.querySelector("a").firstElementChild.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }))`,
+        `eval:${MEMO}.querySelectorAll("a")[1].firstElementChild.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }))`,
+        'eval:(window.open("smb://host/share"), true)',
         "wait:300",
-        'main:logged.some((line) => line.includes("mailto:a@b.com"))',
+        'main:["열 주소: mailto:a@b.com", "열 주소: tel:010-1234-5678", "열지 않을 주소: smb://host/share"].every((said) => logged.some((line) => line.endsWith(said)))',
         "key:ArrowLeft",
         `wait-for:${LINK_ADDRESS}?.value === "https://example.com"`,
         "click-label:링크 주소",
