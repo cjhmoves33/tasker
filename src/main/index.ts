@@ -17,6 +17,7 @@ import { type AppEvents, type EditAction, type ExportOutcome, IPC, type IpcResul
 import { createAiConnection, createAppLine } from "./ai/connection";
 import { OPENED_BY_AI, aiLaunch } from "./ai/launch";
 import { backupFileName } from "./backupFile";
+import { dataDirFor } from "./dataDir";
 import { LOGIN_ITEMS_SETTINGS_URL, createLoginItem } from "./loginItem";
 import { createMenuBarIcon } from "./menuBarIcon";
 import { createPersistence } from "./persistence";
@@ -24,10 +25,13 @@ import { type AppLocation, externalUrl, isAppUrl, menuBarViewFrom, openAtLoginFr
 
 const devEnv = (name: string): string | undefined => (app.isPackaged ? undefined : process.env[name]);
 
-const devDataDir = devEnv("TASKER_DATA_DIR");
-const dataDir = devDataDir ?? app.getPath("userData");
+const dataDir = dataDirFor({
+  isPackaged: app.isPackaged,
+  given: devEnv("TASKER_DATA_DIR"),
+  userData: app.getPath("userData"),
+});
 const moveChromiumStorageInto = (dir: string) => app.setPath("userData", join(dir, "chromium"));
-if (devDataDir) moveChromiumStorageInto(devDataDir);
+if (!app.isPackaged) moveChromiumStorageInto(dataDir);
 const persistence = createPersistence({ dir: dataDir, now: () => new Date() });
 
 const initialState = devEnv("TASKER_STATE");

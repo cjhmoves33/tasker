@@ -3,7 +3,7 @@
 // 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 백틱이나 $(, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
 // 샌드박스 안에서 돈다(settings 스키마의 excludedCommands 설명). 그러면 Electron이 뜨지 못하고 gh는 인증서 확인에 실패해
 // 원인을 알기 어려운 오류가 난다. 앞에 붙인 환경 변수도 항목에 맞지 않게 만든다.
-// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않지만, 실제 데이터 폴더를 쓰는 앱 실행(pnpm dev 등)은 언제나 막는다.
+// dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않지만, 데이터 폴더를 정하지 않은 앱 실행(pnpm dev 등)은 언제나 막는다.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -19,9 +19,10 @@ const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn"]);
 // 값을 받는 패키지 관리자 옵션(pnpm -C <폴더> dev)
 const VALUE_OPTIONS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F"]);
 const INFO_ONLY = new Set(["--version", "-v", "--help", "-h"]);
-const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g;
+const HEREDOC = /(?<!<)<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1[^\n]*\n(?:[\s\S]*?\n)??\t*\2(?=\n|$)/g;
 
 export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
+const ungrouped = (part) => part.replace(/^(?:[({]\s*)+/, "").replace(/(?:\s*[)}])+$/, "");
 
 /**
  * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(리다이렉트, 서브셸)을 모은다.
@@ -131,19 +132,21 @@ function patternMatches(pattern, part) {
  * @returns {{ command: string, reasons: string[] } | null}
  */
 export function verdict(command, patterns) {
-  const { parts, breakers } = splitCommand(command);
+  const { parts: written, breakers } = splitCommand(withoutHeredocBodies(command));
+  const parts = written.map(ungrouped);
   const matches = (part) => patterns.some((pattern) => patternMatches(pattern, part));
-  const excluded = parts.find((part) => matches(part.replace(ENV_PREFIX, "")));
-  if (excluded === undefined) return null;
+  const excludedAt = parts.findIndex((part) => matches(part.replace(ENV_PREFIX, "")));
+  if (excludedAt === -1) return null;
 
   const reasons = [...breakers];
   // 셸이 치환하지 않는 작은따옴표 안이나 \ 뒤에 있어도 예외를 받지 못한다
   if (/`|\$\(/.test(command)) reasons.push("백틱이나 $(");
   if (parts.some((part) => ENV_PREFIX.test(part))) reasons.push("앞에 붙인 환경 변수");
   if (parts.some((part) => /^cd(?:\s|$)/.test(part))) reasons.push("cd");
-  const others = parts.filter((part) => !matches(part.replace(ENV_PREFIX, "")) && !/^cd(?:\s|$)/.test(part));
+  if (written.some((part) => part.startsWith("{"))) reasons.push("중괄호 묶음");
+  const others = parts.filter((part) => part && !matches(part.replace(ENV_PREFIX, "")) && !/^cd(?:\s|$)/.test(part));
   if (others.length > 0) reasons.push(`예외가 아닌 명령(${others.map((part) => part.split(/\s+/)[0]).join(", ")})`);
-  return reasons.length === 0 ? null : { command: excluded, reasons };
+  return reasons.length === 0 ? null : { command: written[excludedAt], reasons };
 }
 
 const unquote = (word) => word.replace(/^(["'])([\s\S]*)\1$/, "$2");
@@ -175,12 +178,7 @@ function runsElectron([tool = "", ...args]) {
 }
 
 function startsApp(part) {
-  const words = withoutWrappers(
-    part
-      .replace(/^[({]\s*/, "")
-      .replace(/\s*[)}]$/, "")
-      .match(WORD) ?? [],
-  );
+  const words = withoutWrappers(ungrouped(part).match(WORD) ?? []);
   const [first = "", ...args] = words;
   const name = baseName(first);
   if (SHELLS.has(name)) {
@@ -198,10 +196,10 @@ function startsApp(part) {
 const launchesApp = (command) => splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
 
 /**
- * 데이터 폴더를 정하지 않고 앱을 켜 실제 데이터 폴더를 쓰는 호출인가.
+ * 데이터 폴더를 정하지 않고 앱을 켜는 호출인가.
  * @param {string} command
  */
-export function launchesAppOnRealData(command) {
+export function launchesAppWithoutDataDir(command) {
   return !command.includes(APP_DATA_DIR) && launchesApp(command);
 }
 
@@ -237,9 +235,9 @@ function main() {
   }
   const command = input?.tool_input?.command;
   if (typeof command !== "string") return 0;
-  if (launchesAppOnRealData(command)) {
+  if (launchesAppWithoutDataDir(command)) {
     process.stderr.write(
-      "이 호출은 실제 데이터 폴더를 쓰니, 앱은 `node .claude/skills/verify-tasker/driver.mjs <증거 폴더>`로 표본 데이터의 사본에서 켜세요.\n",
+      "앱을 직접 켜는 호출이라 막았습니다. 샌드박스 안에서 켜지면 같은 맥의 다른 Electron까지 몇 분 동안 켜지지 않습니다. 앱은 `node .claude/skills/verify-tasker/driver.mjs <증거 폴더>`로 표본 데이터의 사본에서 켜세요.\n",
     );
     return 2;
   }
