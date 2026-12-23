@@ -60,13 +60,25 @@ describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
       'echo "$(git push --no-verify)"',
       "echo `git push --no-verify`",
       "sh -c 'git push --no-verify'",
+      'bash -lc "git push --no-verify"',
       "git push --no-verify>log",
     ]) {
       expect(bypassesGitHooks(command), command).toBe(true);
     }
     expect(bypassesGitHooks("(git push)")).toBe(false);
     expect(bypassesGitHooks("git merge --no-verify-signatures x")).toBe(false);
-    expect(bypassesGitHooks('git log --grep="--no-verify"')).toBe(false);
+  });
+
+  it("push의 --no-verify는 따옴표나 \\로 감싸도 막는다", () => {
+    for (const command of [
+      'git push "--no-verify"',
+      "git push origin '--no-verif'",
+      '(git push "--no-verify")',
+      "git push \\--no-verify",
+      "git push ''--no-verify",
+    ]) {
+      expect(bypassesGitHooks(command), command).toBe(true);
+    }
   });
 
   it("훅 폴더 설정을 읽기만 하는 호출은 막지 않는다", () => {
@@ -79,6 +91,10 @@ describe("git 훅을 건너뛰거나 끄는 호출인지", () => {
     expect(bypassesGitHooks("git config --list --local | grep -i hookspath")).toBe(false);
     expect(bypassesGitHooks("cd /x && git log --oneline -1 && grep -n hooksPath AGENTS.md")).toBe(false);
     expect(bypassesGitHooks("git status; rg --no-verify-cache .")).toBe(false);
+    expect(bypassesGitHooks('grep -rn "git push --no-verify" .claude')).toBe(false);
+    expect(bypassesGitHooks("git grep -n 'git push --no-verify'")).toBe(false);
+    expect(bypassesGitHooks('git log --grep="--no-verify"')).toBe(false);
+    expect(bypassesGitHooks('git commit -m "docs: explain --no-verify, etc"')).toBe(false);
   });
 
   it("평범한 git 호출과 git이 아닌 명령은 막지 않는다", () => {

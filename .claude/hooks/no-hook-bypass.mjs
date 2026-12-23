@@ -6,14 +6,18 @@
 // 부분의 글자만 보므로 커밋 메시지에 이 말들을 적으면 막힌다. 그때는 메시지를 파일로 넘긴다(git commit -F).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ENV_PREFIX, splitCommand, withoutHeredocsAndComments } from "./excluded-alone.mjs";
+import { ENV_PREFIX, splitCommand, withoutHeredocBodies } from "./excluded-alone.mjs";
 
 // 따옴표 안(sh -c 'git …')과 경로를 붙인 것(/usr/bin/git)도 git으로 본다
 const GIT = /(^|[\s;&|(/`'"])git(\s|$)/;
 // 다음 명령에 설정을 실어 넘기는 환경 변수(export GIT_CONFIG_PARAMETERS=…; git push)
 const GIT_CONFIG_ENV = /\bGIT_CONFIG_(?:PARAMETERS|COUNT|KEY_\d+)\b/;
 // git은 긴 옵션을 겹치지 않는 데까지 줄여 써도 받는다(--no-veri)
-const NO_VERIFY = /(?<=\s)--no-veri(?:f|fy)?(?![\w-])/;
+const NO_VERIFY = /--no-veri(?:f|fy)?(?=[\s=)`<>]|$)/;
+// 옵션 뒤의 따옴표는 글자를 찾는 명령(grep "… --no-verify")에도 있어, 다른 셸에 넘긴 명령에서만 본다
+const SHELL_CALL = /\b(?:ba|da|z)?sh\s+(?:-\S+\s+)*-\w*c\s/;
+const NO_VERIFY_IN_SHELL = /--no-veri(?:f|fy)?(?![\w-])/;
+const NO_VERIFY_WORD = /^--no-veri(?:f|fy)?$/;
 const HOOKS_PATH = /hookspath/i;
 // 값 없이 읽기만 하는 꼴: git config [--local] [--get|--get-all] core.hooksPath
 const READS_HOOKS_PATH =
@@ -31,9 +35,12 @@ const ANY_COMMIT = new RegExp(
  * @param {string} command
  */
 export function bypassesGitHooks(command) {
+  const pushes = gitCalls(command).filter(({ subcommand }) => subcommand === "push");
+  if (pushes.some(({ args }) => args.some((arg) => NO_VERIFY_WORD.test(arg.replace(/["'\\]/g, ""))))) return true;
   return splitCommand(command).parts.some((part) => {
     const callsGit = GIT.test(part);
     if (callsGit && NO_VERIFY.test(part)) return true;
+    if (callsGit && SHELL_CALL.test(part) && NO_VERIFY_IN_SHELL.test(part)) return true;
     return (callsGit || GIT_CONFIG_ENV.test(part)) && HOOKS_PATH.test(part.replace(READS_HOOKS_PATH, ""));
   });
 }
@@ -81,7 +88,7 @@ const SANDBOXED_GIT = [
 ];
 
 function gitCalls(command) {
-  return splitCommand(withoutHeredocsAndComments(command)).parts.flatMap((part) => {
+  return splitCommand(withoutHeredocBodies(command)).parts.flatMap((part) => {
     const call = part.replace(ENV_PREFIX, "");
     const match = GIT_CALL.exec(call);
     return match ? [{ subcommand: match[1], args: call.slice(match[0].length).match(WORDS) ?? [] }] : [];

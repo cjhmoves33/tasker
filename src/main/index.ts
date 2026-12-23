@@ -29,6 +29,7 @@ const dataDir = dataDirFor({
   isPackaged: app.isPackaged,
   given: devEnv("TASKER_DATA_DIR"),
   userData: app.getPath("userData"),
+  appData: app.getPath("appData"),
 });
 const moveChromiumStorageInto = (dir: string) => app.setPath("userData", join(dir, "chromium"));
 if (!app.isPackaged) moveChromiumStorageInto(dataDir);

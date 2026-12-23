@@ -73,38 +73,36 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
     expect(blocked("( (gh pr view 1) )")).toBe(true);
     expect(blocked("{ (gh pr view 1); }")).toBe(true);
     expect(blocked("(git status)")).toBe(false);
+    expect(blocked('case "$t" in\n  gh)\n    echo hi\n    ;;\nesac')).toBe(false);
   });
 
-  it("heredoc 본문은 명령으로 보지 않는다", () => {
+  it("맨 앞에서 cat heredoc으로 글만 쓰면 그 본문은 명령으로 보지 않는다", () => {
     expect(blocked("cat <<'EOF' > a.md\ngh pr view 1\nEOF")).toBe(false);
     expect(blocked("cat <<EOF > a.md\npnpm verify\nEOF")).toBe(false);
-    expect(blocked("cat > a.md <<'END-MSG'\ngh pr view 1\nEND-MSG")).toBe(false);
+    expect(blocked("cat > \"$TMPDIR/a.md\" <<'END-MSG'\nit's $(x)\ngh pr view 1\nEND-MSG")).toBe(false);
+    expect(blocked("cat > a.md <<'EOF'\ngh pr view 1\nEOF\ncat > b.md <<'EOF'\ngh pr view 2\nEOF\ngit add a.md")).toBe(
+      false,
+    );
     expect(blocked("cat <<'EOF' > a.md\n본문\nEOF\ngh pr view 1")).toBe(true);
     expect(blocked("cat <<EOF > a.md\nEOF\ngh pr view 1\ncat <<EOF\nx\nEOF")).toBe(true);
-    expect(blocked("cat <<<EOF\ngh pr view 1\nEOF")).toBe(true);
     expect(blocked("gh pr comment 1 --body-file - <<'EOF'\ngh pr view 1\nEOF")).toBe(true);
   });
 
-  it("따옴표나 주석 속의 << 는 heredoc으로 보지 않아, 뒤따르는 예외 명령을 막는다", () => {
-    expect(blocked("echo '<<EOF'\ngh pr view 1\nEOF")).toBe(true);
-    expect(blocked('grep -n "<<EOF" a.sh\ngh pr view 1\ncat <<EOF > b\n글\nEOF')).toBe(true);
-    expect(blocked("# <<EOF 예시\ngh pr view 1\ncat <<EOF > b\n글\nEOF")).toBe(true);
-    expect(blocked("echo \\<<EOF\ngh pr view 1\nEOF")).toBe(true);
-  });
-
-  it("주석 속의 따옴표는 문자열로 보지 않아, 뒤따르는 예외 명령을 막는다", () => {
-    expect(blocked("# it's\ngh pr view 1")).toBe(true);
-    expect(blocked("ls # it's\ngh pr view 1")).toBe(true);
-    expect(blocked("gh pr view 1 # 확인")).toBe(false);
-  });
-
-  it("셸이 받는 heredoc 표시는 모두 알아본다", () => {
-    expect(blocked("cat > a.md <<'END.MD'\ngh pr view 1\nEND.MD")).toBe(false);
-    expect(blocked("cat > a.md <<\\EOF\ngh pr view 1\nEOF")).toBe(false);
-    expect(blocked("cat <<A <<B\ngh pr view 1\nA\ngh pr view 2\nB")).toBe(false);
-    expect(blocked("cat <<-EOF\n\tgh pr view 1\n\tEOF")).toBe(false);
-    expect(blocked("git commit -m \"$(cat <<'EOF'\nit's\ngh pr view 1\nEOF\n)\"")).toBe(false);
-    expect(blocked("git commit -m \"$(cat <<'EOF'\nit's\nEOF\n)\"\ngh pr view 1")).toBe(true);
+  it("본문이 실행될 수 있거나 heredoc인지 분명하지 않으면 본문도 명령으로 보고 막는다", () => {
+    for (const command of [
+      "bash <<'EOF'\ngh pr view 1\nEOF",
+      "cat <<'EOF' | sh\ngh pr view 1\nEOF",
+      "cat <<EOF\n$(\ngh pr view 1\n)\nEOF",
+      "cat <<<EOF\ngh pr view 1\nEOF",
+      'cat <<"E\\F"\nx\nE\\F\ngh pr view 1\nEF',
+      "echo '<<EOF'\ngh pr view 1\nEOF",
+      "# <<EOF 예시\ngh pr view 1\ncat <<EOF > b\n글\nEOF",
+      "(( x = 1 << y ))\ngh pr view 1\ny",
+      "echo $(date)#x; gh pr view 1",
+      "[[ abc =~ ^(#|a) ]] && gh pr view 1",
+    ]) {
+      expect(blocked(command), command).toBe(true);
+    }
   });
 
   it("예외 명령이 없으면 무엇이든 통과시킨다", () => {

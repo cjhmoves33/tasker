@@ -1,5 +1,7 @@
-type DataDirInput = { isPackaged: boolean; given: string | undefined; userData: string };
+import { join } from "node:path";
 
-export function dataDirFor({ isPackaged, given, userData }: DataDirInput): string {
-  return isPackaged ? userData : given || `${userData}-dev`;
+type DataDirInput = { isPackaged: boolean; given: string | undefined; userData: string; appData: string };
+
+export function dataDirFor({ isPackaged, given, userData, appData }: DataDirInput): string {
+  return isPackaged ? userData : given || join(appData, "Tasker-dev");
 }

@@ -19,53 +19,35 @@ const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn"]);
 // 값을 받는 패키지 관리자 옵션(pnpm -C <폴더> dev)
 const VALUE_OPTIONS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F"]);
 const INFO_ONLY = new Set(["--version", "-v", "--help", "-h"]);
-// 순서대로 견준다: \로 막은 글자, 작은따옴표, $(, here-string, heredoc 표시, 주석, 나머지 한 글자
-const TOKEN =
-  /\\[\s\S]|'[^']*'?|\$\(|<<<|<<(?<dash>-?)[ \t]*(?<mark>(?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s'"\\;&|<>()`])+)|(?<![^\s;&|()])#[^\n]*|[\s\S]/y;
+const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g;
+const WRITE_TO = String.raw`(?:[ \t]*>>?[ \t]*(?:"[^"\`(\\\n]*"|[^\s"'\`;&|<>()\\]+))?`;
+const TEXT_WRITE = new RegExp(
+  String.raw`^\s*cat${WRITE_TO}[ \t]*<<[ \t]*(?<quote>['"]?)(?<mark>[\w.-]+)\k<quote>${WRITE_TO}[ \t]*\n`,
+);
 
-/** heredoc 본문들이 start에서 시작할 때 마지막 표시 줄의 끝. 끝나지 않는 본문이 있으면 null */
-function heredocsEnd(command, start, heredocs) {
-  let at = start;
-  for (const { mark, dash } of heredocs) {
-    for (;;) {
-      if (at >= command.length) return null;
-      const newline = command.indexOf("\n", at);
-      const end = newline === -1 ? command.length : newline;
-      const line = command.slice(at, end);
-      at = end + 1;
-      if ((dash ? line.replace(/^\t+/, "") : line) === mark) break;
-    }
-  }
-  return at - 1;
+export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
+
+/**
+ * 맨 앞에서 `cat <<'EOF' > 파일`로 글만 쓰는 명령들을 뗀 나머지. 셸 문법을 다 해석하지 않아도 본문이 실행되지 않는 것이
+ * 분명한 이 꼴만 떼고, 나머지 heredoc은 본문까지 명령으로 본다.
+ * @param {string} command
+ * @returns {string}
+ */
+function afterTextWrites(command) {
+  const start = TEXT_WRITE.exec(command);
+  if (!start) return command;
+  const { quote, mark } = start.groups;
+  const lines = command.slice(start[0].length).split("\n");
+  const end = lines.indexOf(mark);
+  if (end === -1 || (!quote && /[$`\\]/.test(lines.slice(0, end).join("\n")))) return command;
+  return afterTextWrites(lines.slice(end + 1).join("\n"));
 }
 
-export function withoutHeredocsAndComments(command) {
-  let kept = "";
-  let heredocs = [];
-  const closers = [];
-  for (let at = 0; at < command.length;) {
-    TOKEN.lastIndex = at;
-    const match = TOKEN.exec(command);
-    const quoted = closers.at(-1) === '"';
-    const isSpecialInQuotes = /^(?:\\|\$\(|")/.test(match[0]);
-    const token = quoted && !isSpecialInQuotes ? command[at] : match[0];
-    at += token.length;
-    if (token === closers.at(-1)) closers.pop();
-    else if (token === '"') closers.push('"');
-    else if (!quoted && token === "(") closers.push(")");
-    else if (token === "$(") closers.push(")");
-    else if (!quoted && match.groups.mark !== undefined) {
-      heredocs.push({ mark: match.groups.mark.replace(/\\(.)|['"]/g, "$1"), dash: match.groups.dash === "-" });
-    } else if (!quoted && token === "\n" && heredocs.length > 0) {
-      at = heredocsEnd(command, at, heredocs) ?? at;
-      heredocs = [];
-      if (command[at] === "\n") at++;
-    }
-    kept += token.startsWith("#") ? "#" : token;
-  }
-  return kept;
+/** 묶은 괄호를 벗긴다. 낱말 하나에 붙은 닫는 괄호는 case의 `gh)`일 수 있어 둔다 */
+function ungrouped(part) {
+  const opened = part.replace(/^(?:[({]\s*)+/, "");
+  return /\s/.test(opened) ? opened.replace(/(?:\s*[)}])+$/, "") : opened;
 }
-const ungrouped = (part) => part.replace(/^(?:[({]\s*)+/, "").replace(/(?:\s*[)}])+$/, "");
 
 /**
  * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(리다이렉트, 서브셸)을 모은다.
@@ -175,7 +157,9 @@ function patternMatches(pattern, part) {
  * @returns {{ command: string, reasons: string[] } | null}
  */
 export function verdict(command, patterns) {
-  const { parts: written, breakers } = splitCommand(withoutHeredocsAndComments(command));
+  const judged = afterTextWrites(command);
+  const { parts: written, breakers } = splitCommand(judged);
+  if (judged !== command) breakers.add("heredoc");
   const parts = written.map(ungrouped);
   const matches = (part) => patterns.some((pattern) => patternMatches(pattern, part));
   const excludedAt = parts.findIndex((part) => matches(part.replace(ENV_PREFIX, "")));
@@ -186,7 +170,6 @@ export function verdict(command, patterns) {
   if (/`|\$\(/.test(command)) reasons.push("백틱이나 $(");
   if (parts.some((part) => ENV_PREFIX.test(part))) reasons.push("앞에 붙인 환경 변수");
   if (parts.some((part) => /^cd(?:\s|$)/.test(part))) reasons.push("cd");
-  if (written.some((part) => part.startsWith("{"))) reasons.push("중괄호 묶음");
   const others = parts.filter((part) => part && !matches(part.replace(ENV_PREFIX, "")) && !/^cd(?:\s|$)/.test(part));
   if (others.length > 0) reasons.push(`예외가 아닌 명령(${others.map((part) => part.split(/\s+/)[0]).join(", ")})`);
   return reasons.length === 0 ? null : { command: written[excludedAt], reasons };
@@ -221,7 +204,12 @@ function runsElectron([tool = "", ...args]) {
 }
 
 function startsApp(part) {
-  const words = withoutWrappers(ungrouped(part).match(WORD) ?? []);
+  const words = withoutWrappers(
+    part
+      .replace(/^[({]\s*/, "")
+      .replace(/\s*[)}]$/, "")
+      .match(WORD) ?? [],
+  );
   const [first = "", ...args] = words;
   const name = baseName(first);
   if (SHELLS.has(name)) {
@@ -236,7 +224,7 @@ function startsApp(part) {
   return rest[0] === "dev" || (name !== "npm" && runsElectron(rest));
 }
 
-const launchesApp = (command) => splitCommand(withoutHeredocsAndComments(command)).parts.some(startsApp);
+const launchesApp = (command) => splitCommand(withoutHeredocBodies(command)).parts.some(startsApp);
 
 /**
  * 데이터 폴더를 정하지 않고 앱을 켜는 호출인가.
