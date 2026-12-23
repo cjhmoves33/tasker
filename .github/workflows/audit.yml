@@ -1,0 +1,24 @@
+name: 취약점 검사
+
+# PR에서는 돌리지 않는다. 새 취약점이 공개된 날 그와 상관없는 PR까지 막히기 때문이다.
+on:
+  schedule:
+    # 매시 정각은 GitHub이 붐벼 늦어질 수 있어 피한다
+    - cron: "17 9 * * 1"
+      timezone: "Asia/Seoul"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pnpm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      # 잠금 파일만 읽으므로 설치하지 않는다.
+      # 실패하면 `pnpm why <이름>`으로 상위 패키지를 찾아 올리고, 그것으로 안 될 때만 pnpm-workspace.yaml의 overrides에 더한다
+      - run: pnpm audit
