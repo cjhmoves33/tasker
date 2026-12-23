@@ -181,6 +181,7 @@ function NameAdder({
           size="sm"
           onClick={() => {
             setJustOpened(true);
+            setError(null);
             onDraft({ ...draft, isOpen: !draft.isOpen });
           }}
         />
@@ -193,7 +194,10 @@ function NameAdder({
             size="sm"
             placeholder={`새 ${what} 이름 (예: ${example})`}
             value={draft.name}
-            onChange={(name) => onDraft({ ...draft, name })}
+            onChange={(name) => {
+              setError(null);
+              onDraft({ ...draft, name });
+            }}
             onEnter={submit}
             status={errorStatus(error)}
             hasAutoFocus={isJustOpened}

@@ -11,7 +11,10 @@ const typeNewName = (name) => ["click-label:이름 바꾸기", "key:Meta+KeyA", 
 const CLICK_ELSEWHERE = 'click:input[placeholder^="할 일 추가"]';
 const NAME_TAKEN = "같은 이름의 태그가 이미 있습니다.";
 // 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
-const FIELD_SAYS_NAME_TAKEN = `wait-for:(document.activeElement.getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText === "${NAME_TAKEN}")`;
+const fieldSays = (message) =>
+  `(document.activeElement.getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText === "${message}")`;
+const NAME_REQUIRED = "이름은 비워 둘 수 없습니다.";
+const FIELD_SAYS_NAME_TAKEN = `wait-for:${fieldSays(NAME_TAKEN)}`;
 const TOAST_SAYS_NAME_TAKEN = `!!document.querySelector("[data-toast-id]")?.innerText.includes("${NAME_TAKEN}")`;
 const renameClosedAs = (name) => [
   'wait-for:![...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.textContent === "태그 이름")',
@@ -135,6 +138,51 @@ export default {
         "key:Enter",
         'data:d.tags.map((t) => t.name).join() === "회의,대기 중,검토 요청,회의록"',
         `wait-for:${NO_NEW_TAG_FIELD}`,
+      ],
+    },
+    ...[
+      ["list", "리스트"],
+      ["tag", "태그"],
+    ].map(([kind, what]) => ({
+      name: `new-${kind}-error-clears`,
+      title: `새 ${what} 이름이 거부된 뒤 글자를 고치거나 +로 닫았다 열면 빨간 문구가 사라진다`,
+      fixes: ["#132"],
+      steps: [
+        `click-label:${what} 추가`,
+        `wait-for:document.activeElement?.placeholder?.startsWith("새 ${what} 이름")`,
+        "key:Enter",
+        `wait-for:${fieldSays(NAME_REQUIRED)}`,
+        "shot:거부",
+        "type:새",
+        `wait-for:!${fieldSays(NAME_REQUIRED)}`,
+        "shot:고친뒤",
+        "key:Meta+KeyA",
+        "key:Backspace",
+        "key:Enter",
+        `wait-for:${fieldSays(NAME_REQUIRED)}`,
+        `click-label:${what} 추가`,
+        `wait-for:!document.querySelector('input[placeholder^="새 ${what} 이름"]')`,
+        `click-label:${what} 추가`,
+        `wait-for:document.activeElement?.placeholder?.startsWith("새 ${what} 이름")`,
+        `check:!${fieldSays(NAME_REQUIRED)}`,
+      ],
+    })),
+    {
+      name: "tag-rename-error-clears",
+      title: "바꾸려던 태그 이름이 거부된 뒤 글자를 고치면 빨간 문구가 사라지고, 또 겹치는 이름으로 떠나면 알림이 뜬다",
+      fixes: ["#132"],
+      steps: [
+        "click-text:회의",
+        "click-label:이름 바꾸기와 삭제",
+        ...typeNewName("대기 "),
+        "compose-key:중+Enter",
+        FIELD_SAYS_NAME_TAKEN,
+        "key:Meta+KeyA",
+        "type:검토 요청",
+        `wait-for:!${fieldSays(NAME_TAKEN)}`,
+        CLICK_ELSEWHERE,
+        `wait-for:${TOAST_SAYS_NAME_TAKEN}`,
+        ...renameClosedAs("회의"),
       ],
     },
     {
