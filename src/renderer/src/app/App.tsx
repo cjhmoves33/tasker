@@ -11,9 +11,10 @@ import { ResizeHandle } from "@astryxdesign/core/Resizable";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   type CalendarFilterKey,
@@ -46,6 +47,8 @@ import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
 import { useUndoRedo } from "./useUndoRedo";
+
+type IconType = ComponentProps<typeof Icon>["icon"];
 
 type UiState = {
   view: CenterView;
@@ -268,45 +271,32 @@ export function App() {
 
   const isSidebarView = hasSidebar(ui.view);
 
-  const railButton = (view: CenterView, label: string, icon: React.ComponentType) => (
-    <IconButton
-      label={label}
-      tooltip={label}
-      icon={<Icon icon={icon} />}
-      variant={ui.view === view ? "secondary" : "ghost"}
-      onClick={() => setView(view)}
-    />
-  );
-
   const { fit } = panels;
+  const iconBarButton = (label: string, icon: IconType, onClick: () => void, isCurrent = false) => (
+    <Tooltip content={label} placement={fit.isIconBarAtBottom ? "above" : "end"}>
+      <IconButton
+        label={label}
+        icon={<Icon icon={icon} />}
+        variant={isCurrent ? "secondary" : "ghost"}
+        onClick={onClick}
+      />
+    </Tooltip>
+  );
+  const viewButton = (view: CenterView, label: string, icon: IconType) =>
+    iconBarButton(label, icon, () => setView(view), ui.view === view);
   const iconBarButtons = (
     <>
-      {railButton("checklist", "체크리스트", ListChecks)}
-      {railButton("calendar", "캘린더", CalendarDays)}
-      {railButton("timeline", "타임라인", ChartNoAxesGantt)}
-      <IconButton
-        label="검색 (⌘K)"
-        tooltip="검색 (⌘K)"
-        icon={<Icon icon="search" />}
-        variant="ghost"
-        onClick={openSearch}
-      />
-      <IconButton
-        label="설정 (⌘,)"
-        tooltip="설정 (⌘,)"
-        icon={<Icon icon={Settings} />}
-        variant="ghost"
-        onClick={openSettings}
-      />
-      {isSidebarView && (
-        <IconButton
-          label={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-          tooltip={panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기"}
-          icon={<Icon icon={panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen} />}
-          variant="ghost"
-          onClick={panels.toggleSidebar}
-        />
-      )}
+      {viewButton("checklist", "체크리스트", ListChecks)}
+      {viewButton("calendar", "캘린더", CalendarDays)}
+      {viewButton("timeline", "타임라인", ChartNoAxesGantt)}
+      {iconBarButton("검색 (⌘K)", "search", openSearch)}
+      {iconBarButton("설정 (⌘,)", Settings, openSettings)}
+      {isSidebarView &&
+        iconBarButton(
+          panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기",
+          panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen,
+          panels.toggleSidebar,
+        )}
     </>
   );
   const sidebarLabel = ui.view === "checklist" ? "범위" : "걸러 보기";
@@ -347,7 +337,7 @@ export function App() {
           height="fill"
           start={
             fit.isIconBarAtBottom ? undefined : (
-              <LayoutPanel width={ICON_BAR} hasDivider padding={2} label="뷰 전환">
+              <LayoutPanel width={ICON_BAR} hasDivider padding={2} label="뷰 전환" data-icon-bar="">
                 <VStack gap={2} hAlign="center">
                   {iconBarButtons}
                 </VStack>

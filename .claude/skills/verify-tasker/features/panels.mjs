@@ -39,19 +39,83 @@ const whileToggling = (verdict) =>
   })()`;
 const SLIDES_WITH_CENTER_PINNED = "edges.sidebar.size > 5 && edges.center.size === 1 && edges.page.size === 1";
 const JUMPS = "edges.sidebar.size === 2 && edges.center.size === 1";
+const TIP = `[...document.querySelectorAll('${RAIL} [role=tooltip]')].find((t) => t.matches(":popover-open"))`;
+const tipShows = (label) => `wait-for:${TIP}?.innerText === "${label}"`;
+const TIP_SETTLED = "wait:300";
+// 식에서 tip은 떠 있는 툴팁의, button은 그 이름의 단추의 자리다
+const tipPlaced = (label, verdict) =>
+  `check:((tip, button) => ${verdict})(${TIP}.getBoundingClientRect(), document.querySelector('${RAIL} [aria-label="${label}"]').getBoundingClientRect())`;
+const TIP_BESIDE = "tip.left >= button.right && Math.abs(tip.top + tip.bottom - button.top - button.bottom) <= 2";
+const TIP_ABOVE = "tip.bottom <= button.top && tip.left >= 0 && tip.right <= innerWidth";
+const ARROW_MATCHES = `check:((arrow, tip) => arrow.content !== "none" && arrow.backgroundColor === tip.backgroundColor && arrow.backgroundColor !== "rgba(0, 0, 0, 0)")(getComputedStyle(${TIP}, "::before"), getComputedStyle(${TIP}))`;
+const RAIL_LABELS = ["체크리스트", "캘린더", "타임라인", "검색 (⌘K)", "설정 (⌘,)", "사이드바 숨기기"];
 const COUNT_MOTIONS =
   "eval:((animate) => { window.motions = 0; Element.prototype.animate = function (...args) { window.motions++; return animate.apply(this, args); }; })(Element.prototype.animate)";
 
 export default {
   title:
-    "사이드바와 창 폭(숨기기 단추와 움직임, 끌어서 접기, 접힌 상태 기억, 좁은 창에서 줄어든 상세 패널의 고른 폭, 확인 창), ⌘L로 목록에 포커스",
+    "사이드바와 창 폭(숨기기 단추와 움직임, 끌어서 접기, 접힌 상태 기억, 좁은 창에서 줄어든 상세 패널의 고른 폭, 확인 창), ⌘L로 목록에 포커스, 아이콘 바의 툴팁",
   code: [
+    "src/themes/tasker/taskerTheme.ts",
     "src/renderer/src/app/usePanels.ts",
     "src/renderer/src/app/slideWidth.ts",
     "src/renderer/src/app/panelLayout.ts",
     "src/renderer/src/app/App.tsx",
   ],
   scenarios: [
+    {
+      name: "tooltip-lets-clicks-through",
+      title: "아이콘 바의 툴팁이 떠 있어도 이웃한 단추와 사이드바의 범위가 눌린다",
+      fixes: ["#134"],
+      steps: [
+        "click-label:타임라인",
+        `hover:${RAIL} [aria-label="캘린더"]`,
+        tipShows("캘린더"),
+        "click-label:체크리스트",
+        `wait-for:!!document.querySelector('input[placeholder^="할 일 추가"]')`,
+        "click-text:다음 7일",
+        `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "다음 7일")`,
+        `hover:${RAIL} [aria-label="체크리스트"]`,
+        tipShows("체크리스트"),
+        "click-text:오늘",
+        `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "오늘")`,
+      ],
+    },
+    ...["light", "dark"].map((theme) => ({
+      name: `tooltip-beside-${theme}`,
+      title: `키보드로 아이콘 바의 단추를 옮겨 다니면 저마다 오른쪽에 같은 색 화살표가 붙은 툴팁이 뜬다(${theme === "dark" ? "다크" : "라이트"})`,
+      fixes: ["#134"],
+      steps: [
+        `--theme=${theme}`,
+        `eval:document.querySelector('${RAIL} [aria-label="체크리스트"]').focus()`,
+        "key:Tab",
+        "key:Shift+Tab",
+        ...RAIL_LABELS.flatMap((label, i) => [
+          ...(i > 0 ? ["key:Tab"] : []),
+          tipShows(label),
+          TIP_SETTLED,
+          tipPlaced(label, TIP_BESIDE),
+          ARROW_MATCHES,
+          ...(i < 2 ? [`shot:${label}`] : []),
+        ]),
+      ],
+      look: "체크리스트.png, 캘린더.png: 화살표가 단추를 가리키고 툴팁과 한 덩어리로 보인다",
+    })),
+    {
+      name: "tooltip-above-at-bottom",
+      title: "아이콘 바가 아래로 가면 툴팁은 단추 위에 화살표 없이 뜨고 창 밖으로 나가지 않는다",
+      steps: [
+        "viewport:400,600",
+        ...[...RAIL_LABELS.slice(0, -1), "사이드바 보이기"].flatMap((label) => [
+          `hover:${RAIL} [aria-label="${label}"]`,
+          tipShows(label),
+          TIP_SETTLED,
+          tipPlaced(label, TIP_ABOVE),
+        ]),
+        `check:getComputedStyle(${TIP}, "::before").content === "none"`,
+        "shot:아래",
+      ],
+    },
     {
       name: "slide-together",
       title: "단추로 접고 펴면 사이드바와 중앙 뷰의 폭이 함께 변하고, 중앙 뷰의 오른쪽 끝은 움직이지 않는다",
