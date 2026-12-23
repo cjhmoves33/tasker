@@ -42,15 +42,20 @@ describe("앱 주소 판정", () => {
   });
 });
 
-describe("외부 브라우저로 열 주소", () => {
-  it("http·https만 대소문자 상관없이 정규화해서 돌려준다", () => {
+describe("앱 밖에서 열 주소", () => {
+  it("http·https는 대소문자 상관없이 정규화해서 돌려준다", () => {
     expect(externalUrl("https://example.com/a")).toBe("https://example.com/a");
     expect(externalUrl("HTTPS://Example.com/a")).toBe("https://example.com/a");
     expect(externalUrl("http://example.com")).toBe("http://example.com/");
   });
 
+  it("메일과 전화 주소를 돌려준다", () => {
+    expect(externalUrl("mailto:a@b.c")).toBe("mailto:a@b.c");
+    expect(externalUrl("tel:010-1234-5678")).toBe("tel:010-1234-5678");
+  });
+
   it("그 밖의 스킴은 열지 않는다", () => {
-    for (const url of ["file:///etc/passwd", "javascript:alert(1)", "mailto:a@b.c", "smb://host/share", "not a url"]) {
+    for (const url of ["file:///etc/passwd", "javascript:alert(1)", "smb://host/share", "not a url"]) {
       expect(externalUrl(url)).toBeNull();
     }
   });
