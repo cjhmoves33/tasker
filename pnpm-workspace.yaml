@@ -12,3 +12,13 @@ allowBuilds:
 patchedDependencies:
   # #98, #109
   "@astryxdesign/richtext": patches/@astryxdesign__richtext.patch
+# 상위 패키지가 아직 취약한 판에 묶여 있어 고친 판을 받게 한다. 상위 패키지가 고친 판을 받으면 그 줄을 지운다(`pnpm why <이름>`, `pnpm audit`).
+overrides:
+  domutils@<4.1.0: ^4.1.0
+  happy-dom@<21.0.4: ^21.0.4
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  # 12는 tar 8에 없는 스트림 방식으로 tar를 부른다.
+  node-gyp@<13.2.0: ^13.2.0
+  plist@<5.0.1: ^5.0.1
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  tar@<8.0.2: ^8.0.2
