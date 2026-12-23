@@ -18,8 +18,9 @@ disable-model-invocation: true
    ```bash
    B=release/installed-backup/Tasker-$(date +%Y%m%d-%H%M).app
    mkdir -p release/installed-backup
-   [ -d /Applications/Tasker.app ] && mv /Applications/Tasker.app "$B"
-   mv release/mac-arm64/Tasker.app /Applications/Tasker.app
+   # 옛 앱을 옮기지 못했는데 이어 가면 새 앱이 옛 앱 폴더 안에 들어간다.
+   [ ! -d /Applications/Tasker.app ] || mv /Applications/Tasker.app "$B" &&
+     mv release/mac-arm64/Tasker.app /Applications/Tasker.app
    ```
 6. **확인한다.** `codesign -dv /Applications/Tasker.app 2>&1 | grep -E 'Identifier|Signature'`가 `Identifier=local.tasker.app`, `Signature=adhoc`인지 본다. 4단계에서 켜져 있었으면 `open /Applications/Tasker.app`으로 다시 켠다.
 7. **보고한다.** 빌드한 커밋(커밋하지 않은 변경이 들어갔으면 그것도), 사본 경로, 그리고 사람이 설치본에서 확인할 이슈(`gh issue list --label ready-for-human --state open`)가 있으면 그 목록과 이슈의 체크리스트를 알린다.
