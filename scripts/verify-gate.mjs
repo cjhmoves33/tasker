@@ -30,6 +30,7 @@ const APP_PATHS = [
   "tsconfig.json",
   ".claude/skills/verify-tasker/driver.mjs",
   ".claude/skills/verify-tasker/run-all.mjs",
+  ".claude/skills/verify-tasker/sandbox.mjs",
   ".claude/skills/verify-tasker/features/",
   "scripts/capture/seed*.json",
   "scripts/verify-gate.mjs",

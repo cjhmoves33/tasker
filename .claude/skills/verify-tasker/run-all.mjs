@@ -7,6 +7,7 @@ import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startPassMark } from "../../../scripts/verify-gate.mjs";
+import { stopInSandbox } from "./sandbox.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../..");
@@ -29,6 +30,7 @@ const jobs = jobsFrom(args);
 const names = args.filter((arg) => !arg.startsWith("--"));
 const chosen =
   names.length > 0 ? names.map(choose) : features.map((feature) => ({ feature, scenarios: feature.scenarios }));
+stopInSandbox();
 const passMark = names.length === 0 ? startPassMarkOrNull() : null;
 
 const running = new Set();

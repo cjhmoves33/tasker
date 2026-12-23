@@ -82,7 +82,7 @@ ipcMain.on(IPC.saveSync, (e, data: unknown) => {
 
 function openOutside(url: string, reason: string): void {
   const target = externalUrl(url);
-  if (isHidden) console.log(`[${reason}]`, url);
+  if (isHidden) console.log(`[${reason}]`, target ? `열 주소: ${target}` : `열지 않을 주소: ${url}`);
   else if (target) void shell.openExternal(target);
 }
 

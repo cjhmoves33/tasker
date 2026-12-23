@@ -528,7 +528,23 @@ export const taskerTheme = {
     "tooltip": {
       "base": {
         "wordBreak": "keep-all",
-        "overflowWrap": "break-word"
+        "overflowWrap": "break-word",
+        ":is([data-icon-bar] *)": {
+          "pointerEvents": "none",
+          "marginBlock": "0",
+          "overflow": "visible",
+          "marginInlineStart": "var(--spacing-2)"
+        },
+        ":is([data-icon-bar] *)::before": {
+          "content": "\"\"",
+          "position": "absolute",
+          "insetInlineEnd": "100%",
+          "insetBlockStart": "calc(50% - var(--spacing-1))",
+          "width": "var(--spacing-1)",
+          "height": "var(--spacing-2)",
+          "backgroundColor": "inherit",
+          "clipPath": "polygon(100% 0, 0 50%, 100% 100%)"
+        }
       }
     },
     "text-area": {

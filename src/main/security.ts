@@ -12,9 +12,11 @@ export function isAppUrl(url: string, app: AppLocation): boolean {
   return target.protocol === "file:" && target.pathname === pathToFileURL(app.indexFile).pathname;
 }
 
+const OPENED_OUTSIDE = new Set(["https:", "http:", "mailto:", "tel:"]);
+
 export function externalUrl(url: string): string | null {
   const target = URL.parse(url);
-  return target && (target.protocol === "https:" || target.protocol === "http:") ? target.href : null;
+  return target && OPENED_OUTSIDE.has(target.protocol) ? target.href : null;
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;

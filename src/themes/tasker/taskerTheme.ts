@@ -73,6 +73,30 @@ const DETAIL_FLOATS_WHILE_OVERLAPPING = {
   ':is([data-overlaps="true"])': { boxShadow: "var(--shadow-high)" },
 };
 
+const TIP_BESIDE_ICON_BAR = ":is([data-icon-bar] *)";
+
+const LETS_CLICKS_REACH_SIDEBAR = { pointerEvents: "none" };
+const CENTERED_EVEN_AT_WINDOW_EDGE = { marginBlock: "0" };
+const SHOWS_ARROW_OUTSIDE_BOX = { overflow: "visible", marginInlineStart: "var(--spacing-2)" };
+
+const TOOLTIP_POINTS_AT_ICON_BAR = {
+  [TIP_BESIDE_ICON_BAR]: {
+    ...LETS_CLICKS_REACH_SIDEBAR,
+    ...CENTERED_EVEN_AT_WINDOW_EDGE,
+    ...SHOWS_ARROW_OUTSIDE_BOX,
+  },
+  [`${TIP_BESIDE_ICON_BAR}::before`]: {
+    content: '""',
+    position: "absolute",
+    insetInlineEnd: "100%",
+    insetBlockStart: "calc(50% - var(--spacing-1))",
+    width: "var(--spacing-1)",
+    height: "var(--spacing-2)",
+    backgroundColor: "inherit",
+    clipPath: "polygon(100% 0, 0 50%, 100% 100%)",
+  },
+};
+
 export const taskerTheme = defineTheme({
   name: "tasker",
   extends: neutralTheme,
@@ -88,7 +112,7 @@ export const taskerTheme = defineTheme({
     dialog: { base: KOREAN_LINE_BREAK },
     banner: { base: KOREAN_LINE_BREAK },
     toast: { base: KOREAN_LINE_BREAK },
-    tooltip: { base: KOREAN_LINE_BREAK },
+    tooltip: { base: { ...KOREAN_LINE_BREAK, ...TOOLTIP_POINTS_AT_ICON_BAR } },
     switch: { base: SWITCH_OFF_TRACK_AT_3_TO_1 },
     "segmented-control-item": { selected: SELECTED_SEGMENT_OUTLINED },
     item: { base: FOCUS_RING_INSIDE_ROW, selected: SELECTED_ONE_STEP_ABOVE_HOVER },

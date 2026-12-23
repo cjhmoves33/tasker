@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { stopInSandbox } from "./sandbox.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const STEP_TIMEOUT_MS = 10_000;
@@ -308,6 +309,7 @@ const steps = (stepArgs.length > 0 ? stepArgs : ["shot:처음"]).map((text) => {
   return { text, name, arg };
 });
 
+stopInSandbox();
 assertFreshBuild();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "data"), { recursive: true });
