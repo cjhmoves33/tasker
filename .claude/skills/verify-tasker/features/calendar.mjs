@@ -7,6 +7,27 @@ const NEXT_DAY_REST = "move-by:84,0";
 const WEEK_NEXT_DAY_REST = "move-by:112,0";
 // 손잡이가 흐려지는 동안 투명도가 보기와 상관없이 0을 지나므로, wait-for 대신 다 흐려진 뒤에 본다
 const AFTER_HANDLE_FADE = "wait:600";
+// 막대 끝의 손잡이는 막대에 마우스를 올린 동안만 자리가 생긴다
+const RESIZE_HANDLE = `[...document.querySelectorAll("[data-date] *")].find((e) => getComputedStyle(e).cursor.includes("resize") && e.getBoundingClientRect().width > 0)`;
+const dragEndTo = (name, date) => [
+  `hover-text:${name}`,
+  `wait-for:!!${RESIZE_HANDLE}`,
+  `hover-js:${RESIZE_HANDLE}`,
+  ...START_DRAG,
+  `hover:[data-date="${date}"]`,
+  "mouse-up",
+];
+// 놓을 수 없다는 커서까지 봐야, 끌기가 시작되지 않아 그대로인 것과 막혀서 그대로인 것을 가린다
+const dropOnTimeSlotIsRefused = (name) => [
+  `hover-text:${name}`,
+  "mouse-down",
+  "move-by:0,20",
+  `hover-js:[...document.querySelectorAll('[data-time="11:00:00"]')].at(-1)`,
+  'wait-for:getComputedStyle(document.body).cursor === "not-allowed"',
+  "mouse-up",
+  'wait-for:getComputedStyle(document.body).cursor !== "not-allowed"',
+  "wait:600",
+];
 const heading = (text) => `document.querySelector("h3").textContent === "${text}"`;
 const barStartsOn = (name, date) =>
   `[...document.querySelectorAll(".tk-bar")].filter((b) => b.textContent.includes("${name}")).map((b) => b.closest("[data-date]")?.dataset.date).join() === "${date}"`;
@@ -38,9 +59,14 @@ const FLAT_STRIPELESS_BAR = `check:((s) => s.boxShadow === "none" && s.borderSta
 const SAME_TIME = /자료 리뷰|행사 점검|동료 통화/;
 const GRID_FILLS = `check:((c) => { const r = c.getBoundingClientRect(); const f = c.firstElementChild.getBoundingClientRect(); return r.right === innerWidth && f.left === r.left && f.right === r.right && f.top === r.top && f.bottom === r.bottom; })(document.querySelector(".tk-calendar"))`;
 
+const SPAN_KEPT =
+  'data:(t => t.start === "2026-12-12" && t.due === "2026-12-14" && t.time === null)(d.tasks.find((t) => t.title === "휴가 준비물 정리"))';
+const PROJECT_KEPT =
+  'data:(p => p.start === "2026-12-01" && p.due === "2026-12-18")(d.projects.find((p) => p.name === "신년 워크숍 준비"))';
+
 export default {
   title:
-    '캘린더(월·주·일 뷰의 같은 줄 모양과 체크박스, 주·일 뷰의 머리글 날짜와 꽉 찬 격자, 창 높이에 맞춘 주, 밀린 할 일, 접은 사이드바의 폭 조절 손잡이, 끌어서 옮기기와 ⌘Z, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
+    '캘린더(월·주·일 뷰의 같은 줄 모양과 체크박스, 주·일 뷰의 머리글 날짜와 꽉 찬 격자, 창 높이에 맞춘 주, 밀린 할 일, 접은 사이드바의 폭 조절 손잡이, 끌어서 옮기기와 ⌘Z, 막대 끝을 끌어 마감 바꾸기, 시간 칸에 놓이지 않는 막대, 끄는 중의 Esc, 머리글로 보기·앞뒤 넘기기, 막대 툴팁, "+n개 더보기" → 일 뷰, 앞으로의 반복 일정, 마지막에 본 보기)',
   code: [
     "src/renderer/src/views/CalendarView.tsx",
     "src/renderer/src/views/calendar.css",
@@ -100,6 +126,16 @@ export default {
       ],
     },
     {
+      name: "project-resize",
+      title: "업무 막대의 끝을 끌면 마감만 바뀌고, 시작일과 안의 할 일은 그대로다",
+      steps: [
+        OPEN,
+        ...dragEndTo("연락처 점검", "2026-12-17"),
+        'data:(p => p.start === "2026-12-14" && p.due === "2026-12-17")(d.projects.find((p) => p.name === "연락처 점검")) && d.tasks.find((t) => t.title === "전화번호 확인하기").start === "2026-12-15"',
+        "shot:늘인뒤",
+      ],
+    },
+    {
       name: "task-span",
       title: "여러 날짜리 할 일은 이어진 막대로 보이고, 끌면 길이 그대로 옮겨지고 끝을 끌면 마감만 바뀐다",
       steps: [
@@ -121,6 +157,9 @@ export default {
         "mouse-up",
         'data:(t => t.start === "2026-12-16" && t.due === "2026-12-18" && t.time === null)(d.tasks.find((t) => t.title === "전화번호 확인하기"))',
         "shot:옮긴뒤",
+        ...dragEndTo("전화번호 확인하기", "2026-12-19"),
+        'data:(t => t.start === "2026-12-16" && t.due === "2026-12-19" && t.time === null)(d.tasks.find((t) => t.title === "전화번호 확인하기"))',
+        "shot:늘인뒤",
       ],
       look: "막대.png: 업무 막대는 색이 차 있고, 할 일 막대는 테두리만 있고 앞에 색 막대가 있다",
     },
@@ -343,6 +382,37 @@ export default {
         'data:(t => t.start === "2026-12-09" && t.due === "2026-12-09" && t.time === null)(d.tasks.find((t) => t.title === "워크숍 장소 예약"))',
       ],
       look: "주뷰.png: 12월 13일(일) 10시의 현재 시각 선이 빨강이 아닌 강조 색(라이트 검정)이다",
+    },
+    {
+      name: "bars-refuse-time",
+      title: "주·일 뷰에서 여러 날짜리 할 일과 업무 막대는 시간 칸에 놓이지 않고 기간이 그대로다",
+      steps: [
+        OPEN,
+        "click-text:휴가 준비물 정리",
+        'click:button[aria-label^="기간"]',
+        "wait:600",
+        'click::popover-open button[data-date="2026-12-12"]',
+        'click::popover-open button[data-date="2026-12-14"]',
+        "click-text:확인",
+        SPAN_KEPT,
+        "click-label:상세 패널 닫기 (Esc)",
+        "click-label:주",
+        "see:7일 (월)",
+        "wait:400",
+        ...dropOnTimeSlotIsRefused("휴가 준비물 정리"),
+        ...dropOnTimeSlotIsRefused("신년 워크숍 준비"),
+        SPAN_KEPT,
+        PROJECT_KEPT,
+        "shot:주뷰",
+        "click-label:일",
+        `wait-for:${heading("2026년 12월 13일")}`,
+        "wait:400",
+        ...dropOnTimeSlotIsRefused("휴가 준비물 정리"),
+        ...dropOnTimeSlotIsRefused("신년 워크숍 준비"),
+        SPAN_KEPT,
+        PROJECT_KEPT,
+        "shot:일뷰",
+      ],
     },
     {
       name: "week-move",
