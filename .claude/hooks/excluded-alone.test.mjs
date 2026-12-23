@@ -25,10 +25,18 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
     );
   });
 
-  it("따옴표 안의 |, &&, ;, $( 는 명령을 나누지 않는다", () => {
+  it("따옴표 안의 |, &&, ;, >, ${ 는 예외를 깨지 않는다", () => {
     expect(blocked(`gh api repos/o/r/milestones --jq '.[] | "\\(.number) \\(.title)"'`)).toBe(false);
     expect(blocked(`gh issue comment 14 --body "a && b; c | d"`)).toBe(false);
-    expect(blocked(`gh api x --jq '.body' -f q='$(no)'`)).toBe(false);
+    expect(blocked("gh api x --jq '\"a > b ${x}\"'")).toBe(false);
+  });
+
+  it("백틱과 $( 는 작은따옴표 안이나 \\ 뒤에 있어도 막는다", () => {
+    expect(blocked("node .claude/skills/verify-tasker/driver.mjs out/verify/x 'eval:`a`'")).toBe(true);
+    expect(blocked("node .claude/skills/verify-tasker/driver.mjs out/verify/x 'eval:\"$(a)\"'")).toBe(true);
+    expect(blocked("gh pr comment 1 --body 'a `b`'")).toBe(true);
+    expect(blocked('gh pr comment 1 --body "a \\`b\\`"')).toBe(true);
+    expect(blocked("git log --grep '`x`'")).toBe(false);
   });
 
   it("fd 복제(2>&1)는 예외를 깨지 않는다", () => {

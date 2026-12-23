@@ -9,6 +9,8 @@ allowBuilds:
   electron-winstaller: false
   # 패키지에 미리 빌드된 fsevents.node가 들어 있어 다시 빌드할 필요가 없다.
   fsevents: false
+# 기본값(install)은 샌드박스 안에서 설치에 실패하면 경고만 내고 옛 라이브러리로 스크립트를 계속 돌린다.
+verifyDepsBeforeRun: error
 patchedDependencies:
   # #98, #109
   "@astryxdesign/richtext": patches/@astryxdesign__richtext.patch
