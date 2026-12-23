@@ -8,6 +8,9 @@ const WINDOW_GROWN = "wait:600";
 const OPEN_SCHEDULE = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
 const PERIOD = `document.querySelector('button[aria-label^="기간"]')`;
 const OPEN_PERIOD = ['click:button[aria-label^="기간"]', WINDOW_GROWN];
+const ATTACH_TAG_BUTTON = '[aria-label="상세"] button[aria-label="태그 추가"]';
+const ATTACH_TAG = `document.querySelector('${ATTACH_TAG_BUTTON}')`;
+const CLICK_ATTACH_TAG = `click:${ATTACH_TAG_BUTTON}`;
 const PICK_HIGH = ["click-label:우선순위 없음", WINDOW_GROWN, "shot:우선순위", "click:[role=menuitemradio]"];
 const WINDOW = `[...document.querySelectorAll('[role="dialog"]')].find((w) => w.checkVisibility())`;
 const dayButton = (date) => `:popover-open button[data-date="${date}"]`;
@@ -412,17 +415,17 @@ export default {
         "태그는 하단 바의 업무 위 줄에 두어 업무와 함께 '어디에 묶였나'를 보이고, 우선순위 버튼에서 고르고, + 태그로 붙이고 ✕로 뗀다",
       steps: [
         "click-text:팀 모임",
-        `check:((tag, place) => !!tag.closest(".astryx-layout-footer") && tag.getBoundingClientRect().bottom <= place.getBoundingClientRect().top)(document.querySelector('button[aria-label="태그 추가"]'), document.querySelector('[aria-label=상세] button[aria-label="삭제"]'))`,
+        `check:((tag, place) => !!tag.closest(".astryx-layout-footer") && tag.getBoundingClientRect().bottom <= place.getBoundingClientRect().top)(${ATTACH_TAG}, document.querySelector('[aria-label=상세] button[aria-label="삭제"]'))`,
         ...PICK_HIGH,
         'data:d.tasks.find((t) => t.title === "팀 모임").priority === "high"',
         `wait-for:!!document.querySelector('button[aria-label="우선순위 높음"]')`,
-        "click-label:태그 추가",
+        CLICK_ATTACH_TAG,
         "type:급함",
         "wait:200",
         "key:Enter",
         'data:d.tags.some((tag) => tag.name === "급함" && d.tasks.find((t) => t.title === "팀 모임").tagIds.includes(tag.id))',
         CLICK_EMPTY_SPOT,
-        `wait-for:!!document.querySelector('button[aria-label="태그 추가"]')`,
+        `wait-for:!!${ATTACH_TAG}`,
         "shot:태그",
         "click-label:급함 제거",
         'data:d.tasks.find((t) => t.title === "팀 모임").tagIds.length === 1',
@@ -522,11 +525,11 @@ export default {
         "key:Escape",
         'data:d.tasks.some((t) => t.title === "팀 모임 회의")',
         `check:!!${titleField("할 일 제목")}`,
-        "click-label:태그 추가",
+        CLICK_ATTACH_TAG,
         "wait:400",
         "key:Escape",
         "key:Escape",
-        `wait-for:!!document.querySelector('button[aria-label="태그 추가"]')`,
+        `wait-for:!!${ATTACH_TAG}`,
         "key:Escape",
         `wait-for:!${titleField("할 일 제목")}`,
         "shot:닫은뒤",

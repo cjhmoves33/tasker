@@ -29,7 +29,7 @@ import { ChecklistView, focusFirstRow } from "../views/ChecklistView";
 import { DetailPanel } from "../views/DetailPanel";
 import { SearchPalette } from "../views/SearchPalette";
 import { SettingsDialog } from "../views/SettingsDialog";
-import { type NewListDraft, Sidebar } from "../views/Sidebar";
+import { type NewNameDraft, Sidebar } from "../views/Sidebar";
 import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
@@ -86,7 +86,8 @@ export function App() {
   const [ui, setUi] = useState<UiState>(initialUi);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [newList, setNewList] = useState<NewListDraft>({ isOpen: false, name: "" });
+  const [newList, setNewList] = useState<NewNameDraft>({ isOpen: false, name: "" });
+  const [newTag, setNewTag] = useState<NewNameDraft>({ isOpen: false, name: "" });
   const quickAddRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const detailOpenedFrom = useRef<Element | null>(null);
@@ -320,6 +321,8 @@ export function App() {
         askConfirm={confirm.ask}
         newList={newList}
         onNewList={setNewList}
+        newTag={newTag}
+        onNewTag={setNewTag}
       />
     ) : (
       <CalendarFilters data={data} hidden={ui.hidden} onHidden={(hidden) => setUi((u) => ({ ...u, hidden }))} />
