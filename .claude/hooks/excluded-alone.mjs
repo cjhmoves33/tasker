@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse(Bash) hook: 샌드박스 예외 명령(settings의 sandbox.excludedCommands)을 단독으로 쓰지 않은 호출을 돌리기 전에 막는다.
-// 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 명령 치환, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
+// 예외는 호출의 모든 명령이 항목에 맞을 때만 듣는다. cd, 백틱이나 $(, fd 복제(2>&1) 말고의 리다이렉트(heredoc 포함)가 있어도
 // 샌드박스 안에서 돈다(settings 스키마의 excludedCommands 설명). 그러면 Electron이 뜨지 못하고 gh는 인증서 확인에 실패해
 // 원인을 알기 어려운 오류가 난다. 앞에 붙인 환경 변수도 항목에 맞지 않게 만든다.
 // dangerouslyDisableSandbox로 일부러 샌드박스 밖에서 돌리는 호출은 막지 않지만, 실제 데이터 폴더를 쓰는 앱 실행(pnpm dev 등)은 언제나 막는다.
@@ -24,7 +24,7 @@ const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g
 export const withoutHeredocBodies = (command) => command.replace(HEREDOC, (heredoc) => heredoc.split("\n")[0]);
 
 /**
- * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(명령 치환, 리다이렉트, 서브셸)을 모은다.
+ * 셸 명령을 따옴표를 지키며 |, ||, &&, ;, &, 줄바꿈으로 나누고, 예외를 깨는 것(리다이렉트, 서브셸)을 모은다.
  * @param {string} command
  * @returns {{ parts: string[], breakers: Set<string> }}
  */
@@ -53,11 +53,9 @@ export function splitCommand(command) {
       i++;
       continue;
     }
-    if (c === "`" || (c === "$" && next === "(")) {
-      // 큰따옴표 안에서도 명령 치환이다
-      breakers.add("명령 치환");
-      current += c === "$" ? "$(" : c;
-      if (c === "$") i++;
+    if (c === "$" && next === "(") {
+      current += "$(";
+      i++;
       continue;
     }
     if (quote === '"') {
@@ -139,6 +137,8 @@ export function verdict(command, patterns) {
   if (excluded === undefined) return null;
 
   const reasons = [...breakers];
+  // 셸이 치환하지 않는 작은따옴표 안이나 \ 뒤에 있어도 예외를 받지 못한다
+  if (/`|\$\(/.test(command)) reasons.push("백틱이나 $(");
   if (parts.some((part) => ENV_PREFIX.test(part))) reasons.push("앞에 붙인 환경 변수");
   if (parts.some((part) => /^cd(?:\s|$)/.test(part))) reasons.push("cd");
   const others = parts.filter((part) => !matches(part.replace(ENV_PREFIX, "")) && !/^cd(?:\s|$)/.test(part));
@@ -251,7 +251,8 @@ function main() {
   process.stderr.write(
     `샌드박스 예외를 받지 못하는 호출이라 막았습니다. 예외 명령: \`${found.command}\`. 이유: ${found.reasons.join(", ")}. ` +
       "이대로 돌리면 샌드박스 안에서 실패합니다(Electron이 뜨지 못하거나 gh가 인증서 확인에 실패). " +
-      "예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요.\n",
+      "예외 명령은 단독으로 실행하세요. 출력은 거르지 말고 그대로 받고, gh로 걸러 볼 때는 --jq를 쓰세요. " +
+      "백틱이나 $(가 든 글은 파일로 쓰고 --body-file로 넘기세요.\n",
   );
   return 2;
 }
