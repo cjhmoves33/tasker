@@ -205,6 +205,15 @@ describe("실제 git 저장소에서", () => {
     expect(prePushProblems(pushLine(sha), { root })).toEqual([]);
   });
 
+  it("이름이 한글인 앱 파일만 바꾼 push도 통과 표시가 없으면 막는다", () => {
+    const { root, git, write, commit, pushLine } = repo();
+    git("config", "core.quotePath", "true");
+    write("src/한글.ts", "export const a = 1;\n");
+    expect(prePushProblems(pushLine(commit("한글")), { root })).toEqual([
+      { ref: "refs/heads/feat", problem: expect.stringMatching(/통과 표시가 없/), files: ["src/한글.ts"] },
+    ]);
+  });
+
   it("통과 뒤 문서만 고친 커밋은 그대로 push되고, 앱 코드를 고친 커밋은 막는다", () => {
     const { root, write, commit, pushLine } = repo();
     write("src/a.ts", "export const a = 2;\n");

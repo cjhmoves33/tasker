@@ -170,7 +170,8 @@ export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) 
     const [ref, commit] = line.split(" ");
     if (/^0+$/.test(commit)) continue; // 원격 브랜치를 지우는 push
     // 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다(앱 코드 밖으로 옮긴 것도 앱을 바꾼 것이다)
-    const changed = split(git(root, ["diff", "--name-only", "--no-renames", baseOf(commit, remote, root), commit]));
+    const base = baseOf(commit, remote, root);
+    const changed = split(git(root, ["diff", "--name-only", "-z", "--no-renames", base, commit]), "\0");
     const problem = pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint });
     if (problem) blocked.push({ ref, problem, files: changed.filter(isAppFile) });
   }
