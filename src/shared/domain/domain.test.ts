@@ -2146,6 +2146,16 @@ describe("태그", () => {
     expect(() => apply(base, { type: "tag.rename", id, name: "대기 중" }, c)).toThrow(new DomainError("tag-exists"));
   });
 
+  it("할 일이 없어도 태그를 만든다. 이름 앞의 #은 떼고, 빈 이름과 이미 있는 이름(대소문자만 달라도)은 거부한다", () => {
+    const c = ctx();
+    const h = recorded([{ type: "tag.create", name: " #PT " }], c);
+
+    expect(sidebar(h.data, TODAY, NO_HOLIDAYS).tags.map((t) => [t.name, t.count])).toEqual([["PT", 0]]);
+    expect(tagNames(undo(h).data)).toEqual([]);
+    expect(() => apply(h.data, { type: "tag.create", name: " # " }, c)).toThrow(new DomainError("name-required"));
+    expect(() => apply(h.data, { type: "tag.create", name: "#pt" }, c)).toThrow(new DomainError("tag-exists"));
+  });
+
   it("태그 이름의 대소문자만 바꾸는 것은 이미 있는 이름으로 거부하지 않는다", () => {
     const upper = run([
       { type: "task.create", title: "행사", projectId: null, ...day(null), time: null },

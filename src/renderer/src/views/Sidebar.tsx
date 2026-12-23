@@ -2,10 +2,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { MoreMenu } from "@astryxdesign/core/MoreMenu";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { useToast } from "@astryxdesign/core/Toast";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarRange, CheckCircle2, Flame, Folder, Inbox, Plus, Sun, Tag, Trash2 } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -19,10 +17,11 @@ import {
 } from "../../../shared/domain";
 import { scopeTitle } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
-import type { Dispatch } from "../app/useTasker";
+import type { Dispatch, ShowRejection } from "../app/useTasker";
 import { type AskConfirm, RemainingLabel, errorStatus } from "./common";
+import { TagMenu, TagNameField } from "./tagEditing";
 
-export type NewListDraft = { isOpen: boolean; name: string };
+export type NewNameDraft = { isOpen: boolean; name: string };
 
 type Props = {
   data: Data;
@@ -31,8 +30,10 @@ type Props = {
   onScope: (scope: Scope) => void;
   dispatch: Dispatch;
   askConfirm: AskConfirm;
-  newList: NewListDraft;
-  onNewList: (draft: NewListDraft) => void;
+  newList: NewNameDraft;
+  onNewList: (draft: NewNameDraft) => void;
+  newTag: NewNameDraft;
+  onNewTag: (draft: NewNameDraft) => void;
 };
 
 const same = (a: Scope, b: Scope) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,10 +46,19 @@ function Count({ n }: { n: number }) {
   ) : null;
 }
 
-export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, newList, onNewList }: Props) {
+export function Sidebar({
+  data,
+  today,
+  scope,
+  onScope,
+  dispatch,
+  askConfirm,
+  newList,
+  onNewList,
+  newTag,
+  onNewTag,
+}: Props) {
   const nav = useMemo(() => sidebar(data, today, KOREAN_HOLIDAYS), [data, today]);
-  const [isJustOpened, setJustOpened] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const item = (target: Scope, icon: React.ComponentType, count?: number) => (
     <ListItem
@@ -73,13 +83,6 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, new
       />
     ));
 
-  const submitArea = () =>
-    dispatch({ type: "area.create", name: newList.name }, (message) => {
-      if (message) return setError(message);
-      setError(null);
-      onNewList({ isOpen: false, name: "" });
-    });
-
   return (
     <VStack gap={4}>
       <List density="compact">
@@ -90,36 +93,13 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, new
       </List>
 
       <VStack gap={1}>
-        <HStack justify="between" align="center" paddingInline={2}>
-          <Text type="label" color="secondary">
-            리스트
-          </Text>
-          <IconButton
-            label="리스트 추가"
-            icon={<Icon icon={Plus} size="sm" />}
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setJustOpened(true);
-              onNewList({ ...newList, isOpen: !newList.isOpen });
-            }}
-          />
-        </HStack>
-        {newList.isOpen && (
-          <VStack gap={1} paddingInline={2}>
-            <TextInput
-              label="새 리스트 이름"
-              isLabelHidden
-              size="sm"
-              placeholder="새 리스트 이름 (예: 회사)"
-              value={newList.name}
-              onChange={(name) => onNewList({ ...newList, name })}
-              onEnter={submitArea}
-              status={errorStatus(error)}
-              hasAutoFocus={isJustOpened}
-            />
-          </VStack>
-        )}
+        <NameAdder
+          what="리스트"
+          example="회사"
+          draft={newList}
+          onDraft={onNewList}
+          create={(name, showRejection) => dispatch({ type: "area.create", name }, showRejection)}
+        />
         <List density="compact">
           {nav.areas.map((a) => [
             <ListItem
@@ -148,7 +128,16 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, new
         </List>
       </VStack>
 
-      <TagSection tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} askConfirm={askConfirm} />
+      <VStack gap={1}>
+        <NameAdder
+          what="태그"
+          example="회의"
+          draft={newTag}
+          onDraft={onNewTag}
+          create={(name, showRejection) => dispatch({ type: "tag.create", name }, showRejection)}
+        />
+        <TagList tags={nav.tags} scope={scope} onScope={onScope} dispatch={dispatch} askConfirm={askConfirm} />
+      </VStack>
 
       <List density="compact">
         {item({ kind: "completed" }, CheckCircle2)}
@@ -158,9 +147,66 @@ export function Sidebar({ data, today, scope, onScope, dispatch, askConfirm, new
   );
 }
 
+function NameAdder({
+  what,
+  example,
+  draft,
+  onDraft,
+  create,
+}: {
+  what: "리스트" | "태그";
+  example: string;
+  draft: NewNameDraft;
+  onDraft: (draft: NewNameDraft) => void;
+  create: (name: string, showRejection: ShowRejection) => void;
+}) {
+  const [isJustOpened, setJustOpened] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = () =>
+    create(draft.name, (message) => {
+      setError(message);
+      if (!message) onDraft({ isOpen: false, name: "" });
+    });
+
+  return (
+    <>
+      <HStack justify="between" align="center" paddingInline={2}>
+        <Text type="label" color="secondary">
+          {what}
+        </Text>
+        <IconButton
+          label={`${what} 추가`}
+          icon={<Icon icon={Plus} size="sm" />}
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setJustOpened(true);
+            onDraft({ ...draft, isOpen: !draft.isOpen });
+          }}
+        />
+      </HStack>
+      {draft.isOpen && (
+        <VStack gap={1} paddingInline={2}>
+          <TextInput
+            label={`새 ${what} 이름`}
+            isLabelHidden
+            size="sm"
+            placeholder={`새 ${what} 이름 (예: ${example})`}
+            value={draft.name}
+            onChange={(name) => onDraft({ ...draft, name })}
+            onEnter={submit}
+            status={errorStatus(error)}
+            hasAutoFocus={isJustOpened}
+          />
+        </VStack>
+      )}
+    </>
+  );
+}
+
 type TagNav = SidebarNav["tags"][number];
 
-function TagSection({
+function TagList({
   tags,
   scope,
   onScope,
@@ -174,82 +220,26 @@ function TagSection({
   askConfirm: AskConfirm;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const showToast = useToast();
-  const ignoresBlurAfterClose = useRef(false);
-  if (tags.length === 0) return null;
-
-  const startRename = (tag: TagNav) => {
-    ignoresBlurAfterClose.current = false;
-    setRenaming(tag.id);
-    setName(tag.name);
-    setError(null);
-  };
-  const close = () => {
-    ignoresBlurAfterClose.current = true;
-    setRenaming(null);
-    setError(null);
-  };
-  const submitRename = (tag: TagNav, by: "enter" | "blur") => {
-    if (ignoresBlurAfterClose.current) return;
-    if (name === tag.name) return close();
-    dispatch({ type: "tag.rename", id: tag.id, name }, (message) => {
-      if (!message) return close();
-      if (by === "enter") return setError(message);
-      if (message !== error) showToast({ body: message, type: "error", uniqueID: "tag-rename" });
-      close();
-    });
-  };
-
   return (
-    <VStack gap={1}>
-      <HStack paddingInline={2}>
-        <Text type="label" color="secondary">
-          태그
-        </Text>
-      </HStack>
-      <List density="compact">
-        {tags.map((tag) =>
-          renaming === tag.id ? (
-            <VStack key={tag.id} gap={1} paddingInline={2}>
-              <TextInput
-                label="태그 이름"
-                isLabelHidden
-                size="sm"
-                value={name}
-                onChange={setName}
-                onEnter={() => submitRename(tag, "enter")}
-                onBlur={() => submitRename(tag, "blur")}
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
-                  e.preventDefault();
-                  close();
-                }}
-                status={errorStatus(error)}
-                hasAutoFocus
-              />
-            </VStack>
-          ) : (
-            <TagRow
-              key={tag.id}
-              tag={tag}
-              isSelected={same(scope, { kind: "tag", tagId: tag.id })}
-              onSelect={() => onScope({ kind: "tag", tagId: tag.id })}
-              onRename={() => startRename(tag)}
-              onDelete={() =>
-                askConfirm({
-                  title: `'${tag.name}' 태그를 삭제할까요?`,
-                  description:
-                    "태그만 삭제되고, 이 태그가 붙어 있던 할 일은 그대로 남습니다. ⌘Z로 실행 취소할 수 있습니다.",
-                  onConfirm: (showRejection) => dispatch({ type: "tag.delete", id: tag.id }, showRejection),
-                })
-              }
-            />
-          ),
-        )}
-      </List>
-    </VStack>
+    <List density="compact">
+      {tags.map((tag) =>
+        renaming === tag.id ? (
+          <VStack key={tag.id} gap={1} paddingInline={2}>
+            <TagNameField tag={tag} dispatch={dispatch} onClose={() => setRenaming(null)} />
+          </VStack>
+        ) : (
+          <TagRow
+            key={tag.id}
+            tag={tag}
+            isSelected={same(scope, { kind: "tag", tagId: tag.id })}
+            onSelect={() => onScope({ kind: "tag", tagId: tag.id })}
+            onRename={() => setRenaming(tag.id)}
+            dispatch={dispatch}
+            askConfirm={askConfirm}
+          />
+        ),
+      )}
+    </List>
   );
 }
 
@@ -258,7 +248,8 @@ type TagRowProps = {
   isSelected: boolean;
   onSelect: () => void;
   onRename: () => void;
-  onDelete: () => void;
+  dispatch: Dispatch;
+  askConfirm: AskConfirm;
 };
 
 function RowActionSlot({ children }: { children: ReactNode }) {
@@ -269,7 +260,7 @@ function RowActionSlot({ children }: { children: ReactNode }) {
   );
 }
 
-function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) {
+function TagRow({ tag, isSelected, onSelect, onRename, dispatch, askConfirm }: TagRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const isActive = useHoverOrKeyboardFocusWithin(rowRef);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -281,15 +272,13 @@ function TagRow({ tag, isSelected, onSelect, onRename, onDelete }: TagRowProps) 
       endContent={
         isActive || isMenuOpen ? (
           <RowActionSlot>
-            <MoreMenu
+            <TagMenu
               label={`'${tag.name}' 태그 메뉴`}
-              size="sm"
-              alignment="end"
+              tag={tag}
+              onRename={onRename}
+              dispatch={dispatch}
+              askConfirm={askConfirm}
               onOpenChange={setIsMenuOpen}
-              items={[
-                { label: "이름 바꾸기", onClick: onRename },
-                { label: "삭제", variant: "destructive", onClick: onDelete },
-              ]}
             />
           </RowActionSlot>
         ) : (

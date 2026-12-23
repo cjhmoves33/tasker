@@ -2,7 +2,7 @@ const MEETING_ROW_SHOWS_COUNT = '[...document.querySelectorAll("li")].some((l) =
 
 export default {
   title: "사이드바 태그 줄의 개수와 메뉴(…)",
-  code: ["src/renderer/src/views/Sidebar.tsx"],
+  code: ["src/renderer/src/views/Sidebar.tsx", "src/renderer/src/views/tagEditing.tsx"],
   scenarios: [
     {
       name: "hover-click-leave",

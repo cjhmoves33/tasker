@@ -93,6 +93,7 @@ export type Command =
   | { type: "trash.empty" }
   | { type: "task.tag"; id: string; name: string }
   | { type: "task.untag"; id: string; tagId: string }
+  | { type: "tag.create"; name: string }
   | { type: "tag.rename"; id: string; name: string }
   | { type: "tag.delete"; id: string }
   | { type: "task.recur"; id: string; recurrence: RecurrenceInput | null }
@@ -307,6 +308,11 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
     case "task.untag": {
       const task = findLive(data.tasks, command.id);
       return replaceTask(data, withoutTag(task, command.tagId));
+    }
+    case "tag.create": {
+      const name = requireTagName(command.name);
+      if (tagNamed(data, name)) throw new DomainError("tag-exists");
+      return { ...data, tags: [...data.tags, { id: ctx.newId(), name }] };
     }
     case "tag.rename": {
       const tag = find(data.tags, command.id);

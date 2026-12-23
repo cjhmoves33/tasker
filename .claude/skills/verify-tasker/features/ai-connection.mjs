@@ -217,7 +217,7 @@ export default {
         inField("abcd"),
         "key:Enter",
         `data:!!${task("abcd")} && ${task("팀 모임")}.memo.includes("쓰던 글ab")`,
-        "click-label:태그 추가",
+        'click:[aria-label="상세"] button[aria-label="태그 추가"]',
         "wait:300",
         ...keys("te"),
         inField("te"),
