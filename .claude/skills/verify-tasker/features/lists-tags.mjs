@@ -1,6 +1,8 @@
 const sidebarRow = (row) => `[...document.querySelectorAll("li")].some((l) => l.textContent === "${row}")`;
 const sidebarInOrder = (...rows) =>
   `check:(all => ${JSON.stringify(rows)}.every((row, i, want) => all.includes(row) && (i === 0 || all.indexOf(want[i - 1]) < all.indexOf(row))))([...document.querySelectorAll("li")].map((l) => l.textContent))`;
+const chipIn = (title, tag) =>
+  `[...document.querySelectorAll("li")].some((l) => l.innerText.startsWith("${title}") && [...l.querySelectorAll(".astryx-token")].some((c) => c.textContent === "${tag}"))`;
 const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
 const headingIs = (text) => `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "${text}")`;
 const HEADER_MENU = `[...document.querySelectorAll('.astryx-layout-header [aria-label="이름 바꾸기와 삭제"]')].some((b) => b.checkVisibility())`;
@@ -435,7 +437,7 @@ export default {
         "type:미팅",
         "key:Enter",
         'data:d.tags.some((t) => t.name === "미팅") && !d.tags.some((t) => t.name === "회의")',
-        "see:#미팅",
+        `wait-for:${chipIn("리뷰 회의", "미팅")}`,
         `check:${sidebarRow("미팅3")}`,
         "shot:바꾼뒤",
       ],
@@ -455,7 +457,7 @@ export default {
         "click:dialog[open] button[data-variant=destructive]",
         'data:!d.tags.some((t) => t.name === "회의") && d.tasks.every((t) => !t.tagIds.includes("g1")) && d.tasks.filter((t) => ["리뷰 회의", "팀 모임", "주간 보고 작성", "워크숍 안내문 정리"].includes(t.title) && t.deletedAt === null).length === 4',
         HEADING_TODAY,
-        "not-see:#회의",
+        `check:!${chipIn("리뷰 회의", "회의")}`,
         `check:!${sidebarRow("회의3")}`,
         "see:리뷰 회의",
         "see:팀 모임",
@@ -463,7 +465,7 @@ export default {
         "shot:지운뒤",
         "key:Meta+KeyZ",
         'data:d.tags.some((t) => t.id === "g1" && t.name === "회의") && d.tasks.filter((t) => t.tagIds.includes("g1")).length === 4',
-        "see:#회의",
+        `wait-for:${chipIn("리뷰 회의", "회의")}`,
         HEADING_TODAY,
         "shot:실행취소뒤",
       ],

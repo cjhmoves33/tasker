@@ -1,5 +1,5 @@
 // 다른 입력칸을 누르면 ⌘Z가 앱 데이터 대신 그 칸의 글자 입력을 실행 취소한다
-const CLICK_EMPTY_SPOT = "click-at:700,760";
+const CLICK_EMPTY_SPOT = "click-at:700,30";
 const titleField = (label) =>
   `[...document.querySelectorAll("textarea")].find((t) => t.labels?.[0]?.innerText === "${label}")`;
 const SCHEDULE = `document.querySelector('button[aria-label^="기간"]')`;

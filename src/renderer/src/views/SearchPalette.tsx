@@ -2,16 +2,17 @@ import { CommandPalette, CommandPaletteInput } from "@astryxdesign/core/CommandP
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useMemo } from "react";
-import { type Data, type DetailRef, type ISODate, type Row, search } from "../../../shared/domain";
-import { INBOX_LABEL, areaName, hasDate, periodText, remainingText, tagsText } from "../app/format";
+import { type Data, type DetailRef, type ISODate, type Row, type Tag, search } from "../../../shared/domain";
+import { INBOX_LABEL, areaName, hasDate, periodText, remainingText } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
+import { TagChips } from "./TagChips";
 
-type Item = { id: string; label: string; auxiliaryData: { meta: string; done: boolean } };
+type Item = { id: string; label: string; auxiliaryData: { meta: string; tags: Tag[]; done: boolean } };
 
 function metaOf(r: Row): string {
   const parts =
     r.kind === "task"
-      ? ["할 일", r.project?.name ?? INBOX_LABEL, hasDate(r) && periodText(r), tagsText(r.tags)]
+      ? ["할 일", r.project?.name ?? INBOX_LABEL, hasDate(r) && periodText(r)]
       : [
           r.kind === "area" ? "리스트" : `업무 · ${areaName(r.area)}`,
           !r.done && (r.remaining ? remainingText(r.remaining) : "마감 없음"),
@@ -37,6 +38,7 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
           auxiliaryData: {
             done: r.done,
             meta: metaOf(r),
+            tags: r.kind === "task" ? r.tags : [],
           },
         })),
       bootstrap: (): Item[] => [],
@@ -59,11 +61,14 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
         onOpenChange(false);
       }}
       renderItem={(item: Item) => (
-        <VStack gap={0}>
-          <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
-          <Text size="sm" color="secondary">
-            {item.auxiliaryData.meta}
-          </Text>
+        <VStack gap={1}>
+          <VStack gap={0}>
+            <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
+            <Text size="sm" color="secondary">
+              {item.auxiliaryData.meta}
+            </Text>
+          </VStack>
+          {item.auxiliaryData.tags.length > 0 && <TagChips tags={item.auxiliaryData.tags} />}
         </VStack>
       )}
     />

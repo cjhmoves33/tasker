@@ -4,7 +4,9 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { CornerDownRight, Folder, Layers, ListTodo } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   type AreaRow,
   type ISODate,
@@ -12,6 +14,7 @@ import {
   type ProjectRow,
   type RestorePlace,
   type Row,
+  type Tag,
   type TaskRow,
   isOneDay,
 } from "../../../shared/domain";
@@ -25,8 +28,8 @@ import {
   progressText,
   relativeDay,
   shortDate,
-  tagsText,
 } from "../app/format";
+import { TagChips } from "./TagChips";
 import { PriorityLabel, RecurringMark, RemainingLabel, StatusText } from "./common";
 
 type TaskRowProps = {
@@ -48,8 +51,22 @@ function taskMeta(
 ) {
   const oneDay = isOneDay(row) ? row.start : null;
   const when = oneDay !== null ? showDate && relativeDay(oneDay, today) : hasDate(row) && periodText(row);
-  const meta = [when, row.time, place, tagsText(row.tags)].filter(Boolean);
-  return meta.length ? meta.join(" · ") : undefined;
+  const meta = [when, row.time, place].filter(Boolean);
+  return withTags(row.tags, meta.length ? meta.join(" · ") : undefined);
+}
+
+function withTags(tags: Tag[], text: string | undefined): ReactNode {
+  if (tags.length === 0) return text;
+  return (
+    <VStack gap={1}>
+      {text && (
+        <Text type="supporting" maxLines={1}>
+          {text}
+        </Text>
+      )}
+      <TagChips tags={tags} />
+    </VStack>
+  );
 }
 
 export function TaskRowItem({
@@ -185,7 +202,7 @@ export const TRASHED_TOGETHER: Record<Row["kind"], string | undefined> = {
   task: undefined,
 };
 
-function trashMeta(row: Row, today: ISODate, place: string | null): string | undefined {
+function trashMeta(row: Row, today: ISODate, place: string | null): ReactNode {
   if (row.kind === "task") return taskMeta(row, today, { showDate: true, place });
   return [row.kind === "area" ? "리스트" : "업무", place, periodText(row)].filter(Boolean).join(" · ");
 }
