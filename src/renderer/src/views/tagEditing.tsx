@@ -33,7 +33,10 @@ export function TagNameField({ tag, dispatch, onClose }: { tag: Tag; dispatch: D
       isLabelHidden
       size="sm"
       value={name}
-      onChange={setName}
+      onChange={(value) => {
+        setError(null);
+        setName(value);
+      }}
       onEnter={() => submit("enter")}
       onBlur={() => submit("blur")}
       onKeyDown={(e) => {
