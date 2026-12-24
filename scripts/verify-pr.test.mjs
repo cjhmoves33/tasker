@@ -207,6 +207,15 @@ describe.concurrent("pnpm verify:pr", { timeout: 60_000 }, () => {
     expect(pr.commands()).toEqual(["check", "verify"]);
   });
 
+  it("main을 받아 오지 못하면 아무것도 돌리지 않고 남기지 않는다", async () => {
+    const pr = await pullRequest();
+    await pr.push("AGENTS.md", "고친 안내\n");
+    await pr.git("remote", "set-url", "origin", "없는-저장소");
+    expect((await pr.verifyPr()).exitCode).not.toBe(0);
+    expect(pr.commands()).toEqual([]);
+    expect(pr.statuses()).toEqual([]);
+  });
+
   it("지금 커밋이 PR의 마지막 커밋과 다르면 아무것도 돌리지 않고 남기지 않는다", async () => {
     const pr = await pullRequest();
     await pr.push(APP, "export const a = 2;\n");
