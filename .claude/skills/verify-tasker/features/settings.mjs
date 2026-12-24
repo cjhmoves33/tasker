@@ -1,5 +1,6 @@
 const LOGIN_SWITCH_ON =
   '[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "맥 켤 때 자동 실행"))?.checked';
+const DAY_OFF_REFUSED = `document.querySelector('input[placeholder="날짜 고르기"]').matches('[aria-invalid="true"]')`;
 // 숨긴 실행은 시스템 설정을 열지 않고 이 줄만 남긴다. 드라이버가 앱의 출력을 run.log에 모은다
 const LOGGED_SETTINGS_OPEN =
   'main:((fs, log) => new Promise((done) => { let tries = 0; const timer = setInterval(() => { const found = fs.readFileSync(log, "utf8").includes("[login-items-settings]"); if (found || ++tries === 30) { clearInterval(timer); done(found); } }, 100); }))(require("node:fs"), require("node:path").join(process.env.TASKER_DATA_DIR, "../run.log"))';
@@ -31,6 +32,26 @@ export default {
         "data:d.daysOff.added.length === 0",
         "not-see:12월 24일 (목)",
         "shot:되돌린뒤",
+      ],
+    },
+    {
+      name: "day-off-error-keeps-add-in-place",
+      title: "쉬는 날 더하기가 거부된 뒤 날짜를 쓰고 바로 [더하기]를 누르면 한 번에 더해진다",
+      fixes: ["#160"],
+      steps: [
+        "click-label:설정 (⌘,)",
+        "click-text:더하기",
+        "see:더할 날짜를 골라 주세요.",
+        `check:${DAY_OFF_REFUSED}`,
+        "shot:거부",
+        "click-label:쉬는 날로 더할 날짜",
+        "wait:400",
+        "type:12/24",
+        "click-text:더하기",
+        'data:d.daysOff.added.join() === "2026-12-24"',
+        `wait-for:!${DAY_OFF_REFUSED}`,
+        "see:12월 24일 (목)",
+        "shot:더한뒤",
       ],
     },
     {

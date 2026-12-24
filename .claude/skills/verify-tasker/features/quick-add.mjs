@@ -9,6 +9,7 @@ const pickDue = (date) => [
 const typeDue = (text) => ['click:input[placeholder="마감"]', "wait:400", `type:${text}`];
 const addedProject = (name) => `d.projects.find((p) => p.name === "${name}")`;
 const PROJECT_FIELD = 'input[placeholder^="업무 추가"]';
+const IGNORE = 'button[aria-label="날짜로 읽지 않기"]';
 // 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
 const fieldSays = (message) =>
   `(document.querySelector('${PROJECT_FIELD}').getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText.includes("${message}"))`;
@@ -189,6 +190,28 @@ export default {
         'click:button[aria-label="날짜로 읽지 않기"]',
         `wait-for:!${fieldSays(START_AFTER_DUE)}`,
         "shot:고친뒤",
+        "click-label:추가",
+        `data:${addedProject("12/25부터 견적서")}?.due === "2026-12-23"`,
+      ],
+    },
+    {
+      name: "project-typed-due-keeps-ignore-in-place",
+      title: "마감 칸에 날짜를 쓰고 바로 날짜로 읽지 않기를 누르면 한 번에 날짜로 읽지 않는다",
+      fixes: ["#160"],
+      steps: [
+        "click-text:마감 임박",
+        `click:${PROJECT_FIELD}`,
+        "type:12/25부터 견적서",
+        "see:이름: 견적서",
+        ...typeDue("12/23"),
+        `hover:${IGNORE}`,
+        "mouse-down",
+        "wait:200",
+        "shot:누른채",
+        `check:document.querySelector('input[placeholder="마감"]').value.includes("12월 23일")`,
+        "mouse-up",
+        `wait-for:!document.querySelector('${IGNORE}')`,
+        "shot:뗀뒤",
         "click-label:추가",
         `data:${addedProject("12/25부터 견적서")}?.due === "2026-12-23"`,
       ],
