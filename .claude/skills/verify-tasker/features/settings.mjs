@@ -10,6 +10,7 @@ export default {
   code: [
     "src/renderer/src/views/SettingsDialog.tsx",
     "src/renderer/src/app/loginItem.ts",
+    "src/renderer/src/app/useAfterPress.ts",
     "src/main/loginItem.ts",
     "src/shared/domain/apply.ts",
     "src/shared/domain/daysOff.ts",

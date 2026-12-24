@@ -357,8 +357,8 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [isIgnored, setIsIgnored] = useState(false);
   const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
-  const afterPress = useAfterPress();
-  const showError = (message: string | null) => afterPress(() => setError(message));
+  const shownError = useAfterPress(error);
+  const shownDue = useAfterPress(due);
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
@@ -381,25 +381,25 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
       setKeepsPreviewLine(false);
     }
     setTitle(value);
-    showError(null);
+    setError(null);
   };
 
   const pickDue = (value: string | undefined) => {
     setDue(value);
-    showError(null);
+    setError(null);
   };
 
   const ignore = () => {
     setIsIgnored(true);
     setKeepsPreviewLine(false);
-    showError(null);
+    setError(null);
     inputRef.current?.focus();
   };
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
     dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
-      showError(message);
+      setError(message);
       if (!message) clear();
     });
   };
@@ -434,7 +434,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
               )
             }
             onBlur={() => enterOnce({ type: "blur" })}
-            status={errorStatus(error)}
+            status={errorStatus(shownError)}
           />
         </StackItem>
         <HStack gap={2} align="start">
@@ -450,7 +450,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
             <>
               <Icon icon="calendar" size="sm" color="secondary" />
               <Text size="sm" color="secondary" maxLines={1}>
-                {quickAddPreviewText({ ...preview, due: preview.due ?? due ?? null })}
+                {quickAddPreviewText({ ...preview, due: preview.due ?? shownDue ?? null })}
               </Text>
               <IconButton
                 label="날짜로 읽지 않기"
