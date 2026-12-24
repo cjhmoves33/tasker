@@ -291,11 +291,8 @@ function ContainerHeader({ row, isCompact, isDetailOpen, onOpenDetail, dispatch 
   const progress = progressText(row.progress);
   const remaining = row.done ? null : row.remaining;
   const withoutRemaining = row.done ? "완료됨" : "마감 없음";
-  const full = [
-    row.kind === "project" ? areaName(row.area) : kind,
-    remaining ? remainingText(remaining, { withReason: true }) : withoutRemaining,
-    `진행률 ${progress}`,
-  ].join(" · ");
+  const place = row.kind === "project" ? areaName(row.area) : kind;
+  const state = `${remaining ? remainingText(remaining, { withReason: true }) : withoutRemaining} · 진행률 ${progress}`;
   const short = `${remaining?.label ?? withoutRemaining} · ${progress}`;
   return (
     <HStack align="center" gap={2} minHeight="var(--size-element-sm)">
@@ -309,22 +306,25 @@ function ContainerHeader({ row, isCompact, isDetailOpen, onOpenDetail, dispatch 
               onClose={() => setIsRenaming(false)}
             />
           ) : (
-            <Heading level={3} maxLines={1}>
-              {row.done ? (
-                row.title
-              ) : (
-                <Link type="inherit" color="inherit" weight="semibold" maxLines={1} onClick={() => setIsRenaming(true)}>
-                  {row.title}
-                </Link>
-              )}
-            </Heading>
+            <ContainerName row={row} onRename={() => setIsRenaming(true)} />
           )}
-          <HStack maxWidth="60%">
-            <Tooltip content={full} isEnabled={isCompact}>
-              <Text size="sm" color="secondary" maxLines={1}>
-                {isCompact ? short : full}
-              </Text>
-            </Tooltip>
+          <HStack gap={1} maxWidth="60%">
+            {isCompact ? (
+              <Tooltip content={`${place} · ${state}`}>
+                <Text size="sm" color="secondary" maxLines={1}>
+                  {short}
+                </Text>
+              </Tooltip>
+            ) : (
+              <>
+                <Text size="sm" color="secondary" maxLines={1}>
+                  {place}
+                </Text>
+                <Text size="sm" color="secondary" textWrap="nowrap">
+                  {` · ${state}`}
+                </Text>
+              </>
+            )}
           </HStack>
         </HStack>
       </StackItem>
@@ -342,6 +342,21 @@ function ContainerHeader({ row, isCompact, isDetailOpen, onOpenDetail, dispatch 
   );
 }
 
+function ContainerName({ row, onRename }: { row: AreaRow | ProjectRow; onRename: () => void }) {
+  const shownTitle = useAfterPress(row.title);
+  return (
+    <Heading level={3} maxLines={1}>
+      {row.done ? (
+        shownTitle
+      ) : (
+        <Link type="inherit" color="inherit" weight="semibold" maxLines={1} onClick={onRename}>
+          {shownTitle}
+        </Link>
+      )}
+    </Heading>
+  );
+}
+
 type ContainerNameFieldProps = {
   label: string;
   row: AreaRow | ProjectRow;
@@ -350,7 +365,8 @@ type ContainerNameFieldProps = {
 };
 
 function ContainerNameField({ label, row, dispatch, onClose }: ContainerNameFieldProps) {
-  const name = useDraft(row.title, (v) => ({ type: `${row.kind}.update`, id: row.id, patch: { name: v } }), dispatch);
+  const [nameAtStart] = useState(row.title);
+  const name = useDraft(nameAtStart, (v) => ({ type: `${row.kind}.update`, id: row.id, patch: { name: v } }), dispatch);
   return (
     <TextInput
       label={label}
@@ -366,7 +382,7 @@ function ContainerNameField({ label, row, dispatch, onClose }: ContainerNameFiel
       onKeyDown={(e) => {
         if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
         e.preventDefault();
-        if (e.key === "Escape") name.setDraft(row.title);
+        if (e.key === "Escape") name.setDraft(nameAtStart);
         e.currentTarget.blur();
       }}
       hasAutoFocus

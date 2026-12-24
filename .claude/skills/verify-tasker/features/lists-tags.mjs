@@ -5,6 +5,8 @@ const chipIn = (title, tag) =>
   `[...document.querySelectorAll("li")].some((l) => l.innerText.startsWith("${title}") && [...l.querySelectorAll(".astryx-token")].some((c) => c.textContent === "${tag}"))`;
 const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
 const headingIs = (text) => `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "${text}")`;
+const headerSays = (info) =>
+  `wait-for:document.querySelector("h3").closest(".astryx-layout-header").textContent.includes("${info}")`;
 const HEADER_MENU = `[...document.querySelectorAll('.astryx-layout-header [aria-label="이름 바꾸기와 삭제"]')].some((b) => b.checkVisibility())`;
 const HEADER_MENU_IN_WINDOW = `document.querySelector('[aria-label="이름 바꾸기와 삭제"]').getBoundingClientRect().right <= innerWidth - 16`;
 const LONG_NAME = "신규입사자온보딩교육자료준비담당자확인필요항목".repeat(4);
@@ -22,6 +24,13 @@ const renameClosedAs = (name) => [
   'wait-for:![...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.textContent === "태그 이름")',
   headingIs(`#${name}`),
   `data:d.tags.map((t) => t.name).join() === "${name},대기 중,검토 요청"`,
+];
+const TURN_ON_AI = [
+  "click-label:설정 (⌘,)",
+  "click-label:AI 연결",
+  'wait-for:[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "AI 연결"))?.checked',
+  "key:Escape",
+  'wait-for:!document.querySelector("dialog[open]")',
 ];
 const CONFIRM_DELETE = [
   "click:dialog[open] button[data-variant=destructive]",
@@ -146,6 +155,65 @@ export default {
       ];
     }),
     {
+      name: "rename-in-header-while-ai-renames",
+      title:
+        "머리글에서 이름을 고치는 동안 AI가 그 이름을 바꿔도 쓰던 글자가 남아, Enter는 저장하고 Esc는 AI가 바꾼 이름을 둔다",
+      fixes: ["#139"],
+      steps: [
+        ...TURN_ON_AI,
+        "click-text:신년 워크숍 준비",
+        ...[
+          ["AI가 바꾼 이름", "key:Enter", "내가 쓴 이름"],
+          ["AI가 또 바꾼 이름", "key:Escape", "AI가 또 바꾼 이름"],
+        ].flatMap(([aiName, leave, left]) => [
+          'ai:get_items { items: [{ kind: "project", id: "p1" }] }',
+          "click:h3 button",
+          "key:Meta+KeyA",
+          "type:내가 쓴 이름",
+          `ai:update_items { projects: [{ id: "p1", version: last.items[0].version, name: "${aiName}" }] }`,
+          `wait-for:[...document.querySelectorAll("li")].some((l) => l.textContent.startsWith("${aiName}"))`,
+          'check:document.activeElement.value === "내가 쓴 이름"',
+          leave,
+          headingIs(left),
+          "wait:500",
+          `data:d.projects.find((p) => p.id === "p1").name === "${left}"`,
+        ]),
+      ],
+    },
+    {
+      name: "rename-in-header-while-ai-adds",
+      title: "머리글에서 이름을 고치는 동안 AI가 할 일을 넣어도 쓰던 이름은 저장되지 않아, Esc로 버릴 수 있다",
+      fixes: ["#139"],
+      steps: [
+        ...TURN_ON_AI,
+        "click-text:신년 워크숍 준비",
+        "click:h3 button",
+        "key:Meta+KeyA",
+        "type:쓰다 만 이름",
+        'ai:add_items { tasks: [{ title: "AI가 넣은 일" }] }',
+        'data:d.tasks.some((t) => t.title === "AI가 넣은 일") && !d.projects.some((p) => p.name === "쓰다 만 이름")',
+        'check:document.activeElement.value === "쓰다 만 이름"',
+        "key:Escape",
+        headingIs("신년 워크숍 준비"),
+        "wait:500",
+        'data:d.projects.some((p) => p.name === "신년 워크숍 준비")',
+      ],
+    },
+    {
+      name: "rename-in-header-after-shorter-name",
+      title: "상세 패널에서 이름을 짧게 고치고 바로 머리글의 이름을 눌러도 클릭이 빗나가지 않아 한 번에 고칠 수 있다",
+      fixes: ["#139"],
+      steps: [
+        "click-text:신년 워크숍 준비",
+        "click-label:업무 이름",
+        "key:Meta+KeyA",
+        "type:신",
+        "click:h3 button",
+        'wait-for:document.activeElement.matches(".astryx-layout-header input") && document.activeElement.value === "신"',
+        'data:d.projects.some((p) => p.name === "신")',
+      ],
+    },
+    {
       name: "rename-in-header-done",
       title: "완료한 리스트와 업무의 이름은 머리글에서 누를 수 없고, 되돌리면 다시 고칠 수 있다",
       fixes: ["#139"],
@@ -159,7 +227,7 @@ export default {
         "click-text:완료 처리",
         `wait-for:!document.querySelector("h3 button")`,
         headingIs(name),
-        `see:${info}`,
+        headerSays(info),
         "wait:500",
         `shot:${what}`,
         `click-label:${what} 완료`,
@@ -179,7 +247,7 @@ export default {
         "click-text:확인",
         'data:(a => a.start === "2026-12-01" && a.due === "2026-12-31")(d.areas.find((a) => a.name === "회사"))',
         'wait-for:[...document.querySelectorAll("li")].some((l) => l.innerText.replace(/\\s/g, "") === "회사D-18")',
-        "see:리스트 · D-18 · 영업일 13 · 진행률 1/7",
+        headerSays("리스트 · D-18 · 영업일 13 · 진행률 1/7"),
         "click-label:메모",
         "type:올해 안에 끝낸다",
         "key:Escape",

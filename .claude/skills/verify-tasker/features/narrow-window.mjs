@@ -32,10 +32,12 @@ const FOCUSED_LABEL = `(document.activeElement.getAttribute("aria-label") ?? doc
 const LONG_NAME = "신규입사자온보딩교육자료준비담당자확인필요항목".repeat(4);
 const headerFits = (info) => `((name) => {
   const header = name.closest(".astryx-layout-header");
-  const boxes = [name, [...header.querySelectorAll("span")].find((e) => e.textContent === "${info}"), header.querySelector('[aria-label$="상세 패널 열기"]')]
+  const info = [...header.querySelectorAll("div, span")].findLast((e) => e.textContent === "${info}");
+  const boxes = [name, info, header.querySelector('[aria-label$="상세 패널 열기"]')]
     .filter((e) => e !== null).map((e) => e?.getBoundingClientRect());
   const isWhole = boxes.every((b) => b && b.width > 20 && b.right <= header.getBoundingClientRect().right - 16);
-  return isWhole && boxes.every((b, i) => i === 0 || (boxes[i - 1].right <= b.left && b.top < boxes[0].bottom && boxes[0].top < b.bottom));
+  const isProgressCut = isWhole && [info, ...info.querySelectorAll("*")].some((e) => e.textContent.endsWith("${info.split(" · ").at(-1)}") && e.scrollWidth > e.clientWidth);
+  return isWhole && !isProgressCut && boxes.every((b, i) => i === 0 || (boxes[i - 1].right <= b.left && b.top < boxes[0].bottom && boxes[0].top < b.bottom));
 })(document.querySelector("h3"))`;
 const NAME_ENDS_WITH_ELLIPSIS = `[...document.querySelectorAll("h3 *")].some((e) => e.children.length === 0 && getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth)`;
 const tooltipSays = (text) =>
@@ -691,7 +693,7 @@ export default {
     {
       name: "scope-header-long-name",
       title:
-        "이름이 길면 이름 끝만 '…'로 줄어 정보와 단추가 그대로 보이고, 리스트 이름이 길어도 업무 이름을 밀어내지 않는다",
+        "이름이 길면 이름 끝만 '…'로 줄어 정보와 단추가 그대로 보이고, 업무가 든 리스트의 이름이 길면 그 끝만 줄어 업무 이름과 남은 기간과 진행률이 그대로 보인다",
       fixes: ["#139"],
       steps: [
         "click-text:회사",
@@ -707,6 +709,8 @@ export default {
         "click-text:신년 워크숍 준비",
         `wait-for:${listNamed("신년 워크숍 준비")} && ${headerFits(`${LONG_NAME} · D-5 · 영업일 5 · 진행률 1/6`)}`,
         "shot:긴리스트의업무",
+        `hover-js:[...document.querySelector("h3").closest(".astryx-layout-header").querySelectorAll("span")].findLast((e) => e.textContent.startsWith("${LONG_NAME}"))`,
+        tooltipSays(LONG_NAME),
         "click-label:상세 패널 닫기 (Esc)",
         `click-text:${LONG_NAME}`,
         "click-label:상세 패널 닫기 (Esc)",
@@ -715,7 +719,6 @@ export default {
         `check:${NAME_ENDS_WITH_ELLIPSIS}`,
         "shot:360",
       ],
-      look: "긴리스트.png·360.png: 이름이 '…'로 끝난다",
     },
     {
       name: "sidebar-overlay",
