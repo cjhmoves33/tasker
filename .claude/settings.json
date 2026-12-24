@@ -47,6 +47,19 @@
     }
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node scripts/tidy.mjs 2>&1 | jq -Rs 'select(. != \"\") | {systemMessage: .}'",
+            "timeout": 120,
+            "statusMessage": "병합된 작업 폴더와 브랜치 정리"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",

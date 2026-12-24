@@ -23,6 +23,7 @@
     "proto": "node scripts/proto.mjs",
     "verify": "node .claude/skills/verify-tasker/run-all.mjs",
     "verify:pr": "node scripts/verify-pr.mjs",
+    "tidy": "node scripts/tidy.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir -c.mac.extendInfo.TaskerCommit=$(git describe --always --dirty --abbrev=40 --exclude='*') && node scripts/check-app-contents.mjs",
     "since-install": "node scripts/since-install.mjs"
   },
