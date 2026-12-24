@@ -146,7 +146,7 @@ export default {
     ].map(([kind, what]) => ({
       name: `new-${kind}-error-clears`,
       title: `새 ${what} 이름이 거부된 뒤 글자를 고치거나 +로 닫았다 열면 빨간 문구가 사라진다`,
-      fixes: ["#132"],
+      fixes: ["#154"],
       steps: [
         `click-label:${what} 추가`,
         `wait-for:document.activeElement?.placeholder?.startsWith("새 ${what} 이름")`,
@@ -170,7 +170,7 @@ export default {
     {
       name: "tag-rename-error-clears",
       title: "바꾸려던 태그 이름이 거부된 뒤 글자를 고치면 빨간 문구가 사라지고, 또 겹치는 이름으로 떠나면 알림이 뜬다",
-      fixes: ["#132"],
+      fixes: ["#154"],
       steps: [
         "click-text:회의",
         "click-label:이름 바꾸기와 삭제",
