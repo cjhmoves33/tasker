@@ -4,9 +4,11 @@ const inOrder = (...texts) =>
   `check:(t => ${JSON.stringify(texts)}.every((s, i, all) => i === 0 || t.indexOf(all[i - 1]) < t.indexOf(s)))(document.body.innerText)`;
 
 export default {
-  title: "완료 목록(할 일 체크·풀기, 업무 완료 확인창·되돌리기)",
+  title: "완료 목록(할 일 체크·풀기, 태그 칩, 업무 완료 확인창·되돌리기)",
   code: [
     "src/renderer/src/views/ChecklistView.tsx",
+    "src/renderer/src/views/rows.tsx",
+    "src/renderer/src/views/TagChips.tsx",
     "src/renderer/src/views/common.tsx",
     "src/shared/domain/apply.ts",
     "src/shared/domain/queries.ts",
@@ -31,6 +33,17 @@ export default {
         "shot:푼뒤",
       ],
       look: "체크뒤.png: 완료한 '리뷰 회의'에 줄이 그어져 있다",
+    },
+    {
+      name: "tag-chips",
+      title: "완료 목록의 할 일도 태그가 칩으로 보인다",
+      steps: [
+        "click-text:완료 목록",
+        "see:워크숍 안내문 정리",
+        `check:((row) => !row.innerText.includes("#") && [...row.querySelectorAll(".astryx-token")].filter((c) => c.checkVisibility({ visibilityProperty: true })).map((c) => c.textContent).join() === "회의")([...document.querySelectorAll("li")].find((l) => l.innerText.startsWith("워크숍 안내문 정리")))`,
+        "shot:완료목록",
+      ],
+      look: "완료목록.png: '회의' 칩이 진행 중인 할 일의 칩과 같은 모양이다",
     },
     {
       name: "project-complete-reopen",

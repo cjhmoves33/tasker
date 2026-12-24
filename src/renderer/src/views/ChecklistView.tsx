@@ -13,12 +13,15 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
+import { PanelRightOpen, Tag as TagIcon } from "lucide-react";
 import { type RefObject, useMemo, useState } from "react";
 import {
+  type AreaRow,
   type Command,
   type Data,
   type DetailRef,
   type ISODate,
+  type ProjectRow,
   type QuickAddSpec,
   type Row,
   type Scope,
@@ -33,6 +36,7 @@ import {
   areaName,
   asDate,
   groupTitle,
+  hasDate,
   progressText,
   quickAddPreviewText,
   remainingText,
@@ -41,7 +45,9 @@ import {
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
 import { useAfterPress } from "../app/useAfterPress";
+import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
+import { TagChips } from "./TagChips";
 import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
 import { TagMenu, TagNameField } from "./tagEditing";
@@ -94,6 +100,8 @@ export function ChecklistView({
             dispatch={dispatch}
             askConfirm={confirm.ask}
             isEmpty={view.groups.length === 0}
+            isCompact={isCompactRows}
+            isSelected={isSel}
             onOpen={onSelect}
           />
         </LayoutHeader>
@@ -107,6 +115,7 @@ export function ChecklistView({
                 scope={scope}
                 spec={view.quickAdd}
                 today={today}
+                tags={data.tags}
                 dispatch={dispatch}
                 inputRef={quickAddRef}
               />
@@ -266,6 +275,121 @@ function TagHeader({ tag, title, dispatch, askConfirm }: TagHeaderProps) {
   );
 }
 
+const CONTAINER_KIND: Record<"area" | "project", string> = { area: "리스트", project: "업무" };
+
+type ContainerHeaderProps = {
+  row: AreaRow | ProjectRow;
+  isCompact: boolean;
+  isDetailOpen: boolean;
+  onOpenDetail: () => void;
+  dispatch: Dispatch;
+};
+
+function ContainerHeader({ row, isCompact, isDetailOpen, onOpenDetail, dispatch }: ContainerHeaderProps) {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const kind = CONTAINER_KIND[row.kind];
+  const progress = progressText(row.progress);
+  const remaining = row.done ? null : row.remaining;
+  const withoutRemaining = row.done ? "완료됨" : "마감 없음";
+  const place = row.kind === "project" ? areaName(row.area) : kind;
+  const state = `${remaining ? remainingText(remaining, { withReason: true }) : withoutRemaining} · 진행률 ${progress}`;
+  const short = `${remaining?.label ?? withoutRemaining} · ${progress}`;
+  return (
+    <HStack align="center" gap={2} minHeight="var(--size-element-sm)">
+      <StackItem size="fill">
+        <HStack align="center" gap={3}>
+          {isRenaming ? (
+            <ContainerNameField
+              label={`${kind} 이름`}
+              row={row}
+              dispatch={dispatch}
+              onClose={() => setIsRenaming(false)}
+            />
+          ) : (
+            <ContainerName row={row} onRename={() => setIsRenaming(true)} />
+          )}
+          <HStack gap={1} maxWidth="60%">
+            {isCompact ? (
+              <Tooltip content={`${place} · ${state}`}>
+                <Text size="sm" color="secondary" maxLines={1}>
+                  {short}
+                </Text>
+              </Tooltip>
+            ) : (
+              <>
+                <Text size="sm" color="secondary" maxLines={1}>
+                  {place}
+                </Text>
+                <Text size="sm" color="secondary" textWrap="nowrap">
+                  {` · ${state}`}
+                </Text>
+              </>
+            )}
+          </HStack>
+        </HStack>
+      </StackItem>
+      {!isDetailOpen && (
+        <IconButton
+          label={`${kind} 상세 패널 열기`}
+          tooltip={`${kind} 상세 패널 열기`}
+          icon={<Icon icon={PanelRightOpen} size="sm" color="secondary" />}
+          variant="ghost"
+          size="sm"
+          onClick={onOpenDetail}
+        />
+      )}
+    </HStack>
+  );
+}
+
+function ContainerName({ row, onRename }: { row: AreaRow | ProjectRow; onRename: () => void }) {
+  const shownTitle = useAfterPress(row.title);
+  return (
+    <Heading level={3} maxLines={1}>
+      {row.done ? (
+        shownTitle
+      ) : (
+        <Link type="inherit" color="inherit" weight="semibold" maxLines={1} onClick={onRename}>
+          {shownTitle}
+        </Link>
+      )}
+    </Heading>
+  );
+}
+
+type ContainerNameFieldProps = {
+  label: string;
+  row: AreaRow | ProjectRow;
+  dispatch: Dispatch;
+  onClose: () => void;
+};
+
+function ContainerNameField({ label, row, dispatch, onClose }: ContainerNameFieldProps) {
+  const [nameAtStart] = useState(row.title);
+  const name = useDraft(nameAtStart, (v) => ({ type: `${row.kind}.update`, id: row.id, patch: { name: v } }), dispatch);
+  return (
+    <TextInput
+      label={label}
+      isLabelHidden
+      size="sm"
+      width="100%"
+      value={name.draft}
+      onChange={name.setDraft}
+      onBlur={() => {
+        name.save();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        if (e.key === "Escape") name.setDraft(nameAtStart);
+        e.currentTarget.blur();
+      }}
+      hasAutoFocus
+    />
+  );
+}
+
 type ScopeHeaderProps = {
   data: Data;
   today: ISODate;
@@ -273,10 +397,22 @@ type ScopeHeaderProps = {
   dispatch: Dispatch;
   askConfirm: AskConfirm;
   isEmpty: boolean;
+  isCompact: boolean;
+  isSelected: (ref: DetailRef) => boolean;
   onOpen: (ref: DetailRef) => void;
 };
 
-function ScopeHeader({ data, today, scope, dispatch, askConfirm, isEmpty, onOpen }: ScopeHeaderProps) {
+function ScopeHeader({
+  data,
+  today,
+  scope,
+  dispatch,
+  askConfirm,
+  isEmpty,
+  isCompact,
+  isSelected,
+  onOpen,
+}: ScopeHeaderProps) {
   const title = scopeTitle(scope, data);
 
   if (scope.kind === "trash") {
@@ -307,26 +443,17 @@ function ScopeHeader({ data, today, scope, dispatch, askConfirm, isEmpty, onOpen
   }
 
   if (scope.kind === "project" || scope.kind === "area") {
-    const d = detail(data, homeRefOf(scope), today, KOREAN_HOLIDAYS);
+    const ref = homeRefOf(scope);
+    const d = detail(data, ref, today, KOREAN_HOLIDAYS);
     if (d === null || d.kind === "task") return <Heading level={3}>{title}</Heading>;
-    const { row } = d;
     return (
-      <VStack gap={1}>
-        <Tooltip content={row.kind === "project" ? "업무 상세 패널 열기" : "리스트 상세 패널 열기"}>
-          <Heading level={3}>
-            <Link type="inherit" color="inherit" weight="semibold" onClick={() => onOpen(homeRefOf(scope))}>
-              {title}
-            </Link>
-          </Heading>
-        </Tooltip>
-        <Text size="sm" color="secondary">
-          {[
-            row.kind === "project" ? areaName(row.area) : "리스트",
-            row.done ? "완료됨" : row.remaining ? remainingText(row.remaining, { withReason: true }) : "마감 없음",
-            `진행률 ${progressText(row.progress)}`,
-          ].join(" · ")}
-        </Text>
-      </VStack>
+      <ContainerHeader
+        row={d.row}
+        isCompact={isCompact}
+        isDetailOpen={isSelected(ref)}
+        onOpenDetail={() => onOpen(ref)}
+        dispatch={dispatch}
+      />
     );
   }
 
@@ -346,25 +473,26 @@ type QuickAddProps = {
   scope: Scope;
   spec: QuickAddSpec;
   today: ISODate;
+  tags: Tag[];
   dispatch: Dispatch;
   inputRef: RefObject<HTMLInputElement | null>;
 };
 
-function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
+function QuickAdd({ scope, spec, today, tags, dispatch, inputRef }: QuickAddProps) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [isIgnored, setIsIgnored] = useState(false);
   const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
-  const afterPress = useAfterPress();
-  const showError = (message: string | null) => afterPress(() => setError(message));
+  const shownError = useAfterPress(error);
+  const shownDue = useAfterPress(due);
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
-    const parsed = isIgnored ? null : parseQuickAdd(title, scope, today);
+    const parsed = isIgnored ? null : parseQuickAdd(title, scope, today, tags);
     return parsed && parsed.matched.length > 0 ? parsed : null;
-  }, [title, isIgnored, scope, today]);
+  }, [title, isIgnored, scope, today, tags]);
   if (preview && !keepsPreviewLine) setKeepsPreviewLine(true);
 
   const clear = () => {
@@ -381,25 +509,26 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
       setKeepsPreviewLine(false);
     }
     setTitle(value);
-    showError(null);
+    setError(null);
   };
 
   const pickDue = (value: string | undefined) => {
     setDue(value);
-    showError(null);
+    setError(null);
   };
 
   const ignore = () => {
     setIsIgnored(true);
     setKeepsPreviewLine(false);
-    showError(null);
+    setError(null);
     inputRef.current?.focus();
   };
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
-    dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
-      showError(message);
+    const parsed = isIgnored ? null : parseQuickAdd(text, scope, today, tags);
+    dispatch(quickAddCommand(scope, text, parsed, due), (message) => {
+      setError(message);
       if (!message) clear();
     });
   };
@@ -434,7 +563,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
               )
             }
             onBlur={() => enterOnce({ type: "blur" })}
-            status={errorStatus(error)}
+            status={errorStatus(shownError)}
           />
         </StackItem>
         <HStack gap={2} align="start">
@@ -448,13 +577,18 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
           {preview && (
             <>
-              <Icon icon="calendar" size="sm" color="secondary" />
+              <Icon icon={hasDate(preview) ? "calendar" : TagIcon} size="sm" color="secondary" />
               <Text size="sm" color="secondary" maxLines={1}>
-                {quickAddPreviewText({ ...preview, due: preview.due ?? due ?? null })}
+                {quickAddPreviewText({ ...preview, due: preview.due ?? shownDue ?? null })}
               </Text>
+              {preview.creates === "task" && preview.tags.length > 0 && (
+                <HStack maxWidth="40%">
+                  <TagChips tags={preview.tags} />
+                </HStack>
+              )}
               <IconButton
-                label="날짜로 읽지 않기"
-                tooltip="날짜로 읽지 않기"
+                label="적은 그대로 추가"
+                tooltip="적은 그대로 추가"
                 icon={<Icon icon="close" size="sm" />}
                 variant="ghost"
                 size="sm"

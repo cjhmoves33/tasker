@@ -37,7 +37,7 @@ import { KOREAN_HOLIDAYS } from "./holidays";
 import { leaveFocusedText } from "./leaveFocusedField";
 import { useAiConnection } from "./useAiConnection";
 import { useExportImport } from "./useExportImport";
-import { useFocusAcrossLayouts } from "./useFocusAcrossLayouts";
+import { sameSpot, useFocusAcrossLayouts } from "./useFocusAcrossLayouts";
 import { useMenuBar } from "./useMenuBar";
 import { useSkipCovered } from "./useSkipCovered";
 import { type Dispatch, useTasker } from "./useTasker";
@@ -124,7 +124,7 @@ export function App() {
   const closeDetail = () => {
     flushSync(() => setUi((u) => ({ ...u, selected: null })));
     const hasLostFocus = () => document.activeElement === document.body;
-    if (hasLostFocus() && detailOpenedFrom.current instanceof HTMLElement) detailOpenedFrom.current.focus();
+    if (hasLostFocus() && detailOpenedFrom.current instanceof HTMLElement) sameSpot(detailOpenedFrom.current)?.focus();
     if (hasLostFocus()) focusFirstRow(listRef.current);
   };
   const setCalendarPeriod = (calendarPeriod: CalendarPeriod) => {

@@ -30,8 +30,6 @@ export const UNCLASSIFIED_LABEL = "미분류";
 export const areaName = (area: { name: string } | null) => area?.name ?? UNCLASSIFIED_LABEL;
 export const INBOX_LABEL = "기본함";
 
-export const tagsText = (tags: { name: string }[]) => tags.map((t) => `#${t.name}`).join(" ");
-
 export const RECURRENCE_LABEL: Record<Recurrence["kind"], string> = {
   daily: "매일",
   weekly: "매주",
@@ -204,7 +202,7 @@ export function scopeTitle(scope: Scope, data: Data): string {
     case "project":
       return nameOf(data.projects, scope.projectId);
     case "tag":
-      return tagsText([{ name: nameOf(data.tags, scope.tagId) }]);
+      return `#${nameOf(data.tags, scope.tagId)}`;
   }
 }
 

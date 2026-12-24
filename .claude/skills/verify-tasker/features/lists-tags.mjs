@@ -1,8 +1,12 @@
 const sidebarRow = (row) => `[...document.querySelectorAll("li")].some((l) => l.textContent === "${row}")`;
 const sidebarInOrder = (...rows) =>
   `check:(all => ${JSON.stringify(rows)}.every((row, i, want) => all.includes(row) && (i === 0 || all.indexOf(want[i - 1]) < all.indexOf(row))))([...document.querySelectorAll("li")].map((l) => l.textContent))`;
+const chipIn = (title, tag) =>
+  `[...document.querySelectorAll("li")].some((l) => l.innerText.startsWith("${title}") && [...l.querySelectorAll(".astryx-token")].some((c) => c.textContent === "${tag}"))`;
 const HEADING_TODAY = 'check:[...document.querySelectorAll("h1, h2, h3, h4")].some((h) => h.innerText === "오늘")';
 const headingIs = (text) => `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "${text}")`;
+const headerSays = (info) =>
+  `wait-for:document.querySelector("h3").closest(".astryx-layout-header").textContent.includes("${info}")`;
 const HEADER_MENU = `[...document.querySelectorAll('.astryx-layout-header [aria-label="이름 바꾸기와 삭제"]')].some((b) => b.checkVisibility())`;
 const HEADER_MENU_IN_WINDOW = `document.querySelector('[aria-label="이름 바꾸기와 삭제"]').getBoundingClientRect().right <= innerWidth - 16`;
 const LONG_NAME = "신규입사자온보딩교육자료준비담당자확인필요항목".repeat(4);
@@ -20,6 +24,13 @@ const renameClosedAs = (name) => [
   'wait-for:![...document.querySelectorAll("input")].some((i) => i.labels?.[0]?.textContent === "태그 이름")',
   headingIs(`#${name}`),
   `data:d.tags.map((t) => t.name).join() === "${name},대기 중,검토 요청"`,
+];
+const TURN_ON_AI = [
+  "click-label:설정 (⌘,)",
+  "click-label:AI 연결",
+  'wait-for:[...document.querySelectorAll("input")].find((i) => [...i.labels].some((l) => l.innerText.trim() === "AI 연결"))?.checked',
+  "key:Escape",
+  'wait-for:!document.querySelector("dialog[open]")',
 ];
 const CONFIRM_DELETE = [
   "click:dialog[open] button[data-variant=destructive]",
@@ -61,6 +72,168 @@ export default {
         "shot:바꾼뒤",
       ],
     },
+    ...[
+      { kind: "list", what: "리스트", saved: "areas", name: "회사" },
+      { kind: "project", what: "업무", saved: "projects", name: "신년 워크숍 준비" },
+    ].flatMap(({ kind, what, saved, name }) => {
+      const NEW_NAME = "월말 정산";
+      const startRenaming = [
+        "click:h3 button",
+        `wait-for:document.activeElement.matches(".astryx-layout-header input") && document.activeElement.labels[0].textContent === "${what} 이름"`,
+      ];
+      const showsEverywhere = (text) => [
+        headingIs(text),
+        `wait-for:[...document.querySelectorAll("li")].some((l) => l.textContent.startsWith("${text}"))`,
+        `wait-for:[...document.querySelectorAll('[aria-label="상세"] textarea')].some((t) => t.value === "${text}")`,
+      ];
+      const savedAs = (text) =>
+        `data:((names) => names.includes("${text}") && !names.includes("${text === name ? NEW_NAME : name}"))(d.${saved}.map((made) => made.name))`;
+      return [
+        {
+          name: `rename-${kind}-in-header`,
+          title: `머리글에서 ${what} 이름을 고치면 Enter와 바깥 클릭이 저장하고, 사이드바와 상세 패널에도 보이며, ⌘Z 한 번으로 취소된다`,
+          fixes: ["#139"],
+          steps: [
+            `click-text:${name}`,
+            ...[
+              ["key:Enter", "shot:바꾼뒤"],
+              ["click-text:태그", "wait:0"],
+            ].flatMap(([save, look]) => [
+              ...startRenaming,
+              "key:Meta+KeyA",
+              `type:${NEW_NAME}`,
+              save,
+              savedAs(NEW_NAME),
+              ...showsEverywhere(NEW_NAME),
+              look,
+              "key:Meta+KeyZ",
+              savedAs(name),
+              ...showsEverywhere(name),
+            ]),
+          ],
+        },
+        {
+          name: `rename-${kind}-in-header-cancel`,
+          title: `머리글에서 고치던 ${what} 이름은 Esc를 누르면 버려지고 빈 이름은 저장되지 않으며, 상세 패널은 열린 채다`,
+          fixes: ["#139"],
+          steps: [
+            `click-text:${name}`,
+            ...startRenaming,
+            "key:Meta+KeyA",
+            "type:쓰다 만 이름",
+            "key:Escape",
+            ...showsEverywhere(name),
+            ...startRenaming,
+            "key:Meta+KeyA",
+            "key:Backspace",
+            "key:Enter",
+            "see:이름은 비워 둘 수 없습니다. 원래대로 돌렸습니다.",
+            ...showsEverywhere(name),
+            "shot:거부",
+            "wait:500",
+            savedAs(name),
+          ],
+        },
+        {
+          name: `rename-${kind}-in-header-keyboard`,
+          title: `머리글의 ${what} 이름을 키보드로 열어 한글로 고치고, 조합하던 중 Enter 한 번으로 저장한다`,
+          fixes: ["#139"],
+          steps: [
+            `click-text:${name}`,
+            'eval:document.querySelector("h3 button").focus()',
+            "key:Enter",
+            startRenaming[1],
+            "key:Meta+KeyA",
+            "type:월말 정",
+            "compose-key:산+Enter",
+            ...showsEverywhere(NEW_NAME),
+            savedAs(NEW_NAME),
+            "key:Meta+KeyZ",
+            savedAs(name),
+          ],
+        },
+      ];
+    }),
+    {
+      name: "rename-in-header-while-ai-renames",
+      title:
+        "머리글에서 이름을 고치는 동안 AI가 그 이름을 바꿔도 쓰던 글자가 남아, Enter는 저장하고 Esc는 AI가 바꾼 이름을 둔다",
+      fixes: ["#139"],
+      steps: [
+        ...TURN_ON_AI,
+        "click-text:신년 워크숍 준비",
+        ...[
+          ["AI가 바꾼 이름", "key:Enter", "내가 쓴 이름"],
+          ["AI가 또 바꾼 이름", "key:Escape", "AI가 또 바꾼 이름"],
+        ].flatMap(([aiName, leave, left]) => [
+          'ai:get_items { items: [{ kind: "project", id: "p1" }] }',
+          "click:h3 button",
+          "key:Meta+KeyA",
+          "type:내가 쓴 이름",
+          `ai:update_items { projects: [{ id: "p1", version: last.items[0].version, name: "${aiName}" }] }`,
+          `wait-for:[...document.querySelectorAll("li")].some((l) => l.textContent.startsWith("${aiName}"))`,
+          'check:document.activeElement.value === "내가 쓴 이름"',
+          leave,
+          headingIs(left),
+          "wait:500",
+          `data:d.projects.find((p) => p.id === "p1").name === "${left}"`,
+        ]),
+      ],
+    },
+    {
+      name: "rename-in-header-while-ai-adds",
+      title: "머리글에서 이름을 고치는 동안 AI가 할 일을 넣어도 쓰던 이름은 저장되지 않아, Esc로 버릴 수 있다",
+      fixes: ["#139"],
+      steps: [
+        ...TURN_ON_AI,
+        "click-text:신년 워크숍 준비",
+        "click:h3 button",
+        "key:Meta+KeyA",
+        "type:쓰다 만 이름",
+        'ai:add_items { tasks: [{ title: "AI가 넣은 일" }] }',
+        'data:d.tasks.some((t) => t.title === "AI가 넣은 일") && !d.projects.some((p) => p.name === "쓰다 만 이름")',
+        'check:document.activeElement.value === "쓰다 만 이름"',
+        "key:Escape",
+        headingIs("신년 워크숍 준비"),
+        "wait:500",
+        'data:d.projects.some((p) => p.name === "신년 워크숍 준비")',
+      ],
+    },
+    {
+      name: "rename-in-header-after-shorter-name",
+      title: "상세 패널에서 이름을 짧게 고치고 바로 머리글의 이름을 눌러도 클릭이 빗나가지 않아 한 번에 고칠 수 있다",
+      fixes: ["#139"],
+      steps: [
+        "click-text:신년 워크숍 준비",
+        "click-label:업무 이름",
+        "key:Meta+KeyA",
+        "type:신",
+        "click:h3 button",
+        'wait-for:document.activeElement.matches(".astryx-layout-header input") && document.activeElement.value === "신"',
+        'data:d.projects.some((p) => p.name === "신")',
+      ],
+    },
+    {
+      name: "rename-in-header-done",
+      title: "완료한 리스트와 업무의 이름은 머리글에서 누를 수 없고, 되돌리면 다시 고칠 수 있다",
+      fixes: ["#139"],
+      steps: [
+        ["연락처 점검", "업무", "동호회 · 완료됨 · 진행률 1/1"],
+        ["가족 여행", "리스트", "리스트 · 완료됨 · 진행률 2/2"],
+      ].flatMap(([name, what, info]) => [
+        `click-text:${name}`,
+        headingIs(name),
+        `click-label:${what} 완료`,
+        "click-text:완료 처리",
+        `wait-for:!document.querySelector("h3 button")`,
+        headingIs(name),
+        headerSays(info),
+        "wait:500",
+        `shot:${what}`,
+        `click-label:${what} 완료`,
+        `wait-for:document.querySelector("h3 button")?.textContent === "${name}"`,
+      ]),
+    },
     {
       name: "list-period-memo",
       title: "리스트의 상세 패널에서 기간과 메모를 정하면 사이드바와 머리글에 남은 기간이 보인다",
@@ -74,7 +247,7 @@ export default {
         "click-text:확인",
         'data:(a => a.start === "2026-12-01" && a.due === "2026-12-31")(d.areas.find((a) => a.name === "회사"))',
         'wait-for:[...document.querySelectorAll("li")].some((l) => l.innerText.replace(/\\s/g, "") === "회사D-18")',
-        "see:리스트 · D-18 · 영업일 13 · 진행률 1/7",
+        headerSays("리스트 · D-18 · 영업일 13 · 진행률 1/7"),
         "click-label:메모",
         "type:올해 안에 끝낸다",
         "key:Escape",
@@ -332,7 +505,7 @@ export default {
         "type:미팅",
         "key:Enter",
         'data:d.tags.some((t) => t.name === "미팅") && !d.tags.some((t) => t.name === "회의")',
-        "see:#미팅",
+        `wait-for:${chipIn("리뷰 회의", "미팅")}`,
         `check:${sidebarRow("미팅3")}`,
         "shot:바꾼뒤",
       ],
@@ -352,7 +525,7 @@ export default {
         "click:dialog[open] button[data-variant=destructive]",
         'data:!d.tags.some((t) => t.name === "회의") && d.tasks.every((t) => !t.tagIds.includes("g1")) && d.tasks.filter((t) => ["리뷰 회의", "팀 모임", "주간 보고 작성", "워크숍 안내문 정리"].includes(t.title) && t.deletedAt === null).length === 4',
         HEADING_TODAY,
-        "not-see:#회의",
+        `check:!${chipIn("리뷰 회의", "회의")}`,
         `check:!${sidebarRow("회의3")}`,
         "see:리뷰 회의",
         "see:팀 모임",
@@ -360,7 +533,7 @@ export default {
         "shot:지운뒤",
         "key:Meta+KeyZ",
         'data:d.tags.some((t) => t.id === "g1" && t.name === "회의") && d.tasks.filter((t) => t.tagIds.includes("g1")).length === 4',
-        "see:#회의",
+        `wait-for:${chipIn("리뷰 회의", "회의")}`,
         HEADING_TODAY,
         "shot:실행취소뒤",
       ],

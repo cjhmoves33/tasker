@@ -105,6 +105,7 @@ export type Command =
       due?: ISODate | null;
       time?: string | null;
       recurrence?: RecurrenceInput | null;
+      tagIds?: string[];
     }
   | { type: "dayOff.add"; date: ISODate }
   | { type: "dayOff.remove"; date: ISODate }
@@ -285,7 +286,9 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
         const asked = { start: command.start ?? null, due: command.due ?? null };
         const period = scope.kind === "today" || scope.kind === "next7" ? startingToday(asked, ctx.today) : asked;
         const projectId = scope.kind === "project" ? scope.projectId : null;
-        const tagIds = scope.kind === "tag" ? [find(data.tags, scope.tagId).id] : [];
+        const scopeTagIds = scope.kind === "tag" ? [scope.tagId] : [];
+        const tagIds = [...new Set([...scopeTagIds, ...(command.tagIds ?? [])])];
+        tagIds.forEach((tagId) => find(data.tags, tagId));
         const created = createTask(data, { title, projectId, ...period, time: command.time ?? null }, tagIds, ctx);
         if (!command.recurrence) return created.data;
         return apply(created.data, { type: "task.recur", id: created.task.id, recurrence: command.recurrence }, ctx);
@@ -459,8 +462,10 @@ function requireTagName(name: string): string {
   return requireName(name.trim().replace(/^#+/, ""));
 }
 
+export const isSameTagName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 const tagNamed = (data: Data, name: string, exceptId?: string): Tag | undefined =>
-  data.tags.find((t) => t.id !== exceptId && t.name.toLowerCase() === name.toLowerCase());
+  data.tags.find((t) => t.id !== exceptId && isSameTagName(t.name, name));
 
 const withoutTag = (task: Task, tagId: string): Task => ({ ...task, tagIds: task.tagIds.filter((id) => id !== tagId) });
 

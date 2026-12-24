@@ -1,14 +1,17 @@
 const emptyTrashButtonDisabled = (isDisabled) =>
   `check:[...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "휴지통 비우기").getAttribute("aria-disabled") ${isDisabled ? "===" : "!=="} "true"`;
 const CONFIRM_DESTRUCTIVE = "click:dialog[open] button[data-variant=destructive]";
+const chipsIn = (rows, title) =>
+  `[...([...document.querySelectorAll("${rows}")].find((r) => r.innerText.startsWith("${title}"))?.querySelectorAll(".astryx-token") ?? [])].filter((c) => c.checkVisibility({ visibilityProperty: true }))`;
 
 export default {
-  title: "휴지통과 검색(지우기, 복원, 영구 삭제·비우기 확인창, 찾아 열기)",
+  title: "휴지통과 검색(지우기, 복원, 영구 삭제·비우기 확인창, 찾아 열기, 태그 칩)",
   code: [
     "src/renderer/src/app/useTrash.tsx",
     "src/renderer/src/views/ChecklistView.tsx",
     "src/renderer/src/views/rows.tsx",
     "src/renderer/src/views/SearchPalette.tsx",
+    "src/renderer/src/views/TagChips.tsx",
     "src/shared/domain/apply.ts",
     "src/shared/domain/queries.ts",
   ],
@@ -47,6 +50,49 @@ export default {
         "key:Enter",
         'wait-for:[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목" && i.value === "전화번호 확인하기")',
         "shot:연뒤",
+      ],
+    },
+    {
+      name: "tag-chips",
+      title: "휴지통과 검색 결과의 할 일도 태그가 칩으로 보이고, 검색 결과의 칩을 눌러도 그 할 일이 열린다",
+      steps: [
+        "click-text:리뷰 회의",
+        "click-label:삭제",
+        "click-text:휴지통",
+        `wait-for:${chipsIn("li", "리뷰 회의")}.map((c) => c.textContent).join() === "회의"`,
+        "not-see:#회의",
+        "shot:휴지통",
+        "click-label:검색 (⌘K)",
+        "type:참석",
+        `wait-for:${chipsIn("[role=option]", "참석 인원 확인")}.map((c) => c.textContent).join() === "대기 중,검토 요청"`,
+        "see:할 일 · 신년 워크숍 준비 · 12/10",
+        "not-see:#대기 중",
+        "wait:500",
+        "shot:검색",
+        `hover-js:${chipsIn("[role=option]", "참석 인원 확인")}[0]`,
+        "mouse-down",
+        "mouse-up",
+        'wait-for:[...document.querySelectorAll("textarea")].some((i) => i.labels?.[0]?.innerText === "할 일 제목" && i.value === "참석 인원 확인")',
+      ],
+    },
+    {
+      name: "tag-overflow-in-search",
+      title:
+        "창 폭 360에서 태그가 많은 할 일을 찾으면 들어가지 않는 태그가 +n으로 줄어 검색 결과가 옆으로 넘치지 않는다",
+      fixes: ["#120"],
+      steps: [
+        "click-text:참석 인원 확인",
+        'click:[aria-label="상세"] button[aria-label="태그 추가"]',
+        ...["외부 협력", "이번 주 안에", "회의"].flatMap((name) => [`type:${name}`, "wait:200", "key:Enter"]),
+        'data:d.tasks.find((t) => t.title === "참석 인원 확인").tagIds.length === 5',
+        "click-label:상세 패널 닫기 (Esc)",
+        "viewport:360,700",
+        "click-label:검색 (⌘K)",
+        "type:참석",
+        `wait-for:/^\\+\\d$/.test(${chipsIn("[role=option]", "참석 인원 확인")}.at(-1)?.textContent)`,
+        'check:((list) => list.scrollWidth <= list.clientWidth)(document.querySelector("dialog[open] [role=listbox]"))',
+        "wait:500",
+        "shot:검색",
       ],
     },
     {

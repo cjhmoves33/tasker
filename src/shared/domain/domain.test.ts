@@ -478,7 +478,7 @@ describe("빠른 추가 문장으로 만들기", () => {
   const inbox: Scope = { kind: "inbox" };
 
   const fromSentence = (text: string, scope: Scope, today = TODAY, pickedDue?: string) =>
-    quickAddCommand(scope, text, parseQuickAdd(text, scope, today), pickedDue);
+    quickAddCommand(scope, text, parseQuickAdd(text, scope, today, []), pickedDue);
 
   function madeTask(data: Data, title: string, today = TODAY) {
     const d = detail(data, { kind: "task", id: taskId(data, title) }, today, NO_HOLIDAYS);
@@ -570,6 +570,46 @@ describe("빠른 추가 문장으로 만들기", () => {
       record(h, { type: "quickAdd", scope: inbox, title: "운동", ...day(null), recurrence: daily }, ctx()),
     ).toThrow(new DomainError("recurrence-needs-date"));
     expect(outline(h.data, inbox)).toEqual([]);
+  });
+
+  describe("#태그를 적으면", () => {
+    const withTags = run([
+      { type: "tag.create", name: "회의" },
+      { type: "tag.create", name: "대기 중" },
+    ]);
+    const add = (text: string, scope: Scope) =>
+      quickAddCommand(scope, text, parseQuickAdd(text, scope, TODAY, withTags.tags), undefined);
+    const tagNames = (data: Data, title: string) => {
+      const d = detail(data, { kind: "task", id: taskId(data, title) }, TODAY, NO_HOLIDAYS);
+      return d?.kind === "task" ? d.row.tags.map((t) => t.name) : null;
+    };
+
+    it("할 일에 붙고, 실행 취소 한 번에 할 일이 사라진다. 태그는 그대로 남는다", () => {
+      const added = record(startHistory(withTags), add("내일 견적서 #회의", inbox), ctx());
+      expect(tagNames(added.data, "견적서")).toEqual(["회의"]);
+      expect(undo(added).data).toEqual(withTags);
+    });
+
+    it("반복 할 일에도 붙는다", () => {
+      expect(tagNames(apply(withTags, add("매주 월요일 보고 #회의", inbox), ctx()), "보고")).toEqual(["회의"]);
+    });
+
+    it("없는 태그는 새로 만들지 않고 제목에 남긴다", () => {
+      const data = apply(withTags, add("견적서 #없는태그", inbox), ctx());
+      expect(tagNames(data, "견적서 #없는태그")).toEqual([]);
+      expect(data.tags).toEqual(withTags.tags);
+    });
+
+    it("태그 범위에서는 그 범위의 태그와 함께 붙고, 같은 태그를 적어도 한 번만 붙는다", () => {
+      const scope: Scope = { kind: "tag", tagId: withTags.tags[0].id };
+      const data = apply(withTags, add("견적서 #대기 중 #회의", scope), ctx());
+      expect(tagNames(data, "견적서")).toEqual(["회의", "대기 중"]);
+    });
+
+    it("그사이 지운 태그면 거부하고 할 일도 만들지 않는다", () => {
+      const deleted = apply(withTags, { type: "tag.delete", id: withTags.tags[0].id }, ctx());
+      expect(errorCodeOf(() => apply(deleted, add("견적서 #회의", inbox), ctx()))).toBe("not-found");
+    });
   });
 
   it("받은 날짜가 없으면 범위의 기본값을 쓴다", () => {
@@ -3525,11 +3565,12 @@ describe("빠른 추가 문장 해석", () => {
     ...day(null),
     time: null,
     recurrence: null,
+    tags: [],
     matched: [],
   });
 
   function task(text: string, today = FRI, scope: Scope = TODAY_SCOPE) {
-    const parsed = parseQuickAdd(text, scope, today);
+    const parsed = parseQuickAdd(text, scope, today, []);
     if (parsed?.creates !== "task") throw new Error("할 일을 만드는 범위가 아니다");
     const { title, start, due, time, recurrence } = parsed;
     return { title, start, due, time, recurrence };
@@ -3578,11 +3619,11 @@ describe("빠른 추가 문장 해석", () => {
   });
 
   it("알아들은 말은 붙은 조사와 함께 제목에서 빠지고, 그 위치를 문장 순서로 준다", () => {
-    expect(parseQuickAdd("모레 오후 3시 리뷰", TODAY_SCOPE, FRI)?.matched).toEqual([
+    expect(parseQuickAdd("모레 오후 3시 리뷰", TODAY_SCOPE, FRI, [])?.matched).toEqual([
       { start: 0, end: 2 },
       { start: 3, end: 8 },
     ]);
-    expect(parseQuickAdd("회의록 내일까지 정리", TODAY_SCOPE, FRI)).toMatchObject({
+    expect(parseQuickAdd("회의록 내일까지 정리", TODAY_SCOPE, FRI, [])).toMatchObject({
       title: "회의록 정리",
       matched: [{ start: 4, end: 8 }],
     });
@@ -3603,8 +3644,8 @@ describe("빠른 추가 문장 해석", () => {
     expect(task("회의 내일, 정리")).toMatchObject({ title: "회의 정리", ...day("2026-12-12") });
     expect(task("정말? 리뷰 오후 3시! 꼭.")).toMatchObject({ title: "정말? 리뷰 꼭.", time: "15:00" });
     expect(task("v2.1 검토 내일")).toMatchObject({ title: "v2.1 검토", ...day("2026-12-12") });
-    expect(parseQuickAdd("회의 내일.", TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 3, end: 5 }]);
-    expect(parseQuickAdd("내일!", TODAY_SCOPE, FRI)).toMatchObject({ title: "내일!", ...day(null), matched: [] });
+    expect(parseQuickAdd("회의 내일.", TODAY_SCOPE, FRI, [])?.matched).toEqual([{ start: 3, end: 5 }]);
+    expect(parseQuickAdd("내일!", TODAY_SCOPE, FRI, [])).toMatchObject({ title: "내일!", ...day(null), matched: [] });
   });
 
   it("말을 빼고 제목 앞뒤에 남은 쉼표는 지우고, 제목 가운데의 쉼표는 그대로 둔다", () => {
@@ -3613,7 +3654,7 @@ describe("빠른 추가 문장 해석", () => {
     expect(task("내일 오후 3시, 리뷰,")).toMatchObject({ title: "리뷰", ...day("2026-12-12"), time: "15:00" });
     expect(task("회의록, 내일 정리")).toMatchObject({ title: "회의록, 정리", ...day("2026-12-12") });
     expect(task("기획, 자료 리뷰 금요일")).toMatchObject({ title: "기획, 자료 리뷰", ...day("2026-12-11") });
-    expect(parseQuickAdd("내일, 회의록 정리", TODAY_SCOPE, FRI)?.matched).toEqual([{ start: 0, end: 2 }]);
+    expect(parseQuickAdd("내일, 회의록 정리", TODAY_SCOPE, FRI, [])?.matched).toEqual([{ start: 0, end: 2 }]);
   });
 
   it("달력에 없는 날짜와 시각은 읽지 않는다", () => {
@@ -3636,7 +3677,7 @@ describe("빠른 추가 문장 해석", () => {
 
   it("날짜로 읽을 말이 없으면 쓴 글자 그대로가 제목이다(v2와 같다)", () => {
     const title = " 회의록  정리 ";
-    expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
+    expect(parseQuickAdd(title, TODAY_SCOPE, FRI, [])).toEqual(unread(title));
   });
 
   it("날짜처럼 보여도 단어의 일부면 읽지 않는다", () => {
@@ -3653,7 +3694,7 @@ describe("빠른 추가 문장 해석", () => {
       "12.24 송년회",
     ];
     for (const title of titles) {
-      expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
+      expect(parseQuickAdd(title, TODAY_SCOPE, FRI, [])).toEqual(unread(title));
     }
   });
 
@@ -3827,13 +3868,111 @@ describe("빠른 추가 문장 해석", () => {
 
   it("알아들은 말을 빼니 제목이 비면 날짜로 읽지 않고 쓴 글자 전체가 제목이다", () => {
     for (const title of ["내일", "금요일까지", "매일", "오늘 오후 3시", " 매주 월, 수 ", "내일,", "오늘, 3시"]) {
-      expect(parseQuickAdd(title, TODAY_SCOPE, FRI)).toEqual(unread(title));
+      expect(parseQuickAdd(title, TODAY_SCOPE, FRI, [])).toEqual(unread(title));
     }
+  });
+
+  describe("이미 있는 태그의 이름과 맞는 #태그", () => {
+    const TAGS = ["회의", "대기", "대기 중", "VIP", "C++", "a.b", "이번 주 금요일"].map((name) => ({ id: name, name }));
+    const read = (text: string, scope: Scope = TODAY_SCOPE) => parseQuickAdd(text, scope, FRI, TAGS);
+    const tagged = (text: string) => {
+      const parsed = read(text);
+      return parsed?.creates === "task" ? [parsed.title, ...parsed.tags.map((t) => t.name)] : null;
+    };
+
+    it("제목에서 빠지고 붙을 태그가 된다. 없는 태그와 이슈 번호는 제목에 남는다", () => {
+      expect(tagged("내일 견적서 #회의")).toEqual(["견적서", "회의"]);
+      expect(tagged("#대기 중 견적서 확인")).toEqual(["견적서 확인", "대기 중"]);
+      for (const title of ["#119 확인", "견적서 #없는태그"]) expect(read(title)).toEqual(unread(title));
+    });
+
+    it("날짜·시각·반복과 함께 읽고, 알아들은 자리를 문장 순서로 준다", () => {
+      expect(read("내일 #회의 견적서 오후 3시")).toEqual({
+        creates: "task",
+        title: "견적서",
+        ...day("2026-12-12"),
+        time: "15:00",
+        recurrence: null,
+        tags: [{ id: "회의", name: "회의" }],
+        matched: [
+          { start: 0, end: 2 },
+          { start: 3, end: 6 },
+          { start: 11, end: 16 },
+        ],
+      });
+    });
+
+    it("적은 순서대로 붙고, 같은 태그를 두 번 적어도 한 번만 붙는다", () => {
+      expect(tagged("#대기 중 견적서 #회의 #대기 중")).toEqual(["견적서", "대기 중", "회의"]);
+    });
+
+    it("대소문자를 구분하지 않고, 이름에 든 기호를 글자 그대로 견준다", () => {
+      expect(tagged("#vip 응대")).toEqual(["응대", "VIP"]);
+      expect(tagged("#c++ 공부")).toEqual(["공부", "C++"]);
+      expect(tagged("#axb 정리")).toEqual(["#axb 정리"]);
+    });
+
+    it("여러 이름과 맞으면 가장 긴 이름이다. 이름 뒤에 글자가 더 있으면 맞지 않는다", () => {
+      expect(tagged("#대기 중 확인")).toEqual(["확인", "대기 중"]);
+      expect(tagged("#대기 중단 확인")).toEqual(["중단 확인", "대기"]);
+      expect(tagged("#회의록 정리")).toEqual(["#회의록 정리"]);
+      expect(tagged("#회의에 참석")).toEqual(["#회의에 참석"]);
+    });
+
+    it("이름 뒤의 점이나 물결표에 글자가 붙어 있으면 다른 이름이라 제목에 그대로 남는다", () => {
+      for (const title of [
+        "#VIP.2 응대",
+        "#a.b.c 정리",
+        "보고서 #회의.txt 검토",
+        "정리 #VIP~VVIP 비교",
+        "#회의?록 정리",
+      ])
+        expect(read(title)).toEqual(unread(title));
+      expect(tagged("견적서 #회의.")).toEqual(["견적서", "회의"]);
+      expect(tagged("#회의... 견적서")).toEqual(["견적서", "회의"]);
+    });
+
+    it("#은 글의 처음이나 띄어쓰기 뒤에 있어야 한다", () => {
+      expect(tagged("견적서#회의")).toEqual(["견적서#회의"]);
+      expect(tagged("##회의 정리")).toEqual(["##회의 정리"]);
+    });
+
+    it("이름 바로 뒤의 구두점은 날짜와 같이 제목에서 빠진다", () => {
+      expect(tagged("견적서 #회의, 확인")).toEqual(["견적서 확인", "회의"]);
+      expect(tagged("견적서 #회의!")).toEqual(["견적서", "회의"]);
+    });
+
+    it("태그로 읽은 글자 안의 날짜 말은 날짜로 읽지 않는다", () => {
+      expect(read("#이번 주 금요일 보고")).toMatchObject({
+        title: "보고",
+        ...day(null),
+        tags: [{ name: "이번 주 금요일" }],
+      });
+      expect(read("#이번 주 월요일 보고")).toMatchObject({ title: "#이번 주 보고", ...day("2026-12-14"), tags: [] });
+    });
+
+    it("태그를 빼니 제목이 비면 태그로 읽지 않고 쓴 글자 전체가 제목이다", () => {
+      for (const title of ["#회의", "내일 #회의", "#회의 #대기 중"]) expect(read(title)).toEqual(unread(title));
+    });
+
+    it("업무를 만드는 범위에서는 이름에 그대로 남는다", () => {
+      expect(read("금요일까지 기획서 #회의", { kind: "area", areaId: "a1" })).toEqual({
+        creates: "project",
+        title: "기획서 #회의",
+        start: null,
+        due: FRI,
+        matched: [{ start: 0, end: 5 }],
+      });
+      expect(read("보고 #이번 주 금요일", { kind: "area", areaId: "a1" })).toMatchObject({
+        title: "보고 #이번 주 금요일",
+        due: null,
+      });
+    });
   });
 
   describe("업무를 만드는 범위", () => {
     const AREA: Scope = { kind: "area", areaId: "a1" };
-    const project = (text: string, scope: Scope = AREA) => parseQuickAdd(text, scope, TODAY);
+    const project = (text: string, scope: Scope = AREA) => parseQuickAdd(text, scope, TODAY, []);
 
     it("날짜 말을 마감으로 읽는다", () => {
       expect(project("금요일까지 기획서")).toEqual({
@@ -3883,8 +4022,8 @@ describe("빠른 추가 문장 해석", () => {
   });
 
   it("입력창이 없는 범위(완료·휴지통)에서는 해석하지 않는다", () => {
-    expect(parseQuickAdd("내일 회의록 정리", { kind: "completed" }, FRI)).toBeNull();
-    expect(parseQuickAdd("내일 회의록 정리", { kind: "trash" }, FRI)).toBeNull();
+    expect(parseQuickAdd("내일 회의록 정리", { kind: "completed" }, FRI, [])).toBeNull();
+    expect(parseQuickAdd("내일 회의록 정리", { kind: "trash" }, FRI, [])).toBeNull();
   });
 });
 

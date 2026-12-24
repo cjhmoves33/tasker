@@ -29,6 +29,7 @@ import {
   lastTryAfterRead,
   loginItemView,
 } from "../app/loginItem";
+import { useAfterPress } from "../app/useAfterPress";
 import type { Dispatch } from "../app/useTasker";
 import { errorStatus, useRejectionToast } from "./common";
 
@@ -252,6 +253,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
   const [year, setYear] = useState(() => yearOf(today));
   const [date, setDate] = useState<ISODateString | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const shownError = useAfterPress(error);
   const rejectionToast = useRejectionToast();
   const view = useMemo(() => daysOffYear(data, year, KOREAN_HOLIDAYS), [data, year]);
 
@@ -361,7 +363,7 @@ function DaysOffSettings({ data, today, dispatch }: Omit<Props, "isOpen" | "onOp
               setDate(v ?? undefined);
               setError(null);
             }}
-            status={errorStatus(error)}
+            status={errorStatus(shownError)}
           />
           <Button label="더하기" variant="primary" onClick={add} />
         </HStack>

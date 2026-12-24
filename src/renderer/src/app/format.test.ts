@@ -13,7 +13,6 @@ import {
   remainingText,
   scheduleText,
   shortDate,
-  tagsText,
   taskPeriodText,
 } from "./format";
 
@@ -29,7 +28,7 @@ const remaining = (r: Partial<Remaining>): Remaining => ({
 });
 
 function preview(text: string, scope: Parameters<typeof parseQuickAdd>[1]): string {
-  const parsed = parseQuickAdd(text, scope, SUNDAY);
+  const parsed = parseQuickAdd(text, scope, SUNDAY, []);
   if (!parsed) throw new Error(`입력창이 없는 범위다: ${scope.kind}`);
   return quickAddPreviewText(parsed);
 }
@@ -107,11 +106,6 @@ it("할 일의 날짜 버튼은 하루짜리면 시각까지, 여러 날짜리�
 
 it('진행률은 "끝낸 수/전체 수": 3/10', () => {
   expect(progressText({ done: 3, total: 10 })).toBe("3/10");
-});
-
-it('붙은 태그 이름은 #을 붙여 한 칸씩 띄운다: "#회의 #대기 중"', () => {
-  expect(tagsText([{ name: "회의" }, { name: "대기 중" }])).toBe("#회의 #대기 중");
-  expect(tagsText([])).toBe("");
 });
 
 describe("남은 기간과 영업일", () => {
