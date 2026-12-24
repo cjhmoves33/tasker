@@ -396,7 +396,7 @@ describe("리스트", () => {
   });
 });
 
-describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것을 하나씩 다시 끌지 않게 함께 옮긴다", () => {
+describe("업무를 통째로 옮기기(project.move): 미루는 일이라 안에 든 것을 하나씩 다시 끌지 않게 함께 옮긴다", () => {
   const base = run([
     area("워크숍 계획"),
     project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
@@ -417,7 +417,7 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     ]);
 
   it("업무를 옮기면 완료하지 않은 할 일이 같은 날 수만큼 함께 움직이고, 실행 취소 한 번에 모두 돌아온다", () => {
-    const moved = record(startHistory(base), { type: "period.move", kind: "project", id: "id2", days: 3 }, ctx());
+    const moved = record(startHistory(base), { type: "project.move", id: "id2", days: 3 }, ctx());
     expect(periods(moved.data)).toEqual(
       new Map([
         ...periods(base),
@@ -428,18 +428,6 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     expect(undo(moved).data).toEqual(base);
   });
 
-  it("리스트를 옮기면 진행 중인 업무와 그 할 일까지 함께 움직인다", () => {
-    const moved = apply(base, { type: "period.move", kind: "area", id: "id1", days: -1 }, ctx());
-    expect(periods(moved)).toEqual(
-      new Map([
-        ...periods(base),
-        ["워크숍 계획", ["2026-11-30", "2027-01-07"]],
-        ["워크숍 안내", ["2026-11-30", "2026-12-17"]],
-        ["숙소 예약", ["2026-12-07", "2026-12-09"]],
-      ]),
-    );
-  });
-
   it("끝을 늘이거나 줄이면 그것만 바뀐다", () => {
     const shorter = apply(base, { type: "project.update", id: "id2", patch: { due: "2026-12-09" } }, ctx());
     expect(periods(shorter)).toEqual(new Map([...periods(base), ["워크숍 안내", ["2026-12-01", "2026-12-09"]]]));
@@ -447,12 +435,7 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
 
   it("완료한 것은 옮길 수 없다", () => {
     const done = apply(base, { type: "area.complete", id: "id1" }, ctx());
-    for (const [kind, id] of [
-      ["area", "id1"],
-      ["project", "id2"],
-      ["task", "id3"],
-    ] as const)
-      expect(codeOf(() => apply(done, { type: "period.move", kind, id, days: 1 }, ctx()))).toBe("not-movable");
+    expect(codeOf(() => apply(done, { type: "project.move", id: "id2", days: 1 }, ctx()))).toBe("not-movable");
   });
 });
 

@@ -738,11 +738,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).projects.map((p) => [p.name, p.start, p.due]);
 
   it("업무 막대를 끌면 시작일과 마감이 같은 날수만큼 옮겨 간다", () => {
-    const moved = apply(
-      base,
-      { type: "period.move", kind: "project", id: projectId(base, "워크숍 준비"), days: 3 },
-      ctx(),
-    );
+    const moved = apply(base, { type: "project.move", id: projectId(base, "워크숍 준비"), days: 3 }, ctx());
 
     expect(bars(moved)).toEqual([
       ["워크숍 준비", "2026-12-04", "2026-12-21"],
@@ -752,7 +748,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("시작일이 없는 업무를 끌면 마감만 옮기고, 시작일은 계속 없다", () => {
     const id = projectId(base, "설문 조사");
-    const moved = apply(base, { type: "period.move", kind: "project", id, days: -3 }, ctx());
+    const moved = apply(base, { type: "project.move", id, days: -3 }, ctx());
 
     expect(bars(moved)).toEqual([
       ["워크숍 준비", "2026-12-01", "2026-12-18"],
@@ -881,7 +877,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     expect(() => apply(data, { type: "task.move", id: "id2", date: "2026-12-10", time: null }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
-    expect(() => apply(data, { type: "period.move", kind: "project", id: "id1", days: 3 }, ctx())).toThrow(
+    expect(() => apply(data, { type: "project.move", id: "id1", days: 3 }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
   });
@@ -935,7 +931,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("끌기 한 번은 실행 취소 한 단계다", () => {
     const id = projectId(base, "워크숍 준비");
-    const moved = record(startHistory(base), { type: "period.move", kind: "project", id, days: 7 }, ctx());
+    const moved = record(startHistory(base), { type: "project.move", id, days: 7 }, ctx());
 
     expect(bars(moved.data)[0]).toEqual(["워크숍 준비", "2026-12-08", "2026-12-25"]);
     expect(bars(undo(moved).data)[0]).toEqual(["워크숍 준비", "2026-12-01", "2026-12-18"]);
@@ -3957,7 +3953,7 @@ describe("기간 규칙(리스트·업무·할 일의 명령이 함께 쓴다)",
 
   it("통째로 옮기면 있는 날짜만 같은 날수만큼 옮긴다", () => {
     const moved = (period: { start: string | null; due: string | null }, days: number) => {
-      const [p] = run([project(period), { type: "period.move", kind: "project", id: "id1", days }]).projects;
+      const [p] = run([project(period), { type: "project.move", id: "id1", days }]).projects;
       return span(p.start, p.due);
     };
     expect(moved(span("2026-12-21", "2026-12-31"), 3)).toEqual(span("2026-12-24", "2027-01-03"));
