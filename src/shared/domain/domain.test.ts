@@ -4089,6 +4089,13 @@ describe("빠른 추가 문장 해석", () => {
       expect(tagged("#회의에 참석")).toEqual(["#회의에 참석"]);
     });
 
+    it("이름 뒤의 점에 글자가 붙어 있으면 다른 이름이라 제목에 그대로 남는다", () => {
+      for (const title of ["#VIP.2 응대", "#a.b.c 정리", "보고서 #회의.txt 검토"])
+        expect(read(title)).toEqual(unread(title));
+      expect(tagged("견적서 #회의.")).toEqual(["견적서", "회의"]);
+      expect(tagged("#회의... 견적서")).toEqual(["견적서", "회의"]);
+    });
+
     it("#은 글의 처음이나 띄어쓰기 뒤에 있어야 한다", () => {
       expect(tagged("견적서#회의")).toEqual(["견적서#회의"]);
       expect(tagged("##회의 정리")).toEqual(["##회의 정리"]);
@@ -4119,6 +4126,10 @@ describe("빠른 추가 문장 해석", () => {
         start: null,
         due: FRI,
         matched: [{ start: 0, end: 5 }],
+      });
+      expect(read("보고 #이번 주 금요일", { kind: "area", areaId: "a1" })).toMatchObject({
+        title: "보고 #이번 주 금요일",
+        due: null,
       });
     });
   });

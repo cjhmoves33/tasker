@@ -270,6 +270,7 @@ export default {
         willAttach("회의", "대기 중"),
         `check:!${PREVIEW_ICON_IS_TAG}`,
         "wait:300",
+        `check:((text, chips, ignore) => text.right <= chips[0].left && chips[0].left - text.right < 16 && chips.at(-1).right <= ignore.left)([...document.querySelectorAll("span")].findLast((s) => s.textContent === "12월 14일 (월) · 제목: 견적서").getBoundingClientRect(), ${PREVIEW_CHIPS}.map((c) => c.getBoundingClientRect()), document.querySelector('${IGNORE}').getBoundingClientRect())`,
         "shot:미리보기",
         "key:Enter",
         `data:${addedTasks("견적서")} === "2026-12-14,g1+g2"`,
@@ -277,7 +278,6 @@ export default {
         "key:Meta+KeyZ",
         `data:${addedTasks("견적서")} === "" && d.tasks.length === 17 && d.tags.length === 3`,
       ],
-      look: "미리보기.png: 미리보기 글 바로 뒤에 칩이 있고 그 뒤에 ✕가 있다",
     },
     {
       name: "tag-ime-enter",
@@ -298,7 +298,6 @@ export default {
         'check:document.activeElement.value === ""',
         "shot:추가후",
       ],
-      look: "조합중.png: 달력 대신 태그 아이콘이 보인다",
     },
     {
       name: "tag-unknown",

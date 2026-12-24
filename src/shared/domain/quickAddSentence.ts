@@ -123,7 +123,8 @@ function readAt(
 
 type TagHit = TextSpan & { tag: Tag };
 
-const NAME_END = new RegExp(BOUNDARY, "y");
+const DOT_INSIDE_WORD = "\\.[^\\s,.!?~]";
+const NAME_END = new RegExp(`(?!${DOT_INSIDE_WORD})${BOUNDARY}`, "y");
 
 function tagAt(text: string, start: number, tags: Tag[]): TagHit | null {
   if (text[start] !== "#") return null;
@@ -229,7 +230,7 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate, tags: 
     spans.map(({ start, end }) => ({ start, end })).sort((a, b) => a.start - b.start);
 
   if (spec.creates === "project") {
-    const { period, spans } = datedFrom(readSentence(text, today, ["date"], []));
+    const { period, spans } = datedFrom(readSentence(text, today, ["date"], tags));
     const matched = inOrder(spans);
     const title = titleWithout(text, matched);
     if (period === null || title === "") return { creates: "project", title: text, ...NO_PERIOD, matched: [] };
