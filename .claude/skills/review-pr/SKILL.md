@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: PR을 만들지 않은 세션이 코드를 보고 결함과 규칙·요구 사항에 어긋난 곳을 찾아 그 자리에서 고치고, 결과를 PR 댓글과 커밋 상태 `리뷰`로 남긴다. 새 세션에서 /review-pr <PR 번호>로 부른다.
+description: PR을 만들지 않은 세션이 코드를 보고 결함과 규칙·요구 사항에 어긋난 곳을 찾아 그 자리에서 고치고, 결과를 PR 댓글과 커밋 상태 `리뷰`로 남긴 뒤 이어서 검수한다. 새 세션에서 /review-pr <PR 번호>로 부른다.
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 ## 순서
 
-1. **PR을 읽는다.** `gh pr view <번호> --json headRefOid,headRefName,comments`로 마지막 커밋(`<head>`), 브랜치 이름(`<branch>`), 지난 리뷰의 댓글(`## 리뷰:`로 시작한다)을 읽는다. 이어서 `git fetch origin main <branch>`.
+1. **PR을 읽는다.** `gh pr view <번호> --json headRefOid,headRefName,comments`로 마지막 커밋(`<head>`), 브랜치 이름(`<branch>`), 지난 리뷰의 댓글(`## 리뷰:`로 시작한다)을 읽는다. 이어서 `git fetch origin main <branch>`. 8단계에서 쓸 `.claude/skills/inspect-pr/SKILL.md`도 지금 읽어 둔다. 폴더를 옮기면 그 PR의 옛 판으로 바뀔 수 있다.
 2. **작업 폴더를 `<head>`에 맞춘다.**
    1. `git status --porcelain`이나 `git log --oneline HEAD --not --remotes`에 나오는 것이 있으면 멈추고 알린다. 커밋하지 않은 변경이나, 앞선 리뷰가 올리지 못한 고침이다.
    2. 돌아올 곳(`<start>`)을 적어 둔다. 지금 브랜치 이름이고, 브랜치가 없으면 `origin/main`이다.
@@ -38,7 +38,8 @@ disable-model-invocation: true
    2. PR 설명에 틀린 말이 있으면 `gh pr edit <번호> --body-file <절대 경로>`로 고친다.
    3. 임시 폴더에 `comment.md`를 아래 양식으로 쓰고 `gh pr comment <번호> --body-file <절대 경로>`로 단다. 출력이 댓글 주소다.
    4. `gh api repos/cjhmoves33/tasker/statuses/<last> -f state=<success|failure> -f context=리뷰 -f "description=지적 <수>개, 남은 지적 <수>개(<갈래>)" -f "target_url=<댓글 주소>"`로 커밋 상태를 남긴다. 사용자가 허락한다. 따옴표까지 이 꼴 그대로 쓴다. 다르게 쓰면 샌드박스 안에서 돌아 인증서 오류로 실패한다.
-8. **마친다.** 폴더를 옮겼거나 지금 브랜치가 없으면 `<start>`로 돌아간다(`origin/main`이면 `git switch --detach origin/main`). `gh pr view <번호> --json headRefOid`가 `<last>`와 다르면 새 커밋은 리뷰를 받지 않았다고 알린다. success면 또 다른 새 세션에서 `/inspect-pr <번호>`로 검수하라고, 아니면 무엇이 남았는지 알린다.
+8. **이어서 검수한다.** `리뷰`를 success로 남겼으면 사용자에게 묻지 않고 1단계에서 읽어 둔 `inspect-pr`을 처음부터 끝까지 따른다. 병합 명령은 거기에 있다. 아니면 무엇이 남았는지 알리고 9단계로 간다.
+9. **마친다.** 폴더를 옮겼거나 지금 브랜치가 없으면 `<start>`로 돌아간다(`origin/main`이면 `git switch --detach origin/main`). 병합되지 않았는데 `gh pr view <번호> --json headRefOid`가 `<last>`와 다르면 새 커밋은 리뷰를 받지 않았다고 알린다.
 
 ## 댓글 양식
 
