@@ -5,14 +5,12 @@ import {
   type Data,
   DomainError,
   type HolidayList,
-  type PlanTask,
   type Scope,
   apply,
   calendar,
   detail,
   emptyData,
   menuBar,
-  outsideOf,
   parseQuickAdd,
   purgeExpiredTrash,
   quickAddCommand,
@@ -22,7 +20,6 @@ import {
   search,
   sidebar,
   startHistory,
-  timeline,
   undo,
 } from "./index";
 
@@ -399,7 +396,7 @@ describe("리스트", () => {
   });
 });
 
-describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것을 하나씩 다시 끌지 않게 함께 옮긴다", () => {
+describe("업무를 통째로 옮기기(project.move): 미루는 일이라 안에 든 것을 하나씩 다시 끌지 않게 함께 옮긴다", () => {
   const base = run([
     area("워크숍 계획"),
     project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
@@ -420,7 +417,7 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     ]);
 
   it("업무를 옮기면 완료하지 않은 할 일이 같은 날 수만큼 함께 움직이고, 실행 취소 한 번에 모두 돌아온다", () => {
-    const moved = record(startHistory(base), { type: "period.move", kind: "project", id: "id2", days: 3 }, ctx());
+    const moved = record(startHistory(base), { type: "project.move", id: "id2", days: 3 }, ctx());
     expect(periods(moved.data)).toEqual(
       new Map([
         ...periods(base),
@@ -431,18 +428,6 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
     expect(undo(moved).data).toEqual(base);
   });
 
-  it("리스트를 옮기면 진행 중인 업무와 그 할 일까지 함께 움직인다", () => {
-    const moved = apply(base, { type: "period.move", kind: "area", id: "id1", days: -1 }, ctx());
-    expect(periods(moved)).toEqual(
-      new Map([
-        ...periods(base),
-        ["워크숍 계획", ["2026-11-30", "2027-01-07"]],
-        ["워크숍 안내", ["2026-11-30", "2026-12-17"]],
-        ["숙소 예약", ["2026-12-07", "2026-12-09"]],
-      ]),
-    );
-  });
-
   it("끝을 늘이거나 줄이면 그것만 바뀐다", () => {
     const shorter = apply(base, { type: "project.update", id: "id2", patch: { due: "2026-12-09" } }, ctx());
     expect(periods(shorter)).toEqual(new Map([...periods(base), ["워크숍 안내", ["2026-12-01", "2026-12-09"]]]));
@@ -450,68 +435,7 @@ describe("통째로 옮기기(period.move): 미루는 일이라 안에 든 것�
 
   it("완료한 것은 옮길 수 없다", () => {
     const done = apply(base, { type: "area.complete", id: "id1" }, ctx());
-    for (const [kind, id] of [
-      ["area", "id1"],
-      ["project", "id2"],
-      ["task", "id3"],
-    ] as const)
-      expect(codeOf(() => apply(done, { type: "period.move", kind, id, days: 1 }, ctx()))).toBe("not-movable");
-  });
-});
-
-describe("타임라인의 세 단계", () => {
-  const base = run([
-    area("워크숍 계획"),
-    project("워크숍 안내", "id1", "2026-12-01", "2026-12-18"),
-    task("끝낸 일", "id2", "2026-12-01", "2026-12-02"),
-    task("앞으로", "id2", "2026-12-17", "2026-12-22"),
-    task("지금", "id2", "2026-12-08", "2026-12-10"),
-    task("밀림", "id2", "2026-12-03", "2026-12-04"),
-    task("기간 없음", "id2", null, null),
-    { type: "task.toggle", id: "id3" },
-    task("기본함 일", null, "2026-12-09", "2026-12-09"),
-    area("분류만 하는 리스트"),
-    area("기간만 정한 리스트"),
-    { type: "area.update", id: "id10", patch: span("2026-12-01", "2027-02-01") },
-  ]);
-  const view = (showsDone = false) => timeline(base, TODAY, NO_HOLIDAYS, { showsDone });
-  const states = (tasks: PlanTask[]) => tasks.map((t) => [t.name, t.state]);
-
-  it("리스트 아래에 업무, 업무 아래에 시작하는 날 순의 할 일을 두고, 기본함은 맨 아래다. 업무도 기간도 없는 리스트는 나오지 않는다", () => {
-    const { groups } = view();
-    expect(groups.map((g) => [g.area?.name ?? g.key, g.projects.map((p) => p.name)])).toEqual([
-      ["워크숍 계획", ["워크숍 안내"]],
-      ["기간만 정한 리스트", []],
-      ["inbox", []],
-    ]);
-    expect(states(groups[0].projects[0].tasks)).toEqual([
-      ["밀림", "slipped"],
-      ["지금", "ongoing"],
-      ["앞으로", "later"],
-      ["기간 없음", "undated"],
-    ]);
-    expect(states(groups[2].tasks)).toEqual([["기본함 일", "ongoing"]]);
-  });
-
-  it("완료한 할 일은 요청할 때만 준다. 진행률에는 늘 센다. 기본함의 완료한 할 일은 끝없이 쌓여 요청해도 주지 않는다", () => {
-    const inboxDone = apply(base, { type: "task.toggle", id: "id8" }, ctx());
-    expect(timeline(inboxDone, TODAY, NO_HOLIDAYS, { showsDone: true }).groups.map((g) => g.key)).not.toContain(
-      "inbox",
-    );
-    expect(states(view(true).groups[0].projects[0].tasks)[0]).toEqual(["끝낸 일", "done"]);
-    expect(view().groups[0].progress).toEqual({ done: 1, total: 5 });
-  });
-
-  it("위 단계의 기간을 함께 주어 벗어난 날 수를 셀 수 있고, 날짜 없는 리스트에는 안의 것들이 걸친 기간을 준다", () => {
-    const [group] = view().groups;
-    const later = group.projects[0].tasks.find((t) => t.name === "앞으로");
-    expect(later && outsideOf(later.period, later.parent ?? undefined)).toEqual({ before: 0, after: 4 });
-    expect(group.area?.period).toEqual(span(null, null));
-    expect(group.covered).toEqual(span("2026-12-01", "2026-12-22"));
-  });
-
-  it("보이는 기간은 세 단계의 모든 날짜를 담는다", () => {
-    expect(view().range).toEqual({ first: "2026-11-17", last: "2027-02-15" });
+    expect(codeOf(() => apply(done, { type: "project.move", id: "id2", days: 1 }, ctx()))).toBe("not-movable");
   });
 });
 

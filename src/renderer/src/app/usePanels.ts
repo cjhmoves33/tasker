@@ -2,7 +2,6 @@ import { type ResizableProps, useResizable } from "@astryxdesign/core/Resizable"
 import { type RefObject, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import {
   COMPACT_ROWS_BELOW,
-  type CenterView,
   DETAIL_SIZE,
   type PanelFit,
   SIDEBAR_COLLAPSES_BELOW,
@@ -35,7 +34,6 @@ type Panels = {
   setSidebarOverlayOpen: (isOpen: boolean) => void;
   sidebarOverlayKey: number;
   dropSidebarOverlay: () => void;
-  isCenterHiddenIn: (view: CenterView) => boolean;
   isCompactRows: boolean;
 };
 
@@ -47,7 +45,7 @@ function onWindowResize(listener: () => void): () => void {
   return () => window.removeEventListener("resize", listener);
 }
 
-export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
+export function usePanels(isDetailOpen: boolean): Panels {
   const windowWidth = useSyncExternalStore(onWindowResize, () => window.innerWidth);
 
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
@@ -64,7 +62,6 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
 
   const input = {
     windowWidth,
-    view,
     sidebar: lastExpandedSidebarWidth,
     isSidebarCollapsed,
     openDetailWidth: isDetailOpen ? detail.size : null,
@@ -174,7 +171,6 @@ export function usePanels(view: CenterView, isDetailOpen: boolean): Panels {
       setSidebarOverlayOpen(false);
       remountSidebarOverlay();
     },
-    isCenterHiddenIn: (next) => fitPanels({ ...input, view: next }).isCenterHidden,
     isCompactRows: fit.center < COMPACT_ROWS_BELOW,
   };
 }

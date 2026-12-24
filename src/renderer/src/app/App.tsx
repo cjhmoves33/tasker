@@ -13,8 +13,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CalendarDays, ChartNoAxesGantt, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { CalendarDays, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   type CalendarFilterKey,
@@ -31,7 +31,6 @@ import { DetailPanel } from "../views/DetailPanel";
 import { SearchPalette } from "../views/SearchPalette";
 import { SettingsDialog } from "../views/SettingsDialog";
 import { type NewNameDraft, Sidebar } from "../views/Sidebar";
-import { TimelineView } from "../views/TimelineView";
 import { useConfirm } from "../views/common";
 import { errorMessage } from "./format";
 import { KOREAN_HOLIDAYS } from "./holidays";
@@ -42,7 +41,7 @@ import { sameSpot, useFocusAcrossLayouts } from "./useFocusAcrossLayouts";
 import { useMenuBar } from "./useMenuBar";
 import { useSkipCovered } from "./useSkipCovered";
 import { type Dispatch, useTasker } from "./useTasker";
-import { CENTER_VIEWS, type CenterView, ICON_BAR, SIDEBAR_SIZE, hasSidebar, timelineNames } from "./panelLayout";
+import { CENTER_VIEWS, type CenterView, ICON_BAR, SIDEBAR_SIZE } from "./panelLayout";
 import { loadCalendarPeriod, saveCalendarPeriod } from "./uiPrefs";
 import { usePanels } from "./usePanels";
 import { useTrash } from "./useTrash";
@@ -98,7 +97,7 @@ export function App() {
 
   const setView = (view: CenterView) => {
     panels.dropSidebarOverlay();
-    const closesDetail = panels.isCenterHiddenIn(view);
+    const closesDetail = panels.fit.isCenterHidden;
     if (closesDetail) leaveFocusedText();
     setUi((u) => ({ ...u, view, selected: closesDetail ? null : u.selected }));
   };
@@ -109,7 +108,7 @@ export function App() {
       ...u,
       view: "checklist",
       scope,
-      selected: panels.isCenterHiddenIn("checklist")
+      selected: panels.fit.isCenterHidden
         ? null
         : scope.kind === "project"
           ? { kind: "project", id: scope.projectId }
@@ -118,10 +117,10 @@ export function App() {
             : null,
     }));
   };
-  const select = useCallback((selected: DetailRef, openedFrom = document.activeElement) => {
+  const select = (selected: DetailRef, openedFrom = document.activeElement) => {
     detailOpenedFrom.current = openedFrom;
     setUi((u) => ({ ...u, selected }));
-  }, []);
+  };
   const closeDetail = () => {
     flushSync(() => setUi((u) => ({ ...u, selected: null })));
     const hasLostFocus = () => document.activeElement === document.body;
@@ -153,10 +152,6 @@ export function App() {
   useEffect(() => {
     if (quickAddFocus > 0) quickAddRef.current?.focus();
   }, [quickAddFocus]);
-  const goToDeadlines = () => {
-    setScope({ kind: "deadlines" });
-    focusQuickAdd();
-  };
 
   useHotkeys([
     {
@@ -198,24 +193,21 @@ export function App() {
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
   useAiConnection({ data, dispatch, readLatestData, saveNow });
 
-  const dispatchAndFollow: Dispatch = useCallback(
-    (command, showRejection) => {
-      const before = readLatestData();
-      dispatch(command, (message) => {
-        showRejection(message);
-        const after = readLatestData();
-        if (message || command.type !== "task.toggle" || !before || !after) return;
-        const next = nextTaskOf(before, after, command.id);
-        if (next)
-          setUi((u) =>
-            u.selected?.kind === "task" && u.selected.id === command.id
-              ? { ...u, selected: { kind: "task", id: next } }
-              : u,
-          );
-      });
-    },
-    [dispatch, readLatestData],
-  );
+  const dispatchAndFollow: Dispatch = (command, showRejection) => {
+    const before = readLatestData();
+    dispatch(command, (message) => {
+      showRejection(message);
+      const after = readLatestData();
+      if (message || command.type !== "task.toggle" || !before || !after) return;
+      const next = nextTaskOf(before, after, command.id);
+      if (next)
+        setUi((u) =>
+          u.selected?.kind === "task" && u.selected.id === command.id
+            ? { ...u, selected: { kind: "task", id: next } }
+            : u,
+        );
+    });
+  };
 
   const showToast = useToast();
   useMenuBar(data, today, {
@@ -236,7 +228,7 @@ export function App() {
     () => (data && ui.selected ? detail(data, ui.selected, today, KOREAN_HOLIDAYS) : null),
     [data, ui.selected, today],
   );
-  const panels = usePanels(ui.view, selected !== null);
+  const panels = usePanels(selected !== null);
   const skipCovered = useSkipCovered();
   useFocusAcrossLayouts(`${panels.fit.isIconBarAtBottom} ${panels.fit.detailCoversCenter}`);
   const scope = data ? resolveScope(data, ui.scope) : ui.scope;
@@ -269,8 +261,6 @@ export function App() {
     setUi((u) => ({ ...u, view: "checklist", scope: homeScopeOf(data, ref), selected: ref }));
   };
 
-  const isSidebarView = hasSidebar(ui.view);
-
   const { fit } = panels;
   const iconBarButton = (label: string, icon: IconType, onClick: () => void, isCurrent = false) => (
     <Tooltip content={label} placement={fit.isIconBarAtBottom ? "above" : "end"}>
@@ -288,15 +278,13 @@ export function App() {
     <>
       {viewButton("checklist", "체크리스트", ListChecks)}
       {viewButton("calendar", "캘린더", CalendarDays)}
-      {viewButton("timeline", "타임라인", ChartNoAxesGantt)}
       {iconBarButton("검색 (⌘K)", "search", openSearch)}
       {iconBarButton("설정 (⌘,)", Settings, openSettings)}
-      {isSidebarView &&
-        iconBarButton(
-          panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기",
-          panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen,
-          panels.toggleSidebar,
-        )}
+      {iconBarButton(
+        panels.isSidebarShown ? "사이드바 숨기기" : "사이드바 보이기",
+        panels.isSidebarShown ? PanelLeftClose : PanelLeftOpen,
+        panels.toggleSidebar,
+      )}
     </>
   );
   const sidebarLabel = ui.view === "checklist" ? "범위" : "걸러 보기";
@@ -357,7 +345,7 @@ export function App() {
             <Layout
               height="fill"
               start={
-                isSidebarView && !fit.isTooNarrowForSidebar ? (
+                !fit.isTooNarrowForSidebar ? (
                   <>
                     <HStack>
                       <LayoutPanel
@@ -403,16 +391,6 @@ export function App() {
                         listRef={listRef}
                         isCompactRows={panels.isCompactRows}
                       />
-                    ) : ui.view === "timeline" ? (
-                      <TimelineView
-                        data={data}
-                        today={today}
-                        selected={ui.selected}
-                        onSelect={select}
-                        onGoToDeadlines={goToDeadlines}
-                        dispatch={dispatchAndFollow}
-                        names={timelineNames(fit.center)}
-                      />
                     ) : (
                       <CalendarView
                         data={data}
@@ -455,7 +433,7 @@ export function App() {
           }
         />
       </LayoutContent>
-      {isSidebarView && fit.isTooNarrowForSidebar && (
+      {fit.isTooNarrowForSidebar && (
         <Drawer
           key={panels.sidebarOverlayKey}
           data-app-undo=""

@@ -1,7 +1,7 @@
 export const SIDEBAR_SIZE = { default: 272, min: 200, max: 420 };
 export const DETAIL_SIZE = { default: 360, min: 332, max: 560 };
 
-export const CENTER_VIEWS = ["checklist", "calendar", "timeline"] as const;
+export const CENTER_VIEWS = ["checklist", "calendar"] as const;
 export type CenterView = (typeof CENTER_VIEWS)[number];
 
 export const ICON_BAR = 56;
@@ -17,22 +17,10 @@ export const SIDEBAR_COLLAPSES_BELOW = 40;
 
 export const COMPACT_ROWS_BELOW = 600;
 
-const TIMELINE_NAME = { min: 200, max: 320 };
-const TIMELINE_TWO_WEEKS = 14 * 32;
-const TIMELINE_STATUS_AS_DOT_BELOW = 260;
-
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
-
-export const hasSidebar = (view: CenterView) => view !== "timeline";
-
-export function timelineNames(center: number): { width: number; isStatusAsDot: boolean } {
-  const width = clamp(center - TIMELINE_TWO_WEEKS, TIMELINE_NAME.min, TIMELINE_NAME.max);
-  return { width, isStatusAsDot: width < TIMELINE_STATUS_AS_DOT_BELOW };
-}
 
 type PanelFitInput = {
   windowWidth: number;
-  view: CenterView;
   sidebar: number;
   isSidebarCollapsed: boolean;
   openDetailWidth: number | null;
@@ -56,7 +44,6 @@ export type PanelFit = {
 
 export function fitPanels({
   windowWidth,
-  view,
   sidebar,
   isSidebarCollapsed,
   openDetailWidth,
@@ -71,7 +58,7 @@ export function fitPanels({
   const sidebarRoom = Math.max(SIDEBAR_SIZE.min, area - CENTER_MIN - besideCenter);
   const keptByDetail = besideCenter > 0 && isDetailWidenedWhileNarrow ? (openDetailWidth ?? 0) : besideCenter;
   const sidebarDragRoom = Math.max(SIDEBAR_SIZE.min, area - CENTER_MIN - keptByDetail);
-  const isSidebarBeside = hasSidebar(view) && !isSidebarCollapsed && !isTooNarrowForSidebar;
+  const isSidebarBeside = !isSidebarCollapsed && !isTooNarrowForSidebar;
   const sidebarWidth = isSidebarBeside ? Math.min(sidebar, sidebarRoom) : 0;
 
   const besideSidebar = area - sidebarWidth;
@@ -101,8 +88,7 @@ export function fitPanels({
 }
 
 export function fitsWithoutWidening(input: PanelFitInput): boolean {
-  const besideSidebar = { ...input, view: "checklist" as const, isSidebarCollapsed: false };
-  const fit = fitPanels({ ...besideSidebar, isDetailWidenedWhileNarrow: false });
+  const fit = fitPanels({ ...input, isSidebarCollapsed: false, isDetailWidenedWhileNarrow: false });
   return !fit.detailCoversCenter && fit.detailWidth === input.openDetailWidth;
 }
 

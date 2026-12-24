@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CENTER_VIEWS, dragDetail, dragSidebar, fitPanels, fitsWithoutWidening, timelineNames } from "./panelLayout";
+import { dragDetail, dragSidebar, fitPanels, fitsWithoutWidening } from "./panelLayout";
 
 const base = {
-  view: "checklist" as const,
   sidebar: 272,
   isSidebarCollapsed: false,
   openDetailWidth: 360,
@@ -11,14 +10,13 @@ const base = {
 const closed = { ...base, openDetailWidth: null };
 
 describe("창 폭에 따른 배치 (fitPanels)", () => {
-  it("기본 창(1320)에서는 어느 뷰든 사이드바와 상세 패널을 고른 폭 그대로 둔다", () => {
-    for (const view of ["checklist", "calendar"] as const)
-      expect(fitPanels({ ...base, view, windowWidth: 1320 })).toMatchObject({
-        sidebarWidth: 272,
-        detailWidth: 360,
-        visibleCenter: 632,
-        center: 632,
-      });
+  it("기본 창(1320)에서는 사이드바와 상세 패널을 고른 폭 그대로 둔다", () => {
+    expect(fitPanels({ ...base, windowWidth: 1320 })).toMatchObject({
+      sidebarWidth: 272,
+      detailWidth: 360,
+      visibleCenter: 632,
+      center: 632,
+    });
   });
 
   it("중앙 뷰를 384로 지키려고 상세 패널을 332까지, 그다음 사이드바를 200까지 줄인다", () => {
@@ -67,24 +65,13 @@ describe("창 폭에 따른 배치 (fitPanels)", () => {
     expect(fitPanels({ ...base, windowWidth: 360 })).toMatchObject({ detailWidth: 360, visibleCenter: 0 });
   });
 
-  it("배치가 바뀌는 창 폭은 뷰가 달라도 같다", () => {
-    for (const windowWidth of [1320, 972, 960, 800, 799, 640, 639, 440, 439, 360]) {
-      const [first, ...rest] = CENTER_VIEWS.map((view) => {
-        const { isIconBarAtBottom, isTooNarrowForSidebar, detailCoversCenter } = fitPanels({
-          ...base,
-          view,
-          windowWidth,
-        });
-        return { isIconBarAtBottom, isTooNarrowForSidebar, detailCoversCenter };
-      });
-      for (const other of rest) expect(other).toEqual(first);
-    }
-  });
-
-  it("타임라인과 접은 사이드바는 자리를 차지하지 않아, 800까지 상세 패널이 겹치지 않는다", () => {
-    const withoutSidebar = { detailWidth: 360, visibleCenter: 384, center: 384, sidebarWidth: 0 };
-    expect(fitPanels({ ...base, view: "timeline", windowWidth: 800 })).toMatchObject(withoutSidebar);
-    expect(fitPanels({ ...base, isSidebarCollapsed: true, windowWidth: 800 })).toMatchObject(withoutSidebar);
+  it("접은 사이드바는 자리를 차지하지 않아, 800까지 상세 패널이 겹치지 않는다", () => {
+    expect(fitPanels({ ...base, isSidebarCollapsed: true, windowWidth: 800 })).toMatchObject({
+      detailWidth: 360,
+      visibleCenter: 384,
+      center: 384,
+      sidebarWidth: 0,
+    });
   });
 
   it("좁은 창에서 직접 넓힌 상세 패널은 중앙 뷰 위로 겹치며 넓어진다", () => {
@@ -156,20 +143,5 @@ describe("손잡이 끌기", () => {
     const collapsed = { chosen: 272, shown: 0 };
     expect(dragSidebar({ room: 200, from: collapsed, delta: 272 })).toBe(272);
     expect(dragSidebar({ room: 400, from: collapsed, delta: 240 })).toBe(240);
-  });
-});
-
-describe("타임라인의 이름 칸 (timelineNames)", () => {
-  it("날짜 2주를 지키면서 320에서 200까지 줄어든다", () => {
-    expect([1000, 768, 700, 648, 384].map((center) => timelineNames(center).width)).toEqual([320, 320, 252, 200, 200]);
-  });
-
-  it("이름 칸이 좁으면 밀린 할 일을 점으로만 보인다", () => {
-    expect([768, 708, 707, 384].map((center) => timelineNames(center).isStatusAsDot)).toEqual([
-      false,
-      false,
-      true,
-      true,
-    ]);
   });
 });

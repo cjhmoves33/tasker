@@ -23,7 +23,7 @@
 | 화면과 메인 사이의 IPC                         | `src/shared/ipc.ts`의 `loginItemGet` → `src/preload/index.ts`의 `getLoginItem` → `src/main/index.ts`의 `ipcMain.handle(IPC.loginItemGet, …)` |
 | 저장 형식 바꾸기(버전을 올리고 옛 파일을 옮김) | `src/main/persistence/index.ts`, `persistence.test.ts`의 버전 1 옮기기                                                                       |
 | 화면에서 쓰는 순수 계산과 테스트               | `src/renderer/src/app/panelLayout.ts`, `panelLayout.test.ts`                                                                                 |
-| 화면 확인 시나리오                             | `.claude/skills/verify-tasker/features/timeline.mjs`                                                                                         |
+| 화면 확인 시나리오                             | `.claude/skills/verify-tasker/features/completed.mjs`                                                                                        |
 
 ## Agent skills
 

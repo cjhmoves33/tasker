@@ -136,7 +136,7 @@ const STEPS = {
     run: (selector) => clickElement(`document.querySelector(${JSON.stringify(selector)})`),
   },
   "click-text": {
-    example: "click-text:타임라인",
+    example: "click-text:기본함",
     does: "글자가 정확히 같은 가장 안쪽의 보이는 요소를 누른다",
     run: (text) => clickElement(`(${FIND_TEXT})(${JSON.stringify(text)})`),
   },

@@ -52,7 +52,7 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
     expect(blocked("gh api x | jq .name")).toBe(true);
     expect(blocked("gh api x --jq .description; echo ===; gh issue view 13")).toBe(true);
     expect(blocked("git switch main && git pull")).toBe(true);
-    expect(blocked("pnpm build && pnpm verify timeline")).toBe(true);
+    expect(blocked("pnpm build && pnpm verify calendar")).toBe(true);
     expect(blocked("pnpm verify &\nsleep 1")).toBe(true);
   });
 
@@ -157,13 +157,13 @@ describe("데이터 폴더를 정하지 않고 앱을 켜는 호출인지", () =
     expect(launchesAppWithoutDataDir("pnpm build")).toBe(false);
     expect(launchesAppWithoutDataDir("pnpm exec electron-vite build")).toBe(false);
     expect(launchesAppWithoutDataDir("pnpm dist")).toBe(false);
-    expect(launchesAppWithoutDataDir("pnpm verify timeline")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm verify calendar")).toBe(false);
     expect(launchesAppWithoutDataDir("node .claude/skills/verify-tasker/driver.mjs out/capture/a")).toBe(false);
     expect(launchesAppWithoutDataDir('grep -n "pnpm dev" AGENTS.md')).toBe(false);
     expect(launchesAppWithoutDataDir("git log --oneline | grep electron")).toBe(false);
     expect(launchesAppWithoutDataDir("cat > note.txt <<EOF\npnpm dev\nEOF")).toBe(false);
     expect(launchesAppWithoutDataDir("sh -c 'pnpm build'")).toBe(false);
-    expect(launchesAppWithoutDataDir("nohup pnpm verify timeline &")).toBe(false);
+    expect(launchesAppWithoutDataDir("nohup pnpm verify calendar &")).toBe(false);
     expect(launchesAppWithoutDataDir("env X=1 pnpm --silent test")).toBe(false);
   });
 

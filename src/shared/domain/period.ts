@@ -35,8 +35,3 @@ export function outsideOf(period: Period, parent: Period | undefined): Outside {
     after: parent.due !== null ? Math.max(0, daysBetween(parent.due, last)) : 0,
   };
 }
-
-export function coveredBy(periods: Period[]): Period {
-  const dates = periods.flatMap((p) => [p.start, p.due].filter((d) => d !== null)).sort();
-  return { start: dates.at(0) ?? null, due: dates.at(-1) ?? null };
-}

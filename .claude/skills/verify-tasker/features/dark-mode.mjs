@@ -1,10 +1,6 @@
 export default {
   title: "다크 모드(주요 화면에 밝은 덩어리가 없는지)",
-  code: [
-    "src/themes/tasker/taskerTheme.ts",
-    "src/renderer/src/views/calendar.css",
-    "src/renderer/src/views/timeline.css",
-  ],
+  code: ["src/themes/tasker/taskerTheme.ts", "src/renderer/src/views/calendar.css"],
   scenarios: [
     {
       name: "screens",
@@ -22,10 +18,6 @@ export default {
         "click-label:주",
         "bright-under:2",
         "shot:캘린더주",
-        "click-label:타임라인",
-        "see:연락처 점검",
-        "bright-under:2",
-        "shot:타임라인",
         "click-label:설정 (⌘,)",
         "see:쉬는 날",
         "bright-under:2",
@@ -37,7 +29,7 @@ export default {
         "bright-under:2",
         "shot:검색",
       ],
-      look: "사진마다 어두운 바탕에 글자가 밝고 대비가 낮은 글자가 없다. 업무 막대·체크 상자·입력칸·대화상자에 흰 바탕이 없다. 빨강(마감 초과, 오늘 선)과 리스트 색이 읽힌다",
+      look: "사진마다 어두운 바탕에 글자가 밝고 대비가 낮은 글자가 없다. 업무 막대·체크 상자·입력칸·대화상자에 흰 바탕이 없다. 빨강(마감 초과)과 리스트 색이 읽힌다",
     },
   ],
 };

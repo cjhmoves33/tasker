@@ -120,7 +120,7 @@ function dropCommand(event: EventApi, isTimeGrid: boolean): Command | null {
   switch (entry.kind) {
     case "project": {
       const days = daysBetween(entry.item.start, toISODate(start));
-      return { type: "period.move", kind: "project", id: entry.item.id, days };
+      return { type: "project.move", id: entry.item.id, days };
     }
     case "task":
       return {
