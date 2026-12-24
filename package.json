@@ -28,10 +28,10 @@
     "since-install": "node scripts/since-install.mjs"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.23",
-    "@astryxdesign/core": "0.7.23",
-    "@astryxdesign/richtext": "0.7.23",
-    "@astryxdesign/theme-neutral": "0.7.23",
+    "@astryxdesign/cli": "0.7.31",
+    "@astryxdesign/core": "0.7.31",
+    "@astryxdesign/richtext": "0.7.31",
+    "@astryxdesign/theme-neutral": "0.7.31",
     "@fullcalendar/react": "^7.1.5",
     "@hyunbinseo/holidays-kr": "5.2027.2",
     "@lexical/code": "^0.52.0",
