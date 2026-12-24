@@ -1,4 +1,5 @@
 import { CommandPalette, CommandPaletteInput } from "@astryxdesign/core/CommandPalette";
+import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useMemo } from "react";
@@ -61,15 +62,17 @@ export function SearchPalette({ data, today, isOpen, onOpenChange, onPick }: Pro
         onOpenChange(false);
       }}
       renderItem={(item: Item) => (
-        <VStack gap={1}>
-          <VStack gap={0}>
-            <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
-            <Text size="sm" color="secondary">
-              {item.auxiliaryData.meta}
-            </Text>
+        <StackItem size="fill">
+          <VStack gap={1}>
+            <VStack gap={0}>
+              <Text hasStrikethrough={item.auxiliaryData.done}>{item.label}</Text>
+              <Text size="sm" color="secondary">
+                {item.auxiliaryData.meta}
+              </Text>
+            </VStack>
+            {item.auxiliaryData.tags.length > 0 && <TagChips tags={item.auxiliaryData.tags} />}
           </VStack>
-          {item.auxiliaryData.tags.length > 0 && <TagChips tags={item.auxiliaryData.tags} />}
-        </VStack>
+        </StackItem>
       )}
     />
   );

@@ -76,6 +76,26 @@ export default {
       ],
     },
     {
+      name: "tag-overflow-in-search",
+      title:
+        "창 폭 360에서 태그가 많은 할 일을 찾으면 들어가지 않는 태그가 +n으로 줄어 검색 결과가 옆으로 넘치지 않는다",
+      fixes: ["#120"],
+      steps: [
+        "click-text:참석 인원 확인",
+        'click:[aria-label="상세"] button[aria-label="태그 추가"]',
+        ...["외부 협력", "이번 주 안에", "회의"].flatMap((name) => [`type:${name}`, "wait:200", "key:Enter"]),
+        'data:d.tasks.find((t) => t.title === "참석 인원 확인").tagIds.length === 5',
+        "click-label:상세 패널 닫기 (Esc)",
+        "viewport:360,700",
+        "click-label:검색 (⌘K)",
+        "type:참석",
+        `wait-for:/^\\+\\d$/.test(${chipsIn("[role=option]", "참석 인원 확인")}.at(-1)?.textContent)`,
+        'check:((list) => list.scrollWidth <= list.clientWidth)(document.querySelector("dialog[open] [role=listbox]"))',
+        "wait:500",
+        "shot:검색",
+      ],
+    },
+    {
       name: "purge-project",
       title: "업무를 함께 지운 할 일과 영구 삭제하고 ⌘Z",
       steps: [

@@ -118,7 +118,6 @@ export default {
         "wait:300",
         "shot:다시넓힌창",
       ],
-      look: "좁은창.png: 칩이 한 줄이고 +2 위의 툴팁에 숨은 태그의 이름이 보인다",
     },
     {
       name: "header-line",
