@@ -283,12 +283,20 @@ const FC_VIEW: Record<CalendarPeriod, string> = { month: "dayGridMonth", week: "
 const periodOf = (viewType: string): CalendarPeriod | undefined =>
   CALENDAR_PERIODS.find((p) => FC_VIEW[p] === viewType);
 const PERIOD_TEXT: Record<CalendarPeriod, { unit: string; toToday: string }> = {
-  month: { unit: "월", toToday: "이번 달로" },
+  month: { unit: "월", toToday: "이번 주로" },
   week: { unit: "주", toToday: "이번 주로" },
   day: { unit: "일", toToday: "오늘로" },
 };
 
-function CalendarHeader({ controller, period }: { controller: CalendarController; period: CalendarPeriod }) {
+function CalendarHeader({
+  controller,
+  period,
+  today,
+}: {
+  controller: CalendarController;
+  period: CalendarPeriod;
+  today: ISODate;
+}) {
   const { unit, toToday } = PERIOD_TEXT[period];
   return (
     <LayoutHeader hasDivider padding={4}>
@@ -321,8 +329,7 @@ function CalendarHeader({ controller, period }: { controller: CalendarController
               size="sm"
               variant="secondary"
               tooltip={toToday}
-              isDisabled={controller.getButtonState().today.isDisabled}
-              onClick={() => controller.today()}
+              onClick={() => controller.gotoDate(today)}
             />
             <IconButton
               label={`다음 ${unit}`}
@@ -411,7 +418,7 @@ export function CalendarView({ data, today, hidden, period, onPeriodChange, onSe
   return (
     <Layout
       height="fill"
-      header={<CalendarHeader controller={controller} period={period} />}
+      header={<CalendarHeader controller={controller} period={period} today={today} />}
       content={
         <LayoutContent padding={0} className={isTimeGrid ? "tk-calendar" : "tk-calendar tk-month"} isScrollable={false}>
           <FullCalendar

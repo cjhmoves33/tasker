@@ -331,8 +331,11 @@ delete appEnv.ELECTRON_RENDERER_URL;
 delete appEnv.ELECTRON_RUN_AS_NODE;
 
 const needsMain = steps.some((step) => ["menu", "menu-bar", "main", "ai", "ai-refused"].includes(step.name));
+// macOS는 마우스가 연결됐는지에 따라 스크롤 막대를 보이거나 숨겨 화면의 폭이 달라진다. 이 앱에서만 늘 보이게 한다
+const SCROLL_BARS = ["-AppleShowScrollBars", "Always"];
+const appArgs = [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : []), ...SCROLL_BARS];
 // .bin/electron으로 켜면 멈춘 앱을 강제로 끌 때 중간 실행기만 꺼지고 앱이 남는다
-const app = spawn(ELECTRON, [".", "--remote-debugging-port=0", ...(needsMain ? ["--inspect=0"] : [])], {
+const app = spawn(ELECTRON, appArgs, {
   cwd: ROOT,
   env: appEnv,
   stdio: ["ignore", "pipe", "pipe"],

@@ -34,6 +34,7 @@ const APP_PATHS = [
   ".claude/skills/verify-tasker/features/",
   "scripts/capture/seed*.json",
   "scripts/verify-gate.mjs",
+  "scripts/verify-pr.mjs",
   `${HOOKS_DIR}/`,
   ".claude/hooks/no-hook-bypass.mjs",
   ".claude/hooks/excluded-alone.mjs", // no-hook-bypass가 명령을 나눌 때 쓴다
@@ -160,6 +161,23 @@ function baseOf(commit, remote, root) {
   return EMPTY_TREE;
 }
 
+/** main과 갈라진 자리부터 바뀐 파일. 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다(앱 코드 밖으로 옮긴 것도 앱을 바꾼 것이다) */
+function changedFiles(commit, remote, root) {
+  const base = baseOf(commit, remote, root);
+  return split(git(root, ["diff", "--name-only", "-z", "--no-renames", base, commit]), "\0");
+}
+
+/**
+ * 커밋 하나에 시나리오 전체가 필요한가.
+ * @returns {{ kind: "same-as-main" } | { kind: "passed", mark: { scenarios: number, seconds: number, retried: string[] } } | { kind: "needed" }}
+ *   same-as-main: 앱 코드가 main과 같다, passed: 이 앱 코드로 이미 통과했다(mark는 통과 표시), needed: 돌려야 한다
+ */
+export function scenarioState(commit, root) {
+  if (!appChanged(changedFiles(commit, "origin", root))) return { kind: "same-as-main" };
+  const mark = readMark(root);
+  return mark?.fingerprint === commitFingerprint(commit, root) ? { kind: "passed", mark } : { kind: "needed" };
+}
+
 /**
  * pre-push 훅의 판정. 표준 입력 한 줄이 push하는 ref 하나다: <로컬 ref> <로컬 커밋> <원격 ref> <원격 커밋>
  * @returns {{ ref: string, problem: string, files: string[] }[]} 막을 ref들. 비면 push한다
@@ -170,9 +188,7 @@ export function prePushProblems(input, { remote = "origin", root = ROOT } = {}) 
   for (const line of split(input)) {
     const [ref, commit] = line.split(" ");
     if (/^0+$/.test(commit)) continue; // 원격 브랜치를 지우는 push
-    // 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다(앱 코드 밖으로 옮긴 것도 앱을 바꾼 것이다)
-    const base = baseOf(commit, remote, root);
-    const changed = split(git(root, ["diff", "--name-only", "-z", "--no-renames", base, commit]), "\0");
+    const changed = changedFiles(commit, remote, root);
     const problem = pushProblem({ changed, pushedPrint: commitFingerprint(commit, root), passedPrint });
     if (problem) blocked.push({ ref, problem, files: changed.filter(isAppFile) });
   }

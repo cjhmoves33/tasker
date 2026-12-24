@@ -48,6 +48,10 @@ const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((
 const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "신입 사원 교육 준비,설문 결과 정리"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
 const TODAY_IN_LAST_WEEK = "--today=2026-12-30T10:00";
+const THIS_WEEK = `document.querySelector(".tk-date__today").closest(".tk-week").getBoundingClientRect()`;
+const WEEKDAYS_BOTTOM = `document.querySelector(".tk-weekday").getBoundingClientRect().bottom`;
+const THIS_WEEK_SHOWN = `(${THIS_WEEK}.top >= ${WEEKDAYS_BOTTOM} && ${THIS_WEEK}.bottom <= innerHeight + 1)`;
+const THIS_WEEK_OUTSIDE = `(${THIS_WEEK}.bottom <= ${WEEKDAYS_BOTTOM} + 1 || ${THIS_WEEK}.top >= innerHeight)`;
 const LINE_SHAPE = (title) =>
   `((l) => { const L = l.getBoundingClientRect(); const r = (s) => l.querySelector(s).getBoundingClientRect(); return JSON.stringify({ stripeFromLeft: Math.round(r(".tk-stripe").left - L.left), checkFromLeft: Math.round(r(".tk-check").left - L.left), titleFromLeft: Math.round(r(".tk-line__title").left - L.left), timeFromRight: Math.round(L.right - r(".tk-line__time").right), height: Math.round(L.height) }); })(${lineOf(title)})`;
 const HEADER_DATES = `[...document.querySelectorAll(".tk-date")].map((e) => e.textContent).join()`;
@@ -338,6 +342,62 @@ export default {
       ],
     },
     {
+      name: "month-this-week",
+      title: '가장 작은 창의 월 뷰에서 이번 주가 창 밖에 있으면 이번 달을 보고 있어도 "오늘"로 이번 주에 돌아온다',
+      fixes: ["#93"],
+      steps: [
+        "--today=2026-08-31T10:00",
+        OPEN,
+        "viewport:960,600",
+        `wait-for:${heading("2026년 8월")}`,
+        `wait-for:${THIS_WEEK_SHOWN}`,
+        "hover:.tk-week",
+        "wheel:0,-900",
+        `wait-for:${THIS_WEEK_OUTSIDE}`,
+        "shot:창밖",
+        "click-text:오늘",
+        `wait-for:${THIS_WEEK_SHOWN}`,
+        "shot:돌아온뒤",
+        "click-label:다음 월",
+        `wait-for:${heading("2026년 9월")}`,
+        "click-label:이전 월",
+        `wait-for:${heading("2026년 8월")} && ${THIS_WEEK_OUTSIDE}`,
+        "click-text:오늘",
+        `wait-for:${THIS_WEEK_SHOWN}`,
+      ],
+    },
+    {
+      name: "month-this-week-sunday",
+      title:
+        '일요일에도 가장 작은 창의 월 뷰에서 "오늘"을 누르면 이번 주가 보인다(이미 보일 때, 위로 스크롤해 나갔을 때, 다음 달에서 돌아올 때)',
+      fixes: ["#93"],
+      steps: [
+        "--today=2026-08-02T10:00",
+        OPEN,
+        "viewport:960,600",
+        `wait-for:${heading("2026년 8월")}`,
+        `wait-for:${THIS_WEEK_SHOWN}`,
+        "click-text:오늘",
+        "wait:500",
+        "shot:보일때",
+        `check:${THIS_WEEK_SHOWN}`,
+        "hover:.tk-week",
+        "wheel:0,900",
+        `wait-for:${THIS_WEEK_OUTSIDE}`,
+        "shot:창밖",
+        "click-text:오늘",
+        `wait-for:${THIS_WEEK_SHOWN}`,
+        "shot:돌아온뒤",
+        "click-label:다음 월",
+        `wait-for:${heading("2026년 9월")}`,
+        "click-text:오늘",
+        `wait-for:${heading("2026년 8월")}`,
+        "wait:500",
+        "shot:다음달에서",
+        `check:${THIS_WEEK_SHOWN}`,
+      ],
+    },
+    {
       name: "drag-esc",
       title: "끄는 중에 누른 Esc는 상세 패널을 닫지 않고, 할 일은 놓은 날짜로 저장된다",
       fixes: ["#70"],
@@ -582,7 +642,6 @@ export default {
         OPEN,
         "see:2026년 12월",
         `check:${heading("2026년 12월")}`,
-        'check:[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "오늘").getAttribute("aria-disabled") === "true"',
         "shot:머리글",
         "click-label:다음 월",
         `wait-for:${heading("2027년 1월")}`,

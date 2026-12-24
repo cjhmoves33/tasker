@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { launchesAppOnRealData, verdict } from "./excluded-alone.mjs";
+import { launchesAppWithoutDataDir, verdict } from "./excluded-alone.mjs";
 
 // 이 저장소의 .claude/settings.json sandbox.excludedCommands와 같은 모양
 const PATTERNS = [
@@ -65,6 +65,46 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
     expect(blocked("TASKER_DATA_DIR=/tmp/x pnpm verify")).toBe(true);
   });
 
+  it("괄호나 중괄호로 감싼 예외 명령은 막는다", () => {
+    expect(blocked("(gh pr view 1)")).toBe(true);
+    expect(blocked("( pnpm dist )")).toBe(true);
+    expect(blocked("(cd /x && pnpm dist)")).toBe(true);
+    expect(blocked("{ gh pr view 1; }")).toBe(true);
+    expect(blocked("( (gh pr view 1) )")).toBe(true);
+    expect(blocked("{ (gh pr view 1); }")).toBe(true);
+    expect(blocked("(git status)")).toBe(false);
+    expect(blocked('case "$t" in\n  gh)\n    echo hi\n    ;;\nesac')).toBe(false);
+  });
+
+  it("맨 앞에서 cat heredoc으로 글만 쓰면 그 본문은 명령으로 보지 않는다", () => {
+    expect(blocked("cat <<'EOF' > a.md\ngh pr view 1\nEOF")).toBe(false);
+    expect(blocked("cat <<EOF > a.md\npnpm verify\nEOF")).toBe(false);
+    expect(blocked("cat > \"$TMPDIR/a.md\" <<'END-MSG'\nit's $(x)\ngh pr view 1\nEND-MSG")).toBe(false);
+    expect(blocked("cat > a.md <<'EOF'\ngh pr view 1\nEOF\ncat > b.md <<'EOF'\ngh pr view 2\nEOF\ngit add a.md")).toBe(
+      false,
+    );
+    expect(blocked("cat <<'EOF' > a.md\n본문\nEOF\ngh pr view 1")).toBe(true);
+    expect(blocked("cat <<EOF > a.md\nEOF\ngh pr view 1\ncat <<EOF\nx\nEOF")).toBe(true);
+    expect(blocked("gh pr comment 1 --body-file - <<'EOF'\ngh pr view 1\nEOF")).toBe(true);
+  });
+
+  it("본문이 실행될 수 있거나 heredoc인지 분명하지 않으면 본문도 명령으로 보고 막는다", () => {
+    for (const command of [
+      "bash <<'EOF'\ngh pr view 1\nEOF",
+      "cat <<'EOF' | sh\ngh pr view 1\nEOF",
+      "cat <<EOF\n$(\ngh pr view 1\n)\nEOF",
+      "cat <<<EOF\ngh pr view 1\nEOF",
+      'cat <<"E\\F"\nx\nE\\F\ngh pr view 1\nEF',
+      "echo '<<EOF'\ngh pr view 1\nEOF",
+      "# <<EOF 예시\ngh pr view 1\ncat <<EOF > b\n글\nEOF",
+      "(( x = 1 << y ))\ngh pr view 1\ny",
+      "echo $(date)#x; gh pr view 1",
+      "[[ abc =~ ^(#|a) ]] && gh pr view 1",
+    ]) {
+      expect(blocked(command), command).toBe(true);
+    }
+  });
+
   it("예외 명령이 없으면 무엇이든 통과시킨다", () => {
     expect(blocked("git status --short | head")).toBe(false);
     expect(blocked("cd src && grep -rn 'gh ' . > /tmp/x")).toBe(false);
@@ -84,53 +124,53 @@ describe("샌드박스 예외 명령을 단독으로 쓰는지", () => {
   });
 });
 
-describe("실제 데이터 폴더로 앱을 켜는 호출인지", () => {
+describe("데이터 폴더를 정하지 않고 앱을 켜는 호출인지", () => {
   it("데이터 폴더를 정하지 않고 개발 서버나 Electron으로 앱을 켜면 막는다", () => {
-    expect(launchesAppOnRealData("pnpm dev")).toBe(true);
-    expect(launchesAppOnRealData("pnpm run dev")).toBe(true);
-    expect(launchesAppOnRealData("npm run dev -- --watch")).toBe(true);
-    expect(launchesAppOnRealData("cd /x && pnpm dev")).toBe(true);
-    expect(launchesAppOnRealData("pnpm exec electron-vite")).toBe(true);
-    expect(launchesAppOnRealData("npx electron-vite preview")).toBe(true);
-    expect(launchesAppOnRealData("node_modules/.bin/electron-vite dev --watch")).toBe(true);
-    expect(launchesAppOnRealData("pnpm exec electron out/main/index.js")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm run dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("npm run dev -- --watch")).toBe(true);
+    expect(launchesAppWithoutDataDir("cd /x && pnpm dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm exec electron-vite")).toBe(true);
+    expect(launchesAppWithoutDataDir("npx electron-vite preview")).toBe(true);
+    expect(launchesAppWithoutDataDir("node_modules/.bin/electron-vite dev --watch")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm exec electron out/main/index.js")).toBe(true);
   });
 
   it("감싸는 명령, 괄호, 다른 셸, 패키지 관리자 옵션 뒤에 둔 앱 실행도 막는다", () => {
-    expect(launchesAppOnRealData("nohup pnpm dev &")).toBe(true);
-    expect(launchesAppOnRealData("(pnpm dev)")).toBe(true);
-    expect(launchesAppOnRealData("(cd /x && pnpm dev)")).toBe(true);
-    expect(launchesAppOnRealData("sh -c 'pnpm dev'")).toBe(true);
-    expect(launchesAppOnRealData('bash -lc "cd /x && pnpm run dev"')).toBe(true);
-    expect(launchesAppOnRealData("env X=1 pnpm dev")).toBe(true);
-    expect(launchesAppOnRealData("time env -i electron-vite preview")).toBe(true);
-    expect(launchesAppOnRealData("pnpm --silent dev")).toBe(true);
-    expect(launchesAppOnRealData("pnpm -C /x run --silent dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("nohup pnpm dev &")).toBe(true);
+    expect(launchesAppWithoutDataDir("(pnpm dev)")).toBe(true);
+    expect(launchesAppWithoutDataDir("(cd /x && pnpm dev)")).toBe(true);
+    expect(launchesAppWithoutDataDir("sh -c 'pnpm dev'")).toBe(true);
+    expect(launchesAppWithoutDataDir('bash -lc "cd /x && pnpm run dev"')).toBe(true);
+    expect(launchesAppWithoutDataDir("env X=1 pnpm dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("time env -i electron-vite preview")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm --silent dev")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm -C /x run --silent dev")).toBe(true);
   });
 
   it("데이터 폴더를 정한 실행은 막지 않는다", () => {
-    expect(launchesAppOnRealData("TASKER_DATA_DIR=/tmp/x pnpm dev")).toBe(false);
-    expect(launchesAppOnRealData("export TASKER_DATA_DIR=/tmp/x; pnpm dev")).toBe(false);
+    expect(launchesAppWithoutDataDir("TASKER_DATA_DIR=/tmp/x pnpm dev")).toBe(false);
+    expect(launchesAppWithoutDataDir("export TASKER_DATA_DIR=/tmp/x; pnpm dev")).toBe(false);
   });
 
   it("앱을 켜지 않는 명령과 그 낱말을 찾기만 하는 명령은 막지 않는다", () => {
-    expect(launchesAppOnRealData("pnpm build")).toBe(false);
-    expect(launchesAppOnRealData("pnpm exec electron-vite build")).toBe(false);
-    expect(launchesAppOnRealData("pnpm dist")).toBe(false);
-    expect(launchesAppOnRealData("pnpm verify timeline")).toBe(false);
-    expect(launchesAppOnRealData("node .claude/skills/verify-tasker/driver.mjs out/capture/a")).toBe(false);
-    expect(launchesAppOnRealData('grep -n "pnpm dev" AGENTS.md')).toBe(false);
-    expect(launchesAppOnRealData("git log --oneline | grep electron")).toBe(false);
-    expect(launchesAppOnRealData("cat > note.txt <<EOF\npnpm dev\nEOF")).toBe(false);
-    expect(launchesAppOnRealData("sh -c 'pnpm build'")).toBe(false);
-    expect(launchesAppOnRealData("nohup pnpm verify timeline &")).toBe(false);
-    expect(launchesAppOnRealData("env X=1 pnpm --silent test")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm build")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm exec electron-vite build")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm dist")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm verify timeline")).toBe(false);
+    expect(launchesAppWithoutDataDir("node .claude/skills/verify-tasker/driver.mjs out/capture/a")).toBe(false);
+    expect(launchesAppWithoutDataDir('grep -n "pnpm dev" AGENTS.md')).toBe(false);
+    expect(launchesAppWithoutDataDir("git log --oneline | grep electron")).toBe(false);
+    expect(launchesAppWithoutDataDir("cat > note.txt <<EOF\npnpm dev\nEOF")).toBe(false);
+    expect(launchesAppWithoutDataDir("sh -c 'pnpm build'")).toBe(false);
+    expect(launchesAppWithoutDataDir("nohup pnpm verify timeline &")).toBe(false);
+    expect(launchesAppWithoutDataDir("env X=1 pnpm --silent test")).toBe(false);
   });
 
   it("버전이나 도움말만 보는 Electron 호출은 막지 않는다", () => {
-    expect(launchesAppOnRealData("pnpm exec electron --version")).toBe(false);
-    expect(launchesAppOnRealData("electron-vite --help")).toBe(false);
-    expect(launchesAppOnRealData("npx electron-vite -v")).toBe(false);
-    expect(launchesAppOnRealData("pnpm exec electron --version out/main/index.js")).toBe(true);
+    expect(launchesAppWithoutDataDir("pnpm exec electron --version")).toBe(false);
+    expect(launchesAppWithoutDataDir("electron-vite --help")).toBe(false);
+    expect(launchesAppWithoutDataDir("npx electron-vite -v")).toBe(false);
+    expect(launchesAppWithoutDataDir("pnpm exec electron --version out/main/index.js")).toBe(true);
   });
 });
