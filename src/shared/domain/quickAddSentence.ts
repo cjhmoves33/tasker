@@ -123,8 +123,8 @@ function readAt(
 
 type TagHit = TextSpan & { tag: Tag };
 
-const DOT_INSIDE_WORD = "\\.[^\\s,.!?~]";
-const NAME_END = new RegExp(`(?!${DOT_INSIDE_WORD})${BOUNDARY}`, "y");
+const MARK_INSIDE_WORD = "[.!?~]+[^\\s,.!?~]";
+const NAME_END = new RegExp(`(?!${MARK_INSIDE_WORD})${BOUNDARY}`, "y");
 
 function tagAt(text: string, start: number, tags: Tag[]): TagHit | null {
   if (text[start] !== "#") return null;

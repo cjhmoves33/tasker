@@ -3919,8 +3919,14 @@ describe("빠른 추가 문장 해석", () => {
       expect(tagged("#회의에 참석")).toEqual(["#회의에 참석"]);
     });
 
-    it("이름 뒤의 점에 글자가 붙어 있으면 다른 이름이라 제목에 그대로 남는다", () => {
-      for (const title of ["#VIP.2 응대", "#a.b.c 정리", "보고서 #회의.txt 검토"])
+    it("이름 뒤의 점이나 물결표에 글자가 붙어 있으면 다른 이름이라 제목에 그대로 남는다", () => {
+      for (const title of [
+        "#VIP.2 응대",
+        "#a.b.c 정리",
+        "보고서 #회의.txt 검토",
+        "정리 #VIP~VVIP 비교",
+        "#회의?록 정리",
+      ])
         expect(read(title)).toEqual(unread(title));
       expect(tagged("견적서 #회의.")).toEqual(["견적서", "회의"]);
       expect(tagged("#회의... 견적서")).toEqual(["견적서", "회의"]);
