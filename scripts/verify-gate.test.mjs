@@ -42,6 +42,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       "scripts/capture/seed.json",
       "scripts/capture/seed-calendar-more.json",
       "scripts/verify-gate.mjs",
+      "scripts/verify-pr.mjs",
       ".githooks/pre-push",
       ".claude/hooks/no-hook-bypass.mjs",
       ".claude/hooks/excluded-alone.mjs",
