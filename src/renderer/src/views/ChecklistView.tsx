@@ -40,6 +40,7 @@ import {
 } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
+import { useAfterPress } from "../app/useAfterPress";
 import type { Dispatch } from "../app/useTasker";
 import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
@@ -356,6 +357,8 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [isIgnored, setIsIgnored] = useState(false);
   const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
+  const afterPress = useAfterPress();
+  const showError = (message: string | null) => afterPress(() => setError(message));
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
@@ -378,18 +381,25 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
       setKeepsPreviewLine(false);
     }
     setTitle(value);
+    showError(null);
+  };
+
+  const pickDue = (value: string | undefined) => {
+    setDue(value);
+    showError(null);
   };
 
   const ignore = () => {
     setIsIgnored(true);
     setKeepsPreviewLine(false);
+    showError(null);
     inputRef.current?.focus();
   };
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
     dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
-      setError(message);
+      showError(message);
       if (!message) clear();
     });
   };
@@ -429,7 +439,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         </StackItem>
         <HStack gap={2} align="start">
           {spec.creates === "project" && (
-            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
+            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={pickDue} />
           )}
           <Button label="추가" variant="secondary" onClick={() => submit(title)} />
         </HStack>
