@@ -7,6 +7,20 @@ const pickDue = (date) => [
   "wait:400",
 ];
 const addedProject = (name) => `d.projects.find((p) => p.name === "${name}")`;
+const PROJECT_FIELD = 'input[placeholder^="업무 추가"]';
+// 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
+const fieldSays = (message) =>
+  `(document.querySelector('${PROJECT_FIELD}').getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText.includes("${message}"))`;
+const DUE_REQUIRED = "마감 임박에는 마감이 있는 업무만 보입니다.";
+const START_AFTER_DUE = "시작일이 마감보다 늦을 수 없습니다.";
+const refusedWithoutDue = [
+  "click-text:마감 임박",
+  `click:${PROJECT_FIELD}`,
+  "type:견적",
+  "compose-key:서+Enter",
+  `wait-for:${fieldSays(DUE_REQUIRED)}`,
+  "shot:거부",
+];
 
 export default {
   title: "추가 줄(한글 조합, 반복, 글로 쓰거나 달력에서 고른 업무 마감, 날짜로 읽지 않기)",
@@ -85,6 +99,52 @@ export default {
         `data:((p) => p?.areaId === null && p.due === "2026-12-23")(${addedProject("견적서")})`,
         "not-see:마감 임박에는 마감이 있는 업무만 보입니다.",
         "shot:추가후",
+      ],
+    },
+    {
+      name: "project-error-clears-on-typing",
+      title: "업무 추가가 거부된 뒤 마감을 글로 덧붙이면 빨간 문구가 사라진다",
+      fixes: ["#156"],
+      steps: [
+        ...refusedWithoutDue,
+        "type: 금요일까지",
+        "see:12월 18일 (금) 마감",
+        `wait-for:!${fieldSays(DUE_REQUIRED)}`,
+        "shot:고친뒤",
+        "key:Enter",
+        `data:${addedProject("견적서")}?.due === "2026-12-18"`,
+      ],
+    },
+    {
+      name: "project-error-clears-on-picking",
+      title: "업무 추가가 거부된 뒤 마감 칸에서 날짜를 고르면 빨간 문구가 사라진다",
+      fixes: ["#156"],
+      steps: [
+        ...refusedWithoutDue,
+        ...pickDue("2026-12-23"),
+        `wait-for:!${fieldSays(DUE_REQUIRED)}`,
+        "shot:고친뒤",
+        "click-label:추가",
+        `data:${addedProject("견적서")}?.due === "2026-12-23"`,
+      ],
+    },
+    {
+      name: "project-error-clears-on-ignoring",
+      title: "글로 쓴 시작일이 고른 마감보다 늦어 거부된 뒤 날짜로 읽지 않기를 누르면 빨간 문구가 사라진다",
+      fixes: ["#156"],
+      steps: [
+        "click-text:마감 임박",
+        `click:${PROJECT_FIELD}`,
+        "type:12/25부터 견적서",
+        ...pickDue("2026-12-23"),
+        "click-label:추가",
+        `wait-for:${fieldSays(START_AFTER_DUE)}`,
+        "shot:거부",
+        'click:button[aria-label="날짜로 읽지 않기"]',
+        `wait-for:!${fieldSays(START_AFTER_DUE)}`,
+        "shot:고친뒤",
+        "click-label:추가",
+        `data:${addedProject("12/25부터 견적서")}?.due === "2026-12-23"`,
       ],
     },
     {
