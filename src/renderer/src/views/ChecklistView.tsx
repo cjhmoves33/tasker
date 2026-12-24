@@ -378,11 +378,18 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
       setKeepsPreviewLine(false);
     }
     setTitle(value);
+    setError(null);
+  };
+
+  const pickDue = (value: string | undefined) => {
+    setDue(value);
+    setError(null);
   };
 
   const ignore = () => {
     setIsIgnored(true);
     setKeepsPreviewLine(false);
+    setError(null);
     inputRef.current?.focus();
   };
 
@@ -429,7 +436,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         </StackItem>
         <HStack gap={2} align="start">
           {spec.creates === "project" && (
-            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={setDue} />
+            <DateInput label="마감" isLabelHidden placeholder="마감" value={asDate(due)} onChange={pickDue} />
           )}
           <Button label="추가" variant="secondary" onClick={() => submit(title)} />
         </HStack>
