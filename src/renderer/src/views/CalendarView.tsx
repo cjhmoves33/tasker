@@ -283,7 +283,7 @@ const FC_VIEW: Record<CalendarPeriod, string> = { month: "dayGridMonth", week: "
 const periodOf = (viewType: string): CalendarPeriod | undefined =>
   CALENDAR_PERIODS.find((p) => FC_VIEW[p] === viewType);
 const PERIOD_TEXT: Record<CalendarPeriod, { unit: string; toToday: string }> = {
-  month: { unit: "월", toToday: "이번 달로" },
+  month: { unit: "월", toToday: "이번 주로" },
   week: { unit: "주", toToday: "이번 주로" },
   day: { unit: "일", toToday: "오늘로" },
 };
@@ -316,14 +316,7 @@ function CalendarHeader({ controller, period }: { controller: CalendarController
               size="sm"
               onClick={() => controller.prev()}
             />
-            <Button
-              label="오늘"
-              size="sm"
-              variant="secondary"
-              tooltip={toToday}
-              isDisabled={controller.getButtonState().today.isDisabled}
-              onClick={() => controller.today()}
-            />
+            <Button label="오늘" size="sm" variant="secondary" tooltip={toToday} onClick={() => controller.today()} />
             <IconButton
               label={`다음 ${unit}`}
               icon={<Icon icon={ChevronRight} />}

@@ -610,7 +610,6 @@ export default {
         OPEN,
         "see:2026년 12월",
         `check:${heading("2026년 12월")}`,
-        'check:[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "오늘").getAttribute("aria-disabled") === "true"',
         "shot:머리글",
         "click-label:다음 월",
         `wait-for:${heading("2027년 1월")}`,
