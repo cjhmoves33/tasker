@@ -53,7 +53,6 @@ export class DomainError extends Error {
   }
 }
 
-type PeriodKind = "area" | "project" | "task";
 export type SchedulePlan = Period & { time: string | null; recurrence: RecurrenceInput | null };
 
 export type Command =
@@ -85,7 +84,7 @@ export type Command =
       patch: Partial<Pick<Task, "title" | "projectId" | "start" | "due" | "time" | "memo" | "priority" | "tagIds">>;
     }
   | { type: "task.move"; id: string; date: ISODate; time: string | null; snapToSlotStart?: boolean }
-  | { type: "period.move"; kind: PeriodKind; id: string; days: number }
+  | { type: "project.move"; id: string; days: number }
   | { type: "task.delete"; id: string }
   | { type: "task.restore"; id: string }
   | { type: "task.purge"; id: string }
@@ -250,8 +249,8 @@ export function apply(data: Data, command: Command, ctx: Ctx): Data {
       const period = time !== null && hasOneDate ? oneDay(command.date) : periodFrom(task, command.date);
       return replaceTask(data, withTimeOnlyOnOneDay({ ...task, ...period, time }));
     }
-    case "period.move":
-      return movePeriods(data, command.kind, command.id, command.days);
+    case "project.move":
+      return moveProject(data, command.id, command.days);
     case "task.delete": {
       const task = findLive(data.tasks, command.id);
       return replaceTask(data, { ...task, deletedAt: ctx.now, deletedWithProject: false });
@@ -558,26 +557,13 @@ function restoreProject(data: Data, project: Project): Data {
     : restored;
 }
 
-function movePeriods(data: Data, kind: PeriodKind, id: string, days: number): Data {
+function moveProject(data: Data, id: string, days: number): Data {
+  const project = findLive(data.projects, id);
+  if (!isOpenProject(project)) throw new DomainError("not-movable");
   const moved = <T extends Period>(item: T): T => ({ ...item, ...movedPeriod(item, days) });
-  if (kind === "task") {
-    const task = findLive(data.tasks, id);
-    if (isDone(task)) throw new DomainError("not-movable");
-    return replaceTask(data, moved(task));
-  }
-  const container = findLive(kind === "area" ? data.areas : data.projects, id);
-  if (container.completedAt !== null) throw new DomainError("not-movable");
-  const isInside = (p: Project) => (kind === "area" ? p.areaId === id : p.id === id);
-  const projects = new Set(
-    data.projects.filter((p) => isInside(p) && isOpenProject(p) && !isTrashed(p)).map((p) => p.id),
-  );
   return {
-    ...data,
-    areas: kind === "area" ? data.areas.map((a) => (a.id === id ? moved(a) : a)) : data.areas,
-    projects: data.projects.map((p) => (projects.has(p.id) ? moved(p) : p)),
-    tasks: data.tasks.map((t) =>
-      t.projectId !== null && projects.has(t.projectId) && !isDone(t) && !isTrashed(t) ? moved(t) : t,
-    ),
+    ...replaceProject(data, moved(project)),
+    tasks: data.tasks.map((t) => (t.projectId === id && !isDone(t) && !isTrashed(t) ? moved(t) : t)),
   };
 }
 

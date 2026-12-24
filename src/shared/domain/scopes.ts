@@ -116,8 +116,8 @@ export const isTrashedWith = (t: Task, projectId: string) =>
   t.projectId === projectId && t.deletedWithProject && isTrashed(t);
 export const isTrashedWithArea = (p: Project, areaId: string) =>
   p.areaId === areaId && p.deletedWithArea && isTrashed(p);
-export const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.due !== null && t.due < today;
-export const isOngoing = (t: Task, today: ISODate) =>
+const isSlipped = (t: Task, today: ISODate) => !isDone(t) && t.due !== null && t.due < today;
+const isOngoing = (t: Task, today: ISODate) =>
   !isDone(t) && (t.start === null ? t.due === today : t.start <= today && (t.due === null || t.due >= today));
 export const inTagScope = (t: Task, tagId: string) => !isDone(t) && t.tagIds.includes(tagId);
 
@@ -177,8 +177,8 @@ export const tagsOf = (data: Data, t: Task): Tag[] => {
 };
 export const restoredProjectOf = (data: Data, t: Task): Project | undefined => projectOf(data, t.projectId);
 export const areaOf = (data: Data, p: Project): Area | undefined => indexOf(data).areas.find((a) => a.id === p.areaId);
-export const projectsIn = (data: Data, areaId: string) => indexOf(data).projects.filter((p) => p.areaId === areaId);
-export const sumProgress = (parts: Progress[]): Progress => ({
+const projectsIn = (data: Data, areaId: string) => indexOf(data).projects.filter((p) => p.areaId === areaId);
+const sumProgress = (parts: Progress[]): Progress => ({
   done: parts.reduce((n, p) => n + p.done, 0),
   total: parts.reduce((n, p) => n + p.total, 0),
 });

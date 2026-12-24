@@ -48,21 +48,3 @@ export function loadSidebarCollapsed(): boolean {
 export function saveSidebarCollapsed(isCollapsed: boolean): void {
   writePrefBestEffort(SIDEBAR_COLLAPSED_KEY, String(isCollapsed));
 }
-
-const TIMELINE_FOLDED_KEY = "tasker.timelineFolded";
-
-export function loadTimelineFolded(): ReadonlySet<string> {
-  const none: ReadonlySet<string> = new Set();
-  return readPref(
-    TIMELINE_FOLDED_KEY,
-    (saved) => {
-      const keys: unknown = JSON.parse(saved ?? "[]");
-      return Array.isArray(keys) ? new Set(keys.filter((key) => typeof key === "string")) : none;
-    },
-    none,
-  );
-}
-
-export function saveTimelineFolded(folded: ReadonlySet<string>): void {
-  writePrefBestEffort(TIMELINE_FOLDED_KEY, JSON.stringify([...folded]));
-}

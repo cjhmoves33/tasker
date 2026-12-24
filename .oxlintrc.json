@@ -89,14 +89,13 @@
                   "!@astryxdesign/core/*.css",
                   "!@astryxdesign/richtext/*.css",
                   "!@fullcalendar/react/**/*.css",
-                  "!./calendar.css",
-                  "!./timeline.css"
+                  "!./calendar.css"
                 ],
                 "message": "모양은 Astryx 컴포넌트의 props와 토큰으로 정한다. 새 CSS 파일이 꼭 필요하면 먼저 묻는다."
               },
               {
                 "regex": "^@fullcalendar/(react-scheduler|resource|timeline)",
-                "message": "타임라인은 직접 그린다. FullCalendar의 타임라인은 유료(Premium)이고, 무료 라이선스는 비영리 단체와 AGPL 오픈소스용이라 이 앱에 맞지 않는다: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/project-timeline.md"
+                "message": "FullCalendar의 타임라인은 쓰지 않는다. 유료(Premium)이고, 무료 라이선스는 비영리 단체와 AGPL 오픈소스용이라 이 앱에 맞지 않는다: https://github.com/cjhmoves33/tasker/blob/bd9f357/docs/research/project-timeline.md"
               },
               {
                 "regex": "^date-fns(/|$)",
@@ -121,7 +120,7 @@
     },
     {
       "files": ["src/renderer/**/*.tsx"],
-      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx", "src/renderer/src/views/TimelineView.tsx"],
+      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx"],
       "rules": {
         "react/forbid-component-props": [
           "error",
@@ -138,13 +137,7 @@
             ]
           }
         ],
-        "react/forbid-dom-props": ["error", { "forbid": ["className", "style"] }]
-      }
-    },
-    {
-      "files": ["src/renderer/**/*.tsx"],
-      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx"],
-      "rules": {
+        "react/forbid-dom-props": ["error", { "forbid": ["className", "style"] }],
         "react/forbid-elements": [
           "error",
           {

@@ -75,7 +75,7 @@ describe("하지 않기로 정한 것을 넣으면 lint가 이유를 알리며 �
       "FullCalendar의 유료 타임라인",
       "src/renderer/src/a.ts",
       'import timeline from "@fullcalendar/react-scheduler/timeline";\nexport default timeline;\n',
-      "타임라인은 직접 그린다",
+      "FullCalendar의 타임라인은 쓰지 않는다",
     ],
     [
       "빠른 추가의 날짜 라이브러리",

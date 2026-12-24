@@ -25,11 +25,8 @@ import {
   isTime,
   isWeekend,
   menuBar,
-  movedPeriod,
   nextTaskOf,
-  outsideOf,
   parseQuickAdd,
-  periodProblem,
   purgeExpiredTrash,
   quickAddCommand,
   record,
@@ -39,7 +36,6 @@ import {
   search,
   sidebar,
   startHistory,
-  timeline,
   toCompactLocalDateTime,
   toISODate,
   toTime,
@@ -138,6 +134,17 @@ describe("사이드바", () => {
       ["토요일 마감", { days: 3, label: "D-3", businessDays: 2, state: "soon", noHolidayInfo: false }],
       ["일요일 마감", { days: 4, label: "D-4", businessDays: 2, state: "normal", noHolidayInfo: false }],
     ]);
+  });
+
+  it("마감이 같은 업무는 이름 순으로 보인다", () => {
+    const data = run([
+      { type: "project.create", name: "워크숍 준비", areaId: null, start: null, due: "2026-12-18" },
+      { type: "project.create", name: "송년회 계획", areaId: null, start: null, due: "2026-12-18" },
+    ]);
+
+    const names = sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name);
+
+    expect(names).toEqual(["송년회 계획", "워크숍 준비"]);
   });
 });
 
@@ -742,11 +749,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     calendar(data, { hidden: [] }, TODAY, NO_HOLIDAYS).projects.map((p) => [p.name, p.start, p.due]);
 
   it("업무 막대를 끌면 시작일과 마감이 같은 날수만큼 옮겨 간다", () => {
-    const moved = apply(
-      base,
-      { type: "period.move", kind: "project", id: projectId(base, "워크숍 준비"), days: 3 },
-      ctx(),
-    );
+    const moved = apply(base, { type: "project.move", id: projectId(base, "워크숍 준비"), days: 3 }, ctx());
 
     expect(bars(moved)).toEqual([
       ["워크숍 준비", "2026-12-04", "2026-12-21"],
@@ -756,7 +759,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("시작일이 없는 업무를 끌면 마감만 옮기고, 시작일은 계속 없다", () => {
     const id = projectId(base, "설문 조사");
-    const moved = apply(base, { type: "period.move", kind: "project", id, days: -3 }, ctx());
+    const moved = apply(base, { type: "project.move", id, days: -3 }, ctx());
 
     expect(bars(moved)).toEqual([
       ["워크숍 준비", "2026-12-01", "2026-12-18"],
@@ -885,7 +888,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
     expect(() => apply(data, { type: "task.move", id: "id2", date: "2026-12-10", time: null }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
-    expect(() => apply(data, { type: "period.move", kind: "project", id: "id1", days: 3 }, ctx())).toThrow(
+    expect(() => apply(data, { type: "project.move", id: "id1", days: 3 }, ctx())).toThrow(
       new DomainError("not-movable"),
     );
   });
@@ -939,7 +942,7 @@ describe("캘린더에서 끌어서 일정 바꾸기", () => {
 
   it("끌기 한 번은 실행 취소 한 단계다", () => {
     const id = projectId(base, "워크숍 준비");
-    const moved = record(startHistory(base), { type: "period.move", kind: "project", id, days: 7 }, ctx());
+    const moved = record(startHistory(base), { type: "project.move", id, days: 7 }, ctx());
 
     expect(bars(moved.data)[0]).toEqual(["워크숍 준비", "2026-12-08", "2026-12-25"]);
     expect(bars(undo(moved).data)[0]).toEqual(["워크숍 준비", "2026-12-01", "2026-12-18"]);
@@ -1142,189 +1145,16 @@ describe("캘린더의 앞으로의 반복 일정", () => {
   });
 });
 
-describe("타임라인", () => {
-  const lanes = (data: Data) =>
-    timeline(data, TODAY, NO_HOLIDAYS).groups.map((g) => [g.area?.name ?? null, g.projects.map((p) => p.name)]);
-
-  it("리스트마다 묶고 순서는 사이드바와 같다. 미분류는 맨 아래, 묶음 안은 마감 순(같으면 이름 순)이다", () => {
-    const data = run([
-      { type: "area.create", name: "회사" },
-      { type: "area.create", name: "동호회" },
-      { type: "project.create", name: "미분류 업무", areaId: null, start: null, due: "2026-12-10" },
-      { type: "project.create", name: "설문 조사", areaId: "id2", start: "2026-12-01", due: "2026-12-20" },
-      { type: "project.create", name: "워크숍 준비", areaId: "id1", start: "2026-12-01", due: "2026-12-18" },
-      { type: "project.create", name: "교육 일정", areaId: "id1", start: null, due: "2026-12-11" },
-      { type: "project.create", name: "송년회 계획", areaId: "id1", start: null, due: "2026-12-18" },
-    ]);
-
-    expect(lanes(data)).toEqual([
-      ["회사", ["교육 일정", "송년회 계획", "워크숍 준비"]],
-      ["동호회", ["설문 조사"]],
-      [null, ["미분류 업무"]],
-    ]);
-  });
-
-  it("완료한 업무와 휴지통의 업무는 빠지고, 진행 중인 업무가 없는 리스트·미분류는 머리줄도 없다", () => {
-    const base = run([
-      { type: "area.create", name: "빈 리스트" },
-      { type: "area.create", name: "끝낸 리스트" },
-      { type: "area.create", name: "회사" },
-      { type: "project.create", name: "끝낸 업무", areaId: "id2", start: null, due: "2026-12-10" },
-      { type: "project.create", name: "지운 업무", areaId: "id3", start: null, due: "2026-12-10" },
-      { type: "project.create", name: "워크숍 준비", areaId: "id3", start: null, due: "2026-12-18" },
-      { type: "project.create", name: "지운 미분류 업무", areaId: null, start: null, due: "2026-12-10" },
-    ]);
-    const data = run(
-      [
-        { type: "project.complete", id: projectId(base, "끝낸 업무") },
-        { type: "project.delete", id: projectId(base, "지운 업무") },
-        { type: "project.delete", id: projectId(base, "지운 미분류 업무") },
-      ],
-      ctx(),
-      base,
-    );
-
-    expect(lanes(data)).toEqual([["회사", ["워크숍 준비"]]]);
-    expect(lanes(apply(data, { type: "project.complete", id: projectId(base, "워크숍 준비") }, ctx()))).toEqual([]);
-  });
-
-  it("줄마다 시작일(없으면 null), 마감, 진행률, 다른 질의와 같은 남은 기간, 마감 초과, 끌 수 있는지를 준다", () => {
-    const base = run([
-      { type: "project.create", name: "워크숍 준비", areaId: null, start: "2026-12-01", due: "2026-12-18" },
-      { type: "project.create", name: "설문 조사", areaId: null, start: null, due: "2026-12-11" },
-      { type: "project.create", name: "교육 일정", areaId: null, start: "2026-11-24", due: "2026-12-08" },
-      { type: "task.create", title: "숙소 예약", projectId: "id1", ...day(null), time: null },
-      { type: "task.create", title: "워크숍 장소", projectId: "id1", ...day(null), time: null },
-      { type: "task.create", title: "PT", projectId: "id1", ...day(null), time: null },
-      { type: "task.create", title: "지운 할 일", projectId: "id1", ...day(null), time: null },
-    ]);
-    const data = run(
-      [
-        { type: "task.toggle", id: taskId(base, "숙소 예약") },
-        { type: "task.delete", id: taskId(base, "지운 할 일") },
-      ],
-      ctx(),
-      base,
-    );
-
-    const rows = timeline(data, TODAY, NO_HOLIDAYS).groups[0].projects.map(
-      ({ id, name, period, progress, remaining, movable }) => ({ id, name, ...period, progress, remaining, movable }),
-    );
-
-    expect(rows).toEqual([
-      {
-        id: "id3",
-        name: "교육 일정",
-        start: "2026-11-24",
-        due: "2026-12-08",
-        progress: { done: 0, total: 0 },
-        remaining: { days: -1, label: "D+1", businessDays: 0, state: "overdue", noHolidayInfo: false },
-        movable: true,
-      },
-      {
-        id: "id2",
-        name: "설문 조사",
-        start: null,
-        due: "2026-12-11",
-        progress: { done: 0, total: 0 },
-        remaining: { days: 2, label: "D-2", businessDays: 2, state: "soon", noHolidayInfo: false },
-        movable: true,
-      },
-      {
-        id: "id1",
-        name: "워크숍 준비",
-        start: "2026-12-01",
-        due: "2026-12-18",
-        progress: { done: 1, total: 3 },
-        remaining: { days: 9, label: "D-9", businessDays: 7, state: "normal", noHolidayInfo: false },
-        movable: true,
-      },
-    ]);
-    expect(rows.map((row) => row.remaining)).toEqual(
-      sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.remaining),
-    );
-  });
-
-  describe("보이는 기간은 표시할 업무의 날짜와 오늘을 모두 담고 앞뒤로 2주 여유를 둔다", () => {
-    it("가장 이른 시작일부터 가장 늦은 마감까지", () => {
-      const data = run([
-        { type: "project.create", name: "지난달 시작", areaId: null, start: "2026-11-20", due: "2026-12-15" },
-        { type: "project.create", name: "내년 마감", areaId: null, start: null, due: "2027-01-08" },
-      ]);
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-06", last: "2027-01-22" });
-    });
-
-    it("오늘이 업무 날짜 밖에 있어도 담는다. 시작일 없는 업무는 마감만 본다", () => {
-      const data = run([
-        { type: "project.create", name: "다음 달 업무", areaId: null, start: "2027-01-04", due: "2027-01-15" },
-        { type: "project.create", name: "시작일 없음", areaId: null, start: null, due: "2027-01-06" },
-      ]);
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2027-01-29" });
-      const past = run([
-        { type: "project.create", name: "지난 업무", areaId: null, start: "2026-11-02", due: "2026-11-30" },
-      ]);
-      expect(timeline(past, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-10-19", last: "2026-12-23" });
-    });
-
-    it("완료한 업무와 휴지통의 업무 날짜는 보지 않는다. 업무가 없으면 오늘 앞뒤 2주다", () => {
-      const base = run([
-        { type: "project.create", name: "끝낸 업무", areaId: null, start: "2026-10-01", due: "2026-10-31" },
-        { type: "project.create", name: "지운 업무", areaId: null, start: null, due: "2027-03-01" },
-      ]);
-      const data = run(
-        [
-          { type: "project.complete", id: projectId(base, "끝낸 업무") },
-          { type: "project.delete", id: projectId(base, "지운 업무") },
-        ],
-        ctx(),
-        base,
-      );
-
-      expect(timeline(data, TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2026-12-23" });
-      expect(timeline(emptyData(), TODAY, NO_HOLIDAYS).range).toEqual({ first: "2026-11-25", last: "2026-12-23" });
-    });
-  });
-
-  it("보이는 기간 안의 쉬는 날을 캘린더와 같은 모양(쉬는 날인지, 공휴일 이름)으로 준다", () => {
-    const HOLIDAYS: HolidayList = {
-      coveredYears: [2026, 2027],
-      holidays: [
-        { date: "2026-11-20", name: "기간 앞 공휴일" },
-        { date: "2026-12-19", name: "토요일 공휴일" },
-        { date: "2026-12-25", name: "기독탄신일" },
-        { date: "2027-01-01", name: "1월 1일" },
-      ],
-    };
-    const data = run([
-      { type: "project.create", name: "워크숍 준비", areaId: null, start: null, due: "2026-12-17" },
-      { type: "dayOff.add", date: "2026-12-14" },
-      { type: "dayOff.remove", date: "2026-12-25" },
-    ]);
-
-    const view = timeline(data, TODAY, HOLIDAYS);
-
-    expect(view.range).toEqual({ first: "2026-11-25", last: "2026-12-31" });
-    expect(view.days).toEqual([
-      { date: "2026-12-14", dayOff: true, holiday: null },
-      { date: "2026-12-19", dayOff: true, holiday: "토요일 공휴일" },
-      { date: "2026-12-25", dayOff: false, holiday: "기독탄신일" },
-    ]);
-    expect(view.days).toEqual(
-      calendar(data, { hidden: [] }, TODAY, HOLIDAYS).days.filter(
-        (d) => d.date >= "2026-11-25" && d.date <= "2026-12-31",
-      ),
-    );
-  });
-});
-
-describe("타임라인에서 끌어서 기간 바꾸기", () => {
+describe("업무의 시작일과 마감 고치기", () => {
   const base = run([
     { type: "project.create", name: "워크숍 준비", areaId: null, start: "2026-12-01", due: "2026-12-18" },
   ]);
-  const bar = (data: Data) =>
-    timeline(data, TODAY, NO_HOLIDAYS).groups[0].projects.map((p) => [p.name, p.period.start, p.period.due])[0];
+  const period = (data: Data) => {
+    const shown = detail(data, { kind: "project", id: "id1" }, TODAY, NO_HOLIDAYS);
+    return shown?.kind === "project" && [shown.row.start, shown.row.due];
+  };
 
-  it("왼쪽 끝을 끌면 시작일만 바뀐다. 마감과 같은 날까지 당길 수 있고, 실행 취소 한 단계다", () => {
+  it("시작일을 고치면 시작일만 바뀐다. 마감과 같은 날까지 늦출 수 있고, 실행 취소 한 단계다", () => {
     const later = record(
       startHistory(base),
       { type: "project.update", id: "id1", patch: { start: "2026-12-07" } },
@@ -1333,13 +1163,13 @@ describe("타임라인에서 끌어서 기간 바꾸기", () => {
     const earlier = apply(base, { type: "project.update", id: "id1", patch: { start: "2026-11-26" } }, ctx());
     const oneDay = apply(base, { type: "project.update", id: "id1", patch: { start: "2026-12-18" } }, ctx());
 
-    expect(bar(later.data)).toEqual(["워크숍 준비", "2026-12-07", "2026-12-18"]);
-    expect(bar(undo(later).data)).toEqual(["워크숍 준비", "2026-12-01", "2026-12-18"]);
-    expect(bar(earlier)).toEqual(["워크숍 준비", "2026-11-26", "2026-12-18"]);
-    expect(bar(oneDay)).toEqual(["워크숍 준비", "2026-12-18", "2026-12-18"]);
+    expect(period(later.data)).toEqual(["2026-12-07", "2026-12-18"]);
+    expect(period(undo(later).data)).toEqual(["2026-12-01", "2026-12-18"]);
+    expect(period(earlier)).toEqual(["2026-11-26", "2026-12-18"]);
+    expect(period(oneDay)).toEqual(["2026-12-18", "2026-12-18"]);
   });
 
-  it("시작일을 마감 뒤로 끌거나 마감을 시작일 앞으로 끌면 start-after-due로 거부하고, 데이터와 실행 취소 이력은 그대로다", () => {
+  it("시작일을 마감 뒤로 고치거나 마감을 시작일 앞으로 고치면 start-after-due로 거부하고, 데이터와 실행 취소 이력은 그대로다", () => {
     const history = startHistory(base);
 
     expect(() => record(history, { type: "project.update", id: "id1", patch: { start: "2026-12-19" } }, ctx())).toThrow(
@@ -1348,7 +1178,7 @@ describe("타임라인에서 끌어서 기간 바꾸기", () => {
     expect(() => record(history, { type: "project.update", id: "id1", patch: { due: "2026-11-30" } }, ctx())).toThrow(
       new DomainError("start-after-due"),
     );
-    expect(bar(history.data)).toEqual(["워크숍 준비", "2026-12-01", "2026-12-18"]);
+    expect(period(history.data)).toEqual(["2026-12-01", "2026-12-18"]);
     expect(undo(history)).toBe(history);
   });
 });
@@ -4123,42 +3953,59 @@ describe("날짜·시각 함수", () => {
   });
 });
 
-describe("기간 규칙(리스트·업무·할 일의 명령과 타임라인 끌기 미리보기가 함께 쓴다)", () => {
+describe("기간 규칙(리스트·업무·할 일의 명령이 함께 쓴다)", () => {
+  const span = (start: string | null, due: string | null) => ({ start, due });
+  const project = (period: { start: string | null; due: string | null }): Command => ({
+    type: "project.create",
+    name: "워크숍 준비",
+    areaId: null,
+    ...period,
+  });
+
   it("통째로 옮기면 있는 날짜만 같은 날수만큼 옮긴다", () => {
-    expect(movedPeriod({ start: "2026-12-21", due: "2026-12-31" }, 3)).toEqual({
-      start: "2026-12-24",
-      due: "2027-01-03",
-    });
-    expect(movedPeriod({ start: null, due: "2026-12-11" }, -2)).toEqual({ start: null, due: "2026-12-09" });
-    expect(movedPeriod({ start: "2026-12-11", due: null }, 1)).toEqual({ start: "2026-12-12", due: null });
-    expect(movedPeriod(day(null), 5)).toEqual(day(null));
+    const moved = (period: { start: string | null; due: string | null }, days: number) => {
+      const [p] = run([project(period), { type: "project.move", id: "id1", days }]).projects;
+      return span(p.start, p.due);
+    };
+    expect(moved(span("2026-12-21", "2026-12-31"), 3)).toEqual(span("2026-12-24", "2027-01-03"));
+    expect(moved(span(null, "2026-12-11"), -2)).toEqual(span(null, "2026-12-09"));
+    expect(moved(span("2026-12-11", null), 1)).toEqual(span("2026-12-12", null));
+    expect(moved(span(null, null), 5)).toEqual(span(null, null));
   });
 
   it("규칙에 맞지 않는 이유는 달력에 없는 날짜와 시작일이 마감보다 늦은 것뿐이다. 날짜는 하나만 있어도, 없어도 된다", () => {
-    const problem = (start: string | null, due: string | null) => periodProblem({ start, due });
-    expect(problem("2026-12-14", "2026-12-16")).toBeNull();
-    expect(problem("2026-12-16", "2026-12-16")).toBeNull();
-    expect(problem(null, "2026-12-16")).toBeNull();
-    expect(problem("2026-12-16", null)).toBeNull();
-    expect(problem(null, null)).toBeNull();
-    expect(problem("2026-12-18", "2026-12-16")).toBe("start-after-due");
-    expect(problem("2026-02-30", "2026-03-01")).toBe("invalid-date");
-    expect(problem(null, "")).toBe("invalid-date");
+    const create = (start: string | null, due: string | null) => () => run([project(span(start, due))]);
+    expect(create("2026-12-14", "2026-12-16")).not.toThrow();
+    expect(create("2026-12-16", "2026-12-16")).not.toThrow();
+    expect(create(null, "2026-12-16")).not.toThrow();
+    expect(create("2026-12-16", null)).not.toThrow();
+    expect(create(null, null)).not.toThrow();
+    expect(errorCodeOf(create("2026-12-18", "2026-12-16"))).toBe("start-after-due");
+    expect(errorCodeOf(create("2026-02-30", "2026-03-01"))).toBe("invalid-date");
+    expect(errorCodeOf(create(null, ""))).toBe("invalid-date");
   });
 
   it("위 단계를 벗어난 날 수는 앞과 뒤를 따로 세고, 위 단계에 없는 날짜 쪽은 벗어나지 않은 것이다", () => {
-    const parent = { start: "2026-12-10", due: "2026-12-18" };
-    expect(outsideOf({ start: "2026-12-08", due: "2026-12-22" }, parent)).toEqual({ before: 2, after: 4 });
-    expect(outsideOf({ start: "2026-12-10", due: "2026-12-18" }, parent)).toEqual({ before: 0, after: 0 });
-    expect(outsideOf({ start: null, due: "2026-12-20" }, parent)).toEqual({ before: 0, after: 2 });
-    expect(outsideOf({ start: "2026-12-20", due: null }, parent)).toEqual({ before: 0, after: 2 });
-    expect(outsideOf({ start: "2026-12-01", due: "2026-12-30" }, { start: null, due: "2026-12-18" })).toEqual({
-      before: 0,
-      after: 12,
-    });
-    expect(outsideOf(day("2026-12-30"), day(null))).toEqual({ before: 0, after: 0 });
-    expect(outsideOf(day(null), parent)).toEqual({ before: 0, after: 0 });
-    expect(outsideOf(day("2026-12-30"), undefined)).toEqual({ before: 0, after: 0 });
+    const outside = (
+      period: { start: string | null; due: string | null },
+      parent: { start: string | null; due: string | null } | null,
+    ) => {
+      const data = run([
+        project(parent ?? span("2026-12-01", "2026-12-02")),
+        { type: "task.create", title: "숙소 예약", projectId: parent && "id1", ...period, time: null },
+      ]);
+      const shown = detail(data, { kind: "task", id: "id2" }, TODAY, NO_HOLIDAYS);
+      return shown?.kind === "task" && shown.row.outside;
+    };
+    const parent = span("2026-12-10", "2026-12-18");
+    expect(outside(span("2026-12-08", "2026-12-22"), parent)).toEqual({ before: 2, after: 4 });
+    expect(outside(parent, parent)).toEqual({ before: 0, after: 0 });
+    expect(outside(span(null, "2026-12-20"), parent)).toEqual({ before: 0, after: 2 });
+    expect(outside(span("2026-12-20", null), parent)).toEqual({ before: 0, after: 2 });
+    expect(outside(span("2026-12-01", "2026-12-30"), span(null, "2026-12-18"))).toEqual({ before: 0, after: 12 });
+    expect(outside(day("2026-12-30"), day(null))).toEqual({ before: 0, after: 0 });
+    expect(outside(day(null), parent)).toEqual({ before: 0, after: 0 });
+    expect(outside(day("2026-12-30"), null)).toEqual({ before: 0, after: 0 });
   });
 });
 

@@ -251,7 +251,7 @@ export function errorMessage(code: DomainErrorCode): string {
 
 const HUES = ["blue", "green", "purple", "orange", "teal", "pink", "cyan", "yellow", "red"] as const;
 type Hue = (typeof HUES)[number] | "gray";
-export function hueOf(data: Data, areaId: string | null): Hue {
+export function hueOf(data: Data, areaId: string): Hue {
   const i = data.areas.findIndex((a) => a.id === areaId);
   return i < 0 ? "gray" : HUES[i % HUES.length];
 }

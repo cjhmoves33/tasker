@@ -48,7 +48,7 @@ const tipPlaced = (label, verdict) =>
 const TIP_BESIDE = "tip.left >= button.right && Math.abs(tip.top + tip.bottom - button.top - button.bottom) <= 2";
 const TIP_ABOVE = "tip.bottom <= button.top && tip.left >= 0 && tip.right <= innerWidth";
 const ARROW_MATCHES = `check:((arrow, tip) => arrow.content !== "none" && arrow.backgroundColor === tip.backgroundColor && arrow.backgroundColor !== "rgba(0, 0, 0, 0)")(getComputedStyle(${TIP}, "::before"), getComputedStyle(${TIP}))`;
-const RAIL_LABELS = ["체크리스트", "캘린더", "타임라인", "검색 (⌘K)", "설정 (⌘,)", "사이드바 숨기기"];
+const RAIL_LABELS = ["체크리스트", "캘린더", "검색 (⌘K)", "설정 (⌘,)", "사이드바 숨기기"];
 const COUNT_MOTIONS =
   "eval:((animate) => { window.motions = 0; Element.prototype.animate = function (...args) { window.motions++; return animate.apply(this, args); }; })(Element.prototype.animate)";
 
@@ -68,7 +68,7 @@ export default {
       title: "아이콘 바의 툴팁이 떠 있어도 이웃한 단추와 사이드바의 범위가 눌린다",
       fixes: ["#134"],
       steps: [
-        "click-label:타임라인",
+        '--state={"view":"calendar"}',
         `hover:${RAIL} [aria-label="캘린더"]`,
         tipShows("캘린더"),
         "click-label:체크리스트",

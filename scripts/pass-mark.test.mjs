@@ -36,7 +36,7 @@ describe("앱 코드를 바꿨는지(시나리오 전체가 필요한지)", () =
       ".claude/skills/verify-tasker/driver.mjs",
       ".claude/skills/verify-tasker/run-all.mjs",
       ".claude/skills/verify-tasker/sandbox.mjs",
-      ".claude/skills/verify-tasker/features/timeline.mjs",
+      ".claude/skills/verify-tasker/features/calendar.mjs",
       "scripts/capture/seed.json",
       "scripts/capture/seed-calendar-more.json",
       "scripts/pass-mark.mjs",
