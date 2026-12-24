@@ -9,7 +9,7 @@
 - 실제 데이터 폴더(`~/Library/Application Support/Tasker`)는 샌드박스 밖에서도 건드리지 않는다.
 - 일을 시작할 때 그 마일스톤 설명과 이슈를 먼저 읽는다. 요구 사항과 결정은 그것이 원본이다.
 - 마일스톤과 이슈는 사용자와 정한 뒤 만든다.
-- 정할 것이 남은 일은 `/mattpocock-skills:grill-with-docs`로 정해 이슈로 만들고, 실행은 `/pstack:poteto-mode`로 한다. PR에 커밋을 올릴 때마다 `pnpm verify:pr`로 커밋 상태 `시나리오`를 남긴다. 병합 전에 사용자가 새 세션에서 `/review-pr <번호>`로 리뷰를, `/inspect-pr <번호>`로 검수를 한다.
+- 정할 것이 남은 일은 `/mattpocock-skills:grill-with-docs`로 정해 이슈로 만들고, 실행은 `/pstack:poteto-mode`로 한다. PR에 커밋을 올릴 때마다 `pnpm verify:pr`로 커밋 상태 `시나리오`를 남긴다. 병합 전에 사용자가 새 세션에서 `/review-pr <번호>`를 부른다. 그 세션이 리뷰하고, 지적을 고치고, 이어서 검수한다.
 - 문서·주석·커밋 메시지·이슈·PR은 한국어로 쓰고, 이슈를 닫는 커밋과 PR에는 `#번호`를 적는다.
 
 ## 따라 할 예시

@@ -8,10 +8,20 @@ const read = (command, args) =>
   execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 const short = (commit) => commit.slice(0, 7);
 
-/** PR의 마지막 커밋. gh가 답하는 headRefOid는 push한 뒤 몇 초 늦게 바뀌어, PR 브랜치의 끝을 원격에서 읽는다 */
+/**
+ * 지금 커밋. 열린 PR의 마지막 커밋이 아니면 멈춘다. 리뷰 폴더에서는 브랜치 이름이 PR과 달라 커밋으로 PR을 찾고,
+ * gh가 답하는 headRefOid는 push한 뒤 몇 초 늦게 바뀌어 PR 브랜치의 끝을 원격에서 읽는다
+ */
 function lastCommit() {
-  const { headRefName } = JSON.parse(read("gh", ["pr", "view", "--json", "headRefName"]));
-  return read("git", ["ls-remote", "origin", `refs/heads/${headRefName}`]).split("\t")[0];
+  const head = read("git", ["rev-parse", "HEAD"]);
+  const tips = read("git", ["ls-remote", "--heads", "origin"]).split("\n");
+  const open = JSON.parse(read("gh", ["pr", "list", "--state", "open", "--limit", "200", "--json", "headRefName"]));
+  if (!open.some(({ headRefName }) => tips.includes(`${head}\trefs/heads/${headRefName}`))) {
+    throw new Error(
+      `지금 커밋(${short(head)})이 마지막 커밋인 열린 PR이 없습니다. PR 브랜치에 push하거나 pull해 맞춘 뒤 다시 돌리세요.`,
+    );
+  }
+  return head;
 }
 
 /** pnpm check는 커밋이 아니라 작업 트리를 보므로, 작업 트리가 그 커밋 그대로가 아니면 멈춘다 */

@@ -25,7 +25,7 @@ const [folder, ...args] = process.argv.slice(2);
 if (args[0] === "pr") {
   const git = ["--git-dir", folder + "/origin.git", "rev-parse", "refs/heads/feat~1"];
   const headRefOid = execFileSync("git", git, { encoding: "utf8" }).trim();
-  console.log(JSON.stringify({ headRefName: "feat", headRefOid }));
+  console.log(JSON.stringify([{ headRefName: "feat", headRefOid }]));
 } else {
   const [api, path, ...flags] = args;
   const commit = /^repos\\/\\{owner\\}\\/\\{repo\\}\\/statuses\\/([0-9a-f]{40})$/.exec(path)?.[1];
@@ -149,6 +149,19 @@ describe.concurrent("pnpm verify:pr", { timeout: 60_000 }, () => {
     ]);
   });
 
+  it.each([
+    ["이름이 다른 브랜치", ["-c", "review"]],
+    ["브랜치 없는 커밋", ["--detach"]],
+  ])("%s에서 고쳐 PR 브랜치에 push했어도 PR의 마지막 커밋에 남긴다", async (_, where) => {
+    const pr = await pullRequest();
+    await pr.push(APP, "export const a = 2;\n");
+    await pr.git("switch", "-q", ...where);
+    const head = await pr.commit(APP, "export const a = 3;\n");
+    await pr.git("push", "-q", "origin", "HEAD:feat");
+    expect((await pr.verifyPr()).exitCode).toBe(0);
+    expect(pr.statuses()).toEqual([status(head, "success")]);
+  });
+
   it("다시 돌려 통과한 시나리오가 있으면 그 수를 설명에 적는다", async () => {
     const pr = await pullRequest();
     await pr.push(APP, "export const a = 2;\n");
@@ -224,6 +237,16 @@ describe.concurrent("pnpm verify:pr", { timeout: 60_000 }, () => {
     const { exitCode, stderr } = await pr.verifyPr();
     expect(exitCode).not.toBe(0);
     expect(stderr).toMatch(/push/);
+    expect(pr.commands()).toEqual([]);
+    expect(pr.statuses()).toEqual([]);
+  });
+
+  it("push했어도 열린 PR이 없는 브랜치면 아무것도 돌리지 않고 남기지 않는다", async () => {
+    const pr = await pullRequest();
+    await pr.push(APP, "export const a = 2;\n");
+    await pr.git("switch", "-q", "-c", "other");
+    await pr.push(APP, "export const a = 3;\n");
+    expect((await pr.verifyPr()).exitCode).not.toBe(0);
     expect(pr.commands()).toEqual([]);
     expect(pr.statuses()).toEqual([]);
   });

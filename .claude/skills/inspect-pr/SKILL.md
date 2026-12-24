@@ -1,12 +1,12 @@
 ---
 name: inspect-pr
-description: PR을 병합하기 전에 그 코드를 쓰지 않은 에이전트가 main과 PR에서 같은 동작을 돌려 보고, 결과를 PR 댓글과 커밋 상태 `검수`로 남긴다. 새 세션에서 /inspect-pr <PR 번호>로 부른다.
+description: PR을 병합하기 전에 그 코드를 쓰지 않은 에이전트가 main과 PR에서 같은 동작을 돌려 보고, 결과를 PR 댓글과 커밋 상태 `검수`로 남긴다. /review-pr이 끝에 이어서 한다. 검수만 할 때는 /inspect-pr <PR 번호>로 부른다.
 disable-model-invocation: true
 ---
 
 # inspect-pr
 
-판정은 앱을 돌려 본 증거로만 낸다. 이슈 본문과 diff는 무엇을 해 볼지 고르는 데만 쓴다. 이 세션이 그 PR의 코드를 썼으면 멈추고, 새 세션에서 부르라고 알린다.
+판정은 앱을 돌려 본 증거로만 낸다. 이슈 본문과 diff는 무엇을 해 볼지 고르는 데만 쓴다. 이 세션이 그 PR을 만들었으면 멈추고, 새 세션에서 부르라고 알린다. 그 PR을 리뷰하며 지적을 고친 세션은 이어서 해도 된다. 판정은 이 대화를 받지 않은 검수 에이전트가 한다.
 
 ## 판정
 
@@ -19,16 +19,14 @@ disable-model-invocation: true
 
 ## 순서
 
-1. **PR을 읽는다.** `gh pr view <번호> --json headRefOid,author,closingIssuesReferences`로 마지막 커밋(`<head>`), 작성자, 닫는 이슈만 읽는다. PR 제목·설명과 커밋 메시지는 이 세션도 읽지 않는다. 검수 에이전트의 지시문에 작성자의 결론이 섞이지 않게 하려는 것이다. 닫는 이슈가 없고 Dependabot PR(`app/dependabot`)도 아니면 사용자에게 이슈 번호를 묻는다. 이어서 `git fetch origin main pull/<번호>/head`.
-2. **main에 맞춰져 있는지 본다.**
-   - `git merge-base --is-ancestor HEAD origin/main`이 실패하면 멈춘다. 검수 에이전트는 이 작업 폴더의 최근 커밋 메시지를 받으므로, main 체크아웃에서 새 세션을 열라고 알린다.
-   - `git merge-base --is-ancestor origin/main <head>`가 실패하면 검수하지 않는다. 맞추면 커밋이 바뀌어 결과가 사라지기 때문이다. `git log --format=%an origin/main..<head>`가 `dependabot[bot]`뿐이면 `gh pr comment <번호> --body "@dependabot rebase"`를 단다. 다른 이름이 있으면 Dependabot이 리베이스하지 않으므로, 작업 세션에서 main을 합쳐 push한 뒤 다시 부르라고 사용자에게 알린다.
+1. **PR을 읽는다.** `gh pr view <번호> --json headRefOid,author,closingIssuesReferences`로 마지막 커밋(`<head>`), 작성자, 닫는 이슈만 읽는다. 닫는 이슈가 없고 Dependabot PR(`app/dependabot`)도 아니면 사용자에게 이슈 번호를 묻는다. 이어서 `git fetch origin main pull/<번호>/head`.
+2. **main에 맞춰져 있는지 본다.** `git merge-base --is-ancestor origin/main <head>`가 실패하면 검수하지 않는다. 맞추면 커밋이 바뀌어 결과가 사라지기 때문이다. `git log --format=%an origin/main..<head>`가 `dependabot[bot]`뿐이면 `gh pr comment <번호> --body "@dependabot rebase"`를 단다. 다른 이름이 있으면 Dependabot이 리베이스하지 않으므로 `gh pr update-branch <번호>`로 합치고, 새 커밋에는 `시나리오`와 `리뷰`를 다시 남겨야 한다고 사용자에게 알린다.
 3. **앱 코드가 바뀌었는지 본다.** 저장소 루트에서 돌린다. 앱 코드의 범위는 `scripts/verify-gate.mjs`의 `APP_PATHS`다.
    ```bash
    git diff -z --name-only --no-renames origin/main...<head> | node --input-type=module -e 'import { readFileSync } from "node:fs"; import { appChanged } from "./scripts/verify-gate.mjs"; console.log(appChanged(readFileSync(0, "utf8").split("\0").filter(Boolean)) ? "앱 코드 바뀜" : "앱 코드 그대로")'
    ```
    "앱 코드 그대로"면 앱을 켜지 않고 PASS로 정해 6단계로 간다.
-4. **검수 에이전트를 띄운다.** `mkdir -p "$TMPDIR/inspect-pr-<번호>"`로 넘길 폴더를 만든다. Agent 도구로 `subagent_type: "general-purpose"`, `isolation: "worktree"`를 주고, 모델과 effort는 `~/.claude/rules/pstack-models.md`의 `swarm workers` 줄(없으면 opus, high)을 따른다. 지시문은 아래 양식에 값만 채운다.
+4. **검수 에이전트를 띄운다.** `mkdir -p "$TMPDIR/inspect-pr-<번호>"`로 넘길 폴더를 만든다. Agent 도구로 `subagent_type: "general-purpose"`, `isolation: "worktree"`를 주고, 모델과 effort는 `~/.claude/rules/pstack-models.md`의 `swarm workers` 줄(없으면 opus, high)을 따른다. 지시문은 아래 양식에 값만 채운다. PR 설명, 커밋 메시지, 리뷰에서 안 것을 덧붙이면 작성자의 결론이 판정에 섞인다.
 
    ```text
    PR 하나를 검수한다. 앱을 main 쪽과 PR 쪽에서 같은 입력으로 돌려 보고, PR이 main보다 나빠지지 않았고 이슈가 요구한 것을 했는지 증거로 판정한다.
@@ -63,7 +61,7 @@ disable-model-invocation: true
    4. `gh api repos/cjhmoves33/tasker/statuses/<head> -f state=<success|failure> -f context=검수 -f "description=<판정>: <한 줄>" -f "target_url=<댓글 주소>"`로 커밋 상태를 남긴다. description은 140자를 넘지 않는다. 사용자가 허락한다. 이 꼴 그대로 쓴다. `repos/{owner}/{repo}`와 따옴표 없는 주소로 돌리면 샌드박스 안에서 돌아 인증서 오류로 실패했다.
 7. **마친다.**
    - PASS, PASS+NOTES: `gh pr merge <번호> --merge`를 실행하고 사용자가 허락한다. NOTES의 결함은 이슈로 만들지 사용자에게 묻는다.
-   - FAIL: 작업 세션에서 고친 뒤 새 세션에서 다시 검수하라고 알린다.
+   - FAIL: 이 세션이 `review-pr`의 5~7단계로 고치고, 새 검수 에이전트로 다시 검수한다. 두 번째도 FAIL이면 멈추고 사용자에게 알린다.
 
 ## 댓글 양식
 
