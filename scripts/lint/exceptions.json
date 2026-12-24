@@ -30,24 +30,9 @@
     "reason": "FullCalendar가 잡은 칸 너비를 채우는 막대를 직접 만든 요소로 그린다"
   },
   {
-    "file": "src/renderer/src/views/TimelineView.tsx",
-    "rule": "react/forbid-component-props",
-    "reason": "타임라인은 FullCalendar의 유료 기능 대신 timeline.css로 직접 그린다"
-  },
-  {
-    "file": "src/renderer/src/views/TimelineView.tsx",
-    "rule": "react/forbid-dom-props",
-    "reason": "타임라인은 FullCalendar의 유료 기능 대신 timeline.css로 직접 그린다"
-  },
-  {
     "file": "./calendar.css",
     "rule": "no-restricted-imports",
     "reason": "FullCalendar의 모양을 Astryx 토큰으로 덮는다"
-  },
-  {
-    "file": "./timeline.css",
-    "rule": "no-restricted-imports",
-    "reason": "직접 그리는 타임라인의 모양이다"
   },
   {
     "file": "out/**",

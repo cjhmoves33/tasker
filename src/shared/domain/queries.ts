@@ -1,7 +1,7 @@
 import { type DomainErrorCode, recurBlockedBy } from "./apply";
 import { type CalendarDay, daysOffOf } from "./daysOff";
 import { addISODays, dateOf, daysBetween } from "./dates";
-import { type Outside, coveredBy, firstDay, lastDay, movedPeriod, oneDay } from "./period";
+import { type Outside, firstDay, lastDay, movedPeriod } from "./period";
 import { nextOccurrence, nextStart } from "./recurrence";
 import { remainingOf } from "./remaining";
 import {
@@ -18,36 +18,18 @@ import {
   inTagScope,
   indexOf,
   isDone,
-  isOngoing,
   isOpenArea,
   isOpenProject,
-  isSlipped,
   liveArea,
   openProjectsOf,
-  progressOf,
   projectOf,
   projectRow,
-  projectsIn,
   scopeView,
-  sumProgress,
   tagsOf,
   taskFlags,
   taskRow,
 } from "./scopes";
-import type {
-  Area,
-  Data,
-  HolidayList,
-  ISODate,
-  Period,
-  Priority,
-  Progress,
-  Project,
-  Recurrence,
-  Remaining,
-  Tag,
-  Task,
-} from "./types";
+import type { Area, Data, HolidayList, ISODate, Project, Recurrence, Remaining, Tag, Task } from "./types";
 
 const sortedTags = new WeakMap<Tag[], Tag[]>();
 
@@ -240,140 +222,6 @@ function upcomingIn(
       time: task.time,
       filterKey: key,
     }));
-}
-
-type PlanState = "done" | "slipped" | "ongoing" | "later" | "undated";
-
-type PlanItem = {
-  id: string;
-  name: string;
-  period: Period;
-  parent: Period | null;
-  remaining: Remaining | null;
-  movable: boolean;
-};
-export type PlanTask = PlanItem & {
-  kind: "task";
-  state: PlanState;
-  time: string | null;
-  priority: Priority;
-  recurring: boolean;
-};
-export type PlanProject = PlanItem & { kind: "project"; progress: Progress; covered: Period; tasks: PlanTask[] };
-export type PlanArea = PlanItem & { kind: "area" };
-export type PlanGroup = {
-  key: string;
-  area: PlanArea | null;
-  progress: Progress;
-  covered: Period;
-  projects: PlanProject[];
-  tasks: PlanTask[];
-};
-
-const TIMELINE_MARGIN_DAYS = 14;
-
-export type TimelineView = {
-  groups: PlanGroup[];
-  range: CalendarRange;
-  days: CalendarDay[];
-};
-
-function planState(t: Task, today: ISODate): PlanState {
-  if (isDone(t)) return "done";
-  if (isSlipped(t, today)) return "slipped";
-  if (isOngoing(t, today)) return "ongoing";
-  return firstDay(t) === null ? "undated" : "later";
-}
-
-export function timeline(
-  data: Data,
-  today: ISODate,
-  holidays: HolidayList,
-  { showsDone = false }: { showsDone?: boolean } = {},
-): TimelineView {
-  const off = daysOffOf(data, holidays);
-  const live = indexOf(data);
-  const periodOf = ({ start, due }: Period): Period => ({ start, due });
-
-  const tasksOf = (projectId: string | null, parent: Period | null): PlanTask[] =>
-    live.tasks
-      .filter((t) => t.projectId === projectId && (showsDone || !isDone(t)))
-      .sort(byFirstDay)
-      .map((t) => ({
-        kind: "task",
-        id: t.id,
-        name: t.title,
-        period: periodOf(t),
-        parent,
-        remaining: isDone(t) ? null : remainingOf(t.due, today, off),
-        movable: !isDone(t),
-        state: planState(t, today),
-        time: t.time,
-        priority: t.priority,
-        recurring: t.recurrence !== null,
-      }));
-
-  const projectsOf = (area: Area | null): PlanProject[] =>
-    openProjectsOf(data, area?.id ?? null).map((p) => {
-      const period = periodOf(p);
-      const tasks = tasksOf(p.id, period);
-      return {
-        kind: "project",
-        id: p.id,
-        name: p.name,
-        period,
-        parent: area && periodOf(area),
-        remaining: remainingOf(p.due, today, off),
-        movable: true,
-        progress: progressOf(data, p.id),
-        covered: coveredBy(tasks.map((t) => t.period)),
-        tasks,
-      };
-    });
-
-  const areaGroup = (area: Area | null): PlanGroup => {
-    const projects = projectsOf(area);
-    return {
-      key: area?.id ?? FILTER_UNCLASSIFIED,
-      area: area && {
-        kind: "area",
-        id: area.id,
-        name: area.name,
-        period: periodOf(area),
-        parent: null,
-        remaining: remainingOf(area.due, today, off),
-        movable: true,
-      },
-      progress: area
-        ? sumProgress(projectsIn(data, area.id).map((p) => progressOf(data, p.id)))
-        : sumProgress(projects.map((p) => p.progress)),
-      covered: coveredBy(projects.flatMap((p) => [p.period, p.covered])),
-      projects,
-      tasks: [],
-    };
-  };
-
-  const inboxTasks = tasksOf(null, null).filter((t) => t.state !== "done");
-  const inbox: PlanGroup = {
-    key: FILTER_INBOX,
-    area: null,
-    progress: { done: 0, total: inboxTasks.length },
-    covered: coveredBy(inboxTasks.map((t) => t.period)),
-    projects: [],
-    tasks: inboxTasks,
-  };
-
-  const groups = [...live.areas.filter(isOpenArea).map(areaGroup), areaGroup(null), inbox].filter(
-    (g) => g.projects.length > 0 || g.tasks.length > 0 || (g.area !== null && firstDay(g.area.period) !== null),
-  );
-
-  const shown = coveredBy([oneDay(today), ...groups.flatMap((g) => [g.covered, ...(g.area ? [g.area.period] : [])])]);
-  const range = {
-    first: addISODays(shown.start ?? today, -TIMELINE_MARGIN_DAYS),
-    last: addISODays(shown.due ?? today, TIMELINE_MARGIN_DAYS),
-  };
-  const days = off.days.filter((d) => d.date >= range.first && d.date <= range.last);
-  return { groups, range, days };
 }
 
 export type MenuBarTask = { id: string; title: string; time: string | null };

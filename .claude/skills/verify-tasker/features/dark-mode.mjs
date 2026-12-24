@@ -1,10 +1,6 @@
 export default {
   title: "다크 모드(주요 화면에 밝은 덩어리가 없는지)",
-  code: [
-    "src/themes/tasker/taskerTheme.ts",
-    "src/renderer/src/views/calendar.css",
-    "src/renderer/src/views/timeline.css",
-  ],
+  code: ["src/themes/tasker/taskerTheme.ts", "src/renderer/src/views/calendar.css"],
   scenarios: [
     {
       name: "screens",
@@ -22,10 +18,6 @@ export default {
         "click-label:주",
         "bright-under:2",
         "shot:캘린더주",
-        "click-label:타임라인",
-        "see:연락처 점검",
-        "bright-under:2",
-        "shot:타임라인",
         "click-label:설정 (⌘,)",
         "see:쉬는 날",
         "bright-under:2",

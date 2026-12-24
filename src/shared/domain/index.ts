@@ -44,7 +44,7 @@ export {
 } from "./dates";
 export { daysOffYear, isWeekend, type CalendarDay, type DayOffEntry } from "./daysOff";
 export { purgeExpiredTrash, record, redo, startHistory, undo, type UndoHistory } from "./history";
-export { firstDay, isOneDay, lastDay, movedPeriod, oneDay, outsideOf, periodProblem, type Outside } from "./period";
+export { firstDay, isOneDay, lastDay, oneDay, type Outside } from "./period";
 export { MAX_INTERVAL, makeRecurrence } from "./recurrence";
 export { SOON_DAYS } from "./remaining";
 export {
@@ -70,7 +70,6 @@ export {
   nextTaskOf,
   search,
   sidebar,
-  timeline,
   FILTER_INBOX,
   FILTER_UNCLASSIFIED,
   TODAY_GROUPS,
@@ -84,10 +83,6 @@ export {
   type MenuBarGroup,
   type MenuBarTask,
   type MenuBarView,
-  type PlanArea,
-  type PlanGroup,
-  type PlanProject,
-  type PlanTask,
   type ProjectNav,
   type Sidebar,
 } from "./queries";

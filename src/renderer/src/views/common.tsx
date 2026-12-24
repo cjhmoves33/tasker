@@ -61,27 +61,6 @@ export function RecurringMark({ label = "반복 할 일", color = "secondary" }:
   return <Icon icon={Repeat} size="xsm" color={color} label={label} />;
 }
 
-export function RemainingText({
-  remaining,
-  text = remaining.label,
-  size = "sm",
-}: {
-  remaining: Remaining;
-  text?: string;
-  size?: "base" | "sm";
-}) {
-  const tone = toneOf(remaining);
-  return tone ? (
-    <StatusText tone={tone} size={size}>
-      {text}
-    </StatusText>
-  ) : (
-    <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
-      {text}
-    </Text>
-  );
-}
-
 export function RemainingLabel({
   remaining,
   size = "sm",
@@ -93,7 +72,16 @@ export function RemainingLabel({
 }) {
   const full = remainingText(remaining);
   const text = isShort ? remaining.label : full;
-  const label = <RemainingText remaining={remaining} text={text} size={size} />;
+  const tone = toneOf(remaining);
+  const label = tone ? (
+    <StatusText tone={tone} size={size}>
+      {text}
+    </StatusText>
+  ) : (
+    <Text size={size} color="secondary" hasTabularNumbers textWrap="nowrap">
+      {text}
+    </Text>
+  );
   const hint = [isShort && text !== full ? full : null, remaining.noHolidayInfo ? NO_HOLIDAY_INFO_HINT : null]
     .filter(Boolean)
     .join(" · ");
