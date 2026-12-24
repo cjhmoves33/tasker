@@ -40,6 +40,7 @@
       "pnpm install *",
       "pnpm add *",
       "pnpm verify *",
+      "pnpm verify:pr",
       "pnpm proto *",
       "pnpm dist",
       "node .claude/skills/verify-tasker/driver.mjs *",

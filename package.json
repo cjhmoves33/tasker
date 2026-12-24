@@ -23,6 +23,7 @@
     "check": "node scripts/verify-gate.mjs check-hooks && pnpm check:terms && pnpm check:text && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
     "proto": "node scripts/proto.mjs",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
+    "verify:pr": "node scripts/verify-pr.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir && node scripts/check-app-contents.mjs"
   },
   "devDependencies": {
