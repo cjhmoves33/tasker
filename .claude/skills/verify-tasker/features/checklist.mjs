@@ -1,6 +1,7 @@
 const row = (name) => `[...document.querySelectorAll("li")].find((l) => l.innerText.startsWith("${name}"))`;
 const HEADER_LINES = `[...document.querySelectorAll(".astryx-layout-header")].filter((h) => h.checkVisibility()).map((h) => Math.round(h.getBoundingClientRect().bottom))`;
 const HEADER_LINES_MEET = `check:((lines) => lines.length === 2 && lines[0] === lines[1])(${HEADER_LINES})`;
+const DETAIL_HEADER = `document.querySelector('[aria-label="상세"] .astryx-layout-header')`;
 
 export default {
   title: "목록의 줄 모양(둥근 강조와 간격, 밀린 할 일의 날짜, 사이드바의 남은 기간), 이어지는 머리글 선",
@@ -101,5 +102,37 @@ export default {
         ]),
       ],
     })),
+    {
+      name: "header-line-long-period",
+      title:
+        "기간이 길어도 상세 패널의 머리글은 한 줄이다. 남은 기간은 D-n만, 완료한 날은 '완료됨'만 남고, 마우스를 올리면 전체가 보인다",
+      fixes: ["#139"],
+      steps: [
+        "viewport:972,828",
+        "click-text:신년 워크숍 준비",
+        'click:button[aria-label^="기간"]',
+        "wait:600",
+        "click-label:이전 달",
+        "click-label:이전 달",
+        'click::popover-open button[data-date="2026-10-10"]',
+        "click-label:다음 달",
+        "click-label:다음 달",
+        'click::popover-open button[data-date="2026-12-28"]',
+        "click-text:확인",
+        `wait-for:${DETAIL_HEADER}.innerText.includes("10월 10일 ~ 12월 28일")`,
+        ...[
+          ["D-15", "D-15 · 영업일 10"],
+          ["완료됨", "12월 13일 완료"],
+        ].flatMap(([short, full], i) => [
+          ...(i === 0 ? [] : ["click-label:업무 완료", "click-text:완료 처리"]),
+          `wait-for:${DETAIL_HEADER}.innerText.trim().split("\\n").at(-1) === "${short}"`,
+          "wait:500",
+          HEADER_LINES_MEET,
+          `hover-js:[...${DETAIL_HEADER}.querySelectorAll("span")].findLast((e) => e.textContent === "${short}")`,
+          `wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText === "${full}")`,
+          `shot:${short}`,
+        ]),
+      ],
+    },
   ],
 };

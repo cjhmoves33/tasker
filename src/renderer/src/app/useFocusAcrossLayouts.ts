@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const sameSpot = (el: HTMLElement) => {
+export const sameSpot = (el: HTMLElement) => {
   if (el.isConnected) return el;
   const label = el.getAttribute("aria-label");
   return label === null ? null : document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`);

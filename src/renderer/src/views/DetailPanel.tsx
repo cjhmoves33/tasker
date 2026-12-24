@@ -4,10 +4,12 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "@astryxdesign/core/Layout";
+import { OverflowList } from "@astryxdesign/core/OverflowList";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Folder, ListTodo, Trash2 } from "lucide-react";
 import { type ReactNode, useRef } from "react";
@@ -69,6 +71,7 @@ function DetailFrame({
   check,
   when,
   status,
+  canStatusWrap = false,
   tags,
   children,
   memo,
@@ -79,6 +82,7 @@ function DetailFrame({
   check: ReactNode;
   when: ReactNode;
   status: ReactNode;
+  canStatusWrap?: boolean;
   tags?: ReactNode;
   children: ReactNode;
   memo: ReactNode;
@@ -92,7 +96,7 @@ function DetailFrame({
         <LayoutHeader hasDivider padding={4}>
           <HStack gap={1} align="start">
             <StackItem size="fill">
-              <HStack gap={1} align="center" justify="between" wrap="wrap">
+              <HStack gap={1} align="center" justify="between" wrap={canStatusWrap ? "wrap" : "nowrap"}>
                 <HStack gap={1} align="center">
                   {check}
                   {when}
@@ -210,8 +214,26 @@ function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
 }
 
 function ContainerStatus({ completedOn, row }: { completedOn: ISODate | null; row: AreaRow | ProjectRow }) {
-  if (completedOn) return <StatusText tone="success">{`${monthDayText(completedOn)} 완료`}</StatusText>;
-  return row.remaining && <RemainingLabel remaining={row.remaining} />;
+  if (completedOn) {
+    const full = `${monthDayText(completedOn)} 완료`;
+    const short = (
+      <Tooltip content={full}>
+        <StatusText tone="success">완료됨</StatusText>
+      </Tooltip>
+    );
+    return (
+      <OverflowList overflowRenderer={() => short}>
+        <StatusText tone="success">{full}</StatusText>
+      </OverflowList>
+    );
+  }
+  const { remaining } = row;
+  if (!remaining) return null;
+  return (
+    <OverflowList overflowRenderer={() => <RemainingLabel remaining={remaining} isShort />}>
+      <RemainingLabel remaining={remaining} />
+    </OverflowList>
+  );
 }
 
 function ContainerProgress({ row }: { row: AreaRow | ProjectRow }) {
@@ -315,6 +337,7 @@ function TaskDetail({ d, today, dispatch, onDelete, onClose }: Props<"task">) {
           onChange={(priority) => dispatch(updateCommand({ priority }), rejectionToast)}
         />
       }
+      canStatusWrap
       tags={<TagLine taskId={task.id} tags={row.tags} tagOptions={tagOptions} dispatch={dispatch} />}
       memo={
         <MemoEditor ref={memo} memo={task.memo} toCommand={(memo) => updateCommand({ memo })} dispatch={dispatch} />

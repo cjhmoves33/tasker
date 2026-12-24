@@ -13,12 +13,15 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
+import { PanelRightOpen } from "lucide-react";
 import { type RefObject, useMemo, useState } from "react";
 import {
+  type AreaRow,
   type Command,
   type Data,
   type DetailRef,
   type ISODate,
+  type ProjectRow,
   type QuickAddSpec,
   type Row,
   type Scope,
@@ -41,6 +44,7 @@ import {
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
 import { useAfterPress } from "../app/useAfterPress";
+import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
 import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
@@ -94,6 +98,8 @@ export function ChecklistView({
             dispatch={dispatch}
             askConfirm={confirm.ask}
             isEmpty={view.groups.length === 0}
+            isCompact={isCompactRows}
+            isSelected={isSel}
             onOpen={onSelect}
           />
         </LayoutHeader>
@@ -266,6 +272,105 @@ function TagHeader({ tag, title, dispatch, askConfirm }: TagHeaderProps) {
   );
 }
 
+const CONTAINER_KIND: Record<"area" | "project", string> = { area: "리스트", project: "업무" };
+
+type ContainerHeaderProps = {
+  row: AreaRow | ProjectRow;
+  isCompact: boolean;
+  isDetailOpen: boolean;
+  onOpenDetail: () => void;
+  dispatch: Dispatch;
+};
+
+function ContainerHeader({ row, isCompact, isDetailOpen, onOpenDetail, dispatch }: ContainerHeaderProps) {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const kind = CONTAINER_KIND[row.kind];
+  const progress = progressText(row.progress);
+  const remaining = row.done ? null : row.remaining;
+  const withoutRemaining = row.done ? "완료됨" : "마감 없음";
+  const full = [
+    row.kind === "project" ? areaName(row.area) : kind,
+    remaining ? remainingText(remaining, { withReason: true }) : withoutRemaining,
+    `진행률 ${progress}`,
+  ].join(" · ");
+  const short = `${remaining?.label ?? withoutRemaining} · ${progress}`;
+  return (
+    <HStack align="center" gap={2} minHeight="var(--size-element-sm)">
+      <StackItem size="fill">
+        <HStack align="center" gap={3}>
+          {isRenaming ? (
+            <ContainerNameField
+              label={`${kind} 이름`}
+              row={row}
+              dispatch={dispatch}
+              onClose={() => setIsRenaming(false)}
+            />
+          ) : (
+            <Heading level={3} maxLines={1}>
+              {row.done ? (
+                row.title
+              ) : (
+                <Link type="inherit" color="inherit" weight="semibold" maxLines={1} onClick={() => setIsRenaming(true)}>
+                  {row.title}
+                </Link>
+              )}
+            </Heading>
+          )}
+          <HStack maxWidth="60%">
+            <Tooltip content={full} isEnabled={isCompact}>
+              <Text size="sm" color="secondary" maxLines={1}>
+                {isCompact ? short : full}
+              </Text>
+            </Tooltip>
+          </HStack>
+        </HStack>
+      </StackItem>
+      {!isDetailOpen && (
+        <IconButton
+          label={`${kind} 상세 패널 열기`}
+          tooltip={`${kind} 상세 패널 열기`}
+          icon={<Icon icon={PanelRightOpen} size="sm" color="secondary" />}
+          variant="ghost"
+          size="sm"
+          onClick={onOpenDetail}
+        />
+      )}
+    </HStack>
+  );
+}
+
+type ContainerNameFieldProps = {
+  label: string;
+  row: AreaRow | ProjectRow;
+  dispatch: Dispatch;
+  onClose: () => void;
+};
+
+function ContainerNameField({ label, row, dispatch, onClose }: ContainerNameFieldProps) {
+  const name = useDraft(row.title, (v) => ({ type: `${row.kind}.update`, id: row.id, patch: { name: v } }), dispatch);
+  return (
+    <TextInput
+      label={label}
+      isLabelHidden
+      size="sm"
+      width="100%"
+      value={name.draft}
+      onChange={name.setDraft}
+      onBlur={() => {
+        name.save();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        if (e.key === "Escape") name.setDraft(row.title);
+        e.currentTarget.blur();
+      }}
+      hasAutoFocus
+    />
+  );
+}
+
 type ScopeHeaderProps = {
   data: Data;
   today: ISODate;
@@ -273,10 +378,22 @@ type ScopeHeaderProps = {
   dispatch: Dispatch;
   askConfirm: AskConfirm;
   isEmpty: boolean;
+  isCompact: boolean;
+  isSelected: (ref: DetailRef) => boolean;
   onOpen: (ref: DetailRef) => void;
 };
 
-function ScopeHeader({ data, today, scope, dispatch, askConfirm, isEmpty, onOpen }: ScopeHeaderProps) {
+function ScopeHeader({
+  data,
+  today,
+  scope,
+  dispatch,
+  askConfirm,
+  isEmpty,
+  isCompact,
+  isSelected,
+  onOpen,
+}: ScopeHeaderProps) {
   const title = scopeTitle(scope, data);
 
   if (scope.kind === "trash") {
@@ -307,26 +424,17 @@ function ScopeHeader({ data, today, scope, dispatch, askConfirm, isEmpty, onOpen
   }
 
   if (scope.kind === "project" || scope.kind === "area") {
-    const d = detail(data, homeRefOf(scope), today, KOREAN_HOLIDAYS);
+    const ref = homeRefOf(scope);
+    const d = detail(data, ref, today, KOREAN_HOLIDAYS);
     if (d === null || d.kind === "task") return <Heading level={3}>{title}</Heading>;
-    const { row } = d;
     return (
-      <VStack gap={1}>
-        <Tooltip content={row.kind === "project" ? "업무 상세 패널 열기" : "리스트 상세 패널 열기"}>
-          <Heading level={3}>
-            <Link type="inherit" color="inherit" weight="semibold" onClick={() => onOpen(homeRefOf(scope))}>
-              {title}
-            </Link>
-          </Heading>
-        </Tooltip>
-        <Text size="sm" color="secondary">
-          {[
-            row.kind === "project" ? areaName(row.area) : "리스트",
-            row.done ? "완료됨" : row.remaining ? remainingText(row.remaining, { withReason: true }) : "마감 없음",
-            `진행률 ${progressText(row.progress)}`,
-          ].join(" · ")}
-        </Text>
-      </VStack>
+      <ContainerHeader
+        row={d.row}
+        isCompact={isCompact}
+        isDetailOpen={isSelected(ref)}
+        onOpenDetail={() => onOpen(ref)}
+        dispatch={dispatch}
+      />
     );
   }
 

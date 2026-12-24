@@ -29,6 +29,17 @@ const ADD_ROW_FITS = `((due, add) => {
 })(document.querySelector('input[placeholder="마감"]'), [...document.querySelectorAll("button")].find((b) => b.textContent === "추가"))`;
 const ICON_BAR_REACHABLE = `[...document.querySelectorAll('${ICON_BAR} button')].every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })`;
 const FOCUSED_LABEL = `(document.activeElement.getAttribute("aria-label") ?? document.activeElement.placeholder)`;
+const LONG_NAME = "신규입사자온보딩교육자료준비담당자확인필요항목".repeat(4);
+const headerFits = (info) => `((name) => {
+  const header = name.closest(".astryx-layout-header");
+  const boxes = [name, [...header.querySelectorAll("span")].find((e) => e.textContent === "${info}"), header.querySelector('[aria-label$="상세 패널 열기"]')]
+    .filter((e) => e !== null).map((e) => e?.getBoundingClientRect());
+  const isWhole = boxes.every((b) => b && b.width > 20 && b.right <= header.getBoundingClientRect().right - 16);
+  return isWhole && boxes.every((b, i) => i === 0 || (boxes[i - 1].right <= b.left && b.top < boxes[0].bottom && boxes[0].top < b.bottom));
+})(document.querySelector("h3"))`;
+const NAME_ENDS_WITH_ELLIPSIS = `[...document.querySelectorAll("h3 *")].some((e) => e.children.length === 0 && getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth)`;
+const tooltipSays = (text) =>
+  `wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText === "${text}")`;
 
 export default {
   title: "창 폭마다의 배치(사이드바와 상세 패널의 폭, 겹치는 상세 패널, 겹쳐 여는 사이드바, 아래로 가는 아이콘 바)",
@@ -582,7 +593,7 @@ export default {
     {
       name: "detail-covers",
       title:
-        "800보다 좁으면 상세 패널이 중앙 뷰를 다 덮고, 닫거나 다른 범위·뷰로 가거나 ⌘N을 누르면 목록이 보이며, 업무 이름을 누르면 그 업무의 상세 패널이 열린다",
+        "800보다 좁으면 상세 패널이 중앙 뷰를 다 덮고, 닫거나 다른 범위·뷰로 가거나 ⌘N을 누르면 목록이 보이며, 머리글의 단추를 누르면 그 업무의 상세 패널이 열린다",
       fixes: ["#103"],
       steps: [
         "viewport:756,600",
@@ -597,9 +608,9 @@ export default {
         `wait-for:${DETAIL_OPEN}`,
         "click-text:신년 워크숍 준비",
         `wait-for:${NO_DETAIL}`,
-        "see:진행률 1/6",
+        "see:D-5 · 1/6",
         "shot:업무를누른뒤",
-        "click:h3 button",
+        "click-label:업무 상세 패널 열기",
         `wait-for:${DETAIL_OPEN}`,
         "click-label:캘린더",
         `wait-for:${NO_DETAIL}`,
@@ -609,6 +620,102 @@ export default {
         "key:Meta+KeyN",
         `wait-for:${NO_DETAIL} && document.activeElement?.placeholder?.startsWith("할 일 추가")`,
       ],
+    },
+    {
+      name: "open-detail-from-header",
+      title:
+        "상세 패널이 닫혀 있을 때만 머리글에 단추가 있어 마우스와 키보드로 리스트와 업무의 상세 패널을 열고, 닫으면 포커스가 그 단추로 돌아온다",
+      fixes: ["#139"],
+      steps: [
+        ["회사", "리스트"],
+        ["2028 연간 계획", "업무"],
+      ].flatMap(([name, what]) => {
+        const isOpen = `wait-for:${DETAIL_OPEN} && !document.querySelector('[aria-label="${what} 상세 패널 열기"]')`;
+        const isClosed = `wait-for:${NO_DETAIL} && ${FOCUSED_LABEL} === "${what} 상세 패널 열기"`;
+        return [
+          "viewport:1320,828",
+          `click-text:${name}`,
+          isOpen,
+          "click-label:상세 패널 닫기 (Esc)",
+          `wait-for:${NO_DETAIL}`,
+          `click-label:${what} 상세 패널 열기`,
+          isOpen,
+          "key:Escape",
+          isClosed,
+          `shot:${what}`,
+          "viewport:756,600",
+          `click-text:${name}`,
+          `wait-for:${NO_DETAIL}`,
+          `click-label:${what} 상세 패널 열기`,
+          isOpen,
+          "click-label:상세 패널 닫기 (Esc)",
+          isClosed,
+          "key:Enter",
+          isOpen,
+          "key:Escape",
+          isClosed,
+        ];
+      }),
+    },
+    {
+      name: "scope-header-info",
+      title:
+        "리스트나 업무의 남은 기간과 진행률은 머리글의 이름 오른쪽에 보이고, 중앙 뷰가 600보다 좁으면 'D-5 · 1/6'만 남아 마우스를 올려야 전체가 보인다",
+      fixes: ["#139"],
+      steps: [
+        ...[
+          ["회사", "리스트 · 마감 없음 · 진행률 1/7", "마감 없음 · 1/7"],
+          ["신년 워크숍 준비", "회사 · D-5 · 영업일 5 · 진행률 1/6", "D-5 · 1/6"],
+        ].flatMap(([name, full, short]) => [
+          "viewport:1320,828",
+          `click-text:${name}`,
+          `wait-for:${listNamed(name)} && ${headerFits(full)}`,
+          "viewport:972,828",
+          `wait-for:${headerFits(short)}`,
+          `hover-text:${short}`,
+          tooltipSays(full),
+          `shot:${name}`,
+        ]),
+        `hover-js:[...${DETAIL}.querySelectorAll("span")].findLast((e) => e.textContent === "D-5")`,
+        tooltipSays("D-5 · 영업일 5"),
+        "shot:상세패널",
+        "click-text:연락처 점검",
+        `wait-for:${headerFits("D-3 · 0/1")}`,
+        "shot:마감임박",
+        "click-text:설문 결과 정리",
+        `wait-for:${headerFits("D+2 · 0/1")}`,
+        "shot:마감초과",
+      ],
+      look: "마감임박.png: 상세 패널의 D-3에 노란 점과 노란 글자, 마감초과.png: D+2에 빨간 점과 빨간 글자",
+    },
+    {
+      name: "scope-header-long-name",
+      title:
+        "이름이 길면 이름 끝만 '…'로 줄어 정보와 단추가 그대로 보이고, 리스트 이름이 길어도 업무 이름을 밀어내지 않는다",
+      fixes: ["#139"],
+      steps: [
+        "click-text:회사",
+        "click:h3 button",
+        "key:Meta+KeyA",
+        `type:${LONG_NAME}`,
+        "key:Enter",
+        `wait-for:${listNamed(LONG_NAME)} && ${headerFits("리스트 · 마감 없음 · 진행률 1/7")}`,
+        `check:${NAME_ENDS_WITH_ELLIPSIS}`,
+        "shot:긴리스트",
+        "hover:h3 button",
+        tooltipSays(LONG_NAME),
+        "click-text:신년 워크숍 준비",
+        `wait-for:${listNamed("신년 워크숍 준비")} && ${headerFits(`${LONG_NAME} · D-5 · 영업일 5 · 진행률 1/6`)}`,
+        "shot:긴리스트의업무",
+        "click-label:상세 패널 닫기 (Esc)",
+        `click-text:${LONG_NAME}`,
+        "click-label:상세 패널 닫기 (Esc)",
+        "viewport:360,700",
+        `wait-for:${listNamed(LONG_NAME)} && ${headerFits("마감 없음 · 1/7")}`,
+        `check:${NAME_ENDS_WITH_ELLIPSIS}`,
+        "shot:360",
+      ],
+      look: "긴리스트.png·360.png: 이름이 '…'로 끝난다",
     },
     {
       name: "sidebar-overlay",
