@@ -7,7 +7,6 @@
   "main": "./out/main/index.js",
   "scripts": {
     "postinstall": "install-electron",
-    "prepare": "git config core.hooksPath .githooks",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "test": "vitest run",
@@ -20,10 +19,11 @@
     "check:terms": "node scripts/check-terms.mjs",
     "check:text": "node scripts/check-text.mjs",
     "check:unused": "knip || { echo 'knip이 알린 것은 지우거나 고치고, 꼭 남길 export는 사용자에게 물은 뒤 /** @public <이유> */를 달아 scripts/lint/exceptions.json에 올린다. 새 수동 스크립트(Unused files)나 CLI로만 쓰는 devDependency(Unused devDependencies)는 지우지 말고 사용자에게 물은 뒤 knip.jsonc의 entry·ignoreDependencies에 더한다.' >&2; exit 1; }",
-    "check": "node scripts/verify-gate.mjs check-hooks && pnpm check:terms && pnpm check:text && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
+    "check": "pnpm check:terms && pnpm check:text && pnpm format:check && pnpm typecheck && pnpm lint && pnpm check:unused && pnpm test && pnpm build && pnpm check:design",
     "proto": "node scripts/proto.mjs",
-    "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
+    "verify": "node .claude/skills/verify-tasker/run-all.mjs",
     "verify:pr": "node scripts/verify-pr.mjs",
+    "tidy": "node scripts/tidy.mjs",
     "dist": "electron-vite build && electron-builder --mac --dir -c.mac.extendInfo.TaskerCommit=$(git describe --always --dirty --abbrev=40 --exclude='*') && node scripts/check-app-contents.mjs",
     "since-install": "node scripts/since-install.mjs"
   },

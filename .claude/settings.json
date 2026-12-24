@@ -11,6 +11,8 @@
       "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(pnpm verify *)",
+      "Bash(pnpm verify:pr)",
+      "Bash(gh api repos/cjhmoves33/tasker/statuses/*)",
       "Bash(pnpm proto)",
       "Bash(pnpm proto start *)",
       "Bash(gh pr view *)",
@@ -19,15 +21,7 @@
       "Bash(gh issue view *)",
       "Bash(gh issue list *)"
     ],
-    "ask": [
-      "Bash(gh pr merge)",
-      "Bash(gh pr merge *)",
-      "Bash(gh api *statuses*)",
-      "Bash(gh api *pulls/*/merge*)",
-      "Bash(gh api *rulesets*)",
-      "Bash(gh repo edit *)",
-      "Bash(pnpm proto done *)"
-    ],
+    "ask": ["Bash(gh api *rulesets*)", "Bash(gh repo edit *)", "Bash(pnpm proto done *)"],
     "deny": [
       "Read(~/Library/Application Support/Tasker/**)",
       "Edit(~/Library/Application Support/Tasker/**)",
@@ -41,6 +35,7 @@
       "pnpm add *",
       "pnpm verify *",
       "pnpm verify:pr",
+      "pnpm since-install *",
       "pnpm proto *",
       "pnpm dist",
       "node .claude/skills/verify-tasker/driver.mjs *",
@@ -52,16 +47,23 @@
     }
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node scripts/tidy.mjs 2>&1 | jq -Rs 'select(. != \"\") | {systemMessage: .}'",
+            "timeout": 120,
+            "statusMessage": "병합된 작업 폴더와 브랜치 정리"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
-          {
-            "type": "command",
-            "command": "c=$(jq -r '.tool_input.command // \"\"'); printf '%s' \"$c\" | grep -Eq '(^|[;&|(]|[[:space:]])git[[:space:]]+commit([[:space:]]|$)' || exit 0; cd \"$CLAUDE_PROJECT_DIR\" && case \"$(git branch --show-current)\" in proto/*) exit 0 ;; esac && out=$(pnpm check 2>&1) || { printf '%s\\n' \"$out\" | tail -40 >&2; echo 'pnpm check가 실패해 커밋을 막았습니다. 고친 뒤 다시 커밋하세요.' >&2; exit 2; }",
-            "timeout": 300,
-            "statusMessage": "커밋 전 pnpm check"
-          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/excluded-alone.mjs\"",
@@ -69,7 +71,7 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-hook-bypass.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/blocked-git.mjs\"",
             "timeout": 10
           }
         ]

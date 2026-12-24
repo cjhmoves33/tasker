@@ -1,27 +1,30 @@
 #!/usr/bin/env node
-// pnpm check와 시나리오 전체를 차례로 돌려, PR의 마지막 커밋에 커밋 상태 "시나리오"를 남긴다.
+// pnpm check와 시나리오 전체를 차례로 돌려, PR의 마지막 커밋에 커밋 상태 "시나리오"를 남긴다. 통과하면 자동 병합도 건다.
 // 커밋이 아닌 것의 결과가 커밋에 남을 수 있으면 아무것도 남기지 않고 멈춘다. 성공을 남겼을 때만 0으로 끝난다.
 import { execFileSync, spawnSync } from "node:child_process";
-import { scenarioState } from "./verify-gate.mjs";
+import { scenarioState } from "./pass-mark.mjs";
 
 const read = (command, args) =>
   execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 const short = (commit) => commit.slice(0, 7);
 
 /**
- * 지금 커밋. 열린 PR의 마지막 커밋이 아니면 멈춘다. 리뷰 폴더에서는 브랜치 이름이 PR과 달라 커밋으로 PR을 찾고,
+ * 지금 커밋이 마지막 커밋인 열린 PR. 없으면 멈춘다. 리뷰 폴더에서는 브랜치 이름이 PR과 달라 커밋으로 PR을 찾고,
  * gh가 답하는 headRefOid는 push한 뒤 몇 초 늦게 바뀌어 PR 브랜치의 끝을 원격에서 읽는다
+ * @returns {{ number: number, commit: string }}
  */
-function lastCommit() {
+function pullRequest() {
   const head = read("git", ["rev-parse", "HEAD"]);
   const tips = read("git", ["ls-remote", "--heads", "origin"]).split("\n");
-  const open = JSON.parse(read("gh", ["pr", "list", "--state", "open", "--limit", "200", "--json", "headRefName"]));
-  if (!open.some(({ headRefName }) => tips.includes(`${head}\trefs/heads/${headRefName}`))) {
+  const fields = "number,headRefName";
+  const open = JSON.parse(read("gh", ["pr", "list", "--state", "open", "--limit", "200", "--json", fields]));
+  const found = open.find(({ headRefName }) => tips.includes(`${head}\trefs/heads/${headRefName}`));
+  if (!found) {
     throw new Error(
       `지금 커밋(${short(head)})이 마지막 커밋인 열린 PR이 없습니다. PR 브랜치에 push하거나 pull해 맞춘 뒤 다시 돌리세요.`,
     );
   }
-  return head;
+  return { number: found.number, commit: head };
 }
 
 /** pnpm check는 커밋이 아니라 작업 트리를 보므로, 작업 트리가 그 커밋 그대로가 아니면 멈춘다 */
@@ -69,6 +72,11 @@ function success(result) {
   }
 }
 
+/** 성공을 남기기 전에 건다. 그래야 병합 조건이 모두 모인 PR이 사람이 눌러 주기를 기다리는 일이 없다 */
+function mergeWhenReady(number) {
+  read("gh", ["pr", "merge", String(number), "--auto", "--merge"]);
+}
+
 function leave(commit, { state, description }) {
   const fields = { state, context: "시나리오", description };
   const flags = Object.entries(fields).flatMap(([name, value]) => ["-f", `${name}=${value}`]);
@@ -77,11 +85,12 @@ function leave(commit, { state, description }) {
 }
 
 function main() {
-  const commit = lastCommit();
+  const { number, commit } = pullRequest();
   stopUnlessAt(commit);
   // 낡은 origin/main과 견주면 main의 변경을 되돌리는 PR이 앱 코드가 main과 같은 것으로 보인다
   read("git", ["fetch", "origin", "main"]);
   const status = judge(commit);
+  if (status.state === "success") mergeWhenReady(number);
   leave(commit, status);
   return status.state === "success" ? 0 : 1;
 }
