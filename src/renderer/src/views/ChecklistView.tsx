@@ -13,7 +13,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
-import { PanelRightOpen } from "lucide-react";
+import { PanelRightOpen, Tag as TagIcon } from "lucide-react";
 import { type RefObject, useMemo, useState } from "react";
 import {
   type AreaRow,
@@ -36,6 +36,7 @@ import {
   areaName,
   asDate,
   groupTitle,
+  hasDate,
   progressText,
   quickAddPreviewText,
   remainingText,
@@ -46,6 +47,7 @@ import { createQuickAddEnter } from "../app/quickAddEnter";
 import { useAfterPress } from "../app/useAfterPress";
 import { useDraft } from "../app/useDraft";
 import type { Dispatch } from "../app/useTasker";
+import { TagChips } from "./TagChips";
 import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
 import { TagMenu, TagNameField } from "./tagEditing";
@@ -113,6 +115,7 @@ export function ChecklistView({
                 scope={scope}
                 spec={view.quickAdd}
                 today={today}
+                tags={data.tags}
                 dispatch={dispatch}
                 inputRef={quickAddRef}
               />
@@ -454,11 +457,12 @@ type QuickAddProps = {
   scope: Scope;
   spec: QuickAddSpec;
   today: ISODate;
+  tags: Tag[];
   dispatch: Dispatch;
   inputRef: RefObject<HTMLInputElement | null>;
 };
 
-function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
+function QuickAdd({ scope, spec, today, tags, dispatch, inputRef }: QuickAddProps) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -470,9 +474,9 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
-    const parsed = isIgnored ? null : parseQuickAdd(title, scope, today);
+    const parsed = isIgnored ? null : parseQuickAdd(title, scope, today, tags);
     return parsed && parsed.matched.length > 0 ? parsed : null;
-  }, [title, isIgnored, scope, today]);
+  }, [title, isIgnored, scope, today, tags]);
   if (preview && !keepsPreviewLine) setKeepsPreviewLine(true);
 
   const clear = () => {
@@ -506,7 +510,8 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
-    dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
+    const parsed = isIgnored ? null : parseQuickAdd(text, scope, today, tags);
+    dispatch(quickAddCommand(scope, text, parsed, due), (message) => {
       setError(message);
       if (!message) clear();
     });
@@ -556,13 +561,18 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
         <HStack gap={1} align="center" minHeight="var(--size-element-sm)">
           {preview && (
             <>
-              <Icon icon="calendar" size="sm" color="secondary" />
+              <Icon icon={hasDate(preview) ? "calendar" : TagIcon} size="sm" color="secondary" />
               <Text size="sm" color="secondary" maxLines={1}>
                 {quickAddPreviewText({ ...preview, due: preview.due ?? shownDue ?? null })}
               </Text>
+              {preview.creates === "task" && preview.tags.length > 0 && (
+                <HStack maxWidth="40%">
+                  <TagChips tags={preview.tags} />
+                </HStack>
+              )}
               <IconButton
-                label="날짜로 읽지 않기"
-                tooltip="날짜로 읽지 않기"
+                label="적은 그대로 추가"
+                tooltip="적은 그대로 추가"
                 icon={<Icon icon="close" size="sm" />}
                 variant="ghost"
                 size="sm"

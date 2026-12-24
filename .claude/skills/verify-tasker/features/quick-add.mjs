@@ -9,7 +9,15 @@ const pickDue = (date) => [
 const typeDue = (text) => ['click:input[placeholder="마감"]', "wait:400", `type:${text}`];
 const addedProject = (name) => `d.projects.find((p) => p.name === "${name}")`;
 const PROJECT_FIELD = 'input[placeholder^="업무 추가"]';
-const IGNORE = 'button[aria-label="날짜로 읽지 않기"]';
+const TASK_FIELD = 'input[placeholder^="할 일 추가"]';
+const IGNORE = 'button[aria-label="적은 그대로 추가"]';
+const NO_PREVIEW = `!document.querySelector('${IGNORE}')`;
+const PREVIEW_CHIPS = `[...document.querySelectorAll(".astryx-token")].filter((c) => !c.closest("li") && c.checkVisibility({ visibilityProperty: true }))`;
+const willAttach = (...names) => `wait-for:${PREVIEW_CHIPS}.map((c) => c.textContent).join() === "${names.join()}"`;
+const PREVIEW_ICON_IS_TAG = `[...document.querySelectorAll("svg.lucide-tag")].some((i) => !i.closest("li"))`;
+const addedTasks = (title) =>
+  `d.tasks.filter((t) => t.title === "${title}").map((t) => [t.start, t.tagIds.join("+")].join()).join("|")`;
+const FIRST_ROW_TOP = `document.querySelector("li input[type=checkbox]").closest("li").getBoundingClientRect().top`;
 // 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
 const fieldSays = (message) =>
   `(document.querySelector('${PROJECT_FIELD}').getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.innerText.includes("${message}"))`;
@@ -25,12 +33,13 @@ const refusedWithoutDue = [
 ];
 
 export default {
-  title: "추가 줄(한글 조합, 반복, 글로 쓰거나 달력에서 고른 업무 마감, 날짜로 읽지 않기)",
+  title: "추가 줄(한글 조합, 반복, #태그, 글로 쓰거나 달력에서 고른 업무 마감, 적은 그대로 추가)",
   code: [
     "src/shared/domain/quickAddSentence.ts",
     "src/renderer/src/app/quickAddEnter.ts",
     "src/renderer/src/app/useAfterPress.ts",
     "src/renderer/src/views/ChecklistView.tsx",
+    "src/renderer/src/views/TagChips.tsx",
   ],
   scenarios: [
     {
@@ -177,7 +186,7 @@ export default {
     },
     {
       name: "project-error-clears-on-ignoring",
-      title: "글로 쓴 시작일이 고른 마감보다 늦어 거부된 뒤 날짜로 읽지 않기를 누르면 빨간 문구가 사라진다",
+      title: "글로 쓴 시작일이 고른 마감보다 늦어 거부된 뒤 '적은 그대로 추가'를 누르면 빨간 문구가 사라진다",
       fixes: ["#156"],
       steps: [
         "click-text:마감 임박",
@@ -187,7 +196,7 @@ export default {
         "click-label:추가",
         `wait-for:${fieldSays(START_AFTER_DUE)}`,
         "shot:거부",
-        'click:button[aria-label="날짜로 읽지 않기"]',
+        `click:${IGNORE}`,
         `wait-for:!${fieldSays(START_AFTER_DUE)}`,
         "shot:고친뒤",
         "click-label:추가",
@@ -196,7 +205,7 @@ export default {
     },
     {
       name: "project-typed-due-keeps-ignore-in-place",
-      title: "마감 칸에 날짜를 쓰고 바로 날짜로 읽지 않기를 누르면 한 번에 날짜로 읽지 않는다",
+      title: "마감 칸에 날짜를 쓰고 바로 '적은 그대로 추가'를 누르면 한 번에 날짜로 읽지 않는다",
       fixes: ["#160"],
       steps: [
         "click-text:마감 임박",
@@ -236,16 +245,140 @@ export default {
     },
     {
       name: "ignore",
-      title: "날짜로 읽지 않기(✕)",
+      title: "적은 그대로 추가(✕)를 누르면 날짜도 태그도 읽지 않고 적은 글자가 그대로 제목이 된다",
       steps: [
         'click:input[placeholder^="할 일 추가"]',
-        "type:내일 오후 3시 리뷰",
+        "type:내일 오후 3시 리뷰 #회의",
         "see:제목: 리뷰",
-        'click:button[aria-label="날짜로 읽지 않기"]',
+        willAttach("회의"),
+        `click:${IGNORE}`,
+        `wait-for:${NO_PREVIEW}`,
         'click:input[placeholder^="할 일 추가"]',
         "key:Enter",
-        'data:d.tasks.some((t) => t.title === "내일 오후 3시 리뷰" && t.time === null && t.start === "2026-12-13" && t.due === "2026-12-13")',
+        'data:d.tasks.some((t) => t.title === "내일 오후 3시 리뷰 #회의" && t.time === null && t.start === "2026-12-13" && t.due === "2026-12-13" && t.tagIds.length === 0)',
         "shot:추가후",
+      ],
+    },
+    {
+      name: "tag",
+      title:
+        "있는 태그를 #태그로 적으면(띄어쓰기가 든 이름도) 추가하기 전에 미리보기에 칩으로 보이고, 제목에서 빠져 할 일에 붙으며, ⌘Z 한 번으로 할 일이 사라진다",
+      steps: [
+        `click:${TASK_FIELD}`,
+        "type:내일 견적서 #회의 #대기 중",
+        "see:12월 14일 (월) · 제목: 견적서",
+        willAttach("회의", "대기 중"),
+        `check:!${PREVIEW_ICON_IS_TAG}`,
+        "wait:300",
+        "shot:미리보기",
+        "key:Enter",
+        `data:${addedTasks("견적서")} === "2026-12-14,g1+g2"`,
+        "click:h3",
+        "key:Meta+KeyZ",
+        `data:${addedTasks("견적서")} === "" && d.tasks.length === 17 && d.tags.length === 3`,
+      ],
+      look: "미리보기.png: 미리보기 글 바로 뒤에 칩이 있고 그 뒤에 ✕가 있다",
+    },
+    {
+      name: "tag-ime-enter",
+      title:
+        "날짜 없이 태그만 적어도 미리보기가 보이고, 태그 이름을 한글로 조합하던 중 Enter 한 번이면 붙은 채 한 번만 추가된다",
+      steps: [
+        `click:${TASK_FIELD}`,
+        "type:견적서 #회",
+        `check:${NO_PREVIEW}`,
+        "compose:의",
+        "see:제목: 견적서",
+        willAttach("회의"),
+        `check:${PREVIEW_ICON_IS_TAG}`,
+        "wait:300",
+        "shot:조합중",
+        "compose-key:의+Enter",
+        `data:${addedTasks("견적서")} === "2026-12-13,g1"`,
+        'check:document.activeElement.value === ""',
+        "shot:추가후",
+      ],
+      look: "조합중.png: 달력 대신 태그 아이콘이 보인다",
+    },
+    {
+      name: "tag-unknown",
+      title: "없는 태그와 이슈 번호는 제목에 그대로 남고, 태그가 새로 생기지 않는다",
+      steps: [
+        `click:${TASK_FIELD}`,
+        "type:#119 확인 #없는태그",
+        `check:${NO_PREVIEW}`,
+        "key:Enter",
+        `data:${addedTasks("#119 확인 #없는태그")} === "2026-12-13," && d.tags.length === 3`,
+        "shot:추가후",
+      ],
+    },
+    {
+      name: "tag-project",
+      title: "업무를 추가할 때는 #태그가 이름에 그대로 남는다",
+      steps: [
+        "click-text:회사",
+        `click:${PROJECT_FIELD}`,
+        "type:금요일까지 기획서 #회의",
+        "see:12월 18일 (금) 마감 · 이름: 기획서 #회의",
+        `check:${PREVIEW_CHIPS}.length === 0`,
+        "shot:미리보기",
+        "key:Enter",
+        `data:${addedProject("기획서 #회의")}?.due === "2026-12-18"`,
+      ],
+    },
+    {
+      name: "tag-preview-fits",
+      title: "창 폭 360에서 제목이 길고 태그가 많아도 미리보기는 한 줄이고, 칩과 ✕가 창 안에 있다",
+      steps: [
+        "viewport:360,700",
+        `click:${TASK_FIELD}`,
+        "type:내일 오후 3시 신규 입사자 온보딩 교육 자료 준비 담당자 확인 #회의 #대기 중 #검토 요청",
+        `wait-for:${PREVIEW_CHIPS}.length > 0`,
+        "wait:300",
+        `check:((ignore, chips) => ignore.right <= innerWidth - 16 && chips.at(-1).right <= ignore.left && chips.every((c) => Math.abs(c.top + c.height / 2 - ignore.top - ignore.height / 2) < 1))(document.querySelector('${IGNORE}').getBoundingClientRect(), ${PREVIEW_CHIPS}.map((c) => c.getBoundingClientRect()))`,
+        `check:((names) => names[0] === "회의" && /^\\+\\d$/.test(names.at(-1)))(${PREVIEW_CHIPS}.map((c) => c.textContent))`,
+        "check:document.documentElement.scrollWidth <= innerWidth",
+        "shot:미리보기",
+        `click:${IGNORE}`,
+        `wait-for:${NO_PREVIEW}`,
+      ],
+      look: "미리보기.png: 날짜와 시각이 읽히고 글의 뒤가 …로 줄었다",
+    },
+    {
+      name: "tag-typing-keeps-line",
+      title: "태그 이름을 이어 적어 미리보기가 사라졌다 나타나도 아래 목록이 오르내리지 않는다",
+      steps: [
+        `click:${TASK_FIELD}`,
+        "type:견적서 #회의",
+        willAttach("회의"),
+        `eval:(window.rowTop = ${FIRST_ROW_TOP})`,
+        "type:록",
+        `wait-for:${NO_PREVIEW}`,
+        `check:${FIRST_ROW_TOP} === window.rowTop`,
+        "key:Backspace",
+        willAttach("회의"),
+        `check:${FIRST_ROW_TOP} === window.rowTop`,
+        "type: #대기 중",
+        willAttach("회의", "대기 중"),
+        `check:${FIRST_ROW_TOP} === window.rowTop`,
+      ],
+    },
+    {
+      name: "tag-renamed",
+      title: "적어 둔 태그의 이름을 바꾸면 미리보기도 따라가고, 추가하면 적은 글자가 제목에 남는다",
+      steps: [
+        `click:${TASK_FIELD}`,
+        "type:견적서 #회의",
+        willAttach("회의"),
+        "hover-text:회의",
+        "click-label:'회의' 태그 메뉴",
+        "click-label:이름 바꾸기",
+        "key:Meta+KeyA",
+        "type:미팅",
+        "key:Enter",
+        `wait-for:${NO_PREVIEW}`,
+        "click-label:추가",
+        `data:${addedTasks("견적서 #회의")} === "2026-12-13,"`,
       ],
     },
   ],

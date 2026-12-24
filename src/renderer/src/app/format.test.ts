@@ -28,7 +28,7 @@ const remaining = (r: Partial<Remaining>): Remaining => ({
 });
 
 function preview(text: string, scope: Parameters<typeof parseQuickAdd>[1]): string {
-  const parsed = parseQuickAdd(text, scope, SUNDAY);
+  const parsed = parseQuickAdd(text, scope, SUNDAY, []);
   if (!parsed) throw new Error(`입력창이 없는 범위다: ${scope.kind}`);
   return quickAddPreviewText(parsed);
 }

@@ -1,10 +1,10 @@
 import { addDays, parseISO, startOfISOWeek } from "date-fns";
-import type { Command } from "./apply";
+import { type Command, isSameTagName } from "./apply";
 import { addISODays, dateParts, isISODate, toISODate, weekdayOf, yearOf } from "./dates";
 import { NO_PERIOD, oneDay } from "./period";
 import { nextOccurrence } from "./recurrence";
 import { type Scope, quickAddSpec } from "./scopes";
-import { type ISODate, type IsoWeekday, type Period, type RecurrenceInput, WEEKDAY_NAMES } from "./types";
+import { type ISODate, type IsoWeekday, type Period, type RecurrenceInput, type Tag, WEEKDAY_NAMES } from "./types";
 
 type TextSpan = { start: number; end: number };
 
@@ -14,7 +14,8 @@ export type QuickAddRecurrence =
   | (Extract<RecurrenceInput, { kind: "monthly" }> & { monthDay: number });
 
 export type ParsedQuickAdd = Period & { title: string; matched: TextSpan[] } & (
-    { creates: "task"; time: string | null; recurrence: QuickAddRecurrence | null } | { creates: "project" }
+    | { creates: "task"; time: string | null; recurrence: QuickAddRecurrence | null; tags: Tag[] }
+    | { creates: "project" }
   );
 
 const PARTICLE = "(?<particle>에는|에|까지는|까지|부터|은|는|엔)?";
@@ -120,6 +121,20 @@ function readAt(
   return null;
 }
 
+type TagHit = TextSpan & { tag: Tag };
+
+const NAME_END = new RegExp(BOUNDARY, "y");
+
+function tagAt(text: string, start: number, tags: Tag[]): TagHit | null {
+  if (text[start] !== "#") return null;
+  const hits = tags.flatMap((tag): TagHit[] => {
+    const end = start + 1 + tag.name.length;
+    NAME_END.lastIndex = end;
+    return isSameTagName(text.slice(start + 1, end), tag.name) && NAME_END.test(text) ? [{ start, end, tag }] : [];
+  });
+  return hits.sort((a, b) => b.end - a.end)[0] ?? null;
+}
+
 const isDateHit = (hit: Hit): hit is Hit<DateReading> => hit.reading.kind === "date";
 
 function periodBetween(start: DateReading, due: DateReading): Period | null {
@@ -143,12 +158,23 @@ function rangeAfter(text: string, first: Hit<DateReading>, today: ISODate): (Tex
   return period && { start: first.start, end: hit.end, period };
 }
 
-type Found = { dates: Hit<DateReading>[]; range: (TextSpan & { period: Period }) | null; others: Hit[] };
+type Found = {
+  dates: Hit<DateReading>[];
+  range: (TextSpan & { period: Period }) | null;
+  others: Hit[];
+  tags: TagHit[];
+};
 
-function readSentence(text: string, today: ISODate, kinds: Reading["kind"][]): Found {
-  const found: Found = { dates: [], range: null, others: [] };
+function readSentence(text: string, today: ISODate, kinds: Reading["kind"][], tags: Tag[]): Found {
+  const found: Found = { dates: [], range: null, others: [], tags: [] };
   for (let i = 0; i < text.length; i++) {
     if (i > 0 && !/\s/.test(text[i - 1])) continue;
+    const tagHit = tagAt(text, i, tags);
+    if (tagHit) {
+      found.tags.push(tagHit);
+      i = tagHit.end - 1;
+      continue;
+    }
     const hit = readAt(text, i, today);
     if (!hit) continue;
     i = hit.end - 1;
@@ -196,14 +222,14 @@ function titleWithout(text: string, spans: TextSpan[]): string {
     .replace(/^[\s,]+|[\s,]+$/g, "");
 }
 
-export function parseQuickAdd(text: string, scope: Scope, today: ISODate): ParsedQuickAdd | null {
+export function parseQuickAdd(text: string, scope: Scope, today: ISODate, tags: Tag[]): ParsedQuickAdd | null {
   const spec = quickAddSpec(scope);
   if (!spec) return null;
   const inOrder = (spans: TextSpan[]) =>
     spans.map(({ start, end }) => ({ start, end })).sort((a, b) => a.start - b.start);
 
   if (spec.creates === "project") {
-    const { period, spans } = datedFrom(readSentence(text, today, ["date"]));
+    const { period, spans } = datedFrom(readSentence(text, today, ["date"], []));
     const matched = inOrder(spans);
     const title = titleWithout(text, matched);
     if (period === null || title === "") return { creates: "project", title: text, ...NO_PERIOD, matched: [] };
@@ -211,18 +237,19 @@ export function parseQuickAdd(text: string, scope: Scope, today: ISODate): Parse
     return { creates: "project", title, start: isOneDate ? null : period.start, due: period.due, matched };
   }
 
-  const found = readSentence(text, today, ["date", "time", "recurrence"]);
+  const found = readSentence(text, today, ["date", "time", "recurrence"], tags);
   const dated = datedFrom(found);
   const others = dated.isRange ? [] : found.others;
   const time = others.map((o) => o.reading).find((x) => x.kind === "time")?.time ?? null;
   const repeat = others.map((o) => o.reading).find((x) => x.kind === "recurrence") ?? null;
-  const matched = inOrder([...dated.spans, ...others]);
+  const matched = inOrder([...dated.spans, ...others, ...found.tags]);
   const title = titleWithout(text, matched);
   if (matched.length === 0 || title === "")
-    return { creates: "task", title: text, ...NO_PERIOD, time: null, recurrence: null, matched: [] };
+    return { creates: "task", title: text, ...NO_PERIOD, time: null, recurrence: null, tags: [], matched: [] };
   const date = dated.period?.start ?? dated.period?.due ?? repeat?.first ?? today;
   const period = others.length > 0 ? oneDay(date) : (dated.period ?? NO_PERIOD);
-  return { creates: "task", title, ...period, time, recurrence: repeat?.recurrence ?? null, matched };
+  const written = [...new Set(found.tags.map((hit) => hit.tag))];
+  return { creates: "task", title, ...period, time, recurrence: repeat?.recurrence ?? null, tags: written, matched };
 }
 
 export function quickAddCommand(
@@ -234,5 +261,6 @@ export function quickAddCommand(
   if (!parsed) return { type: "quickAdd", scope, title: text, due: pickedDue };
   const { title, start, due } = parsed;
   if (parsed.creates === "project") return { type: "quickAdd", scope, title, start, due: due ?? pickedDue };
-  return { type: "quickAdd", scope, title, start, due, time: parsed.time, recurrence: parsed.recurrence };
+  const { time, recurrence, tags } = parsed;
+  return { type: "quickAdd", scope, title, start, due, time, recurrence, tagIds: tags.map((tag) => tag.id) };
 }

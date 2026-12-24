@@ -543,7 +543,7 @@ describe("캘린더의 여러 날짜리 할 일", () => {
 describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
   const INBOX: Scope = { kind: "inbox" };
   const read = (text: string, scope: Scope = INBOX, today = TODAY) => {
-    const parsed = parseQuickAdd(text, scope, today);
+    const parsed = parseQuickAdd(text, scope, today, []);
     return parsed && [parsed.title, parsed.start, parsed.due];
   };
 
@@ -559,7 +559,7 @@ describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
     expect(read("12/14~12/18 출장")).toEqual(["출장", "2026-12-14", "2026-12-18"]);
     expect(read("출장 12월 14일 ~ 12월 18일")).toEqual(["출장", "2026-12-14", "2026-12-18"]);
     expect(read("12/28~1/3까지 휴가")).toEqual(["휴가", "2026-12-28", "2027-01-03"]);
-    expect(parseQuickAdd("출장 12/14 ~ 12/18", INBOX, TODAY)?.matched).toEqual([{ start: 3, end: 16 }]);
+    expect(parseQuickAdd("출장 12/14 ~ 12/18", INBOX, TODAY, [])?.matched).toEqual([{ start: 3, end: 16 }]);
   });
 
   it("오늘을 기준으로 따로 읽어 순서가 뒤집힌 두 날짜는 시작일 뒤의 마감, 마감 앞의 시작일로 맞춘다", () => {
@@ -588,7 +588,7 @@ describe("빠른 추가의 기간(오늘은 12월 9일 수요일)", () => {
 
   it("오늘과 다음 7일에서 추가할 때 시작일이 없으면 오늘로 넣는다. 이미 지난 마감에는 넣지 않는다", () => {
     const added = (text: string, scope: Scope) => {
-      const command = quickAddCommand(scope, text, parseQuickAdd(text, scope, TODAY), undefined);
+      const command = quickAddCommand(scope, text, parseQuickAdd(text, scope, TODAY, []), undefined);
       const [made] = apply(emptyData(), command, ctx()).tasks;
       return [made.start, made.due];
     };
