@@ -8,6 +8,12 @@ const read = (command, args) =>
   execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 const short = (commit) => commit.slice(0, 7);
 
+/** PR의 마지막 커밋. gh가 답하는 headRefOid는 push한 뒤 몇 초 늦게 바뀌어, PR 브랜치의 끝을 원격에서 읽는다 */
+function lastCommit() {
+  const { headRefName } = JSON.parse(read("gh", ["pr", "view", "--json", "headRefName"]));
+  return read("git", ["ls-remote", "origin", `refs/heads/${headRefName}`]).split("\t")[0];
+}
+
 /** pnpm check는 커밋이 아니라 작업 트리를 보므로, 작업 트리가 그 커밋 그대로가 아니면 멈춘다 */
 function stopUnlessAt(commit) {
   const head = read("git", ["rev-parse", "HEAD"]);
@@ -61,7 +67,7 @@ function leave(commit, { state, description }) {
 }
 
 function main() {
-  const commit = JSON.parse(read("gh", ["pr", "view", "--json", "headRefOid"])).headRefOid;
+  const commit = lastCommit();
   stopUnlessAt(commit);
   // 낡은 origin/main과 견주면 main의 변경을 되돌리는 PR이 앱 코드가 main과 같은 것으로 보인다
   read("git", ["fetch", "origin", "main"]);

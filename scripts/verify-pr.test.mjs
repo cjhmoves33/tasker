@@ -17,14 +17,15 @@ import { afterAll, describe, expect, it } from "vitest";
 const HERE = import.meta.dirname;
 const VERIFY_PR = resolve(HERE, "verify-pr.mjs");
 
-/** PR의 마지막 커밋은 원격의 feat이고, 받은 커밋 상태를 statuses.jsonl에 쌓는다 */
+/** PR의 브랜치는 원격의 feat이다. 방금 push한 때처럼 마지막 커밋은 하나 늦게 답하고, 받은 커밋 상태를 statuses.jsonl에 쌓는다 */
 const FAKE_GH = `
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 const [folder, ...args] = process.argv.slice(2);
-if (args.join(" ") === "pr view --json headRefOid") {
-  const git = ["--git-dir", folder + "/origin.git", "rev-parse", "refs/heads/feat"];
-  console.log(JSON.stringify({ headRefOid: execFileSync("git", git, { encoding: "utf8" }).trim() }));
+if (args[0] === "pr") {
+  const git = ["--git-dir", folder + "/origin.git", "rev-parse", "refs/heads/feat~1"];
+  const headRefOid = execFileSync("git", git, { encoding: "utf8" }).trim();
+  console.log(JSON.stringify({ headRefName: "feat", headRefOid }));
 } else {
   const [api, path, ...flags] = args;
   const commit = /^repos\\/\\{owner\\}\\/\\{repo\\}\\/statuses\\/([0-9a-f]{40})$/.exec(path)?.[1];
