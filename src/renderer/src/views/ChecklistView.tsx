@@ -358,6 +358,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
   const afterPress = useAfterPress();
+  const showError = (message: string | null) => afterPress(() => setError(message));
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
@@ -380,25 +381,25 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
       setKeepsPreviewLine(false);
     }
     setTitle(value);
-    setError(null);
+    showError(null);
   };
 
   const pickDue = (value: string | undefined) => {
     setDue(value);
-    afterPress(() => setError(null));
+    showError(null);
   };
 
   const ignore = () => {
     setIsIgnored(true);
     setKeepsPreviewLine(false);
-    setError(null);
+    showError(null);
     inputRef.current?.focus();
   };
 
   const submit = (text: string | null) => {
     if (!text?.trim()) return;
     dispatch(quickAddCommand(scope, text, isIgnored ? null : parseQuickAdd(text, scope, today), due), (message) => {
-      setError(message);
+      showError(message);
       if (!message) clear();
     });
   };
