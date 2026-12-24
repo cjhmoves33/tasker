@@ -211,7 +211,7 @@ describe.concurrent("pnpm verify:pr", { timeout: 60_000 }, () => {
   it("main을 받아 오지 못하면 아무것도 돌리지 않고 남기지 않는다", async () => {
     const pr = await pullRequest();
     await pr.push("AGENTS.md", "고친 안내\n");
-    await pr.git("remote", "set-url", "origin", "없는-저장소");
+    await pr.git("--git-dir=../origin.git", "update-ref", "-d", "refs/heads/main");
     expect((await pr.verifyPr()).exitCode).not.toBe(0);
     expect(pr.commands()).toEqual([]);
     expect(pr.statuses()).toEqual([]);
