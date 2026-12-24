@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 사용: pnpm verify [--jobs=동시 개수] [기능 | 기능/시나리오 ...] | pnpm verify --list   (빌드는 pnpm verify가 먼저 한다)
-// 시나리오는 features/<기능>.mjs에 있다. 기능을 고르지 않고 전체가 통과하면 그 앱 코드를 통과 표시로 남기고, pre-push 훅이 이것과 견준다.
-import { spawn } from "node:child_process";
+// 사용: pnpm verify [--jobs=동시 개수] [기능 | 기능/시나리오 ...] | pnpm verify --list
+// 앱을 빌드한 뒤 시나리오를 돌린다. 시나리오는 features/<기능>.mjs에 있다.
+// 기능을 고르지 않고 전체가 통과하면 그 앱 코드를 통과 표시로 남기고, pnpm verify:pr이 이것과 견준다.
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { startPassMark } from "../../../scripts/verify-gate.mjs";
+import { startPassMark } from "../../../scripts/pass-mark.mjs";
 import { stopInSandbox } from "./sandbox.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +33,8 @@ const chosen =
   names.length > 0 ? names.map(choose) : features.map((feature) => ({ feature, scenarios: feature.scenarios }));
 stopInSandbox();
 const passMark = names.length === 0 ? startPassMarkOrNull() : null;
+if (spawnSync("pnpm", ["build"], { cwd: ROOT, stdio: "inherit" }).status !== 0) process.exit(1);
+passMark?.measure();
 
 const running = new Set();
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, stopAll);

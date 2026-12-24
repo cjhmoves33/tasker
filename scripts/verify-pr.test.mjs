@@ -42,7 +42,7 @@ if (args[0] === "pr") {
 const FAKE_PNPM = `
 import { execFileSync } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
-import { startPassMark } from ${JSON.stringify(resolve(HERE, "verify-gate.mjs"))};
+import { startPassMark } from ${JSON.stringify(resolve(HERE, "pass-mark.mjs"))};
 const [folder, ...args] = process.argv.slice(2);
 const command = args.join(" ");
 appendFileSync(folder + "/commands.txt", command + "\\n");

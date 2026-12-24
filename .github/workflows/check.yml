@@ -1,6 +1,5 @@
 name: 검사
 
-# Claude Code hook은 Claude가 하는 커밋만 검사한다. 사람이 하는 커밋과 PR도 같은 검사를 거치게 한다.
 on:
   push:
     branches: [main]

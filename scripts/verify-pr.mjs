@@ -2,7 +2,7 @@
 // pnpm check와 시나리오 전체를 차례로 돌려, PR의 마지막 커밋에 커밋 상태 "시나리오"를 남긴다.
 // 커밋이 아닌 것의 결과가 커밋에 남을 수 있으면 아무것도 남기지 않고 멈춘다. 성공을 남겼을 때만 0으로 끝난다.
 import { execFileSync, spawnSync } from "node:child_process";
-import { scenarioState } from "./verify-gate.mjs";
+import { scenarioState } from "./pass-mark.mjs";
 
 const read = (command, args) =>
   execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
