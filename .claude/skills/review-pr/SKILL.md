@@ -26,8 +26,8 @@ disable-model-invocation: true
    3. 지금 커밋이 `<head>`면 PR의 브랜치가 열린 폴더여도 그대로 쓴다. 아니면 `git switch --detach <head>`로 옮긴다. 지금 브랜치가 `<branch>`인데 커밋이 다르면 작업 세션이 쓰는 중이니 옮기지 말고, 다른 폴더에서 새 세션을 열라고 알린다.
    4. `pnpm install --frozen-lockfile`.
 3. **리뷰한다.** Skill 도구로 `review-triage`를 PR 번호와 함께 부른다. 그 스킬이 갈래를 추천하고, 사용자가 고른 것을 돌린다. 여기에 둘을 더한다.
-   - 격리 worktree는 `<head>`가 아니라 main에서 시작한다. 거기서 도는 에이전트에게는 코드를 읽기 전에 `git switch -q --detach <head>`를 하게 한다.
-   - 코드를 고치는 갈래(`/simplify` 등)는 격리 worktree의 에이전트에게 맡기고, 그 diff를 지적의 후보로 받는다. 주석 갈래는 `pstack:no-comments` 대신 `pstack:comment-sicko` 에이전트만 그렇게 띄우고 `MUST KILL`도 후보로 받는다.
+   - 격리 worktree는 `<head>`가 아니라 main에서 시작한다. 거기서 도는 에이전트에게는 코드를 읽기 전에 `git switch -q --detach <head>`를 하고, 끝낼 때 시작한 브랜치로 `git switch -q`로 돌아가게 한다. 그래야 Claude Code가 그 폴더와 브랜치를 지운다.
+   - 코드를 고치는 갈래(`/simplify` 등)는 격리 worktree의 에이전트에게 맡기고, 그 diff를 지적의 후보로 받는다. 에이전트는 diff를 보고에 담은 뒤 고친 것을 버리고 돌아간다. 주석 갈래는 `pstack:no-comments` 대신 `pstack:comment-sicko` 에이전트만 그렇게 띄우고 `MUST KILL`도 후보로 받는다.
 4. **지적을 가린다.** 후보마다 코드를 열거나 명령을 다시 돌려 맞는지 확인하고, 틀린 것은 뺀다. 지난 리뷰에서 남은 지적은 이번에 고른 갈래와 상관없이 하나씩 다시 확인하고, 그대로면 지적에 넣는다. 지난 리뷰에서 사용자가 고치지 않기로 한 것은 그 결정을 따른다.
 5. **고친다.** 요구 사항이나 PR의 범위가 바뀌는 고침은 먼저 사용자에게 묻고, 나머지는 묻지 않고 고친다. 고친 것이 없으면 7단계로 간다.
    1. 고쳐서 커밋하고 `pnpm verify`를 통과시킨다.
@@ -37,8 +37,8 @@ disable-model-invocation: true
    1. 고쳤으면 `pnpm verify:pr`로 커밋 상태 `시나리오`를 남긴다. 통과한 시나리오는 다시 돌지 않는다. 실패하면 까닭을 알리고 나머지를 남긴다.
    2. PR 설명에 틀린 말이 있으면 `gh pr edit <번호> --body-file <절대 경로>`로 고친다.
    3. 임시 폴더에 `comment.md`를 아래 양식으로 쓰고 `gh pr comment <번호> --body-file <절대 경로>`로 단다. 출력이 댓글 주소다.
-   4. `gh api repos/cjhmoves33/tasker/statuses/<last> -f state=<success|failure> -f context=리뷰 -f "description=지적 <수>개, 남은 지적 <수>개(<갈래>)" -f "target_url=<댓글 주소>"`로 커밋 상태를 남긴다. 사용자가 허락한다. 따옴표까지 이 꼴 그대로 쓴다. 다르게 쓰면 샌드박스 안에서 돌아 인증서 오류로 실패한다.
-8. **이어서 검수한다.** `리뷰`를 success로 남겼으면 사용자에게 묻지 않고 1단계에서 읽어 둔 `inspect-pr`을 처음부터 끝까지 따른다. 병합 명령은 거기에 있다. 아니면 무엇이 남았는지 알리고 9단계로 간다.
+   4. `gh api repos/cjhmoves33/tasker/statuses/<last> -f state=<success|failure> -f context=리뷰 -f "description=지적 <수>개, 남은 지적 <수>개(<갈래>)" -f "target_url=<댓글 주소>"`로 커밋 상태를 남긴다. 따옴표까지 이 꼴 그대로 쓴다. 다르게 쓰면 샌드박스 안에서 돌아 인증서 오류로 실패한다.
+8. **이어서 검수한다.** `리뷰`를 success로 남겼으면 사용자에게 묻지 않고 1단계에서 읽어 둔 `inspect-pr`을 처음부터 끝까지 따른다. 아니면 무엇이 남았는지 알리고 9단계로 간다.
 9. **마친다.** 폴더를 옮겼거나 지금 브랜치가 없으면 `<start>`로 돌아간다(`origin/main`이면 `git switch --detach origin/main`). 병합되지 않았는데 `gh pr view <번호> --json headRefOid`가 `<last>`와 다르면 새 커밋은 리뷰를 받지 않았다고 알린다.
 
 ## 댓글 양식

@@ -11,6 +11,8 @@
       "Bash(pnpm check:design)",
       "Bash(node .claude/skills/verify-tasker/driver.mjs *)",
       "Bash(pnpm verify *)",
+      "Bash(pnpm verify:pr)",
+      "Bash(gh api repos/cjhmoves33/tasker/statuses/*)",
       "Bash(pnpm proto)",
       "Bash(pnpm proto start *)",
       "Bash(gh pr view *)",
@@ -19,15 +21,7 @@
       "Bash(gh issue view *)",
       "Bash(gh issue list *)"
     ],
-    "ask": [
-      "Bash(gh pr merge)",
-      "Bash(gh pr merge *)",
-      "Bash(gh api *statuses*)",
-      "Bash(gh api *pulls/*/merge*)",
-      "Bash(gh api *rulesets*)",
-      "Bash(gh repo edit *)",
-      "Bash(pnpm proto done *)"
-    ],
+    "ask": ["Bash(gh api *rulesets*)", "Bash(gh repo edit *)", "Bash(pnpm proto done *)"],
     "deny": [
       "Read(~/Library/Application Support/Tasker/**)",
       "Edit(~/Library/Application Support/Tasker/**)",
