@@ -24,7 +24,8 @@
     "proto": "node scripts/proto.mjs",
     "verify": "pnpm build && node .claude/skills/verify-tasker/run-all.mjs",
     "verify:pr": "node scripts/verify-pr.mjs",
-    "dist": "electron-vite build && electron-builder --mac --dir && node scripts/check-app-contents.mjs"
+    "dist": "electron-vite build && electron-builder --mac --dir -c.mac.extendInfo.TaskerCommit=$(git describe --always --dirty --abbrev=40 --exclude='*') && node scripts/check-app-contents.mjs",
+    "since-install": "node scripts/since-install.mjs"
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.23",
