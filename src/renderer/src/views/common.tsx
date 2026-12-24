@@ -89,17 +89,15 @@ export function RemainingLabel({
   return <Tooltip content={hint}>{label}</Tooltip>;
 }
 
-export function hueVars(data: Data, areaId: string | null): CSSProperties {
+export function hueVars(data: Data, areaId: string): CSSProperties {
   const hue = hueOf(data, areaId);
-  // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 왼쪽 띠가 사라진다.
+  // 회색 테두리 토큰은 다크 모드에서 칸 배경과 같은 색이라 여러 날짜리 할 일의 테두리가 사라진다.
   const edge = hue === "gray" ? "var(--color-border-control)" : `var(--color-border-${hue})`;
   const vividAt3To1 = `color-mix(in oklab, var(--color-icon-${hue}), ${edge})`;
   return {
     "--tk-hue-bg": `var(--color-background-${hue})`,
     "--tk-hue-edge": edge,
-    "--tk-hue-dot": `var(--color-icon-${hue})`,
     "--tk-hue-mark": vividAt3To1,
-    "--tk-hue-text": `var(--color-text-${hue})`,
   };
 }
 

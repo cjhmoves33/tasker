@@ -14,7 +14,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CalendarDays, ListChecks, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   type CalendarFilterKey,
@@ -117,10 +117,10 @@ export function App() {
             : null,
     }));
   };
-  const select = useCallback((selected: DetailRef, openedFrom = document.activeElement) => {
+  const select = (selected: DetailRef, openedFrom = document.activeElement) => {
     detailOpenedFrom.current = openedFrom;
     setUi((u) => ({ ...u, selected }));
-  }, []);
+  };
   const closeDetail = () => {
     flushSync(() => setUi((u) => ({ ...u, selected: null })));
     const hasLostFocus = () => document.activeElement === document.body;
@@ -193,24 +193,21 @@ export function App() {
   const moveToTrash = useTrash({ data, dispatch, undo, readLatestData });
   useAiConnection({ data, dispatch, readLatestData, saveNow });
 
-  const dispatchAndFollow: Dispatch = useCallback(
-    (command, showRejection) => {
-      const before = readLatestData();
-      dispatch(command, (message) => {
-        showRejection(message);
-        const after = readLatestData();
-        if (message || command.type !== "task.toggle" || !before || !after) return;
-        const next = nextTaskOf(before, after, command.id);
-        if (next)
-          setUi((u) =>
-            u.selected?.kind === "task" && u.selected.id === command.id
-              ? { ...u, selected: { kind: "task", id: next } }
-              : u,
-          );
-      });
-    },
-    [dispatch, readLatestData],
-  );
+  const dispatchAndFollow: Dispatch = (command, showRejection) => {
+    const before = readLatestData();
+    dispatch(command, (message) => {
+      showRejection(message);
+      const after = readLatestData();
+      if (message || command.type !== "task.toggle" || !before || !after) return;
+      const next = nextTaskOf(before, after, command.id);
+      if (next)
+        setUi((u) =>
+          u.selected?.kind === "task" && u.selected.id === command.id
+            ? { ...u, selected: { kind: "task", id: next } }
+            : u,
+        );
+    });
+  };
 
   const showToast = useToast();
   useMenuBar(data, today, {

@@ -137,13 +137,7 @@
             ]
           }
         ],
-        "react/forbid-dom-props": ["error", { "forbid": ["className", "style"] }]
-      }
-    },
-    {
-      "files": ["src/renderer/**/*.tsx"],
-      "excludeFiles": ["src/renderer/src/views/CalendarView.tsx"],
-      "rules": {
+        "react/forbid-dom-props": ["error", { "forbid": ["className", "style"] }],
         "react/forbid-elements": [
           "error",
           {

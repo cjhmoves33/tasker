@@ -135,6 +135,17 @@ describe("사이드바", () => {
       ["일요일 마감", { days: 4, label: "D-4", businessDays: 2, state: "normal", noHolidayInfo: false }],
     ]);
   });
+
+  it("마감이 같은 업무는 이름 순으로 보인다", () => {
+    const data = run([
+      { type: "project.create", name: "워크숍 준비", areaId: null, start: null, due: "2026-12-18" },
+      { type: "project.create", name: "송년회 계획", areaId: null, start: null, due: "2026-12-18" },
+    ]);
+
+    const names = sidebar(data, TODAY, NO_HOLIDAYS).unclassified.map((p) => p.name);
+
+    expect(names).toEqual(["송년회 계획", "워크숍 준비"]);
+  });
 });
 
 describe("잘못된 명령", () => {
