@@ -40,6 +40,7 @@ import {
 } from "../app/format";
 import { KOREAN_HOLIDAYS } from "../app/holidays";
 import { createQuickAddEnter } from "../app/quickAddEnter";
+import { useAfterPress } from "../app/useAfterPress";
 import type { Dispatch } from "../app/useTasker";
 import { type AskConfirm, errorStatus, useCompletion, useConfirm, useRejectionToast } from "./common";
 import { AreaRowItem, ProjectRowItem, TRASHED_TOGETHER, TaskRowItem, TrashRowItem } from "./rows";
@@ -356,6 +357,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
   const [isIgnored, setIsIgnored] = useState(false);
   const [keepsPreviewLine, setKeepsPreviewLine] = useState(false);
   const [enterOnce] = useState(() => createQuickAddEnter());
+  const afterPress = useAfterPress();
   const what = spec.creates === "task" ? "할 일" : "업무";
 
   const preview = useMemo(() => {
@@ -383,7 +385,7 @@ function QuickAdd({ scope, spec, today, dispatch, inputRef }: QuickAddProps) {
 
   const pickDue = (value: string | undefined) => {
     setDue(value);
-    setError(null);
+    afterPress(() => setError(null));
   };
 
   const ignore = () => {

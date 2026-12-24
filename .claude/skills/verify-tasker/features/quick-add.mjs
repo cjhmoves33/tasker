@@ -6,6 +6,7 @@ const pickDue = (date) => [
   "mouse-up",
   "wait:400",
 ];
+const typeDue = (text) => ['click:input[placeholder="마감"]', "wait:400", `type:${text}`];
 const addedProject = (name) => `d.projects.find((p) => p.name === "${name}")`;
 const PROJECT_FIELD = 'input[placeholder^="업무 추가"]';
 // 거부 문구는 화면 읽기 프로그램에 알리는 자리에도 남아 있어 see:로는 칸 아래에 보이는지 알 수 없다
@@ -27,6 +28,7 @@ export default {
   code: [
     "src/shared/domain/quickAddSentence.ts",
     "src/renderer/src/app/quickAddEnter.ts",
+    "src/renderer/src/app/useAfterPress.ts",
     "src/renderer/src/views/ChecklistView.tsx",
   ],
   scenarios: [
@@ -126,6 +128,31 @@ export default {
         "shot:고친뒤",
         "click-label:추가",
         `data:${addedProject("견적서")}?.due === "2026-12-23"`,
+      ],
+    },
+    {
+      name: "project-error-clears-on-typed-due",
+      title: "업무 추가가 거부된 뒤 마감 칸에 날짜를 쓰고 다른 곳을 누르면 빨간 문구가 사라진다",
+      fixes: ["#156"],
+      steps: [
+        ...refusedWithoutDue,
+        ...typeDue("12/23"),
+        "click:h3",
+        `wait-for:!${fieldSays(DUE_REQUIRED)}`,
+        "shot:고친뒤",
+      ],
+    },
+    {
+      name: "project-error-keeps-add-in-place",
+      title: "업무 추가가 거부된 뒤 마감 칸에 날짜를 쓰고 바로 [추가]를 누르면 좁은 창에서도 한 번에 추가된다",
+      fixes: ["#156"],
+      steps: [
+        "viewport:960,700",
+        ...refusedWithoutDue,
+        ...typeDue("12/23"),
+        "click-label:추가",
+        `data:${addedProject("견적서")}?.due === "2026-12-23"`,
+        "shot:추가후",
       ],
     },
     {
