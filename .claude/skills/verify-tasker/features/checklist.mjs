@@ -74,5 +74,32 @@ export default {
         "shot:캘린더",
       ],
     },
+    ...[1320, 972].map((width) => ({
+      name: `header-line-scope-${width}`,
+      title: `창 폭 ${width}에서 리스트나 업무를 누르면 체크리스트 뷰와 상세 패널의 머리글 선이 이어지고, 이름을 고치는 동안에도 빈 이름이 거부된 뒤에도 그대로다`,
+      fixes: ["#139"],
+      steps: [
+        `viewport:${width},828`,
+        ...[
+          ["회사", "리스트"],
+          ["신년 워크숍 준비", "업무"],
+        ].flatMap(([name, what]) => [
+          `click-text:${name}`,
+          `wait-for:document.querySelector(".astryx-layout-header h3").textContent === "${name}"`,
+          "wait:500",
+          HEADER_LINES_MEET,
+          `shot:${what}`,
+          "click:h3 button",
+          `wait-for:document.activeElement.matches(".astryx-layout-header input") && document.activeElement.labels[0].textContent === "${what} 이름"`,
+          HEADER_LINES_MEET,
+          `shot:${what}고치는중`,
+          "key:Meta+KeyA",
+          "key:Backspace",
+          "key:Enter",
+          "see:이름은 비워 둘 수 없습니다. 원래대로 돌렸습니다.",
+          HEADER_LINES_MEET,
+        ]),
+      ],
+    })),
   ],
 };
