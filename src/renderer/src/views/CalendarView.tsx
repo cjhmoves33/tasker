@@ -81,9 +81,18 @@ export function CalendarFilters({
         보이는 리스트
       </Text>
       {filters.map((f) => (
-        <span key={f.key} className="tk-hue-check" style={hueVars(data, f.key)}>
-          <CheckboxInput size="sm" label={f.label} value={!hidden.includes(f.key)} onChange={() => toggle(f.key)} />
-        </span>
+        <HStack key={f.key} gap={2} align="center" className="tk-hue-check" style={hueVars(data, f.key)}>
+          <CheckboxInput
+            size="sm"
+            isLabelHidden
+            label={f.label}
+            value={!hidden.includes(f.key)}
+            onChange={() => toggle(f.key)}
+          />
+          <Text maxLines={1} aria-hidden onClick={() => toggle(f.key)}>
+            {f.label}
+          </Text>
+        </HStack>
       ))}
     </VStack>
   );

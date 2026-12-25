@@ -44,6 +44,11 @@ const SIDEBAR_HANDLE_OPACITY = `getComputedStyle(document.querySelector('[aria-l
 const dateText = (date) => `document.querySelector('[data-date="${date}"] .tk-date').textContent`;
 const LIST_COLOR = (name) =>
   `getComputedStyle([...document.querySelectorAll("[aria-label='걸러 보기'] .tk-hue-check")].find((c) => c.textContent.includes("${name}")).querySelector(".astryx-checkbox-indicator")).backgroundColor`;
+// 체크박스에는 화면 읽기 프로그램용으로 1px로 숨긴 이름이 따로 있다
+const FILTER_NAME = (list) =>
+  `[...document.querySelectorAll(".tk-hue-check *")].find((e) => e.children.length === 0 && e.textContent === "${list}" && e.getBoundingClientRect().width > 1)`;
+const barShown = (name) =>
+  `[...document.querySelectorAll(".tk-bar__name")].some((bar) => bar.textContent === "${name}")`;
 const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((b) => [...b.querySelectorAll("*")]).filter((e) => e.children.length === 0 && /D[-+]|영업일/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1))([...document.querySelectorAll(".tk-bar")])`;
 const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "신입 사원 교육 준비,설문 결과 정리"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
@@ -254,6 +259,41 @@ export default {
         "shot:색",
       ],
     },
+    ...[
+      {
+        kind: "unbroken",
+        spacing: "없는",
+        list: "신규입사자온보딩교육자료준비담당자확인필요항목신규입사자온보딩교육자료준비담당자확인필요항목",
+      },
+      { kind: "spaced", spacing: "있는", list: "2027년 상반기 신규 고객 지원 체계 개편과 담당자 교육 준비" },
+    ].map(({ kind, spacing, list }) => ({
+      name: `filter-long-name-${kind}`,
+      title: `띄어쓰기가 ${spacing} 긴 리스트 이름도 "보이는 리스트"에서 한 줄로 줄고, 마우스를 올리면 전체가 보이며, 눌러서 켜고 끈다`,
+      fixes: ["#166"],
+      steps: [
+        "click-text:회사",
+        "click-label:리스트 이름",
+        "key:Meta+KeyA",
+        `type:${list}`,
+        "key:Enter",
+        `data:d.areas.some((a) => a.name === "${list}")`,
+        "click-label:캘린더",
+        "see:2026년 12월",
+        `check:((heights) => heights.length === 5 && new Set(heights).size === 1)([...document.querySelectorAll(".tk-hue-check")].map((c) => c.getBoundingClientRect().height))`,
+        `check:((name) => getComputedStyle(name).textOverflow === "ellipsis" && name.scrollWidth > name.clientWidth)(${FILTER_NAME(list)})`,
+        `check:((sidebar) => sidebar.scrollWidth <= sidebar.clientWidth)(document.querySelector("[aria-label='걸러 보기']"))`,
+        "shot:줄인이름",
+        `hover-js:${FILTER_NAME(list)}`,
+        `wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText === "${list}")`,
+        "shot:툴팁",
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${barShown("신년 워크숍 준비")} && ${barShown("겨울 휴가 일정 짜기")}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:${barShown("신년 워크숍 준비")}`,
+      ],
+    })),
     {
       name: "month-due",
       title:
