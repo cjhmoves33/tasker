@@ -345,11 +345,17 @@ export default {
     {
       name: "sidebar-scroll",
       title:
-        "사이드바의 내용이 창보다 길면 스크롤해 휴지통까지 누를 수 있고 창 전체에는 스크롤이 생기지 않는다. 캘린더 뷰의 사이드바도 같다",
+        "사이드바의 내용이 창보다 길면 스크롤해 휴지통까지 누를 수 있고, 접고 펴거나 폭을 바꿔도 창 전체에는 스크롤이 생기지 않는다. 캘린더 뷰의 사이드바도 같고, 거기서 굴린 만큼 체크리스트 뷰가 내려가 있지 않다",
       fixes: ["#165"],
       steps: [
         "viewport:1100,600",
         `check:${TRASH_ROW}.getBoundingClientRect().top > innerHeight`,
+        whileToggling(SLIDES_WITH_CENTER_PINNED),
+        whileToggling(SLIDES_WITH_CENTER_PINNED),
+        `hover:${SIDEBAR_HANDLE}`,
+        "drag:60,0",
+        `wait-for:${SIDEBAR_WIDTH} === "332"`,
+        "check:document.documentElement.scrollHeight <= innerHeight",
         "hover-text:마감 임박",
         "wheel:0,600",
         `wait-for:${TRASH_ROW}.getBoundingClientRect().bottom <= innerHeight`,
@@ -366,6 +372,8 @@ export default {
         "hover-text:동호회",
         "wheel:0,600",
         `wait-for:${LAST_FILTER}.getBoundingClientRect().bottom <= innerHeight`,
+        "click-label:체크리스트",
+        `wait-for:document.querySelector('[aria-label="범위"]')?.scrollTop === 0`,
       ],
     },
     {

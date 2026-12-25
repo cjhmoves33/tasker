@@ -356,7 +356,7 @@ export function App() {
                         inert={!panels.isSidebarShown}
                       >
                         <HStack height="100%">
-                          <LayoutPanel width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
+                          <LayoutPanel key={ui.view} width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
                             {sidebarContent}
                           </LayoutPanel>
                         </HStack>
