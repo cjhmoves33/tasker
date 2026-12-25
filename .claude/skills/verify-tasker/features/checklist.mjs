@@ -52,6 +52,25 @@ export default {
       ],
     },
     {
+      name: "next7-done-date",
+      title:
+        '오늘 완료한 하루짜리 할 일은 "오늘"과 "다음 7일"의 "완료 · n" 아래에서 날짜까지 똑같이 보이고, 날짜가 적힌 곳 아래에서는 줄에 날짜가 없다',
+      fixes: ["#168"],
+      steps: [
+        "click-label:팀 모임 완료",
+        'data:d.tasks.find((t) => t.title === "팀 모임").completedAt !== null',
+        "see:완료 · 1",
+        `check:${row("팀 모임")}.innerText.includes("12월 9일 (수) · 09:30 · 신년 워크숍 준비")`,
+        "click-text:다음 7일",
+        "see:12월 15일 (화) · 1",
+        `check:${row("팀 모임")}.innerText.includes("12월 9일 (수) · 09:30 · 신년 워크숍 준비")`,
+        `check:!${row("전화번호 확인하기")}.innerText.includes("12월 15일")`,
+        `eval:${row("팀 모임")}.scrollIntoView({ block: "end" })`,
+        "wait:300",
+        "shot:다음7일",
+      ],
+    },
+    {
       name: "sidebar-remaining",
       title: "사이드바의 업무는 D-n만 보이고(영업일까지 쓰면 업무 이름이 잘린다), 마우스를 올리면 영업일도 보인다",
       steps: [

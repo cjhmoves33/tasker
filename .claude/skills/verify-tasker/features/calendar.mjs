@@ -44,6 +44,12 @@ const SIDEBAR_HANDLE_OPACITY = `getComputedStyle(document.querySelector('[aria-l
 const dateText = (date) => `document.querySelector('[data-date="${date}"] .tk-date').textContent`;
 const LIST_COLOR = (name) =>
   `getComputedStyle([...document.querySelectorAll("[aria-label='걸러 보기'] .tk-hue-check")].find((c) => c.textContent.includes("${name}")).querySelector(".astryx-checkbox-indicator")).backgroundColor`;
+// 체크박스에는 화면 읽기 프로그램용으로 1px로 숨긴 이름이 따로 있다
+const FILTER_NAME = (list) =>
+  `[...document.querySelectorAll(".tk-hue-check *")].find((e) => e.children.length === 0 && e.textContent === "${list}" && e.getBoundingClientRect().width > 1)`;
+const FILTER_BOX = (list) => `${FILTER_NAME(list)}.closest(".tk-hue-check").querySelector("input")`;
+const barShown = (name) =>
+  `[...document.querySelectorAll(".tk-bar__name")].some((bar) => bar.textContent === "${name}")`;
 const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((b) => [...b.querySelectorAll("*")]).filter((e) => e.children.length === 0 && /D[-+]|영업일/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1))([...document.querySelectorAll(".tk-bar")])`;
 const LATE_BARS = `check:[...document.querySelectorAll(".tk-bar:has(.astryx-status-dot)")].map((b) => b.querySelector(".tk-bar__name").textContent).join() === "신입 사원 교육 준비,설문 결과 정리"`;
 const LAST_WEEK_BOTTOM = `[...document.querySelectorAll(".tk-week")].at(-1).getBoundingClientRect().bottom`;
@@ -252,6 +258,73 @@ export default {
         `check:((line) => getComputedStyle(line.querySelector(".tk-stripe")).backgroundColor === ${LIST_COLOR("회사")})([...document.querySelectorAll(".tk-line")].find((l) => l.textContent.includes("교육 자료 목록 확인")))`,
         `check:((lines) => lines.length > 0 && lines.every((l) => getComputedStyle(l.querySelector("svg")).color === ${LIST_COLOR("회사")}))([...document.querySelectorAll(".tk-upcoming .tk-line")].filter((l) => l.textContent.includes("명단 점검")))`,
         "shot:색",
+      ],
+    },
+    ...[
+      {
+        kind: "unbroken",
+        spacing: "없는",
+        list: "신규입사자온보딩교육자료준비담당자확인필요항목신규입사자온보딩교육자료준비담당자확인필요항목",
+      },
+      { kind: "spaced", spacing: "있는", list: "2027년 상반기 신규 고객 지원 체계 개편과 담당자 교육 준비" },
+    ].map(({ kind, spacing, list }) => ({
+      name: `filter-long-name-${kind}`,
+      title: `띄어쓰기가 ${spacing} 긴 리스트 이름도 "보이는 리스트"에서 한 줄로 줄고, 마우스를 올리면 전체가 보이며, 눌러서 켜고 끈다. 그 툴팁이 떠 있어도 이웃한 리스트가 눌린다`,
+      fixes: ["#166"],
+      steps: [
+        "click-text:회사",
+        "click-label:리스트 이름",
+        "key:Meta+KeyA",
+        `type:${list}`,
+        "key:Enter",
+        `data:d.areas.some((a) => a.name === "${list}")`,
+        "click-label:캘린더",
+        "see:2026년 12월",
+        `check:((heights) => heights.length === 5 && new Set(heights).size === 1)([...document.querySelectorAll(".tk-hue-check")].map((c) => c.getBoundingClientRect().height))`,
+        `check:((name) => getComputedStyle(name).textOverflow === "ellipsis" && name.scrollWidth > name.clientWidth)(${FILTER_NAME(list)})`,
+        `check:((sidebar) => sidebar.scrollWidth <= sidebar.clientWidth)(document.querySelector("[aria-label='걸러 보기']"))`,
+        "shot:줄인이름",
+        `hover-js:${FILTER_NAME(list)}`,
+        `wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText === "${list}")`,
+        "shot:툴팁",
+        `hover-js:${FILTER_BOX("동호회")}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${FILTER_BOX("동호회")}.checked && ${FILTER_BOX(list)}.checked`,
+        `hover-js:${FILTER_NAME(list)}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${barShown("신년 워크숍 준비")} && ${barShown("겨울 휴가 일정 짜기")}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:${barShown("신년 워크숍 준비")}`,
+      ],
+    })),
+    {
+      name: "filter-name-is-label",
+      title:
+        '"보이는 리스트"의 이름은 체크박스의 라벨이라 마우스를 올리면 손가락 커서가 나오고 체크 칸의 색이 진해지며, 누른 뒤 Space로 되돌릴 수 있고, 글자를 끌어 선택해도 켜고 꺼지지 않는다',
+      fixes: ["#166"],
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:getComputedStyle(${FILTER_NAME("동호회")}).cursor === "pointer"`,
+        `eval:window.restingColor = ${LIST_COLOR("동호회")}`,
+        `hover-js:${FILTER_NAME("동호회")}`,
+        `wait-for:${LIST_COLOR("동호회")} !== restingColor`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${FILTER_BOX("동호회")}.checked && document.activeElement === ${FILTER_BOX("동호회")}`,
+        "key:Space",
+        `wait-for:${FILTER_BOX("동호회")}.checked`,
+        `hover-js:${FILTER_NAME("가족 여행")}`,
+        "move-by:-20,0",
+        "mouse-down",
+        "move-by:20,0",
+        "move-by:12,0",
+        "mouse-up",
+        "wait:300",
+        `check:"가족 여행".includes(getSelection().toString()) && !getSelection().isCollapsed && ${FILTER_BOX("가족 여행")}.checked`,
       ],
     },
     {

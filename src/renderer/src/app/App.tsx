@@ -355,9 +355,11 @@ export function App() {
                         isScrollable={false}
                         inert={!panels.isSidebarShown}
                       >
-                        <LayoutPanel width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
-                          {sidebarContent}
-                        </LayoutPanel>
+                        <HStack height="100%">
+                          <LayoutPanel key={ui.view} width={panels.sidebarInnerWidth} padding={3} label={sidebarLabel}>
+                            {sidebarContent}
+                          </LayoutPanel>
+                        </HStack>
                       </LayoutPanel>
                     </HStack>
                     <ResizeHandle

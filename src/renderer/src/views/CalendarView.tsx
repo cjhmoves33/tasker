@@ -3,6 +3,7 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { indicatorScope } from "@astryxdesign/core/Indicator";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
@@ -27,7 +28,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   type CalendarDay,
   type CalendarFilterKey,
@@ -68,6 +69,7 @@ export function CalendarFilters({
   hidden: CalendarFilterKey[];
   onHidden: (keys: CalendarFilterKey[]) => void;
 }) {
+  const id = useId();
   const filters = [
     ...calendarAreas(data).map((a) => ({ key: a.id, label: a.name })),
     { key: FILTER_UNCLASSIFIED, label: UNCLASSIFIED_LABEL },
@@ -81,9 +83,28 @@ export function CalendarFilters({
         보이는 리스트
       </Text>
       {filters.map((f) => (
-        <span key={f.key} className="tk-hue-check" style={hueVars(data, f.key)}>
-          <CheckboxInput size="sm" label={f.label} value={!hidden.includes(f.key)} onChange={() => toggle(f.key)} />
-        </span>
+        <HStack
+          key={f.key}
+          gap={2}
+          align="center"
+          xstyle={indicatorScope}
+          className="tk-hue-check"
+          style={hueVars(data, f.key)}
+        >
+          <CheckboxInput
+            id={`${id}-${f.key}`}
+            size="sm"
+            isLabelHidden
+            label={f.label}
+            value={!hidden.includes(f.key)}
+            onChange={() => toggle(f.key)}
+          />
+          <label htmlFor={`${id}-${f.key}`} aria-hidden className="tk-hue-check__name">
+            <Text type="label" maxLines={1}>
+              {f.label}
+            </Text>
+          </label>
+        </HStack>
       ))}
     </VStack>
   );

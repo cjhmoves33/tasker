@@ -13,7 +13,7 @@ import type { Dispatch, ShowRejection } from "../app/useTasker";
 
 type Tone = "error" | "warning" | "success";
 
-export const toneOf = (r: Remaining | null): Tone | null =>
+const toneOf = (r: Remaining | null): Tone | null =>
   r?.state === "overdue" ? "error" : r?.state === "soon" ? "warning" : null;
 
 export function StatusText({ tone, children, size = "sm" }: { tone: Tone; children: string; size?: "base" | "sm" }) {

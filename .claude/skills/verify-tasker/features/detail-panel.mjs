@@ -2,6 +2,13 @@
 const CLICK_EMPTY_SPOT = "click-at:700,30";
 const titleField = (label) =>
   `[...document.querySelectorAll("textarea")].find((t) => t.labels?.[0]?.innerText === "${label}")`;
+const DETAIL = `document.querySelector('[aria-label="상세"]')`;
+const PROGRESS = `${DETAIL}.querySelector(".astryx-progress-bar")`;
+const progressShows = (nameLabel, count) => [
+  `wait-for:${PROGRESS}?.innerText.includes("${count}")`,
+  `check:((header, bar, name) => header.bottom <= bar.top && bar.bottom <= name.top)(...[${DETAIL}.querySelector(".astryx-layout-header"), ${PROGRESS}, ${titleField(nameLabel)}].map((e) => e.getBoundingClientRect()))`,
+  `wait-for:((fill, probe) => { probe.style.color = "var(--color-accent)"; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(fill).backgroundColor === accent; })(${PROGRESS}.querySelector(".astryx-progress-bar-fill"), document.createElement("span"))`,
+];
 const SCHEDULE = `document.querySelector('button[aria-label^="기간"]')`;
 // 창이 커지는 동안 누르면 단추가 있던 자리를 누른다
 const WINDOW_GROWN = "wait:600";
@@ -752,11 +759,42 @@ export default {
         "click-text:완료 처리",
         'data:d.projects.find((p) => p.name === "신년 워크숍 준비").completedAt !== null',
         `wait-for:document.querySelector('[aria-label="상세"]').innerText.includes("완료")`,
-        `check:!document.querySelector('[aria-label="상세"] [role="progressbar"]')`,
+        ...progressShows("업무 이름", "6/6"),
         "wait:500",
         "shot:완료",
         "click-label:업무 완료",
         'data:d.projects.find((p) => p.name === "신년 워크숍 준비").completedAt === null',
+        ...progressShows("업무 이름", "6/6"),
+      ],
+    },
+    {
+      name: "progress-bar",
+      title:
+        "진행률 바는 머리글과 이름 사이에 있고, 마감이 가깝거나 지났거나 완료했어도 같은 색으로 남는다(마감과 완료는 머리글이 알린다)",
+      fixes: ["#167"],
+      steps: [
+        "click-text:신년 워크숍 준비",
+        ...progressShows("업무 이름", "1/6"),
+        "shot:진행중",
+        "click-text:연락처 점검",
+        "click-label:전화번호 확인하기 완료",
+        ...progressShows("업무 이름", "1/1"),
+        "shot:마감3일전",
+        "click-text:설문 결과 정리",
+        "click-label:설문 응답자 명단 확인 완료",
+        ...progressShows("업무 이름", "1/1"),
+        "shot:마감지남",
+        "click-text:동호회",
+        "click-label:리스트 완료",
+        "wait:800",
+        "click-text:완료 처리",
+        'data:d.areas.find((a) => a.name === "동호회").completedAt !== null',
+        ...progressShows("리스트 이름", "2/2"),
+        "wait:500",
+        "shot:완료",
+        "click-label:리스트 완료",
+        'data:d.areas.find((a) => a.name === "동호회").completedAt === null',
+        ...progressShows("리스트 이름", "2/2"),
       ],
     },
     {
