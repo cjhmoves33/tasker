@@ -81,7 +81,6 @@ export function ChecklistView({
 }: Props) {
   const view = useMemo(() => scopeView(data, scope, today, KOREAN_HOLIDAYS), [data, scope, today]);
   const isSel = (ref: DetailRef) => selected?.kind === ref.kind && selected.id === ref.id;
-  const dateGrouped = scope.kind === "next7";
   const completion = useCompletion(dispatch);
   const confirm = useConfirm();
   const rejectionToast = useRejectionToast();
@@ -149,7 +148,7 @@ export function ChecklistView({
                         key={row.id}
                         row={row}
                         today={today}
-                        showDate={g.kind === "slipped" || (!dateGrouped && g.kind !== "ongoing")}
+                        showDate={g.kind !== "date" && g.kind !== "ongoing"}
                         showProject={scope.kind !== "project"}
                         showSlipped={g.kind !== "slipped"}
                         isCompact={isCompactRows}
