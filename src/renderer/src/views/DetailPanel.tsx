@@ -23,7 +23,7 @@ import { PriorityButton } from "./PriorityButton";
 import { ScheduleButton } from "./ScheduleButton";
 import { TagLine } from "./TagLine";
 import { TitleField } from "./TitleField";
-import { RemainingLabel, StatusText, toneOf, useCompletion, useConfirm, useRejectionToast } from "./common";
+import { RemainingLabel, StatusText, useCompletion, useConfirm, useRejectionToast } from "./common";
 
 type AreaPatch = Extract<Command, { type: "area.update" }>["patch"];
 type ProjectPatch = Extract<Command, { type: "project.update" }>["patch"];
@@ -197,6 +197,7 @@ function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
         }
         onClose={onClose}
       >
+        <ContainerProgress row={row} />
         <TitleField
           label="리스트 이름"
           value={area.name}
@@ -205,7 +206,6 @@ function AreaDetail({ d, today, dispatch, onDelete, onClose }: Props<"area">) {
           dispatch={dispatch}
           onEnter={() => memo.current?.focusStart()}
         />
-        <ContainerProgress row={row} />
       </DetailFrame>
       {completion.dialog}
       {confirm.dialog}
@@ -237,7 +237,6 @@ function ContainerStatus({ completedOn, row }: { completedOn: ISODate | null; ro
 }
 
 function ContainerProgress({ row }: { row: AreaRow | ProjectRow }) {
-  if (row.done) return null;
   return (
     <ProgressBar
       label="진행률"
@@ -245,7 +244,6 @@ function ContainerProgress({ row }: { row: AreaRow | ProjectRow }) {
       max={Math.max(row.progress.total, 1)}
       hasValueLabel
       formatValueLabel={() => progressText(row.progress)}
-      variant={toneOf(row.remaining) ?? "accent"}
     />
   );
 }
@@ -298,6 +296,7 @@ function ProjectDetail({ d, today, dispatch, onDelete, onClose }: Props<"project
         onDelete={() => onDelete({ kind: "project", id: project.id }, rejectionToast)}
         onClose={onClose}
       >
+        <ContainerProgress row={row} />
         <TitleField
           label="업무 이름"
           value={project.name}
@@ -306,7 +305,6 @@ function ProjectDetail({ d, today, dispatch, onDelete, onClose }: Props<"project
           dispatch={dispatch}
           onEnter={() => memo.current?.focusStart()}
         />
-        <ContainerProgress row={row} />
       </DetailFrame>
       {completion.dialog}
     </>
