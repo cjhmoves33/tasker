@@ -47,6 +47,7 @@ const LIST_COLOR = (name) =>
 // 체크박스에는 화면 읽기 프로그램용으로 1px로 숨긴 이름이 따로 있다
 const FILTER_NAME = (list) =>
   `[...document.querySelectorAll(".tk-hue-check *")].find((e) => e.children.length === 0 && e.textContent === "${list}" && e.getBoundingClientRect().width > 1)`;
+const FILTER_BOX = (list) => `${FILTER_NAME(list)}.closest(".tk-hue-check").querySelector("input")`;
 const barShown = (name) =>
   `[...document.querySelectorAll(".tk-bar__name")].some((bar) => bar.textContent === "${name}")`;
 const NO_REMAINING_ON_BARS = `check:((bars) => bars.length > 0 && bars.flatMap((b) => [...b.querySelectorAll("*")]).filter((e) => e.children.length === 0 && /D[-+]|영업일/.test(e.textContent)).every((e) => e.getBoundingClientRect().width <= 1))([...document.querySelectorAll(".tk-bar")])`;
@@ -268,7 +269,7 @@ export default {
       { kind: "spaced", spacing: "있는", list: "2027년 상반기 신규 고객 지원 체계 개편과 담당자 교육 준비" },
     ].map(({ kind, spacing, list }) => ({
       name: `filter-long-name-${kind}`,
-      title: `띄어쓰기가 ${spacing} 긴 리스트 이름도 "보이는 리스트"에서 한 줄로 줄고, 마우스를 올리면 전체가 보이며, 눌러서 켜고 끈다`,
+      title: `띄어쓰기가 ${spacing} 긴 리스트 이름도 "보이는 리스트"에서 한 줄로 줄고, 마우스를 올리면 전체가 보이며, 눌러서 켜고 끈다. 그 툴팁이 떠 있어도 이웃한 리스트가 눌린다`,
       fixes: ["#166"],
       steps: [
         "click-text:회사",
@@ -286,6 +287,11 @@ export default {
         `hover-js:${FILTER_NAME(list)}`,
         `wait-for:[...document.querySelectorAll("[role=tooltip]")].some((t) => t.checkVisibility() && t.innerText === "${list}")`,
         "shot:툴팁",
+        `hover-js:${FILTER_BOX("동호회")}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${FILTER_BOX("동호회")}.checked && ${FILTER_BOX(list)}.checked`,
+        `hover-js:${FILTER_NAME(list)}`,
         "mouse-down",
         "mouse-up",
         `wait-for:!${barShown("신년 워크숍 준비")} && ${barShown("겨울 휴가 일정 짜기")}`,
@@ -294,6 +300,31 @@ export default {
         `wait-for:${barShown("신년 워크숍 준비")}`,
       ],
     })),
+    {
+      name: "filter-name-is-label",
+      title:
+        '"보이는 리스트"의 이름은 체크박스의 라벨이라 손가락 커서가 나오고, 누른 뒤 Space로 되돌릴 수 있으며, 글자를 끌어 선택해도 켜고 꺼지지 않는다',
+      fixes: ["#166"],
+      steps: [
+        OPEN,
+        "see:2026년 12월",
+        `check:getComputedStyle(${FILTER_NAME("동호회")}).cursor === "pointer"`,
+        `hover-js:${FILTER_NAME("동호회")}`,
+        "mouse-down",
+        "mouse-up",
+        `wait-for:!${FILTER_BOX("동호회")}.checked && document.activeElement === ${FILTER_BOX("동호회")}`,
+        "key:Space",
+        `wait-for:${FILTER_BOX("동호회")}.checked`,
+        `hover-js:${FILTER_NAME("가족 여행")}`,
+        "move-by:-20,0",
+        "mouse-down",
+        "move-by:20,0",
+        "move-by:12,0",
+        "mouse-up",
+        "wait:300",
+        `check:"가족 여행".includes(getSelection().toString()) && !getSelection().isCollapsed && ${FILTER_BOX("가족 여행")}.checked`,
+      ],
+    },
     {
       name: "month-due",
       title:

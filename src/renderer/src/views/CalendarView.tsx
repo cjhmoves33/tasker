@@ -27,7 +27,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   type CalendarDay,
   type CalendarFilterKey,
@@ -68,6 +68,7 @@ export function CalendarFilters({
   hidden: CalendarFilterKey[];
   onHidden: (keys: CalendarFilterKey[]) => void;
 }) {
+  const id = useId();
   const filters = [
     ...calendarAreas(data).map((a) => ({ key: a.id, label: a.name })),
     { key: FILTER_UNCLASSIFIED, label: UNCLASSIFIED_LABEL },
@@ -83,15 +84,18 @@ export function CalendarFilters({
       {filters.map((f) => (
         <HStack key={f.key} gap={2} align="center" className="tk-hue-check" style={hueVars(data, f.key)}>
           <CheckboxInput
+            id={`${id}-${f.key}`}
             size="sm"
             isLabelHidden
             label={f.label}
             value={!hidden.includes(f.key)}
             onChange={() => toggle(f.key)}
           />
-          <Text maxLines={1} aria-hidden onClick={() => toggle(f.key)}>
-            {f.label}
-          </Text>
+          <label htmlFor={`${id}-${f.key}`} aria-hidden className="tk-hue-check__name">
+            <Text type="label" maxLines={1}>
+              {f.label}
+            </Text>
+          </label>
         </HStack>
       ))}
     </VStack>
