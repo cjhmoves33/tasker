@@ -796,7 +796,6 @@ export default {
         'data:d.areas.find((a) => a.name === "동호회").completedAt === null',
         ...progressShows("리스트 이름", "2/2"),
       ],
-      look: "네 사진 모두 진행률 바가 이름 위에 있고 검정이다",
     },
     {
       name: "memo-live-format",
