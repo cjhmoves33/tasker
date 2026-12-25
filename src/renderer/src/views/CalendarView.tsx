@@ -3,6 +3,7 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { indicatorScope } from "@astryxdesign/core/Indicator";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
@@ -82,7 +83,14 @@ export function CalendarFilters({
         보이는 리스트
       </Text>
       {filters.map((f) => (
-        <HStack key={f.key} gap={2} align="center" className="tk-hue-check" style={hueVars(data, f.key)}>
+        <HStack
+          key={f.key}
+          gap={2}
+          align="center"
+          xstyle={indicatorScope}
+          className="tk-hue-check"
+          style={hueVars(data, f.key)}
+        >
           <CheckboxInput
             id={`${id}-${f.key}`}
             size="sm"

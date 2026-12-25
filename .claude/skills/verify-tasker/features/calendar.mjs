@@ -303,13 +303,15 @@ export default {
     {
       name: "filter-name-is-label",
       title:
-        '"보이는 리스트"의 이름은 체크박스의 라벨이라 손가락 커서가 나오고, 누른 뒤 Space로 되돌릴 수 있으며, 글자를 끌어 선택해도 켜고 꺼지지 않는다',
+        '"보이는 리스트"의 이름은 체크박스의 라벨이라 마우스를 올리면 손가락 커서가 나오고 체크 칸의 색이 진해지며, 누른 뒤 Space로 되돌릴 수 있고, 글자를 끌어 선택해도 켜고 꺼지지 않는다',
       fixes: ["#166"],
       steps: [
         OPEN,
         "see:2026년 12월",
         `check:getComputedStyle(${FILTER_NAME("동호회")}).cursor === "pointer"`,
+        `eval:window.restingColor = ${LIST_COLOR("동호회")}`,
         `hover-js:${FILTER_NAME("동호회")}`,
+        `wait-for:${LIST_COLOR("동호회")} !== restingColor`,
         "mouse-down",
         "mouse-up",
         `wait-for:!${FILTER_BOX("동호회")}.checked && document.activeElement === ${FILTER_BOX("동호회")}`,
