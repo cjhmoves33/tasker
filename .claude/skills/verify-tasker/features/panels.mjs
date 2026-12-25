@@ -48,6 +48,8 @@ const tipPlaced = (label, verdict) =>
 const TIP_BESIDE = "tip.left >= button.right && Math.abs(tip.top + tip.bottom - button.top - button.bottom) <= 2";
 const TIP_ABOVE = "tip.bottom <= button.top && tip.left >= 0 && tip.right <= innerWidth";
 const ARROW_MATCHES = `check:((arrow, tip) => arrow.content !== "none" && arrow.backgroundColor === tip.backgroundColor && arrow.backgroundColor !== "rgba(0, 0, 0, 0)")(getComputedStyle(${TIP}, "::before"), getComputedStyle(${TIP}))`;
+const TRASH_ROW = `[...document.querySelectorAll('[aria-label="범위"] li')].find((li) => li.innerText.startsWith("휴지통"))`;
+const LAST_FILTER = `[...document.querySelectorAll('[aria-label="걸러 보기"] .tk-hue-check')].at(-1)`;
 const RAIL_LABELS = ["체크리스트", "캘린더", "검색 (⌘K)", "설정 (⌘,)", "사이드바 숨기기"];
 const COUNT_MOTIONS =
   "eval:((animate) => { window.motions = 0; Element.prototype.animate = function (...args) { window.motions++; return animate.apply(this, args); }; })(Element.prototype.animate)";
@@ -338,6 +340,32 @@ export default {
           "viewport:1320,828",
           `wait-for:${SIDEBAR_WIDTH} === "350"`,
         ]),
+      ],
+    },
+    {
+      name: "sidebar-scroll",
+      title:
+        "사이드바의 내용이 창보다 길면 스크롤해 휴지통까지 누를 수 있고 창 전체에는 스크롤이 생기지 않는다. 캘린더 뷰의 사이드바도 같다",
+      fixes: ["#165"],
+      steps: [
+        "viewport:1100,600",
+        `check:${TRASH_ROW}.getBoundingClientRect().top > innerHeight`,
+        "hover-text:마감 임박",
+        "wheel:0,600",
+        `wait-for:${TRASH_ROW}.getBoundingClientRect().bottom <= innerHeight`,
+        "check:document.documentElement.scrollHeight <= innerHeight",
+        "wait:300",
+        "shot:굴린뒤",
+        "click-text:휴지통",
+        `wait-for:[...document.querySelectorAll("h3")].some((h) => h.textContent === "휴지통")`,
+        "click-label:캘린더",
+        "see:2026년 12월",
+        // 리스트를 많이 만드는 대신 창을 낮춰 다섯 줄이 넘치게 한다
+        "viewport:1100,160",
+        `check:${LAST_FILTER}.getBoundingClientRect().bottom > innerHeight`,
+        "hover-text:동호회",
+        "wheel:0,600",
+        `wait-for:${LAST_FILTER}.getBoundingClientRect().bottom <= innerHeight`,
       ],
     },
     {
